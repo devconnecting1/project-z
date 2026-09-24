@@ -41,6 +41,7 @@ import { stripClientAchievements } from "./save/achievements";
 import { startProximityChat } from "./chat/proximityChat";
 import { startWorldLog } from "./save/worldLog";
 import { keepPrivateTown } from "./save/privateTown";
+import { startTownServices } from "./match/townServices";
 import * as Analytics from "./analytics/events";
 import { grantWelcomePack } from "./config/experiments";
 
@@ -1586,6 +1587,37 @@ if (MP_PHASE >= 1) {
 			const s = sessions.get(player);
 			if (s !== undefined && !s.closed) s.dirty = true;
 		},
+	});
+	// MP-26: the lobby's Servers list and join (MemoryStore + TeleportService), and the keeper's "Restart town"
+	// (server/match/townServices.ts). The host, the sessions and the audit log are all this file's
+	const host = mpHost;
+	startTownServices({
+		town: () => ({ seed: host.seed, day: host.simulation.clock.day }),
+		players: () => Players.GetPlayers().size(),
+		capacity: () => Players.MaxPlayers,
+		inWorld: player => host.playerOf(player) !== undefined,
+		loading: player => {
+			const s = sessions.get(player);
+			return s === undefined || !s.loaded || s.closed;
+		},
+		connected: player => sessions.has(player),
+		bestDay: player => {
+			const s = sessions.get(player);
+			return s !== undefined && s.loaded ? s.save.bestDay : undefined;
+		},
+		joined: (player, row) => Analytics.joinedFromList(player, row.day, row.players),
+		log: line => print(`[${GAME_NAME}] ${line}`),
+		warn: (what, detail) => {
+			// a fixed sentence for the Error Report, the error text in the line after it (docs/ANALYTICS.md §10)
+			warn(`[${GAME_NAME}] ${what}`);
+			print(`[${GAME_NAME}] ${what}: ${detail}`);
+		},
+		restart: by => host.restartTown(by),
+		audit: (userId, ok, details, persist) => {
+			if (admin !== undefined) admin.townAudit(userId, ok, details, persist);
+			else print(`[${GAME_NAME}] town restart by ${userId}: ${ok ? "OK" : "REFUSED"} (${details})`);
+		},
+		noteRemote: (player, malformed) => floodDrop(player, malformed),
 	});
 	// the host is stopped by the BindToClose above, BEFORE the final writes: it banks every body into its save
 }
