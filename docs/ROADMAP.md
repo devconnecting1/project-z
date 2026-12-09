@@ -119,6 +119,8 @@ O servidor público vira **uma partida**: a cidade nasce, os sobreviventes vivem
 
 ## 2. Multiplayer de 6 sobreviventes espalhados (análise pedida pelo dono, 2026-09-25)
 
+> **O mapa dobrou em 2026-12-09 (ESC-03: 30.080 × 24.320 u):** o grupo fica mais longe (dois sobreviventes ao acaso estão a ≤ 1.500 u ~1% do tempo, era 2%); medir de novo com o mapa novo e fazer o farol de aliado distante (pesquisa P1-5) antes do resto.
+
 O desenho já existe (`docs/MULTIPLAYER.md` §3.2–§3.5: aglomerados, S(k), inimigos por aglomerado, teto de 150
 zumbis, LOD da IA, interesse por jogador), mas **nunca foi medido com os 6 longe uns dos outros**. A fazer:
 
@@ -143,17 +145,12 @@ zumbis, LOD da IA, interesse por jogador), mas **nunca foi medido com os 6 longe
   munição raro).
 - Sangue nas ruas já existe (ART-15); tudo pelas regras `[auto]` da bíblia e pelo `world-sweep`.
 
-## 4. Mapa 1,5× maior
-
-Mais bairros, não ruas mais largas (ESC-01). Custo a medir: geração em fatias (`test:cache`), memória, flow field,
-banda, o voo do lobby e o `world-sweep`. Rever as distâncias de chefes, postos e ondas.
-
-## 5. Aviso antes do ataque dos chefes
+## 4. Aviso antes do ataque dos chefes
 
 Um sinal legível antes de cada golpe grande (a pose de preparação, uma marca no chão, som), para a morte por chefe
 ser justa. Por chefe, na pixel art dele (ART-14), com Reduzir Movimento respeitado.
 
-## 6. Mais veículos (pedido do dono, 2026-09-25) — recomendações
+## 5. Mais veículos (pedido do dono, 2026-09-25) — recomendações
 
 Hoje se pilotam a **bicicleta** e a **moto** (VEI-05); os carros da cidade são cenário (VEI-01..04). A proposta, na
 ordem em que eu faria (cada um só entra se fizer sentido no jogo, não só na lista):

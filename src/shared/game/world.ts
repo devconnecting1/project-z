@@ -727,20 +727,20 @@ interface ShopQuota {
 	apart: number;
 }
 export const SHOP_QUOTA: ReadonlyArray<ShopQuota> = [
-	{ type: 6, cap: 2, apart: 3 },
-	{ type: 7, cap: 2, apart: 3 },
-	{ type: 8, cap: 3, apart: 2 },
-	{ type: 9, cap: 3, apart: 3 },
-	{ type: 10, cap: 2, apart: 2 },
-	{ type: 11, cap: 2, apart: 3 },
-	{ type: 16, cap: 2, apart: 3 },
-	{ type: 17, cap: 2, apart: 3 },
-	{ type: 18, cap: 1, apart: 0 },
-	{ type: 19, cap: 2, apart: 2 },
-	{ type: 20, cap: 1, apart: 0 },
-	{ type: 21, cap: 1, apart: 0 },
-	{ type: 25, cap: 1, apart: 0 },
-	{ type: 26, cap: 3, apart: 2 },
+	{ type: 6, cap: 4, apart: 3 },
+	{ type: 7, cap: 4, apart: 3 },
+	{ type: 8, cap: 6, apart: 2 },
+	{ type: 9, cap: 6, apart: 3 },
+	{ type: 10, cap: 4, apart: 2 },
+	{ type: 11, cap: 4, apart: 3 },
+	{ type: 16, cap: 4, apart: 3 },
+	{ type: 17, cap: 4, apart: 3 },
+	{ type: 18, cap: 2, apart: 3 },
+	{ type: 19, cap: 4, apart: 2 },
+	{ type: 20, cap: 2, apart: 3 },
+	{ type: 21, cap: 2, apart: 3 },
+	{ type: 25, cap: 2, apart: 3 },
+	{ type: 26, cap: 6, apart: 2 },
 ];
 /** the kinds that also open on a residential corner along an avenue (from the same stock, under the same rules) */
 const CORNER_SHOPS: Array<number> = [8, 6, 10, 9, 17, 19];
@@ -758,15 +758,15 @@ const HOSPITAL_DEF: BuildingDef = { type: 4, w: 1064, h: 812, slots: 5, name: "h
  * three blocks apart or more among their own kind. Until 2026-09-24 three of each: with six pharmacies and ten food
  * stores on twenty downtown blocks, a town of a hundred houses had a hospital for every thirty-five.
  */
-export const SCHOOLS = 2;
-export const HOSPITALS = 2;
+export const SCHOOLS = 4;
+export const HOSPITALS = 4;
 /**
  * Gas stations (EDI-16, EDI-20): four, at most `GAS_PER_AVENUE` on each of the two avenues -- the highways through town,
  * where a real one stands -- and two blocks apart or more, so never two at one crossing. Five until 2026-09-24, with
  * three on one avenue.
  */
-export const GAS_STATIONS = 4;
-export const GAS_PER_AVENUE = 2;
+export const GAS_STATIONS = 6;
+export const GAS_PER_AVENUE = 3;
 /**
  * Every town has at least this many gas stations (EDI-16): the pumps are where the motorcycle and the oil generator
  * get their fuel. If a picked lot turns one down, one of GAS_SPARE more lots (picked by the same shuffle, after the
@@ -786,6 +786,8 @@ const BANK_LOTS = 4;
  * building, never a religious one (docs/DESIGN_RULES.md CON-06).
  */
 export const TOWN_HALLS = 1;
+/** Fire stations (EDI-23): one for each half of the town (the map doubled on 2026-12-09); three blocks apart or more. */
+export const FIRE_STATIONS = 2;
 
 // ---- the forecourt of a gas station (placeGas), along its street edge e1: `u` from the street corner, `v` from the
 // curb (the sidewalk is v 0..SIDEWALK, the shop's front wall at SIDEWALK + FORECOURT)
@@ -823,13 +825,13 @@ export const PUMP_CANOPY_D = PUMP_CANOPY_STREET + PUMP_CANOPY_SHOP;
 export const GAS_SIGN_SIZE = 24;
 const GAS_SIGN_U = 8;
 const GAS_SIGN_V = 8;
-const PARKS = 6;
+const PARKS = 12;
 /**
  * Lots on each side of the avenue crossing (along each avenue) that are downtown: Main Street is the two blocks each way
  * from the crossing (EDI-06, EDI-19). Two until 2026-09-24 (twenty blocks of shops for a hundred houses); the blocks it
  * gave back are houses again, with a corner shop now and then on the avenue.
  */
-const DOWNTOWN_REACH = 1;
+const DOWNTOWN_REACH = 2;
 /** share of streets lined with trees (avenues always are, on the median) */
 const TREE_LINED_SHARE = 0.55;
 
@@ -3261,13 +3263,15 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 		l.kind = "park";
 		special.push(l);
 	}
+	// the fire stations (EDI-23): on residential blocks of an avenue, three blocks apart and away from the hospitals --
+	// picked FIRST (the hospitals keep away from them): with four hospitals on the avenues, no block was left three away
+	// from every one of them in 2 towns of 25, and the town had no fire station at all
+	const fireLots = pickLots(FIRE_STATIONS, l => residentialFree(l) && onAvenue(l), 3, []);
 	// schools in the neighbourhoods, hospitals on the avenues; spread out among their own kind
 	const schools = pickLots(SCHOOLS, l => residentialFree(l) && !onAvenue(l), 3, []);
 	for (const l of schools) l.zone = "civic";
-	const hospitals = pickLots(HOSPITALS, l => residentialFree(l) && onAvenue(l), 3, []);
+	const hospitals = pickLots(HOSPITALS, l => residentialFree(l) && onAvenue(l), 3, fireLots);
 	for (const l of hospitals) l.zone = "civic";
-	// the fire station (EDI-23): on a residential block of an avenue, away from the hospitals
-	const fireLots = pickLots(1, l => residentialFree(l) && onAvenue(l), 3, hospitals);
 	// the town hall (EDI-19): on a residential street, behind its front lawn -- a few candidate blocks, the first whose
 	// face takes it builds it (the others stay ordinary blocks)
 	const hallLots = pickLots(TOWN_HALLS + 2, l => residentialFree(l) && !onAvenue(l), 2, []);

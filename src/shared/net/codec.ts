@@ -15,7 +15,7 @@
  *   that are NaN or ±inf also latch the failure. Nothing here throws on hostile input.
  *
  * Quantization (§4.2)
- *   position u16 at 0.5 u (0..32767.5 u; the world is 22 400 × 16 640 u)
+ *   position u16 at 0.5 u (0..32767.5 u; the world is 30 080 × 24 320 u since 2026-12-09; it may not pass ~2.14x the 1x area of 22 400 × 16 640)
  *   angle u8 (256 steps, 1.41°) and u16 (65 536 steps, 0.0055°); relative angle i8 (same step, ±178°)
  *   fraction u8 (0..1 in 1/255) and u16 (1/65535)
  *   angles are radians; dequantized angles are in [0, 2π)

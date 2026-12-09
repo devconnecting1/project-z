@@ -396,7 +396,7 @@ Regra geral: tudo que for contínuo ou efêmero e se autocorrige no próximo pac
 
 ### 4.2 Layout binário (`shared/net/codec.ts` + `shared/net/snapshot.ts`)
 
-Quantização: posição em **u16 com 0,5 u** de resolução (x ≤ 22 400 → 44 800; y ≤ 16 640 → 33 280, ambos < 65 535). Ângulo em **u8** (1,41°). Estado próprio em **f32** (reconciliação exata).
+Quantização: posição em **u16 com 0,5 u** de resolução (x ≤ 30 080 → 60 160; y ≤ 24 320 → 48 640, ambos < 65 535; o mapa era 22 400 × 16 640 até 2026-12-09, ESC-03). Ângulo em **u8** (1,41°). Estado próprio em **f32** (reconciliação exata).
 
 **Cabeçalho do `Snap` (8 B):**
 

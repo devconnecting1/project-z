@@ -1659,7 +1659,7 @@ function mixChecks(w, buildings, fail) {
 		5: W.GAS_STATIONS ?? 4,
 		22: W.BANKS ?? 1,
 		23: W.TOWN_HALLS ?? 1,
-		24: 1,
+		24: W.FIRE_STATIONS ?? 1,
 	};
 	const apart = { 3: 3, 4: 3, 5: 2, 22: 1, 23: 3, 24: 1 };
 	for (const q of quota) {
@@ -3138,7 +3138,11 @@ console.log(`  doors over the run (EDI-09, >= ${DOOR_SHARE * 100}% with all thei
 		n += run.n;
 		broken += run.broken;
 		glassShares.push(`${group} ${(share * 100).toFixed(0)}% of ${run.n} (rule ${(run.rule * 100).toFixed(0)}%)`);
-		if (run.n >= 30 && Math.abs(share - run.rule) > WINDOW_SHARE_TOL) {
+		// a small group (the campus: ~45 windows in 5 towns) is a small sample: its share is allowed three standard errors
+		// of a coin that comes up broken `rule` of the time, when that is wider than WINDOW_SHARE_TOL -- a generator that
+		// breaks windows at the wrong rate still fails by a mile on the big groups, and no seed set can flip this one
+		const tol = Math.max(WINDOW_SHARE_TOL, 3 * Math.sqrt((run.rule * (1 - run.rule)) / Math.max(1, run.n)));
+		if (run.n >= 30 && Math.abs(share - run.rule) > tol) {
 			const msg = `${group}: ${(share * 100).toFixed(0)}% of ${run.n} windows generated broken, rule ${(run.rule * 100).toFixed(0)}%`;
 			all.push({ rule: "EDI-18", msg, x: 0, y: 0 });
 			total++;

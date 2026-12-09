@@ -1,8 +1,8 @@
 /** Design constants ported from Dead Town (GameMaker @30fps → seconds where noted). */
 export const DESIGN = {
 	// world
-	WORLD_W: 22400,
-	WORLD_H: 16640,
+	WORLD_W: 30080,
+	WORLD_H: 24320,
 	GRID: 128,
 	CHAR_ASPECT: 1.2,
 	LINE_LENGTH: 300,
@@ -57,17 +57,17 @@ export const DESIGN = {
 	BOSS_LENGTH: 900,
 	BOSS_RESPAWN_DAY: 3,
 	BOSS1_DAY: 10,
-	BOSS1_X: 2432,
-	BOSS1_Y: 2432,
+	BOSS1_X: 3328,
+	BOSS1_Y: 3584,
 	BOSS2_DAY: 8,
-	BOSS2_X: 2816,
-	BOSS2_Y: 7296,
+	BOSS2_X: 3840,
+	BOSS2_Y: 10624,
 	BOSS3_DAY: 5,
-	BOSS3_X: 18560,
-	BOSS3_Y: 13690,
+	BOSS3_X: 24960,
+	BOSS3_Y: 20096,
 	BOSS4_DAY: 10,
-	BOSS4_X: 17280,
-	BOSS4_Y: 9472,
+	BOSS4_X: 23168,
+	BOSS4_Y: 13824,
 
 	// economy
 	AUTOSAVE_SEC: 150 / 30,
