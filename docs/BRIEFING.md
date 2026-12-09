@@ -4,7 +4,8 @@ Resumo das decisões e dos números do jogo, para uma sessão nova se orientar s
 substitui as fontes:** cada linha aponta de onde vem, e a fonte vence quando divergir. Escrito em 2026-12-09 lendo, na
 íntegra, `ROADMAP.md`, `MONETIZATION.md` e `promo/DESCRIPTION.md`; e, por índice e resumo (cabeçalhos, a primeira
 linha de cada regra, os resumos executivos), a `DESIGN_RULES.md`, `MULTIPLAYER.md`, `SHOP.md`, `ANALYTICS.md` e `research/*`.
-Quando for mexer numa área, leia a seção dela inteira: este arquivo só diz onde ela está.
+Os resumos detalhados de cada documento (regra por regra, com recomendações) estão em `docs/briefing/` (índice em
+`docs/briefing/README.md`). Quando for mexer numa área, leia a seção original inteira: estes arquivos só dizem onde ela está.
 
 ## O jogo
 
