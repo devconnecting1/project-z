@@ -33,7 +33,7 @@
  * test:items).
  */
 import { EQUIP_NAV, EquipNav } from "shared/data/equips";
-import { MAP } from "shared/engine/colors";
+import { MAP } from "shared/engine/mapColors";
 import { DOWNTOWN_NAME, MapDistrict, buildMapModel, buildingLift, isCivicType } from "shared/game/mapModel";
 import { TOWN } from "shared/engine/constants";
 import type { PlayerSaveData } from "shared/game/save";

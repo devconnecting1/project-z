@@ -64,7 +64,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Eight landmarks have a lettered chip: H hospital, S school, B bank, T town hall, F fire station, P police, C college and G gas station. The legend on the right says which is which.",
 					"The district names are written over the town, and your own position is a blue diamond. The allies of your co-op who are close enough for the server to send you show as white dots, and the camp you built shows as an orange square when you hold a Compass or a GPS (see below).",
 					"The map shows only what a survivor already knows: streets, buildings, the civic buildings their roof signs name, your allies and your camp. It never shows zombies or what is inside a building.",
-					"Nothing pauses while the map is open: the town keeps going behind it, as with every other screen, and your survivor stands still. M, the X, Esc or P close it, and the Bag closes it too.",
+					"The town keeps running behind the map, as it does behind every other screen, and your survivor stands still while you read it. M, the X, Esc or P close it, and the Bag closes it too.",
 					"North is always up, because the camera never turns.",
 				],
 			},

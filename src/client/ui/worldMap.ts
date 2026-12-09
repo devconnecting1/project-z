@@ -21,7 +21,7 @@
  * The minimap's own on / off (`settings.minimap`) is the one control in the side panel.
  */
 import { GameContext } from "shared/game/context";
-import { MAP } from "shared/engine/colors";
+import { MAP } from "shared/engine/mapColors";
 import { TOWN } from "shared/engine/constants";
 import { MapBuilding, MapLandmarkKind, MapModel, MapRect, buildMapModel, isCivicType } from "shared/game/mapModel";
 import { WorldData } from "shared/game/world";

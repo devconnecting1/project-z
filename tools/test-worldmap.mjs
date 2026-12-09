@@ -36,7 +36,7 @@ const { showWorldMap, CHIPS, drawTown, mapHeightFor } = require(join(SRC, "clien
 const { HudNav } = require(join(SRC, "client/ui/hudNav.ts"));
 const { EQUIP_NAV } = require(join(SRC, "shared/data/equips.ts"));
 const { LANG_TABLE } = require(join(SRC, "shared/data/lang.ts"));
-const { MAP } = require(join(SRC, "shared/engine/colors.ts"));
+const { MAP } = require(join(SRC, "shared/engine/mapColors.ts"));
 const { defaultSettings } = require(join(SRC, "shared/game/save.ts"));
 const save = require(join(SRC, "shared/game/save.ts"));
 flush();
