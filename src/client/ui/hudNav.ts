@@ -67,13 +67,18 @@ const CAPTION_H = 22;
 const MAP_H = MAP_PAD + MAP_SIDE + CAPTION_H;
 /** the pools of the map: enough for the densest downtown window (measured: 40 buildings, 9 roads) */
 const MAX_ROADS = 16;
-const MAX_BLOCKS = 64;
+/** the parts of the buildings of the densest window (a building is 1 to 4 rectangles), their shadows and the trees */
+const MAX_BLOCKS = 96;
+const MAX_TREES = 96;
+const MAX_SPECIALS = 12;
 /** the blocks of the minimap (a sidewalk and a yard each): the densest window holds 9; and the shadows, one a building */
 const MAX_LOTS = 16;
 /** the relief: a building's shadow is its height x the scale x this, to the lower right (the world map's, UI-15) */
-const RELIEF = 4;
+
 const MAX_ALLIES = 5;
 const MARK = 7;
+/** a tree on the minimap, in design units (a crown is 84 to 200 world units: 4 to 9 px of a 3,200-unit window) */
+const TREE_PX = 5;
 
 /** the nearest camp solid (see CAMP_TAGS) to (x, y) anywhere in town, or undefined */
 export function nearestCamp(world: WorldData, x: number, y: number): Solid | undefined {
@@ -135,6 +140,8 @@ export class HudNav {
 	private readonly roads: Array<Frame> = [];
 	private readonly blocks: Array<Frame> = [];
 	private readonly shadows: Array<Frame> = [];
+	private readonly specials: Array<Frame> = [];
+	private readonly trees: Array<Frame> = [];
 	private readonly lotSidewalks: Array<Frame> = [];
 	private readonly lotYards: Array<Frame> = [];
 	private forest: Frame | undefined;
@@ -242,13 +249,10 @@ export class HudNav {
 		// the atlas, back to front: the forest of the border and the land inside it (the hill shade), the blocks (a
 		// sidewalk and the yard in it), the streets, the shadows of the buildings, the roofs -- all pooled, 4 times a second
 		this.forest = this.poolFrame("Forest", MAP.forest, mz + 1);
-		this.land = this.poolFrame("Land", MAP.landLit, mz + 2);
-		const shade = new Instance("UIGradient");
-		shade.Color = new ColorSequence(MAP.landLit, MAP.landShade);
-		shade.Rotation = 45;
-		shade.Parent = this.land;
+		this.land = this.poolFrame("Land", MAP.blockResidential, mz + 2);
 		for (let i = 0; i < MAX_LOTS; i++) this.lotSidewalks.push(this.poolFrame("LotWalk", MAP.sidewalk, mz + 3));
 		for (let i = 0; i < MAX_LOTS; i++) this.lotYards.push(this.poolFrame("LotYard", MAP.blockResidential, mz + 4));
+		for (let i = 0; i < MAX_SPECIALS; i++) this.specials.push(this.poolFrame("Ground", MAP.parking, mz + 5));
 		for (let i = 0; i < MAX_ROADS; i++) this.roads.push(this.poolFrame("Road", MAP.road, mz + 5));
 		for (let i = 0; i < MAX_BLOCKS; i++) {
 			const sh = this.poolFrame("Shadow", MAP.shadow, mz + 6);
@@ -256,6 +260,11 @@ export class HudNav {
 			this.shadows.push(sh);
 		}
 		for (let i = 0; i < MAX_BLOCKS; i++) this.blocks.push(this.poolFrame("Block", MAP.house, mz + 7));
+		for (let i = 0; i < MAX_TREES; i++) {
+			const tr = this.poolFrame("Tree", MAP.tree, mz + 8);
+			W.addCorner(tr, TREE_PX / 2, TREE_PX, TREE_PX);
+			this.trees.push(tr);
+		}
 		this.campMark = this.poolFrame("Camp", MAP.camp, mz + 8);
 		for (let i = 0; i < MAX_ALLIES; i++) this.allies.push(this.poolFrame("Ally", MAP.ally, mz + 9));
 		this.selfMark = W.makeFrame(well, "You", (MAP_SIDE - MARK) / 2, (MAP_SIDE - MARK) / 2, MARK, MARK, MAP.you, {
@@ -466,50 +475,78 @@ export class HudNav {
 				world.height - TOWN.BORDER * 2,
 			);
 		}
-		// the blocks: a sidewalk, and the yard in it tinted by what the block is
+		// the blocks, in the colours worldView paints them: a sidewalk, and the yard in it (grass, a park's, a paved downtown)
 		let n = 0;
+		let sp = 0;
 		for (const lot of world.lots) {
 			if (n >= MAX_LOTS) break;
 			if (!this.placeRect(this.lotSidewalks[n], x0, y0, lot.x, lot.y, lot.w, lot.h)) continue;
 			this.placeRect(this.lotYards[n], x0, y0, lot.yard.x, lot.yard.y, lot.yard.w, lot.yard.h);
 			let tone = MAP.blockResidential;
-			if (lot.kind === "park") tone = MAP.park;
-			else if (lot.kind === "plaza") tone = MAP.plaza;
+			if (lot.kind === "plaza") tone = MAP.plaza;
 			else if (lot.zone === "commercial") tone = MAP.blockCommercial;
+			else if (lot.kind === "park") tone = MAP.park;
 			else if (lot.zone === "civic") tone = MAP.blockCivic;
 			if (this.lotYards[n].BackgroundColor3 !== tone) this.lotYards[n].BackgroundColor3 = tone;
 			n++;
+			// what the lot holds besides grass: a parking lot, a forecourt, a school yard, bare earth
+			for (const g of lot.ground) {
+				if (sp >= MAX_SPECIALS) break;
+				if (g.kind !== "parking" && g.kind !== "apron" && g.kind !== "playground" && g.kind !== "waste") {
+					continue;
+				}
+				if (!this.placeRect(this.specials[sp], x0, y0, g.x, g.y, g.w, g.h)) continue;
+				const st =
+					g.kind === "parking"
+						? MAP.parking
+						: g.kind === "apron"
+							? MAP.apron
+							: g.kind === "playground"
+								? MAP.playground
+								: MAP.waste;
+				if (this.specials[sp].BackgroundColor3 !== st) this.specials[sp].BackgroundColor3 = st;
+				sp++;
+			}
 		}
 		for (let i = n; i < MAX_LOTS; i++) {
 			if (this.lotSidewalks[i].Visible) this.lotSidewalks[i].Visible = false;
 			if (this.lotYards[i].Visible) this.lotYards[i].Visible = false;
 		}
+		for (let i = sp; i < MAX_SPECIALS; i++) if (this.specials[i].Visible) this.specials[i].Visible = false;
 		let r = 0;
 		for (const road of world.roads) {
 			if (r >= MAX_ROADS) break;
-			if (this.placeRect(this.roads[r], x0, y0, road.x, road.y, road.w, road.h)) {
-				const tone = road.avenue ? MAP.avenue : MAP.road;
-				if (this.roads[r].BackgroundColor3 !== tone) this.roads[r].BackgroundColor3 = tone;
-				r++;
-			}
+			if (this.placeRect(this.roads[r], x0, y0, road.x, road.y, road.w, road.h)) r++;
 		}
 		for (let i = r; i < MAX_ROADS; i++) if (this.roads[i].Visible) this.roads[i].Visible = false;
 		const found = this.scratch;
 		found.clear();
 		querySolids(world, x0, y0, x0 + span, y0 + span, found);
+		// every building FOOTPRINT (the rectangles of `parts`: an L stays an L), in its own roof colour, over its short shadow
 		let b = 0;
+		let tr = 0;
 		for (const s of found) {
-			if (b >= MAX_BLOCKS) break;
-			if (s.kind !== "building" || s.removed === true) continue;
-			// the roof, and under it the shadow to the lower right (the relief): longer the taller the building reads
+			if (s.removed === true) continue;
+			if (s.kind === "tree") {
+				if (tr < MAX_TREES) {
+					this.placeMark(this.trees[tr], x0, y0, s.x + s.w / 2, s.y + s.h / 2, TREE_PX);
+					tr++;
+				}
+				continue;
+			}
+			if (s.kind !== "building") continue;
 			const btype = s.buildingType ?? 0;
-			const d = buildingLift(btype) * RELIEF * (MAP_SIDE / span);
-			const shift = (d / MAP_SIDE) * span;
-			if (this.placeRect(this.blocks[b], x0, y0, s.x, s.y, s.w, s.h)) {
-				this.placeRect(this.shadows[b], x0, y0, s.x + shift, s.y + shift, s.w, s.h);
-				const tone = btype <= 2 ? MAP.house : isCivicType(btype) ? MAP.civic : MAP.shop;
-				if (this.blocks[b].BackgroundColor3 !== tone) this.blocks[b].BackgroundColor3 = tone;
-				b++;
+			const lift = buildingLift(btype);
+			const shift = ((lift >= 64 ? 2 : 1) / MAP_SIDE) * span;
+			const tone = s.roofColor ?? (btype <= 2 ? MAP.house : isCivicType(btype) ? MAP.civic : MAP.shop);
+			const parts = s.parts !== undefined && s.parts.size() > 0 ? s.parts : [s];
+			for (const p of parts) {
+				if (b >= MAX_BLOCKS) break;
+				if (this.placeRect(this.blocks[b], x0, y0, p.x, p.y, p.w, p.h)) {
+					this.placeRect(this.shadows[b], x0, y0, p.x + shift, p.y + shift, p.w, p.h);
+					if (this.blocks[b].BackgroundColor3 !== tone) this.blocks[b].BackgroundColor3 = tone;
+					b++;
+				}
 			}
 		}
 		found.clear();
@@ -517,6 +554,7 @@ export class HudNav {
 			if (this.blocks[i].Visible) this.blocks[i].Visible = false;
 			if (this.shadows[i].Visible) this.shadows[i].Visible = false;
 		}
+		for (let i = tr; i < MAX_TREES; i++) if (this.trees[i].Visible) this.trees[i].Visible = false;
 		if (camp !== undefined) {
 			this.placeMark(this.campMark, x0, y0, camp.x + camp.w / 2, camp.y + camp.h / 2, MARK + 2);
 		} else if (this.campMark.Visible) {

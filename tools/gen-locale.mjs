@@ -70,6 +70,24 @@ function strings() {
 		seen.add(text);
 		out.push(text);
 	}
+	// the patch notes (shared/data/changelog.ts) are appended to LANG_TABLE when lang.ts loads, where this text parser cannot
+	// see them: read that data file the same way. Its strings are the title / summary / section title lines and the item
+	// lines (a bare quoted string on its own line); `kind`, `version` and `date` carry a key in front and never match.
+	const notesFile = join(dirname(SRC), "changelog.ts");
+	if (existsSync(notesFile)) {
+		const notes = readFileSync(notesFile, "utf8");
+		const start = notes.indexOf("export const CHANGELOG");
+		const end = notes.indexOf("export function changelogStrings");
+		const body = notes.slice(start, end < 0 ? undefined : end);
+		const lineRe = /^\t+(?:title: |summary: )?"((?:[^"\\]|\\.)*)",?$/gm;
+		let n;
+		while ((n = lineRe.exec(body)) !== null) {
+			const text = n[1].replace(/\\(.)/g, "$1").split("#").join("\n");
+			if (text === "" || seen.has(text)) continue;
+			seen.add(text);
+			out.push(text);
+		}
+	}
 	return out;
 }
 

@@ -2619,6 +2619,7 @@ function textsIn(root, where) {
 		writeFileSync(join(tmp, "tools/gen-locale.mjs"), readFileSync(join(ROOT, "tools/gen-locale.mjs")));
 		writeFileSync(join(tmp, "tools/locale-context.mjs"), readFileSync(join(ROOT, "tools/locale-context.mjs")));
 		writeFileSync(join(tmp, "src/shared/data/lang.ts"), readFileSync(join(SRC, "shared/data/lang.ts")));
+		writeFileSync(join(tmp, "src/shared/data/changelog.ts"), readFileSync(join(SRC, "shared/data/changelog.ts")));
 		execFileSync(process.execPath, [join(tmp, "tools/gen-locale.mjs")], { stdio: "pipe" });
 		const fresh = readFileSync(join(tmp, "design/locale/LastTown.csv"), "utf8");
 		const committed = readFileSync(join(ROOT, "design/locale/LastTown.csv"), "utf8");

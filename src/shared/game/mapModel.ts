@@ -11,14 +11,35 @@ import { WorldData } from "./world";
 /** the civic buildings the maps name with a chip: the letter on it and the word in the legend are the UI's */
 export type MapLandmarkKind = "hospital" | "school" | "bank" | "townhall" | "fire" | "police" | "college" | "gas";
 
+export interface MapRect {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+}
+
 export interface MapBuilding {
 	x: number;
 	y: number;
 	w: number;
 	h: number;
 	type: number;
-	/** how tall it reads on the relief, in world units: the shadow it throws to the lower right is this long */
+	/** how tall it reads on the relief: the shadow it throws to the lower right is longer the taller (a rank, not metres) */
 	lift: number;
+	/**
+	 * The footprint as the game has it: the rectangles of `Solid.parts` (an L, a T, a U: EDI-14), never the bounding box
+	 * (which covered 14% more ground than the buildings of a town really take); one rectangle when the building is a box.
+	 */
+	parts: Array<MapRect>;
+	/** its roof's colour, the one the player sees from the street (`Solid.roofColor`); undefined: the map's own tone */
+	roof: Color3 | undefined;
+}
+
+/** what worldView paints on a lot besides its grass, which the maps keep: parking, a forecourt, a school yard, bare earth */
+export type MapSpecialKind = "parking" | "apron" | "playground" | "waste";
+
+export interface MapSpecial extends MapRect {
+	kind: MapSpecialKind;
 }
 
 export interface MapLandmark {
@@ -41,6 +62,14 @@ export interface MapModel {
 	buildings: Array<MapBuilding>;
 	landmarks: Array<MapLandmark>;
 	districts: Array<MapDistrict>;
+	/** every tree of the town, at its trunk (streets, parks, yards: 1,700 and more) */
+	trees: Array<MapPoint>;
+	specials: Array<MapSpecial>;
+}
+
+export interface MapPoint {
+	x: number;
+	y: number;
 }
 
 /** building type -> the landmark it gets, for the types the maps name (shared/game/world.ts: 3 school, 4 hospital...) */
@@ -153,7 +182,13 @@ export function buildMapModel(w: WorldData): MapModel {
 		if (s.kind !== "building" || s.removed === true || s.buildingType === undefined) continue;
 		const t = s.buildingType;
 		const lift = buildingLift(t);
-		buildings.push({ x: s.x, y: s.y, w: s.w, h: s.h, type: t, lift });
+		const parts: Array<MapRect> = [];
+		if (s.parts !== undefined && s.parts.size() > 0) {
+			for (const p of s.parts) parts.push({ x: p.x, y: p.y, w: p.w, h: p.h });
+		} else {
+			parts.push({ x: s.x, y: s.y, w: s.w, h: s.h });
+		}
+		buildings.push({ x: s.x, y: s.y, w: s.w, h: s.h, type: t, lift, parts, roof: s.roofColor });
 		const kind = LANDMARK_OF[t];
 		if (kind !== undefined) landmarks.push({ kind, x: s.x + s.w / 2, y: s.y + s.h / 2 });
 	}
@@ -170,5 +205,17 @@ export function buildMapModel(w: WorldData): MapModel {
 			n++;
 		}
 	}
-	return { width: w.width, height: w.height, buildings, landmarks, districts };
+	const trees: Array<MapPoint> = [];
+	for (const s of w.solids) {
+		if (s.kind === "tree" && s.removed !== true) trees.push({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
+	}
+	const specials: Array<MapSpecial> = [];
+	for (const lot of w.lots) {
+		for (const g of lot.ground) {
+			if (g.kind === "parking" || g.kind === "apron" || g.kind === "playground" || g.kind === "waste") {
+				specials.push({ kind: g.kind, x: g.x, y: g.y, w: g.w, h: g.h });
+			}
+		}
+	}
+	return { width: w.width, height: w.height, buildings, landmarks, districts, trees, specials };
 }

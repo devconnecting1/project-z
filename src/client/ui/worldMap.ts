@@ -23,7 +23,7 @@
 import { GameContext } from "shared/game/context";
 import { MAP } from "shared/engine/colors";
 import { TOWN } from "shared/engine/constants";
-import { MapLandmarkKind, MapModel, buildMapModel, isCivicType } from "shared/game/mapModel";
+import { MapBuilding, MapLandmarkKind, MapModel, MapRect, buildMapModel, isCivicType } from "shared/game/mapModel";
 import { WorldData } from "shared/game/world";
 import { langGet } from "shared/data/lang";
 import { registerBack } from "./backStack";
@@ -47,9 +47,9 @@ const GAP = 16;
 const YOU = 10;
 const ALLY = 6;
 const CAMP = 8;
-/** the shadow of a building is its `lift` x the scale x this: exaggerated, as a relief is */
-const RELIEF = 4;
 const MAX_ALLIES = 5;
+/** the crown of a tree on the map, in world units: the middle of the 84 to 200 the tree kinds span (VEG-05, shared/data/trees.ts) */
+const TREE_CROWN = 130;
 const MARKER_EVERY = 0.1;
 const CHIP = 14;
 
@@ -83,10 +83,11 @@ export function mapHeightFor(world: { width: number; height: number }, mapW: num
 	return math.floor((mapW * world.height) / world.width + 0.5);
 }
 
-/** the colour a building's roof takes on the map: a house, a shop, a civic building */
-function buildingTone(btype: number, civic: boolean): Color3 {
-	if (civic) return MAP.civic;
-	return btype <= 2 ? MAP.house : MAP.shop;
+/** the colour a building's roof takes on the map: its own (what the player sees from the street), else the map's tone for its kind */
+function roofTone(b: MapBuilding): Color3 {
+	if (b.roof !== undefined) return b.roof;
+	if (isCivicType(b.type)) return MAP.civic;
+	return b.type <= 2 ? MAP.house : MAP.shop;
 }
 
 /** a frame over the world rect (x, y, w, h) at `s` map pixels per world unit, at least one pixel on each side */
@@ -94,23 +95,55 @@ function worldRect(
 	parent: Frame,
 	name: string,
 	s: number,
-	x: number,
-	y: number,
-	w: number,
-	h: number,
+	r: MapRect,
 	color: Color3,
 	z: number,
 	transparency?: number,
+	shift = 0,
 ): Frame {
-	return makeFrame(parent, name, x * s, y * s, math.max(1, w * s), math.max(1, h * s), color, {
-		zIndex: z,
-		transparency,
-	});
+	return makeFrame(
+		parent,
+		name,
+		r.x * s + shift,
+		r.y * s + shift,
+		math.max(1, r.w * s),
+		math.max(1, r.h * s),
+		color,
+		{
+			zIndex: z,
+			transparency,
+		},
+	);
+}
+
+/** the shadow a building throws on the map, in map pixels: a rank of its height, short -- a relief cue, not a measurement */
+function shadowPx(lift: number): number {
+	return lift >= 64 ? 3 : 2;
+}
+
+/** the colour of a lot's yard, the way worldView paints it: a downtown block paved, a park its own grass, the rest grass */
+function yardTone(kind: string, zone: string): Color3 {
+	if (kind === "plaza") return MAP.plaza;
+	if (zone === "commercial") return MAP.blockCommercial;
+	if (kind === "park") return MAP.park;
+	if (zone === "civic") return MAP.blockCivic;
+	return MAP.blockResidential;
+}
+
+function specialTone(kind: string): Color3 {
+	if (kind === "parking") return MAP.parking;
+	if (kind === "apron") return MAP.apron;
+	if (kind === "playground") return MAP.playground;
+	return MAP.waste;
 }
 
 /**
- * Draws the town into `into` (a frame of `mapW` x `mapH` design units): the layers, back to front. Exported for the Node
- * render (tools/render-worldmap.mjs) and `npm run test:worldmap`; the window is its only other caller.
+ * Draws the town into `into` (a frame of `mapW` x `mapH` design units), back to front, from the SAME data the game draws it
+ * from: the forest of the border, the blocks (sidewalk, then the yard in the colour worldView paints it), the parking lots,
+ * forecourts, school yards and bare earth of the lots, the streets and the avenues' medians, then every building FOOTPRINT
+ * (an L stays an L) in its own roof colour over the short shadow it throws to the lower right, and last every tree.
+ * `detail` false (the Graphics setting on Low) leaves out the trees and the shadows: a third of the Frames. Exported for
+ * the Node render (tools/render-worldmap.mjs) and `npm run test:worldmap`; the window is its only other caller.
  */
 export function drawTown(
 	into: Frame,
@@ -119,72 +152,63 @@ export function drawTown(
 	mapW: number,
 	mapH: number,
 	z0: number,
+	detail = true,
 ): number {
 	const s = mapW / world.width;
 	let z = z0;
 	let drawn = 0;
-	// 1. the sea, the forest of the border, the land (lit upper left, shaded lower right: the hill shade)
 	makeFrame(into, "Sea", 0, 0, mapW, mapH, MAP.sea, { zIndex: z });
 	makeFrame(into, "Forest", 0, 0, mapW, mapH, MAP.forest, { zIndex: z + 1 });
 	const b = TOWN.BORDER * s;
 	makeFrame(into, "ForestEdge", b - 2, b - 2, mapW - b * 2 + 4, mapH - b * 2 + 4, MAP.forestEdge, { zIndex: z + 1 });
-	const land = makeFrame(into, "Land", b, b, mapW - b * 2, mapH - b * 2, MAP.landLit, { zIndex: z + 2 });
-	const shade = new Instance("UIGradient");
-	shade.Color = new ColorSequence(MAP.landLit, MAP.landShade);
-	shade.Rotation = 45;
-	shade.Parent = land;
+	makeFrame(into, "Land", b, b, mapW - b * 2, mapH - b * 2, MAP.blockResidential, { zIndex: z + 2 });
 	z += 3;
 	drawn += 4;
-	// 2. the blocks: the lot's sidewalk, then the yard inside it, tinted by what the block is
 	for (const lot of world.lots) {
-		worldRect(into, "Lot", s, lot.x, lot.y, lot.w, lot.h, MAP.sidewalk, z);
-		let tone = MAP.blockResidential;
-		if (lot.kind === "park") tone = MAP.park;
-		else if (lot.kind === "plaza") tone = MAP.plaza;
-		else if (lot.zone === "commercial") tone = MAP.blockCommercial;
-		else if (lot.zone === "civic") tone = MAP.blockCivic;
-		worldRect(into, "Yard", s, lot.yard.x, lot.yard.y, lot.yard.w, lot.yard.h, tone, z + 1);
+		worldRect(into, "Lot", s, lot, MAP.sidewalk, z);
+		worldRect(into, "Yard", s, lot.yard, yardTone(lot.kind, lot.zone), z + 1);
 		drawn += 2;
 	}
 	z += 2;
-	// 3. the streets, the avenues a shade darker with their planted median
+	for (const sp of model.specials) {
+		worldRect(into, "Ground", s, sp, specialTone(sp.kind), z);
+		drawn++;
+	}
+	z += 1;
 	for (const road of world.roads) {
-		worldRect(
-			into,
-			road.avenue ? "Avenue" : "Street",
-			s,
-			road.x,
-			road.y,
-			road.w,
-			road.h,
-			road.avenue ? MAP.avenue : MAP.road,
-			z,
-		);
+		worldRect(into, road.avenue ? "Avenue" : "Street", s, road, road.avenue ? MAP.avenue : MAP.road, z);
 		drawn++;
 		for (const m of road.medians) {
-			worldRect(into, "Median", s, m.x, m.y, m.w, m.h, MAP.median, z + 1);
+			worldRect(into, "Median", s, m, MAP.median, z + 1);
 			drawn++;
 		}
 	}
 	z += 2;
-	// 4. the buildings: the shadow to the lower right (the relief), then the roof
+	if (detail) {
+		for (const bld of model.buildings) {
+			const d = shadowPx(bld.lift);
+			for (const p of bld.parts) {
+				worldRect(into, "Shadow", s, p, MAP.shadow, z, 0.55, d);
+				drawn++;
+			}
+		}
+	}
+	z += 1;
 	for (const bld of model.buildings) {
-		const d = bld.lift * s * RELIEF;
-		makeFrame(
-			into,
-			"Shadow",
-			bld.x * s + d,
-			bld.y * s + d,
-			math.max(1, bld.w * s),
-			math.max(1, bld.h * s),
-			MAP.shadow,
-			{
-				zIndex: z,
-				transparency: 0.55,
-			},
-		);
-		worldRect(into, "Roof", s, bld.x, bld.y, bld.w, bld.h, buildingTone(bld.type, isCivicType(bld.type)), z + 1);
-		drawn += 2;
+		const tone = roofTone(bld);
+		for (const p of bld.parts) {
+			worldRect(into, "Roof", s, p, tone, z);
+			drawn++;
+		}
+	}
+	z += 1;
+	if (detail) {
+		for (const tr of model.trees) {
+			// a crown is 84 to 200 world units across (shared/data/trees.ts): its own size on the map, never under 2 px
+			const d = math.max(2, TREE_CROWN * s);
+			makeFrame(into, "Tree", tr.x * s - d / 2, tr.y * s - d / 2, d, d, MAP.tree, { zIndex: z });
+			drawn++;
+		}
 	}
 	return drawn;
 }
@@ -266,7 +290,8 @@ export function showWorldMap(ctx: GameContext, world: WorldData, feed: MapFeed):
 		stroke: THEME.border,
 	});
 	const z0 = well.ZIndex + 1;
-	drawTown(well, world, model, MAP_W, mapH, z0);
+	// the Graphics setting on Low keeps the map light: no trees, no shadows (a third of the Frames)
+	drawTown(well, world, model, MAP_W, mapH, z0, ctx.save.settings.graphics !== 2);
 	drawLabels(well, world, model, MAP_W, z0 + 12, tr);
 	const z = z0 + 17;
 	const s = MAP_W / world.width;

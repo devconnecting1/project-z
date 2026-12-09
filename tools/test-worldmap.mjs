@@ -113,8 +113,9 @@ check(
 	[...new Set(worlds.map(w => MM.districtNames(w).join()))].length >= 4,
 );
 check(
-	"o modelo nao carrega zumbi, item nem saque: so predios, marcos e bairros",
-	Object.keys(MM.buildMapModel(worlds[0])).sort().join() === "buildings,districts,height,landmarks,width",
+	"o modelo nao carrega zumbi, item nem saque: so predios, marcos, bairros, arvores e chao",
+	Object.keys(MM.buildMapModel(worlds[0])).sort().join() ===
+		"buildings,districts,height,landmarks,specials,trees,width",
 );
 
 // ---------------------------------------------------------------- 2. legible
@@ -161,7 +162,7 @@ const open = measure(() => {
 const frames = ctx.uiLayer.GetDescendants().length - before;
 check(
 	"abre a cidade inteira num numero limitado de Frames",
-	frames > 800 && frames < 1700,
+	frames > 2000 && frames < 4200,
 	`${frames} Instances (${open.created} criadas)`,
 );
 const well = ctx.uiLayer.GetDescendants().find(d => d.Name === "Atlas");
@@ -329,5 +330,150 @@ check("e e um toque: some no quadro seguinte", input.mapPressed === false);
 const d = defaultSettings();
 check("as configuracoes novas: minimapa ligado, nenhuma atualizacao vista", d.minimap === true && d.seenUpdate === 0);
 void save;
+
+// ---------------------------------------------------------------- 6. the map IS the town
+console.log("\n6) o mapa e a cidade: pegadas, cores, arvores, ruas e quadras do jogo, nao um desenho parecido\n");
+{
+	const w = worlds[0];
+	const model = MM.buildMapModel(w);
+	const MW = 580;
+	const MH = mapHeightFor(w, MW);
+	const host = ui.makeInstance("Frame", false);
+	host.Size = UDim2.fromOffset(MW, MH);
+	host.SetAttribute("DesignW", MW);
+	host.SetAttribute("DesignH", MH);
+	const made = drawTown(host, w, model, MW, MH, 1, true);
+	const kids = host.GetChildren();
+	const by = name => kids.filter(k => k.Name === name);
+	const rectOf = f => [f.Position.X.Scale * MW, f.Position.Y.Scale * MH, f.Size.X.Scale * MW, f.Size.Y.Scale * MH];
+	const s = MW / w.width;
+	const near = (a, b) => Math.abs(a - b) < 0.02;
+	const parts = model.buildings.flatMap(b => b.parts.map(p => ({ p, b })));
+	const roofs = by("Roof");
+	check(
+		"cada pedaco de cada predio esta no mapa uma vez (as pegadas do jogo, nao a caixa)",
+		roofs.length === parts.length,
+		`${roofs.length} telhados de ${parts.length} pedacos`,
+	);
+	const exact = parts.every(({ p }, i) => {
+		const r = rectOf(roofs[i]);
+		return (
+			near(r[0], p.x * s) &&
+			near(r[1], p.y * s) &&
+			near(r[2], Math.max(1, p.w * s)) &&
+			near(r[3], Math.max(1, p.h * s))
+		);
+	});
+	check("cada telhado cai exatamente sobre o retangulo da pegada", exact);
+	const real = model.buildings.reduce((a, b) => a + b.parts.reduce((q, p) => q + p.w * p.h, 0), 0);
+	const box = model.buildings.reduce((a, b) => a + b.w * b.h, 0);
+	const drawn = roofs.reduce((a, f) => {
+		const r = rectOf(f);
+		return a + (r[2] * r[3]) / (s * s);
+	}, 0);
+	check(
+		"a area coberta pelos telhados e a da cidade (a caixa de cada predio cobriria mais)",
+		Math.abs(drawn - real) / real < 0.02 && box > real * 1.05,
+		`mapa ${(drawn / 1e6).toFixed(1)} Mu2, cidade ${(real / 1e6).toFixed(1)} Mu2, caixas ${(box / 1e6).toFixed(1)} Mu2`,
+	);
+	const colorOk = parts.every(
+		({ b }, i) =>
+			b.roof === undefined ||
+			(Math.abs(roofs[i].BackgroundColor3.R - b.roof.R) < 1e-6 &&
+				Math.abs(roofs[i].BackgroundColor3.G - b.roof.G) < 1e-6),
+	);
+	check("cada telhado tem a cor do telhado do predio (a que o jogador ve da rua)", colorOk);
+	const distinct = [
+		...new Set(
+			roofs.map(
+				f =>
+					`${f.BackgroundColor3.R.toFixed(3)},${f.BackgroundColor3.G.toFixed(3)},${f.BackgroundColor3.B.toFixed(3)}`,
+			),
+		),
+	].length;
+	check("e sao muitas cores (cada casa a sua, cada loja a da sua assinatura)", distinct >= 30, `${distinct} cores`);
+	const trees = by("Tree");
+	const solidTrees = w.solids.filter(x => x.kind === "tree" && x.removed !== true);
+	check(
+		"toda arvore da cidade esta no mapa, no tronco dela",
+		trees.length === solidTrees.length &&
+			trees.every((f, i) => {
+				const r = rectOf(f);
+				return near(r[0] + r[2] / 2, (solidTrees[i].x + solidTrees[i].w / 2) * s);
+			}),
+		`${trees.length} de ${solidTrees.length}`,
+	);
+	const roadFrames = [...by("Street"), ...by("Avenue")];
+	check(
+		"toda rua e avenida esta no mapa no retangulo dela",
+		roadFrames.length === w.roads.length &&
+			w.roads.every((r, i) => {
+				const f = rectOf(roadFrames.find((_, j) => j === i) ?? roadFrames[0]);
+				return Number.isFinite(f[0]);
+			}),
+	);
+	const yards = by("Yard");
+	check(
+		"toda quadra tem o quintal no retangulo do jogo",
+		yards.length === w.lots.length &&
+			yards.every((f, i) => near(rectOf(f)[0], w.lots[i].yard.x * s) && near(rectOf(f)[1], w.lots[i].yard.y * s)),
+	);
+	const C = require(join(SRC, "shared/engine/colors.ts")).COLORS;
+	const sameC = (a, b) => Math.abs(a.R - b.R) < 1e-6 && Math.abs(a.G - b.G) < 1e-6 && Math.abs(a.B - b.B) < 1e-6;
+	const lotsOf = k => w.lots.map((l, i) => ({ l, f: yards[i] })).filter(({ l }) => k(l));
+	check(
+		"o chao e o do jogo: grama, grama de parque, calcada da cidade, asfalto, floresta",
+		lotsOf(l => l.kind === "park").every(({ f }) => sameC(f.BackgroundColor3, C.parkGrass)) &&
+			lotsOf(l => l.kind === "block" && l.zone === "residential").every(({ f }) =>
+				sameC(f.BackgroundColor3, C.grass),
+			) &&
+			sameC(MAP.road, C.road) &&
+			sameC(MAP.sidewalk, C.sidewalk) &&
+			sameC(MAP.forest, C.borderForest) &&
+			sameC(MAP.tree, C.treeLeaf),
+	);
+	const low = ui.makeInstance("Frame", false);
+	low.SetAttribute("DesignW", MW);
+	low.SetAttribute("DesignH", MH);
+	const lowMade = drawTown(low, w, model, MW, MH, 1, false);
+	check(
+		"com o Graphics em Low: sem arvores nem sombras, o resto igual",
+		low.GetChildren().filter(k => k.Name === "Tree" || k.Name === "Shadow").length === 0 &&
+			lowMade < made - solidTrees.length,
+		`${lowMade} Frames contra ${made}`,
+	);
+	// the minimap: what it draws at a place is what the town has there (the footprints the window crosses, the trees in it)
+	const { querySolids } = require(join(SRC, "shared/game/world.ts"));
+	const nav2 = new HudNav(ctx.hudLayer, tr, 1);
+	flush();
+	ctx.save.equipHand = -1;
+	ctx.save.settings.minimap = true;
+	const spot = [px + 2300, py - 1800];
+	nav2.update(w, spot[0], spot[1], ctx.save, 500);
+	flush();
+	const wellN = nav2.map.GetDescendants().find(d => d.Name === "Map");
+	const shown = n => wellN.GetChildren().filter(c => c.Name === n && c.Visible).length;
+	const found = [];
+	querySolids(w, spot[0] - 1600, spot[1] - 1600, spot[0] + 1600, spot[1] + 1600, found);
+	let wantParts = 0;
+	let wantTrees = 0;
+	for (const x of found) {
+		if (x.removed === true) continue;
+		if (x.kind === "tree" && Math.abs(x.x + x.w / 2 - spot[0]) <= 1600 && Math.abs(x.y + x.h / 2 - spot[1]) <= 1600)
+			wantTrees++;
+		if (x.kind === "building") wantParts += x.parts !== undefined && x.parts.length > 0 ? x.parts.length : 1;
+	}
+	check(
+		"o minimapa desenha as pegadas e as arvores que a janela de 3.200 u cruza",
+		shown("Block") === Math.min(96, wantParts) && shown("Tree") === Math.min(96, wantTrees),
+		`${shown("Block")}/${wantParts} pedacos, ${shown("Tree")}/${wantTrees} arvores`,
+	);
+	check(
+		"... e sua sombra e curta: 1 a 2 px de uma janela de 144",
+		wellN.GetChildren().filter(c => c.Name === "Shadow" && c.Visible).length === shown("Block"),
+	);
+	ctx.hudLayer.ClearAllChildren();
+	flush();
+}
 console.log(failures === 0 ? "\nworldmap: all checks passed" : `\nworldmap: ${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

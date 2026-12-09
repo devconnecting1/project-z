@@ -292,30 +292,39 @@ export const Z = {
 
 /**
  * The maps' palette (DESIGN_RULES UI-15): the world map (client/ui/worldMap.ts) and the HUD's minimap (hudNav.ts) draw the
- * town from above in these tones, from the world's own (COLORS: the grass, the asphalt, the sidewalk) a shade softer and
- * lit from the upper left (ART-02), the way an atlas does -- the buildings throw a short shadow to the lower right (the
- * relief) and the ground goes a little darker towards the lower right (a hill shade).
+ * town from above in the town's OWN colours -- the very `COLORS` and Lerps client/view/worldView.ts paints the ground with
+ * (the grass, the park's grass, the paved downtown yard, the asphalt, the sidewalk, the border forest), the buildings in
+ * their own roof colour (`Solid.roofColor`: the signature colour of each shop, the house's random one) and the trees in
+ * the canopy's green -- so what the map shows is the picture the survivor sees from the street, not a second palette.
+ * Only what the game has no colour for is the map's: the sea beyond the fence, the chips of the landmarks, the markers.
  */
 export const MAP = {
 	/** beyond the fence: nothing mapped */
-	sea: Color3.fromRGB(34, 52, 72),
-	/** the dense forest of the map border (TOWN.BORDER) */
-	forest: Color3.fromRGB(32, 62, 40),
-	forestEdge: Color3.fromRGB(52, 88, 56),
-	/** the ground's hill shade: lit corner (upper left) and the shaded one (lower right) */
-	landLit: Color3.fromRGB(118, 150, 96),
-	landShade: Color3.fromRGB(86, 118, 76),
-	park: Color3.fromRGB(96, 146, 84),
-	plaza: Color3.fromRGB(176, 160, 124),
-	sidewalk: Color3.fromRGB(196, 192, 182),
-	blockResidential: Color3.fromRGB(128, 160, 104),
-	blockCommercial: Color3.fromRGB(186, 182, 172),
-	blockCivic: Color3.fromRGB(170, 176, 168),
-	road: Color3.fromRGB(104, 106, 114),
-	avenue: Color3.fromRGB(88, 90, 98),
-	roadEdge: Color3.fromRGB(70, 72, 80),
-	median: Color3.fromRGB(104, 142, 88),
-	shadow: Color3.fromRGB(38, 44, 40),
+	sea: Color3.fromRGB(26, 34, 44),
+	/** the dense forest of the map border (TOWN.BORDER) and its inner edge */
+	forest: COLORS.borderForest,
+	forestEdge: COLORS.borderForest.Lerp(COLORS.grass, 0.35),
+	/** a lot's sidewalk band, and the yard inside it: grass, a park's grass, a downtown block's paving (worldView GROUND.plaza) */
+	sidewalk: COLORS.sidewalk,
+	blockResidential: COLORS.grass,
+	park: COLORS.parkGrass,
+	plaza: COLORS.sidewalk.Lerp(COLORS.white, 0.1),
+	blockCommercial: COLORS.sidewalk.Lerp(COLORS.white, 0.1),
+	/** the boss plaza and a civic block: paved like downtown */
+	blockCivic: COLORS.sidewalk.Lerp(COLORS.white, 0.1),
+	road: COLORS.road,
+	avenue: COLORS.road,
+	roadEdge: COLORS.road.Lerp(COLORS.shadow, 0.3),
+	median: COLORS.grassLight,
+	/** a building's shadow (the relief: ART-02's light from the upper left) and a tree's canopy */
+	shadow: COLORS.shadow,
+	tree: COLORS.treeLeaf,
+	/** what worldView paints on a lot besides the grass: a parking lot, a gas station's forecourt, a school yard, bare earth */
+	parking: COLORS.road.Lerp(COLORS.sidewalk, 0.14),
+	apron: COLORS.sidewalk.Lerp(COLORS.road, 0.3),
+	playground: COLORS.dirtPath.Lerp(COLORS.white, 0.25),
+	waste: COLORS.dirtPath.Lerp(COLORS.sidewalk, 0.35),
+	/** a house, a shop, a civic building seen with no roof colour (a solid without one): the fallbacks */
 	house: Color3.fromRGB(226, 218, 200),
 	shop: Color3.fromRGB(236, 206, 150),
 	civic: Color3.fromRGB(232, 232, 236),
