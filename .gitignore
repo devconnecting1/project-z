@@ -29,3 +29,7 @@ out
 # Claude Code: worktrees temporarios dos agentes e ajustes pessoais ficam fora do git
 .claude/worktrees/
 .claude/settings.local.json
+# Skipper — machine-local artifacts (hook scratch + derived index), never commit
+.claude/.skipper-*
+.skipper/*
+!.skipper/receipts/
