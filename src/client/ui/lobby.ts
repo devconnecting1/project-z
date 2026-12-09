@@ -2,6 +2,7 @@ import { GameContext } from "shared/game/context";
 import { ownsEquip, outfitLookOf, petLookOf, totalPendingPacks } from "shared/game/save";
 import { COSTUMES, REBIRTH_FREE_ATTR } from "shared/data/shop";
 import { cosmeticSlotOf, PetLook } from "shared/data/cosmetics";
+import { newestUpdate } from "shared/data/changelog";
 import { langGet } from "shared/data/lang";
 import { townNameOf } from "shared/data/townNames";
 import { MAX_PLAYERS } from "shared/net/mpConfig";
@@ -18,6 +19,7 @@ import { showRecords } from "./records";
 import { askRestartTown, showServers } from "./servers";
 import { RunState, SURVIVOR_WINDOW, SurvivorScreen } from "./survivor";
 import { SURFACE, TEXT, THEME, fontOf, space } from "./theme";
+import { onUpdatesRead, showUpdates } from "./updates";
 import { drawingBox } from "./wardrobe";
 import {
 	Button,
@@ -50,6 +52,7 @@ export type { RunState } from "./survivor";
  *   [🏆 Achievements        3 / 18]   │ [☀ Day 7   ] [👤 2 / 6  ] [✝ Day 12]      │
  *   [▮ Records         Best day 12]   │   Afternoon    in town     last fell      │
  *   [? How to play               ]   └──────────────────────────────────────────┘
+ *   [↻ Updates                NEW]
  *   [⚙ Settings                  ]
  *   [★ Credits                   ]
  *
@@ -159,8 +162,9 @@ const NAV_Y = 120;
 const NAV_W = 380;
 const START_H = 92;
 const START_GAP = space(3.5);
-const ITEM_H = 46;
-const ITEM_GAP = 6;
+/** eight plates under START (the Updates plate, UI-16): 41 + 4 keeps the column inside the Town section's bottom edge, as seven did at 46 + 6 */
+const ITEM_H = 41;
+const ITEM_GAP = 4;
 const ITEMS_Y = NAV_Y + START_H + START_GAP;
 const RIGHT_X = NAV_X + NAV_W + space(8);
 const RIGHT_W = 1120 - MARGIN - RIGHT_X;
@@ -317,6 +321,15 @@ class MenuPage {
 				sub: () => `${tr("Best day")} ${ctx.save.bestDay}`,
 			},
 			{ key: "How to play", icon: "help", onClick: (): void => handlers.onTutorial(false) },
+			{
+				key: "Updates",
+				icon: "restart",
+				onClick: (): void => {
+					showUpdates(ctx);
+				},
+				// NEW until the survivor has read the newest update (closing its window is reading it)
+				sub: () => (ctx.save.settings.seenUpdate < newestUpdate() ? tr("NEW") : ""),
+			},
 			{ key: "Settings", icon: "settings", onClick: handlers.onSettings },
 			{ key: "Credits", icon: "credits", onClick: (): void => handlers.onCredits?.() },
 		];
@@ -493,6 +506,13 @@ class MenuPage {
 		if (label.Text !== text) label.Text = text;
 	}
 
+	/** the plates' one-line subtitles (the counts, the best day, the Updates plate's NEW) */
+	writeSubs(): void {
+		for (const item of this.items) {
+			if (item.sub !== undefined && item.subLabel !== undefined) this.write(item.subLabel, item.sub());
+		}
+	}
+
 	refresh(status: LobbyStatus): void {
 		const tr = this.tr;
 		const save = this.ctx.save;
@@ -521,9 +541,7 @@ class MenuPage {
 			this.write(this.status, "");
 		}
 		setVisible(this.statusPlate, this.status.Text !== "");
-		for (const item of this.items) {
-			if (item.sub !== undefined && item.subLabel !== undefined) this.write(item.subLabel, item.sub());
-		}
+		this.writeSubs();
 		this.coins.refresh();
 
 		const Players = game.GetService("Players");
@@ -689,6 +707,7 @@ export function showLobby(
 			closed = true;
 			for (const c of conns) c.Disconnect();
 			unsubscribe();
+			unsubscribeRead();
 			// the flyover is not this screen's: it stays pinned behind the next menu screen, gliding on, until the run
 			// releases it (main.client.ts mountRun)
 			menu.destroy();
@@ -731,6 +750,10 @@ export function showLobby(
 		if (closed) return;
 		menu.refresh(status);
 		if (survivor !== undefined) survivor.refresh(survivorState());
+	});
+	// the Updates window was closed (or the news was marked read): the plate stops saying NEW
+	const unsubscribeRead = onUpdatesRead(() => {
+		if (!closed) menu.writeSubs();
 	});
 
 	handle.refresh(status);

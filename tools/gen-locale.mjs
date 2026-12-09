@@ -52,6 +52,40 @@ const HEADER = ["Key", "Context", "Example", "Source"];
 const source = readFileSync(SRC, "utf8");
 
 /**
+ * The patch notes' strings (src/shared/data/changelog.ts `changelogStrings()`): lang.ts appends them to LANG_TABLE when it
+ * runs, so the parser below, which only reads the literal list, never sees them -- and the CSV lacked every title, summary
+ * and item of the Updates window (docs/DESIGN_RULES.md UI-16) that the game's own table holds. They are read from the
+ * CHANGELOG literal line by line, in changelogStrings()'s own order (an entry's title and summary, then each section's
+ * title and its items): a `title:` or `summary:` whose string is on the same line or alone on the next one, and every bare
+ * string line, which is an item (every other string of the file has a key before it). Plain text, no TypeScript to load:
+ * this file also runs from a scratch copy with no node_modules. If the file is ever written some other way and this stops
+ * matching the table, `npm run test:nav` says so (§6: the CSV holds every entry of the table).
+ */
+function changelogStrings() {
+	const file = join(ROOT, "src/shared/data/changelog.ts");
+	if (!existsSync(file)) return [];
+	const all = readFileSync(file, "utf8");
+	const start = all.indexOf("export const CHANGELOG");
+	if (start < 0) return [];
+	const end = all.indexOf("\n];", start);
+	const out = [];
+	const literal = /^"((?:[^"\\]|\\.)*)",$/;
+	for (const raw of all.slice(start, end < 0 ? all.length : end).split("\n")) {
+		const line = raw.trim();
+		const keyed = /^(?:title|summary):\s*(.*)$/.exec(line);
+		if (keyed !== null) {
+			const inline = literal.exec(keyed[1]);
+			if (inline !== null) out.push(inline[1].replace(/\\(.)/g, "$1"));
+			continue;
+		}
+		// a bare string: the value of a `summary:` that was alone on its line, or an item
+		const bare = literal.exec(line);
+		if (bare !== null) out.push(bare[1].replace(/\\(.)/g, "$1"));
+	}
+	return out.filter(text => text !== "");
+}
+
+/**
  * Reads LANG_TABLE. A parser rather than an import because that file is roblox-ts, and importing it here
  * would drag the Luau shims in just to read a list of strings.
  */
@@ -66,6 +100,13 @@ function strings() {
 	while ((m = re.exec(block)) !== null) {
 		// "#" is lang.ts's line break (widgets.ts `nl`): the Source is what the screen shows, with the real one
 		const text = m[1].replace(/\\(.)/g, "$1").split("#").join("\n");
+		if (seen.has(text)) continue;
+		seen.add(text);
+		out.push(text);
+	}
+	// then the patch notes, as lang.ts appends them at run time (a string already listed above stays where it is)
+	for (const raw of changelogStrings()) {
+		const text = raw.split("#").join("\n");
 		if (seen.has(text)) continue;
 		seen.add(text);
 		out.push(text);

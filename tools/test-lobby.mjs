@@ -15,7 +15,7 @@
  * uses, plus attribute signals and the gradient datatypes), and checks:
  *
  *   1. THE MENU        no ticker and no survivor column; START (steel blue, bigger) then Shop, Wardrobe,
- *                      Achievements, Records, How to play, Settings and Credits (iron), each with a pixel icon and a
+ *                      Achievements, Records, How to play, Updates, Settings and Credits (iron), each with a pixel icon and a
  *                      subtitle only where it says something; the stage draws the survivor (from the uploaded
  *                      characters' sheets, and flat without them); the menu counts no bosses (the Survivor's Stats do);
  *                      the game's name, LAST TOWN (client/ui/logo.ts): the flat text wordmark without the `wordmark`
@@ -839,7 +839,7 @@ function alive() {
 // ================================================================ 1. the menu
 
 console.log(`Lobby: fonte ${SRC}\n`);
-console.log("1) o menu: sem ticker, sem coluna do sobrevivente, START e sete chapas\n");
+console.log("1) o menu: sem ticker, sem coluna do sobrevivente, START e oito chapas\n");
 
 setScreen(1120, 630);
 const renderBefore = RunService.RenderStepped.conns.length;
@@ -875,7 +875,7 @@ check(
 	texts(menuPage()).join(" | "),
 );
 const start = menuPage().FindFirstChild("Start");
-const NAV = ["Shop", "Wardrobe", "Achievements", "Records", "How to play", "Settings", "Credits"];
+const NAV = ["Shop", "Wardrobe", "Achievements", "Records", "How to play", "Updates", "Settings", "Credits"];
 const nav = NAV.map((_, i) => menuPage().FindFirstChild(`Nav${i}`));
 check(
 	'o botao principal virou START (azul-aco, "default")',
@@ -888,7 +888,7 @@ check(
 	`${(start.Size.Y.Scale / nav[0].Size.Y.Scale).toFixed(2)}x`,
 );
 check(
-	"depois dele, em coluna e nesta ordem: Shop, Wardrobe, Achievements, Records, How to play, Settings, Credits",
+	"depois dele, em coluna e nesta ordem: Shop, Wardrobe, Achievements, Records, How to play, Updates, Settings, Credits",
 	nav.every((b, i) => b?.FindFirstChild("Title")?.Text === NAV[i]) &&
 		nav.every((b, i) => i === 0 || b.Position.Y.Scale > nav[i - 1].Position.Y.Scale) &&
 		nav[0].Position.Y.Scale > start.Position.Y.Scale,
@@ -918,9 +918,31 @@ check(
 		/^\d+ \/ \d+$/.test(subOf(nav[1]) ?? "") &&
 		/^\d+ \/ \d+$/.test(subOf(nav[2]) ?? "") &&
 		subOf(nav[3]) === `Best day ${save.bestDay}` &&
-		nav.slice(4).every(b => b.FindFirstChild("Sub") === undefined),
+		nav.slice(4, 5).every(b => b.FindFirstChild("Sub") === undefined) &&
+		nav.slice(6).every(b => b.FindFirstChild("Sub") === undefined),
 	nav.map(b => subOf(b) ?? "-").join(" | "),
 );
+// the Updates plate (UI-16): NEW until the newest update has been read, then nothing; its click opens the window, and
+// closing it (reading it) takes the NEW away from the plate behind it
+check("a placa Updates diz NEW enquanto a atualizacao nao foi lida", subOf(nav[5]) === "NEW", String(subOf(nav[5])));
+nav[5].Activated.Fire();
+check(
+	"...e abre a janela Updates (sobre o lobby, que segue de pe)",
+	ctx.uiLayer.FindFirstChild("Updates") !== undefined && lobbyRoot() !== undefined,
+);
+ctx.uiLayer
+	.FindFirstChild("Updates")
+	?.GetDescendants()
+	.find(d => d.Name === "Close")
+	?.Activated.Fire();
+check(
+	"fechar a janela e le-la: a placa nao diz mais NEW e a janela some",
+	ctx.uiLayer.FindFirstChild("Updates") === undefined && (subOf(nav[5]) ?? "") === "",
+	String(subOf(nav[5])),
+);
+save.settings.seenUpdate = 0;
+lobby.refresh(status());
+check("(devolve o save ao de antes: NEW de novo)", subOf(nav[5]) === "NEW");
 check("START de um save novo nao tem subtitulo", !shown(start.FindFirstChild("Sub")));
 // the stage's survivor (SurvivorPreview), both ways the world draws one: from the characters' sheets (ART-09: the
 // body's cell of the outfit worn -- none, so the plain rows of survivorsA -- and the dagger's cell), and without them
