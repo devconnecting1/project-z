@@ -58,6 +58,7 @@ import { showCredits } from "./ui/credits";
 import { nearestCamp, navGadgetOf } from "./ui/hudNav";
 import { showWorldMap } from "./ui/worldMap";
 import { showTutorial } from "./ui/tutorial";
+import { announceUpdate } from "./ui/updates";
 import { showPause } from "./ui/pauseMenu";
 import { popup, toast } from "./ui/popup";
 import { fmtInt, nl } from "./ui/widgets";
@@ -556,6 +557,7 @@ function goLobby(page: LobbyPage = "menu"): void {
 		pendingNotice = undefined;
 		showLoadNotice(notice);
 	}
+	if (page === "menu") announceUpdate(ctx); // the news, once per update (UI-16)
 }
 
 // ---------------------------------------------------------------- run lifecycle

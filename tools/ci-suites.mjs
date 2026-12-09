@@ -114,6 +114,11 @@ export const SHARDS = {
 		["chat", "Proximity chat (earshot, presence and the bubble stack)", 1],
 		["worldmap", "The maps (the world map window, the HUD minimap, the districts; UI-15), without churn", 4],
 		[
+			"changelog",
+			"The patch notes and the Updates window (UI-16: entries in order, every string in lang.ts, once per update, no leaks)",
+			3,
+		],
+		[
 			"publish",
 			"Publishing the place (Assets API, restart servers, the key, deploy.yml), on the fake Open Cloud",
 			5,

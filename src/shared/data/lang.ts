@@ -1106,6 +1106,18 @@ export const LANG_TABLE: Array<string> = [
 	"Redwood Flats",
 	"Stone Gate",
 	"Downtown",
+	// the Updates window (DESIGN_RULES UI-16, client/ui/updates.ts): its title, the kinds of section of a patch note (the chip
+	// of each), the chip on an update that has not been read and the one in front of a version ("Version" is the credits'
+	// own entry above); the notes' own text is appended below from shared/data/changelog.ts
+	"Updates",
+	"New",
+	"Changed",
+	"Fixed",
+	"Removed",
+	"Balance",
+	"Known issues",
+	"Behind the scenes",
+	"NEW",
 	// an intact window at hand: E breaks its glass, the loud way in or out (client/systems/interaction.ts WINDOW_HINT,
 	// DESIGN_RULES EDI-18; the HUD shows the text after "E: ")
 	"Break window",
