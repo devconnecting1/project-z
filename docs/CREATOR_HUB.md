@@ -228,11 +228,12 @@ O outro lado da mesma proteção (revisão de b0174ed, L-3):
   **Nunca** `npm run cloud -- erase`: ele apaga também as chaves **de produção** do jogador.
 
 **Pela CI (sem Studio, sem PC):** o workflow **Publish to Roblox** (`.github/workflows/deploy.yml`) manda o place que a
-CI montou e **reinicia os servidores** na mesma execução (`npm run cloud -- publish --live --restart`: a Assets API
-`PATCH /assets/v1/assets/{place}` e `POST /cloud/v2/universes/{id}:restartServers`, só os servidores de versão antiga
-caem). A chave e os ids vão em ambientes do GitHub (`staging` para uma experiência de teste, `production` com a sua
-aprovação): passo a passo em `docs/CI.md`. O reinício automático cumpre a regra acima; no Creator Hub à mão continua valendo
-o mesmo.
+CI montou e **reinicia os servidores** na mesma execução (a Assets API `PATCH /assets/v1/assets/{place}` e
+`POST /cloud/v2/universes/{id}:restartServers`: só os servidores de versão antiga caem), o que cumpre a regra acima.
+Actions → Publish to Roblox → Run workflow (`save_only` marcado só salva uma versão; desmarcado vai para os
+jogadores). Já usa os secrets que o repositório tem (`ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID`, `ROBLOX_API_KEY`); o
+recomendado é uma chave só para publicar (`ROBLOX_PUBLISH_API_KEY`) e o ambiente `production` com aprovação. Passo a
+passo e recomendações: `docs/CI.md`. No Creator Hub à mão continua valendo o mesmo.
 
 ### Leaderboard — **depois da F2**
 

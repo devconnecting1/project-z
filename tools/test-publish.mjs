@@ -337,7 +337,24 @@ try {
 					/ROBLOX_PUBLISH_API_KEY: \$\{\{ secrets\.ROBLOX_PUBLISH_API_KEY \}\}/.test(text),
 				"the key is the environment's secret, in the env of the publish step",
 			);
-			check((text.match(/secrets\./g) ?? []).length === 1, "the secret is mentioned exactly once");
+			// the key (and the fallback to the assets key the repository already has) only in the env of the publish step;
+			// the two ids are not credentials, so a secret of the same name may stand in for the variable
+			const mentions = [...text.matchAll(/secrets\.([A-Z_]+)/g)].map(m => m[1]).sort();
+			check(
+				JSON.stringify(mentions) ===
+					JSON.stringify(["ROBLOX_API_KEY", "ROBLOX_PLACE_ID", "ROBLOX_PUBLISH_API_KEY", "ROBLOX_UNIVERSE_ID"]),
+				"the only secrets named are the two keys and the two ids, once each",
+				mentions.join(","),
+			);
+			const keyLines = text.split("\n").filter(l => /secrets\.ROBLOX_(PUBLISH_)?API_KEY/.test(l));
+			check(
+				keyLines.length === 2 && keyLines.every(l => /^ {10}ROBLOX_(PUBLISH_)?API_KEY: /.test(l)),
+				"each key is read in the env of the one publish step (ten spaces deep), never in a job-level env",
+			);
+			check(
+				/AUTO_PUBLISH/.test(text) && /\*\) echo .*automatic publishing is off/.test(text),
+				"an automatic run does nothing until AUTO_PUBLISH says saved or live",
+			);
 			// an input or an event field reaches a step only as the VALUE of a key (an env entry, an `if`, a `with`), never
 			// as text of a script (that is a shell injection)
 			const exprLines = text.split("\n").filter(l => /\$\{\{[^}]*(inputs\.|github\.event\.)/.test(l));

@@ -27,8 +27,18 @@ npm run watch                                   # recompila a cada mudança
 
 A CI (`.github/workflows/ci.yml`) compila, roda as checagens e as suítes e publica o place do commit como o artefato
 **place** (`LastTown-ci.rbxl`); na `main`, antes disso, o job `assets` sobe a arte e os sons novos (Open Cloud) e
-commita os ids. O workflow **Publish to Roblox** manda esse place para o Roblox pelo Open Cloud, e o comentário
-**Previews** de cada PR mostra o que mudou nas imagens do jogo, sem precisar do Studio: tudo em
+commita os ids. O comentário **Previews** de cada PR mostra o que mudou nas imagens do jogo, sem precisar do Studio.
+
+## Publicar no Roblox (sem PC)
+
+Actions → **Publish to Roblox** → Run workflow: manda o place que a CI montou para o Roblox pelo Open Cloud e reinicia
+os servidores. Já usa os secrets que o repositório tem (`ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID`).
+
+1. **Teste primeiro com `save_only` marcado:** só salva uma versão (os jogadores não a recebem) e prova que a chave e os ids servem.
+2. **Depois sem marcar:** vai para os jogadores. O seu toque é o portão; nada publica sozinho.
+3. **Recomendado:** uma chave só para publicar (`ROBLOX_PUBLISH_API_KEY`, com os escopos `universe-places:write`, `universe:publish` e `universe:write`, só nesta experiência) em vez de alargar a `ROBLOX_API_KEY` (que só sobe arte e som); o ambiente `production` com você como aprovador; e a `main` protegida exigindo o check `ci-ok`.
+
+O passo a passo, a experiência de teste e a publicação automática (desligada por padrão) estão em
 [`docs/CI.md`](docs/CI.md).
 
 ## Testar

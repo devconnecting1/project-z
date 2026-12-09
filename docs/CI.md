@@ -33,61 +33,57 @@ o limite de uso do Claude: uma sessão empurra a branch, o Actions trabalha, e a
 Suíte nova: crie o `test:<nome>` no `package.json` **e** coloque-a numa parte em `tools/ci-suites.mjs` (a de menos
 segundos). O passo `npm run check:suites` do `build` falha se um `test:*` não estiver em nenhuma parte.
 
-## Configurar a publicação (uma vez, tudo pelo navegador do celular)
+## Configurar a publicação (pelo navegador do celular)
 
-O workflow **Publish to Roblox** já está pronto e fica quieto até você criar o ambiente: sem as variáveis ele só
-avisa "nada publicado" e termina verde. Você precisa de **um ambiente** (ou dois, o que eu recomendo).
+**Estado em 2026-12-09:** o repositório já tem, em Settings → Secrets and variables → Actions, os secrets
+`ROBLOX_API_KEY`, `ROBLOX_CREATOR_USER_ID`, `ROBLOX_UNIVERSE_ID` e `ROBLOX_PLACE_ID` (criados em setembro para o job
+`assets`). O workflow **Publish to Roblox** usa o que já existe: os dois ids vêm de uma variável **ou** do secret de mesmo
+nome, e a chave é `ROBLOX_PUBLISH_API_KEY` ou, sem ela, a `ROBLOX_API_KEY`. Então **já dá para publicar sem criar nada**:
 
-### 1. Uma experiência de teste (recomendado)
+1. **Teste sem risco primeiro:** Actions → **Publish to Roblox** → **Run workflow** → `target: production`, marque
+   **save_only** → Run. Isso só **salva** uma versão (os jogadores não a recebem) e prova que a chave, o universo e o
+   place estão certos. Em Creator Hub → a experiência → Versions aparece a nova versão.
+2. **Publicar de verdade:** o mesmo Run workflow **sem** marcar `save_only` (e, por padrão, reiniciando os servidores
+   de versão antiga). **O seu toque no Run workflow é o portão**: nada publica para os jogadores sozinho.
 
-Crie no Creator Hub uma segunda experiência, privada, **só sua** ("Last Town (teste)"). O `staging` publica nela a
-cada CI verde da `main`: você abre no app do Roblox e joga a versão nova, sem risco para jogadores. Se preferir uma só,
-pule o `staging` e use só o `production` (passo 4).
+Se o passo 1 falhar com **403**, a `ROBLOX_API_KEY` (feita só para subir arte e som) não tem permissão de publicar. Não
+alargue essa chave: crie uma própria (abaixo).
 
-### 2. A chave do Open Cloud
+### Recomendações
 
-1. https://create.roblox.com/dashboard/credentials → **Create API Key**, nome `github-publish`.
-2. **Access Permissions**: adicione a API de **Universe Places** com **Write** (salvar versão) e a de **Universe**
-   com **Write** (reiniciar servidores) e **Publish** (tornar a versão pública); selecione **a experiência** certa
-   (a de teste para o `staging`; a de produção para o `production`: **uma chave por experiência**, nunca "todas").
-   Se o formulário mostrar os nomes técnicos, são `universe-places:write`, `universe:publish` e `universe:write`.
-3. **A conta que cria a chave precisa ser um usuário**, não um grupo (a chave de grupo não recebe `universe:publish`).
-4. Expiração (90 dias é razoável) e, se quiser, restrição de IP: **não** restrinja por IP (os IPs do GitHub mudam).
-5. Copie a chave **uma vez**; ela vai direto para o GitHub no próximo passo. Nunca em chat, issue ou commit.
-
-### 3. O ambiente `staging` no GitHub
-
-Repositório → **Settings → Environments → New environment** → `staging`. Dentro dele:
-
-- **Environment secrets → Add secret**: `ROBLOX_PUBLISH_API_KEY` = a chave do passo 2.
-- **Environment variables → Add variable**: `ROBLOX_UNIVERSE_ID` e `ROBLOX_PLACE_ID` (Creator Hub → a experiência →
-  a URL tem os dois números; o place é o da página **Places**).
-
-Pronto: o próximo CI verde da `main` publica no teste e reinicia os servidores. Para publicar na hora, sem esperar um
-push: **Actions → Publish to Roblox → Run workflow** (`target: staging`).
-
-### 4. O ambiente `production` (o jogo de verdade)
-
-Igual ao passo 3, com a chave e os ids da experiência pública, e mais uma proteção:
-
-- **Required reviewers**: você mesmo. O run para e espera o seu toque em **Review deployments → Approve** (funciona
-  no app do GitHub). Ninguém publica para os jogadores sem você.
-- **Deployment branches**: "Selected branches" → `main`.
-
-`production` **nunca** publica sozinho: só por **Run workflow → target: production**. Desmarque **save_only** para
-publicar de verdade (marcado, só salva uma versão que os jogadores não recebem).
-
-### 5. Proteger a `main` (opcional, recomendado)
-
-**Settings → Rules → Rulesets → New branch ruleset** na `main`: exigir pull request e o check **`ci-ok`**. Assim
-nada entra sem a CI inteira verde, e o nome do check não muda quando as partes das suítes mudam.
+- **Uma chave só para publicar** (menor privilégio: quem sobe arte não deveria poder publicar o jogo, e vice-versa).
+  https://create.roblox.com/dashboard/credentials → **Create API Key**, nome `github-publish`, e em **Access
+  Permissions**: a API de **Universe Places** com **Write** (salvar versão) e a de **Universe** com **Write**
+  (reiniciar servidores) e **Publish** (tornar pública), **só na experiência do jogo**; nomes técnicos
+  `universe-places:write`, `universe:write`, `universe:publish`. A chave tem que ser criada pela conta **de usuário**
+  (a de um grupo não recebe `universe:publish`). Não restrinja por IP (os IPs do GitHub mudam); dê uma expiração (90 dias).
+  Cole o valor **uma vez**, no secret `ROBLOX_PUBLISH_API_KEY` (abaixo), nunca num chat, issue ou commit.
+- **O ambiente `production` com aprovação:** Settings → **Environments** → `production` (o Run workflow o cria sozinho
+  na primeira vez, sem proteção) → **Required reviewers**: você. Aí o run para e espera o seu toque em **Review
+  deployments → Approve** (funciona no app do GitHub): um segundo portão, útil se alguém mais ganhar acesso. Coloque
+  o secret `ROBLOX_PUBLISH_API_KEY` **dentro do ambiente** (Environment secrets): só o job aprovado o enxerga.
+  **Deployment branches** → só a `main`.
+- **Uma experiência de teste** (opcional, a melhor forma de ver o jogo rodando sem risco): crie no Creator Hub uma
+  segunda experiência, privada, só sua. No ambiente `staging`, ponha **as variáveis** `ROBLOX_UNIVERSE_ID` e
+  `ROBLOX_PLACE_ID` dela e o secret da chave dessa experiência (uma chave por experiência, nunca "todas"). O valor do
+  ambiente vence o do repositório, então o `staging` nunca toca o jogo de verdade.
+- **Publicação automática (desligada por padrão):** crie a **variável** `AUTO_PUBLISH` no ambiente `staging`.
+  `saved` = a cada CI verde da `main` salva uma versão (ninguém a recebe; serve de teste contínuo da chave);
+  `live` = publica e reinicia os servidores. **Só** com `staging` apontando para a experiência de teste: o workflow se
+  recusa a publicar `live` sozinho se o place não vier de uma **variável** do ambiente (o secret do repositório é o jogo
+  de verdade, que só vai ao ar por um toque seu).
+- **Proteger a `main`:** Settings → **Rules → Rulesets → New branch ruleset** na `main`: exigir pull request e o check
+  **`ci-ok`**. Assim nada entra sem a CI inteira verde, e o nome do check não muda quando as partes das suítes mudam.
+- **Mover os ids para variáveis** (opcional): `ROBLOX_UNIVERSE_ID` e `ROBLOX_PLACE_ID` não são credenciais; como
+  variáveis aparecem nos logs (nos secrets viram `***`, o que atrapalha ler um erro). Se criar a variável, ela vence o
+  secret; depois apague o secret. `ROBLOX_API_KEY` e `ROBLOX_CREATOR_USER_ID` continuam secrets, usados pelo `assets`.
 
 ## O que o workflow de publicação garante
 
 - Nunca roda em PR. Só pega um run da **CI** da **`main` deste repositório** que veio de um push ou de um Run workflow
   e terminou verde (uma branch chamada `main` num fork é recusada, e o run é conferido de novo pela API).
 - O place é o **artefato da CI**: o que sobe é exatamente o que a CI montou e testou (com os ids da arte do commit).
-- A chave é um segredo **do ambiente**, lido por **um** passo; entradas do workflow chegam aos scripts só pelo `env`
+- A chave é um segredo lido por **um** passo (o de publicar), nunca no `env` do job; entradas do workflow chegam aos scripts só pelo `env`
   (`tools/test-publish.mjs` confere tudo isso, no CI, contra o Open Cloud falso).
 - Um publish por vez por ambiente, nunca cancelado no meio.
 - Reiniciar os servidores é parte do publish (`docs/CREATOR_HUB.md`, "Publicar"): `--restart` chama
@@ -141,7 +137,7 @@ Só usa `gh api` (REST). A sessão corrige, empurra e lê de novo; ela não roda
 | `Every test suite is wired into a shard`     | um `test:*` novo sem parte: acrescente em `tools/ci-suites.mjs`                               |
 | uma parte de `suites` vermelha               | o log lista as suítes e o fim da saída; `npm run ci:status` mostra o mesmo                    |
 | `world-sweep` vermelho, `MOB-xx seed N`      | o gerador falhou numa semente: `npm run validate:world -- N`, corrija o gerador (não a regra) |
-| `Publish to Roblox`: "no ROBLOX_UNIVERSE_ID" | o ambiente ainda não tem as variáveis (passo 3)                                               |
-| `Publish`: 403 e o nome do escopo            | a chave não tem o escopo para **esta** experiência, ou é de um grupo (passo 2)                |
+| `Publish to Roblox`: "no ROBLOX_UNIVERSE_ID" | nem variável nem secret com o id neste ambiente                                               |
+| `Publish`: 403 e o nome do escopo            | a chave não tem o escopo para **esta** experiência, ou é de um grupo (Recomendações)          |
 | `Publish`: "not green" / "not main"          | o run escolhido não serve: deixe `run_id` vazio para pegar o último verde da `main`           |
 | nenhum comentário de Previews                | PR de fork, ou nada em `src/design/tools` mudou; confira o run **Previews** na aba Actions    |
