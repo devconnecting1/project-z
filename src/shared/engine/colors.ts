@@ -289,3 +289,46 @@ export const Z = {
 	outline: 85,
 	uiWorld: 90,
 };
+
+/**
+ * The maps' palette (DESIGN_RULES UI-15): the world map (client/ui/worldMap.ts) and the HUD's minimap (hudNav.ts) draw the
+ * town from above in these tones, from the world's own (COLORS: the grass, the asphalt, the sidewalk) a shade softer and
+ * lit from the upper left (ART-02), the way an atlas does -- the buildings throw a short shadow to the lower right (the
+ * relief) and the ground goes a little darker towards the lower right (a hill shade).
+ */
+export const MAP = {
+	/** beyond the fence: nothing mapped */
+	sea: Color3.fromRGB(34, 52, 72),
+	/** the dense forest of the map border (TOWN.BORDER) */
+	forest: Color3.fromRGB(32, 62, 40),
+	forestEdge: Color3.fromRGB(52, 88, 56),
+	/** the ground's hill shade: lit corner (upper left) and the shaded one (lower right) */
+	landLit: Color3.fromRGB(118, 150, 96),
+	landShade: Color3.fromRGB(86, 118, 76),
+	park: Color3.fromRGB(96, 146, 84),
+	plaza: Color3.fromRGB(176, 160, 124),
+	sidewalk: Color3.fromRGB(196, 192, 182),
+	blockResidential: Color3.fromRGB(128, 160, 104),
+	blockCommercial: Color3.fromRGB(186, 182, 172),
+	blockCivic: Color3.fromRGB(170, 176, 168),
+	road: Color3.fromRGB(104, 106, 114),
+	avenue: Color3.fromRGB(88, 90, 98),
+	roadEdge: Color3.fromRGB(70, 72, 80),
+	median: Color3.fromRGB(104, 142, 88),
+	shadow: Color3.fromRGB(38, 44, 40),
+	house: Color3.fromRGB(226, 218, 200),
+	shop: Color3.fromRGB(236, 206, 150),
+	civic: Color3.fromRGB(232, 232, 236),
+	/** the chips of the landmarks, one tone for each */
+	chipHospital: Color3.fromRGB(196, 58, 54),
+	chipSchool: Color3.fromRGB(64, 112, 188),
+	chipBank: Color3.fromRGB(214, 170, 52),
+	chipTownhall: Color3.fromRGB(96, 104, 120),
+	chipFire: Color3.fromRGB(222, 112, 40),
+	chipPolice: Color3.fromRGB(40, 64, 124),
+	chipCollege: Color3.fromRGB(116, 80, 164),
+	chipGas: Color3.fromRGB(64, 68, 76),
+	you: Color3.fromRGB(70, 150, 255),
+	ally: Color3.fromRGB(240, 240, 240),
+	camp: Color3.fromRGB(240, 170, 40),
+} as const;

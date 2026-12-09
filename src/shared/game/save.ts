@@ -130,6 +130,13 @@ export interface SettingsData {
 	langType: number;
 	/** Settings › Graphics: 0 Auto (by the frame time), 1 High, 2 Low (client/view/quality.ts) */
 	graphics: number;
+	/** the HUD's minimap (client/ui/hudNav.ts, DESIGN_RULES UI-15): on by default, switched in the world map's side panel */
+	minimap: boolean;
+	/**
+	 * the last update the survivor was shown the patch notes of (client/ui/updates.ts, UI-16): the index of the newest
+	 * entry of shared/data/changelog.ts when they closed the window, 0 = never. A new entry is newer than this.
+	 */
+	seenUpdate: number;
 }
 
 /** every field of SettingsData (the order is irrelevant; `carrySettings` walks it) */
@@ -145,6 +152,8 @@ const SETTINGS_KEYS: ReadonlyArray<keyof SettingsData> = [
 	"mirror",
 	"langType",
 	"graphics",
+	"minimap",
+	"seenUpdate",
 ];
 
 /**
@@ -178,6 +187,8 @@ export function defaultSettings(): SettingsData {
 		mirror: false,
 		langType: 0,
 		graphics: 0,
+		minimap: true,
+		seenUpdate: 0,
 	};
 }
 
@@ -971,6 +982,8 @@ function readSettings(v: unknown, fb: SettingsData): SettingsData {
 		mirror: readBool(r.mirror, fb.mirror),
 		langType: readInt(r.langType, fb.langType, 0, 3),
 		graphics: readInt(r.graphics, fb.graphics, 0, 2),
+		minimap: readBool(r.minimap, fb.minimap),
+		seenUpdate: readInt(r.seenUpdate, fb.seenUpdate, 0, 100000),
 	};
 }
 

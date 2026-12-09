@@ -14,6 +14,13 @@
  * spend the night, and in a town that is new every world (MP-22), a map of it. Nothing here shows a zombie or a
  * building's loot: only what the survivor already knows (their camp, their allies, the streets) -- MP-07.
  *
+ * THE MINIMAP (UI-15, 2026-12-09): the north-up map of the streets and buildings is no longer the GPS machine's alone --
+ * `settings.minimap` (on by default; the world map's side panel switches it) shows it with nothing in hand: the same
+ * streets and buildings, drawn as an atlas (the forest of the border, the blocks tinted by what they are, every
+ * building throwing a short shadow to the lower right), and the survivor in the middle. What stays the GADGETS' is the
+ * rest: the camp, the allies and the distance (GPS), the needle (compass): a minimap shows what a survivor already
+ * knows, a machine shows what they found. A click or a tap on it opens the world map (worldMap.ts).
+ *
  * Which gadget shows what is data (shared/data/equips.ts EQUIP_NAV). Both live in the HAND slot: one at a time, and
  * never together with the flashlight or a watch -- what you hold is a choice.
  *
@@ -26,6 +33,9 @@
  * test:items).
  */
 import { EQUIP_NAV, EquipNav } from "shared/data/equips";
+import { MAP } from "shared/engine/colors";
+import { DOWNTOWN_NAME, MapDistrict, buildMapModel, buildingLift, isCivicType } from "shared/game/mapModel";
+import { TOWN } from "shared/engine/constants";
 import type { PlayerSaveData } from "shared/game/save";
 import { querySolids, Solid, WorldData } from "shared/game/world";
 import { netActive, remotePlayers } from "../net/netClient";
@@ -58,6 +68,10 @@ const MAP_H = MAP_PAD + MAP_SIDE + CAPTION_H;
 /** the pools of the map: enough for the densest downtown window (measured: 40 buildings, 9 roads) */
 const MAX_ROADS = 16;
 const MAX_BLOCKS = 64;
+/** the blocks of the minimap (a sidewalk and a yard each): the densest window holds 9; and the shadows, one a building */
+const MAX_LOTS = 16;
+/** the relief: a building's shadow is its height x the scale x this, to the lower right (the world map's, UI-15) */
+const RELIEF = 4;
 const MAX_ALLIES = 5;
 const MARK = 7;
 
@@ -120,6 +134,20 @@ export class HudNav {
 	private readonly caption: TextLabel;
 	private readonly roads: Array<Frame> = [];
 	private readonly blocks: Array<Frame> = [];
+	private readonly shadows: Array<Frame> = [];
+	private readonly lotSidewalks: Array<Frame> = [];
+	private readonly lotYards: Array<Frame> = [];
+	private forest: Frame | undefined;
+	private land: Frame | undefined;
+	/** the compass's own holder: moved under the minimap when both show (see `placeCompass`) */
+	private compassHolder: Frame | undefined;
+	/** the minimap is showing (the setting, or the GPS in hand) */
+	private mapShown = false;
+	/** the world the districts below were built for (a new town is a new object) */
+	private modelOf: WorldData | undefined;
+	private districts: Array<MapDistrict> = [];
+	/** a click on the map: the world map (main.client.ts) */
+	onMap: (() => void) | undefined;
 	private readonly allies: Array<Frame> = [];
 	private readonly campMark: Frame;
 	private readonly selfMark: Frame;
@@ -145,7 +173,27 @@ export class HudNav {
 		holder.Parent = root;
 		this.holder = holder;
 		// ---- the compass: a dial with the needle, what it points at and how far
-		const compass = W.makeAnchored(holder, "NavCompass", 0, 0, COMPASS_W, COMPASS_H, MARGIN_X, MARGIN_Y, true, k);
+		const compassHolder = new Instance("Frame");
+		compassHolder.Name = "CompassHolder";
+		compassHolder.BackgroundTransparency = 1;
+		compassHolder.BackgroundColor3 = THEME.background;
+		compassHolder.BorderSizePixel = 0;
+		compassHolder.Size = UDim2.fromScale(1, 1);
+		compassHolder.ZIndex = 2;
+		compassHolder.Parent = holder;
+		this.compassHolder = compassHolder;
+		const compass = W.makeAnchored(
+			compassHolder,
+			"NavCompass",
+			0,
+			0,
+			COMPASS_W,
+			COMPASS_H,
+			MARGIN_X,
+			MARGIN_Y,
+			true,
+			k,
+		);
 		compass.ZIndex = 2;
 		compass.Visible = false;
 		this.compass = compass;
@@ -185,33 +233,51 @@ export class HudNav {
 		this.map = map;
 		const mapBody = W.Card(map, "Body", { x: 0, y: 0, w: MAP_W, h: MAP_H, fill: SURFACE.window, pad: MAP_PAD });
 		const mz = mapBody.ZIndex + 1;
-		const well = W.makeFrame(mapBody, "Map", MAP_PAD, MAP_PAD, MAP_SIDE, MAP_SIDE, SURFACE.well, {
+		const well = W.makeFrame(mapBody, "Map", MAP_PAD, MAP_PAD, MAP_SIDE, MAP_SIDE, MAP.sea, {
 			zIndex: mz,
 			clips: true,
 			stroke: SURFACE.line,
 		});
 		this.well = well;
-		for (let i = 0; i < MAX_ROADS; i++) this.roads.push(this.poolFrame("Road", SURFACE.line, mz + 1));
-		for (let i = 0; i < MAX_BLOCKS; i++) this.blocks.push(this.poolFrame("Block", SURFACE.section, mz + 2));
-		this.campMark = this.poolFrame("Camp", GAME.warning, mz + 3);
-		for (let i = 0; i < MAX_ALLIES; i++) this.allies.push(this.poolFrame("Ally", THEME.foreground, mz + 4));
-		this.selfMark = W.makeFrame(
-			well,
-			"You",
-			(MAP_SIDE - MARK) / 2,
-			(MAP_SIDE - MARK) / 2,
-			MARK,
-			MARK,
-			THEME.primary,
-			{
-				zIndex: mz + 5,
-				stroke: THEME.foreground,
-			},
-		);
+		// the atlas, back to front: the forest of the border and the land inside it (the hill shade), the blocks (a
+		// sidewalk and the yard in it), the streets, the shadows of the buildings, the roofs -- all pooled, 4 times a second
+		this.forest = this.poolFrame("Forest", MAP.forest, mz + 1);
+		this.land = this.poolFrame("Land", MAP.landLit, mz + 2);
+		const shade = new Instance("UIGradient");
+		shade.Color = new ColorSequence(MAP.landLit, MAP.landShade);
+		shade.Rotation = 45;
+		shade.Parent = this.land;
+		for (let i = 0; i < MAX_LOTS; i++) this.lotSidewalks.push(this.poolFrame("LotWalk", MAP.sidewalk, mz + 3));
+		for (let i = 0; i < MAX_LOTS; i++) this.lotYards.push(this.poolFrame("LotYard", MAP.blockResidential, mz + 4));
+		for (let i = 0; i < MAX_ROADS; i++) this.roads.push(this.poolFrame("Road", MAP.road, mz + 5));
+		for (let i = 0; i < MAX_BLOCKS; i++) {
+			const sh = this.poolFrame("Shadow", MAP.shadow, mz + 6);
+			sh.BackgroundTransparency = 0.55;
+			this.shadows.push(sh);
+		}
+		for (let i = 0; i < MAX_BLOCKS; i++) this.blocks.push(this.poolFrame("Block", MAP.house, mz + 7));
+		this.campMark = this.poolFrame("Camp", MAP.camp, mz + 8);
+		for (let i = 0; i < MAX_ALLIES; i++) this.allies.push(this.poolFrame("Ally", MAP.ally, mz + 9));
+		this.selfMark = W.makeFrame(well, "You", (MAP_SIDE - MARK) / 2, (MAP_SIDE - MARK) / 2, MARK, MARK, MAP.you, {
+			zIndex: mz + 10,
+			stroke: THEME.foreground,
+		});
+		this.selfMark.Rotation = 45;
 		W.makeLabel(well, "North", tr("N"), MAP_SIDE / 2 - 8, 1, 16, 14, TEXT.xs, THEME.foreground, {
 			font: "label",
-			zIndex: mz + 6,
+			zIndex: mz + 11,
 		});
+		// a click or a tap anywhere on the minimap opens the world map (worldMap.ts)
+		const open = new Instance("TextButton");
+		open.Name = "OpenMap";
+		open.Text = "";
+		open.BackgroundTransparency = 1;
+		open.BorderSizePixel = 0;
+		open.Size = UDim2.fromScale(1, 1);
+		open.ZIndex = mz + 12;
+		open.AutoButtonColor = false;
+		open.Activated.Connect(() => this.onMap?.());
+		open.Parent = well;
 		this.caption = W.makeLabel(
 			mapBody,
 			"Caption",
@@ -262,19 +328,24 @@ export class HudNav {
 
 	update(world: WorldData, x: number, y: number, save: PlayerSaveData, now: number): void {
 		const mode = navGadgetOf(save);
-		if (mode !== this.mode) {
+		const mapShown = mode === "map" || save.settings.minimap;
+		if (mode !== this.mode || mapShown !== this.mapShown) {
 			this.mode = mode;
+			this.mapShown = mapShown;
 			this.compass.Visible = mode === "compass";
-			this.map.Visible = mode === "map";
+			this.map.Visible = mapShown;
+			this.placeCompass();
 			this.nextCamp = 0;
 			this.nextMap = 0;
 		}
-		if (mode === undefined) return;
-		if (now >= this.nextCamp) {
+		if (mode === undefined && !mapShown) return;
+		// the camp is the gadgets' (a compass's needle, the GPS's mark): looked for only with one in hand
+		if (mode !== undefined && now >= this.nextCamp) {
 			this.nextCamp = now + CAMP_EVERY;
 			this.camp = nearestCamp(world, x, y);
 		}
-		const camp = this.camp !== undefined && this.camp.removed !== true ? this.camp : undefined;
+		const camp =
+			mode !== undefined && this.camp !== undefined && this.camp.removed !== true ? this.camp : undefined;
 		const dx = camp !== undefined ? camp.x + camp.w / 2 - x : 0;
 		const dy = camp !== undefined ? camp.y + camp.h / 2 - y : -1;
 		const away = camp !== undefined ? metres(math.sqrt(dx * dx + dy * dy)) : "";
@@ -286,18 +357,56 @@ export class HudNav {
 			}
 			this.setText(this.compassTitle, this.tr(camp !== undefined ? "Camp" : "North"));
 			this.setText(this.compassValue, camp !== undefined ? away : this.tr("No camp yet"));
-			return;
 		}
-		this.setText(this.caption, camp !== undefined ? `${this.tr("Camp")} · ${away}` : this.tr("No camp yet"));
+		if (!mapShown) return;
 		if (now < this.nextMap) return;
 		this.nextMap = now + MAP_EVERY;
-		this.drawMap(world, x, y, camp);
+		// under the map: the camp and its distance with the GPS; otherwise the district the survivor stands in (the atlas's
+		// names, mapModel.ts) -- a name, not coordinates (the original's GPS printed "X : 312, Y : 88")
+		if (mode === "map") {
+			this.setText(this.caption, camp !== undefined ? `${this.tr("Camp")} · ${away}` : this.tr("No camp yet"));
+		} else {
+			this.setText(this.caption, this.tr(this.districtAt(world, x, y)));
+		}
+		this.drawMap(world, x, y, mode === "map" ? camp : undefined, mode === "map");
 	}
 
 	hide(): void {
 		this.mode = undefined;
+		this.mapShown = false;
 		this.compass.Visible = false;
 		this.map.Visible = false;
+	}
+
+	/** the district whose centre is nearest (mapModel.ts: Downtown and the eight round it), the model built once a world */
+	private districtAt(world: WorldData, x: number, y: number): string {
+		if (this.modelOf !== world) {
+			this.modelOf = world;
+			this.districts = buildMapModel(world).districts;
+		}
+		let best = DOWNTOWN_NAME;
+		let bestD = math.huge;
+		for (const d of this.districts) {
+			const dd = (d.x - x) * (d.x - x) + (d.y - y) * (d.y - y);
+			if (dd < bestD) {
+				bestD = dd;
+				best = d.name;
+			}
+		}
+		return best;
+	}
+
+	/**
+	 * The compass plate goes under the minimap when both show (a compass in hand, the minimap on): the holder moves down
+	 * the map's height and a margin, at the HUD's scale. Called when what shows changes and when the screen's shape does.
+	 */
+	private placeCompass(): void {
+		const holder = this.compassHolder;
+		if (holder === undefined) return;
+		const v = W.viewportSize();
+		const s = math.min(v.X / W.DESIGN_W, v.Y / W.DESIGN_H) * this.k;
+		const push = this.mapShown && this.mode === "compass" ? math.round((MAP_H + 6) * s) : 0;
+		if (holder.Position.Y.Offset !== push) holder.Position = UDim2.fromOffset(0, push);
 	}
 
 	// ---------------------------------------------------------------- the map
@@ -340,32 +449,80 @@ export class HudNav {
 		if (!f.Visible) f.Visible = true;
 	}
 
-	private drawMap(world: WorldData, x: number, y: number, camp: Solid | undefined): void {
+	private drawMap(world: WorldData, x: number, y: number, camp: Solid | undefined, gadget: boolean): void {
 		const x0 = x - MAP_RANGE;
 		const y0 = y - MAP_RANGE;
+		const span = MAP_RANGE * 2;
+		// the forest of the border and the land inside it
+		if (this.forest !== undefined) this.placeRect(this.forest, x0, y0, 0, 0, world.width, world.height);
+		if (this.land !== undefined) {
+			this.placeRect(
+				this.land,
+				x0,
+				y0,
+				TOWN.BORDER,
+				TOWN.BORDER,
+				world.width - TOWN.BORDER * 2,
+				world.height - TOWN.BORDER * 2,
+			);
+		}
+		// the blocks: a sidewalk, and the yard in it tinted by what the block is
+		let n = 0;
+		for (const lot of world.lots) {
+			if (n >= MAX_LOTS) break;
+			if (!this.placeRect(this.lotSidewalks[n], x0, y0, lot.x, lot.y, lot.w, lot.h)) continue;
+			this.placeRect(this.lotYards[n], x0, y0, lot.yard.x, lot.yard.y, lot.yard.w, lot.yard.h);
+			let tone = MAP.blockResidential;
+			if (lot.kind === "park") tone = MAP.park;
+			else if (lot.kind === "plaza") tone = MAP.plaza;
+			else if (lot.zone === "commercial") tone = MAP.blockCommercial;
+			else if (lot.zone === "civic") tone = MAP.blockCivic;
+			if (this.lotYards[n].BackgroundColor3 !== tone) this.lotYards[n].BackgroundColor3 = tone;
+			n++;
+		}
+		for (let i = n; i < MAX_LOTS; i++) {
+			if (this.lotSidewalks[i].Visible) this.lotSidewalks[i].Visible = false;
+			if (this.lotYards[i].Visible) this.lotYards[i].Visible = false;
+		}
 		let r = 0;
 		for (const road of world.roads) {
 			if (r >= MAX_ROADS) break;
-			if (this.placeRect(this.roads[r], x0, y0, road.x, road.y, road.w, road.h)) r++;
+			if (this.placeRect(this.roads[r], x0, y0, road.x, road.y, road.w, road.h)) {
+				const tone = road.avenue ? MAP.avenue : MAP.road;
+				if (this.roads[r].BackgroundColor3 !== tone) this.roads[r].BackgroundColor3 = tone;
+				r++;
+			}
 		}
 		for (let i = r; i < MAX_ROADS; i++) if (this.roads[i].Visible) this.roads[i].Visible = false;
 		const found = this.scratch;
 		found.clear();
-		querySolids(world, x0, y0, x0 + MAP_RANGE * 2, y0 + MAP_RANGE * 2, found);
+		querySolids(world, x0, y0, x0 + span, y0 + span, found);
 		let b = 0;
 		for (const s of found) {
 			if (b >= MAX_BLOCKS) break;
 			if (s.kind !== "building" || s.removed === true) continue;
-			if (this.placeRect(this.blocks[b], x0, y0, s.x, s.y, s.w, s.h)) b++;
+			// the roof, and under it the shadow to the lower right (the relief): longer the taller the building reads
+			const btype = s.buildingType ?? 0;
+			const d = buildingLift(btype) * RELIEF * (MAP_SIDE / span);
+			const shift = (d / MAP_SIDE) * span;
+			if (this.placeRect(this.blocks[b], x0, y0, s.x, s.y, s.w, s.h)) {
+				this.placeRect(this.shadows[b], x0, y0, s.x + shift, s.y + shift, s.w, s.h);
+				const tone = btype <= 2 ? MAP.house : isCivicType(btype) ? MAP.civic : MAP.shop;
+				if (this.blocks[b].BackgroundColor3 !== tone) this.blocks[b].BackgroundColor3 = tone;
+				b++;
+			}
 		}
 		found.clear();
-		for (let i = b; i < MAX_BLOCKS; i++) if (this.blocks[i].Visible) this.blocks[i].Visible = false;
+		for (let i = b; i < MAX_BLOCKS; i++) {
+			if (this.blocks[i].Visible) this.blocks[i].Visible = false;
+			if (this.shadows[i].Visible) this.shadows[i].Visible = false;
+		}
 		if (camp !== undefined) {
 			this.placeMark(this.campMark, x0, y0, camp.x + camp.w / 2, camp.y + camp.h / 2, MARK + 2);
 		} else if (this.campMark.Visible) {
 			this.campMark.Visible = false;
 		}
-		const allies = netActive() ? remotePlayers() : undefined;
+		const allies = gadget && netActive() ? remotePlayers() : undefined;
 		for (let i = 0; i < MAX_ALLIES; i++) {
 			const a = allies?.[i];
 			if (a !== undefined) this.placeMark(this.allies[i], x0, y0, a.x, a.y, MARK - 1);

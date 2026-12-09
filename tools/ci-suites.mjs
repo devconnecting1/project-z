@@ -112,6 +112,7 @@ export const SHARDS = {
 		["audio", "Audio (catalogue, world sounds on the wire, loops that always end, no spam, our SFX banks)", 10],
 		["smoothness", "Remote smoothing (an ally is drawn continuously, not in snapshot steps)", 3],
 		["chat", "Proximity chat (earshot, presence and the bubble stack)", 1],
+		["worldmap", "The maps (the world map window, the HUD minimap, the districts; UI-15), without churn", 4],
 		[
 			"publish",
 			"Publishing the place (Assets API, restart servers, the key, deploy.yml), on the fake Open Cloud",

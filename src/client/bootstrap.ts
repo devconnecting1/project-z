@@ -540,6 +540,9 @@ UserInputService.InputBegan.Connect((inputObj, gpe) => {
 			// Tab/Esc are usually swallowed by Roblox's CoreGui; B/P always reach the game
 			if (k === Enum.KeyCode.Tab) input.keyTab = true;
 			input.backpackPressed = true;
+		} else if (k === Enum.KeyCode.M) {
+			// the world map (UI-15): a toggle, like B; neither a Roblox default nor bound here before
+			input.mapPressed = true;
 		} else if (k === Enum.KeyCode.P || k === Enum.KeyCode.Escape) {
 			if (k === Enum.KeyCode.Escape) input.keyEsc = true;
 			input.pausePressed = true;

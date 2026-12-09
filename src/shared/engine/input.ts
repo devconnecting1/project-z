@@ -44,6 +44,8 @@ export class InputState {
 	actionGlass = false;
 	reloadPressed = false;
 	backpackPressed = false;
+	/** M: the world map (client/ui/worldMap.ts, DESIGN_RULES UI-15) opens or closes */
+	mapPressed = false;
 	pausePressed = false;
 	/** the pad's Back / Select this frame: opens or closes the match scoreboard (MP-23) */
 	scoreboardPressed = false;
@@ -110,6 +112,7 @@ export class InputState {
 		this.actionGlass = false;
 		this.reloadPressed = false;
 		this.backpackPressed = false;
+		this.mapPressed = false;
 		this.pausePressed = false;
 		this.scoreboardPressed = false;
 		this.weaponSlotPressed = -1;

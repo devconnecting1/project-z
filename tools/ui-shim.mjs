@@ -257,6 +257,18 @@ function install(options) {
 			this.Keypoints = points;
 		}
 	}
+	// ColorSequence.new(a, b) or new ColorSequence(a, b): the maps' hill shade (client/ui/worldMap.ts, hudNav.ts)
+	class ColorSequence {
+		constructor(a, b) {
+			this.Keypoints =
+				b === undefined
+					? a
+					: [
+							{ Time: 0, Value: a },
+							{ Time: 1, Value: b },
+						];
+		}
+	}
 	Object.assign(globalThis, {
 		Vector2,
 		Vector3,
@@ -267,6 +279,7 @@ function install(options) {
 		Font,
 		NumberSequence,
 		NumberSequenceKeypoint,
+		ColorSequence,
 	});
 
 	const enumItems = new Map();

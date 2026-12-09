@@ -1597,7 +1597,7 @@ console.log("\n4) UI-06: a Settings sobre a partida segura o sobrevivente como o
 	check(
 		"settingsOverRun guarda o seu fechamento em pauseCleanup (o 'menuOpen' do quadro: sobrevivente parado, mundo andando)",
 		/pauseCleanup = \(\) =>/.test(fn("settingsOverRun")) &&
-			/const menuOpen = pauseCleanup !== undefined/.test(fn("mountRun")) &&
+			/const menuOpen =\s*pauseCleanup !== undefined/.test(fn("mountRun")) &&
 			/input\.setHeld\(menuOpen \|\| !alive\)/.test(fn("mountRun")) &&
 			/loop\.update\(dt\)/.test(fn("mountRun")),
 	);

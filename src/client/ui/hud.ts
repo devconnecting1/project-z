@@ -289,6 +289,7 @@ export class Hud {
 	private feedMaxW = FEED_W;
 	/** top left: the compass's needle or the GPS map, when one is in hand (E2, client/ui/hudNav.ts) */
 	private nav: HudNav | undefined;
+	private mapHandler: (() => void) | undefined;
 	/** the "UI size" setting at mount (80%..120%) */
 	private uiK = 1;
 	private vignette: Array<Frame> = [];
@@ -385,6 +386,7 @@ export class Hud {
 		const tr = (key: string): string => this.tr(key);
 		if (mobile) [this.skyFrame, this.sky] = skyPlate(root, tr);
 		this.nav = new HudNav(root, tr, k);
+		this.nav.onMap = this.mapHandler;
 		// one console at the bottom centre; on touch the compact one (bars + hotbar: the touch layer has the Bag
 		// and Menu buttons), sized and placed between the thumbs by placeConsole()
 		this.console = new HudConsole(root, tr, mobile, k, {
@@ -981,6 +983,12 @@ export class Hud {
 	/** the match scoreboard of this mount (MP-23), for tests and the admin overlay */
 	scoreboard(): Scoreboard | undefined {
 		return this.board;
+	}
+
+	/** the minimap was clicked or tapped: main.client.ts opens the world map (UI-15) */
+	setOnMap(f: (() => void) | undefined): void {
+		if (this.nav !== undefined) this.nav.onMap = f;
+		this.mapHandler = f;
 	}
 
 	/** the navigation plate of this mount (E2), for tests */

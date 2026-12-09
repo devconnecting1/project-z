@@ -55,6 +55,8 @@ import { startServerNotices } from "./ui/serverNotices";
 import * as PackNotice from "./ui/packNotice";
 import { showSettings } from "./ui/settings";
 import { showCredits } from "./ui/credits";
+import { nearestCamp, navGadgetOf } from "./ui/hudNav";
+import { showWorldMap } from "./ui/worldMap";
 import { showTutorial } from "./ui/tutorial";
 import { showPause } from "./ui/pauseMenu";
 import { popup, toast } from "./ui/popup";
@@ -99,6 +101,8 @@ const danger = new DangerFlash(ctx);
 
 let cleanup: (() => void) | undefined;
 let pauseCleanup: (() => void) | undefined;
+/** the world map (client/ui/worldMap.ts), open over the run */
+let mapCleanup: (() => void) | undefined;
 let heartbeat: RBXScriptConnection | undefined;
 let deathShown = false;
 let saveTimer = 0;
@@ -341,6 +345,37 @@ function clearScreen(): void {
 	}
 }
 
+function closeMap(): void {
+	if (mapCleanup !== undefined) {
+		mapCleanup();
+		mapCleanup = undefined;
+	}
+}
+
+/** M or a click on the minimap: the world map opens over the run, or closes (UI-15; nothing pauses, UI-06) */
+function toggleMap(): void {
+	if (ctx.phase !== "playing" || pauseCleanup !== undefined || pack.isOpen()) return;
+	if (mapCleanup !== undefined) {
+		closeMap();
+		return;
+	}
+	const refs = loop.getRefs();
+	mapCleanup = showWorldMap(ctx, refs.world, {
+		player: () => [refs.player.x, refs.player.y],
+		allies: () => {
+			const out = new Array<[number, number]>();
+			if (netActive()) for (const a of remotePlayers()) out.push([a.x, a.y]);
+			return out;
+		},
+		// the camp is a gadget's knowledge (hudNav.ts): a compass or a GPS in hand names it
+		camp: () => {
+			if (navGadgetOf(ctx.save) === undefined) return undefined;
+			const c = nearestCamp(refs.world, refs.player.x, refs.player.y);
+			return c === undefined ? undefined : [c.x + c.w / 2, c.y + c.h / 2];
+		},
+	});
+}
+
 function closePause(): void {
 	if (pauseCleanup !== undefined) {
 		pauseCleanup();
@@ -374,6 +409,7 @@ function stopGame(keepBody = false): void {
 	hud.unmount();
 	detachRun();
 	pack.close();
+	closeMap();
 	closePause();
 	closeDawnWait();
 	danger.reset();
@@ -603,7 +639,8 @@ function pushHud(): void {
 	hud.updateNav(refs.world, p.x, p.y, save);
 	// no "E: ..." prompt for a survivor who cannot act: a screen over the run, or dead (UI-06: the loop, and this,
 	// now run behind the MP-21 wait for daybreak too)
-	const held = pack.isOpen() || pauseCleanup !== undefined || dawnWait !== undefined || p.dead;
+	const held =
+		pack.isOpen() || pauseCleanup !== undefined || dawnWait !== undefined || mapCleanup !== undefined || p.dead;
 	hud.setInteractHint(held ? undefined : interactHint(refs));
 	// the item the prompt names wears the brackets on the ground, and only while the prompt is up (ITM-07)
 	loop.setItemTarget(held ? -1 : hintedItem());
@@ -793,6 +830,7 @@ function mountRun(enterWorld = true): void {
 		if (pauseCleanup === undefined && ctx.phase === "playing") openPause();
 	};
 	hud.onBackpack = toggleBackpack;
+	hud.setOnMap(toggleMap);
 	hud.onAction = () => {
 		ctx.input.actionPressed = true;
 	};
@@ -815,13 +853,18 @@ function mountRun(enterWorld = true): void {
 	ctx.input.beginFrame();
 	heartbeat = RunService.Heartbeat.Connect(dt => {
 		const input = ctx.input;
-		if (input.backpackPressed) toggleBackpack();
+		if (input.backpackPressed) {
+			closeMap();
+			toggleBackpack();
+		}
+		if (input.mapPressed) toggleMap();
 		// the pad's Back / Select: the match scoreboard (MP-23; Q held and the HUD's chip are the HUD's own). While it is
 		// up the D-pad sorts it (scoreboard.ts), so it switches no weapon (ITM-06: the D-pad cycles them otherwise)
 		if (input.scoreboardPressed) hud.toggleScoreboard();
 		if (hud.scoreboard()?.isOpen() === true) input.weaponCycle = 0;
 		if (input.pausePressed && ctx.phase === "playing") {
-			if (pauseCleanup === undefined) openPause();
+			if (mapCleanup !== undefined) closeMap();
+			else if (pauseCleanup === undefined) openPause();
 			else closePause();
 		}
 		// DESIGN_RULES UI-06: NO screen pauses the world -- not the Bag, not the menu, not the end-of-run
@@ -832,7 +875,8 @@ function mountRun(enterWorld = true): void {
 		// and the flash below says so the moment a hit lands.
 		const refs = loop.getRefs();
 		const alive = !refs.player.dead;
-		const menuOpen = pauseCleanup !== undefined || pack.isOpen() || dawnWait !== undefined;
+		const menuOpen =
+			pauseCleanup !== undefined || pack.isOpen() || dawnWait !== undefined || mapCleanup !== undefined;
 		input.setHeld(menuOpen || !alive);
 		if (alive) {
 			warnNoAmmo();

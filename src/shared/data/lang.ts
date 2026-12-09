@@ -16,6 +16,8 @@
  * that language and that key only, and the rest keeps coming from the platform.
  */
 
+import { changelogStrings } from "./changelog";
+
 /** the languages the save may ask for; the platform decides by account, this is only for an override */
 export const LangType = {
 	English: 0,
@@ -1070,10 +1072,47 @@ export const LANG_TABLE: Array<string> = [
 	// Crowbar"): the words here, the number and the item's name added by client/systems/interaction.ts vaultHint
 	"Cracking vault",
 	"Vault: needs",
+	// the maps (DESIGN_RULES UI-15): the world map window (client/ui/worldMap.ts), the districts of a town (shared/game/mapModel.ts;
+	// proper nouns, which read the same in every language) and the minimap's switch
+	"Map",
+	"Legend",
+	"Hospital",
+	"School",
+	"Bank",
+	"Town hall",
+	"Fire station",
+	"Police",
+	"College",
+	"Gas station",
+	"You",
+	"Allies",
+	"Minimap: on",
+	"Minimap: off",
+	"North is up",
+	"Maple Heights",
+	"Oak Park",
+	"Riverside",
+	"Cedar Grove",
+	"Elm Hollow",
+	"Pine Ridge",
+	"Lakeview",
+	"Hillcrest",
+	"Willow Creek",
+	"Brookfield",
+	"Fairview",
+	"Sunset Park",
+	"Harbor Row",
+	"Birch Hollow",
+	"Redwood Flats",
+	"Stone Gate",
+	"Downtown",
 	// an intact window at hand: E breaks its glass, the loud way in or out (client/systems/interaction.ts WINDOW_HINT,
 	// DESIGN_RULES EDI-18; the HUD shows the text after "E: ")
 	"Break window",
 ];
+
+// the patch notes (shared/data/changelog.ts): every title, summary and item is a string of its own
+for (const s of changelogStrings()) if (!LANG_TABLE.includes(s)) LANG_TABLE.push(s);
 
 /**
  * Hand-written corrections, by language, for the few strings the machine gets wrong. Empty by design: add

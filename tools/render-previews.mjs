@@ -38,6 +38,7 @@ const SET = [
 	["gameover", "render-gameover.mjs", []],
 	["wellbeing", "render-wellbeing.mjs", []],
 	["ground-items", "render-ground-items.mjs", []],
+	["worldmap", "render-worldmap.mjs", ["--sizes", "1030x560,1920x1080"]],
 ];
 
 const env = { ...process.env, ...(SRC !== undefined ? { PZ_SRC: resolve(SRC) } : {}) };

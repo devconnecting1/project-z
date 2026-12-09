@@ -342,7 +342,12 @@ try {
 			const mentions = [...text.matchAll(/secrets\.([A-Z_]+)/g)].map(m => m[1]).sort();
 			check(
 				JSON.stringify(mentions) ===
-					JSON.stringify(["ROBLOX_API_KEY", "ROBLOX_PLACE_ID", "ROBLOX_PUBLISH_API_KEY", "ROBLOX_UNIVERSE_ID"]),
+					JSON.stringify([
+						"ROBLOX_API_KEY",
+						"ROBLOX_PLACE_ID",
+						"ROBLOX_PUBLISH_API_KEY",
+						"ROBLOX_UNIVERSE_ID",
+					]),
 				"the only secrets named are the two keys and the two ids, once each",
 				mentions.join(","),
 			);
