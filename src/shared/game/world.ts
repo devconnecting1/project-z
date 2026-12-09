@@ -27,6 +27,8 @@ import { campusLayout, campusQuad, CampusRng, campusSeed, CAMPUS_SETBACK, CAMPUS
 import type { CampusBuilding } from "./campus";
 import { buildingSeed, planBuilding } from "./interiors";
 import type { BuildingPlan, Decor, Opening, RoomRect } from "./interiors";
+import { shopCap, sizedShop, TOWN_RANGE, townProfile } from "./townProfile";
+import type { TownProfile } from "./townProfile";
 import * as TL from "./townLots";
 import { furnishSquares } from "./townSquares";
 import { gridInsert, gridOf, gridRemove, newGrid, pointInSolid, querySolids, rectOverlap } from "./solidGrid";
@@ -727,20 +729,20 @@ interface ShopQuota {
 	apart: number;
 }
 export const SHOP_QUOTA: ReadonlyArray<ShopQuota> = [
-	{ type: 6, cap: 4, apart: 3 },
-	{ type: 7, cap: 4, apart: 3 },
-	{ type: 8, cap: 6, apart: 2 },
-	{ type: 9, cap: 6, apart: 3 },
-	{ type: 10, cap: 4, apart: 2 },
-	{ type: 11, cap: 4, apart: 3 },
-	{ type: 16, cap: 4, apart: 3 },
-	{ type: 17, cap: 4, apart: 3 },
-	{ type: 18, cap: 2, apart: 3 },
-	{ type: 19, cap: 4, apart: 2 },
-	{ type: 20, cap: 2, apart: 3 },
-	{ type: 21, cap: 2, apart: 3 },
-	{ type: 25, cap: 2, apart: 3 },
-	{ type: 26, cap: 6, apart: 2 },
+	{ type: 6, cap: 5, apart: 3 },
+	{ type: 7, cap: 5, apart: 3 },
+	{ type: 8, cap: 7, apart: 2 },
+	{ type: 9, cap: 7, apart: 3 },
+	{ type: 10, cap: 5, apart: 2 },
+	{ type: 11, cap: 5, apart: 3 },
+	{ type: 16, cap: 5, apart: 3 },
+	{ type: 17, cap: 5, apart: 3 },
+	{ type: 18, cap: 3, apart: 3 },
+	{ type: 19, cap: 5, apart: 2 },
+	{ type: 20, cap: 3, apart: 3 },
+	{ type: 21, cap: 3, apart: 3 },
+	{ type: 25, cap: 3, apart: 3 },
+	{ type: 26, cap: 7, apart: 2 },
 ];
 /** the kinds that also open on a residential corner along an avenue (from the same stock, under the same rules) */
 const CORNER_SHOPS: Array<number> = [8, 6, 10, 9, 17, 19];
@@ -758,14 +760,14 @@ const HOSPITAL_DEF: BuildingDef = { type: 4, w: 1064, h: 812, slots: 5, name: "h
  * three blocks apart or more among their own kind. Until 2026-09-24 three of each: with six pharmacies and ten food
  * stores on twenty downtown blocks, a town of a hundred houses had a hospital for every thirty-five.
  */
-export const SCHOOLS = 4;
-export const HOSPITALS = 4;
+export const SCHOOLS = TOWN_RANGE.schools[1];
+export const HOSPITALS = TOWN_RANGE.hospitals[1];
 /**
  * Gas stations (EDI-16, EDI-20): four, at most `GAS_PER_AVENUE` on each of the two avenues -- the highways through town,
  * where a real one stands -- and two blocks apart or more, so never two at one crossing. Five until 2026-09-24, with
  * three on one avenue.
  */
-export const GAS_STATIONS = 6;
+export const GAS_STATIONS = TOWN_RANGE.gas[1];
 export const GAS_PER_AVENUE = 3;
 /**
  * Every town has at least this many gas stations (EDI-16): the pumps are where the motorcycle and the oil generator
@@ -787,7 +789,7 @@ const BANK_LOTS = 4;
  */
 export const TOWN_HALLS = 1;
 /** Fire stations (EDI-23): one for each half of the town (the map doubled on 2026-12-09); three blocks apart or more. */
-export const FIRE_STATIONS = 2;
+export const FIRE_STATIONS = TOWN_RANGE.fire[1];
 
 // ---- the forecourt of a gas station (placeGas), along its street edge e1: `u` from the street corner, `v` from the
 // curb (the sidewalk is v 0..SIDEWALK, the shop's front wall at SIDEWALK + FORECOURT)
@@ -825,7 +827,6 @@ export const PUMP_CANOPY_D = PUMP_CANOPY_STREET + PUMP_CANOPY_SHOP;
 export const GAS_SIGN_SIZE = 24;
 const GAS_SIGN_U = 8;
 const GAS_SIGN_V = 8;
-const PARKS = 12;
 /**
  * Lots on each side of the avenue crossing (along each avenue) that are downtown: Main Street is the two blocks each way
  * from the crossing (EDI-06, EDI-19). Two until 2026-09-24 (twenty blocks of shops for a hundred houses); the blocks it
@@ -1089,6 +1090,8 @@ interface Gen {
 	lotCell: Map<Lot, { c: number; r: number }>;
 	/** the town's seed: mixed into every building's own seed (interiors never draw from `rng`) */
 	townSeed: number;
+	/** what this town has, dealt from its seed (townProfile.ts, EDI-25) */
+	profile: TownProfile;
 	/** called between two buildings' interiors (generateTown's `pace`): may yield, never changes the town */
 	pace?: () => void;
 }
@@ -1293,6 +1296,14 @@ function shopDef(t: number): BuildingDef {
 	return SHOP_DEFS[t] ?? TOWN_DEFS[t];
 }
 
+/** this block's shop of kind `t`: the type's plan with the footprint this town gives it (townProfile.ts sizedShop) */
+function sizedDef(g: Gen, t: number, lot: Lot): BuildingDef {
+	const def = shopDef(t);
+	const cell = g.lotCell.get(lot);
+	const s = sizedShop(g.townSeed, t, cell === undefined ? 0 : cell.c, cell === undefined ? 0 : cell.r, def.w, def.h);
+	return { ...def, w: s.w, h: s.h };
+}
+
 /** blocks between two lots on the lot grid (Chebyshev: a neighbour across a street or a corner is 1) */
 function blocksApart(g: Gen, a: Lot, b: Lot): number {
 	const p = g.lotCell.get(a);
@@ -1334,7 +1345,7 @@ function stockShops(g: Gen): void {
 	const first: Array<number> = [];
 	const rest: Array<number> = [];
 	for (const q of SHOP_QUOTA) {
-		for (let i = 0; i < q.cap; i++) {
+		for (let i = 0; i < shopCap(g.profile, q.type); i++) {
 			if (i < (SHOP_ESSENTIAL[q.type] ?? 0)) first.push(q.type);
 			else rest.push(q.type);
 		}
@@ -1359,7 +1370,7 @@ function shopCandidates(g: Gen, lot: Lot, n: number, only?: Array<number>): Arra
 		if (seen.includes(t)) continue;
 		seen.push(t);
 		if (only !== undefined && !only.includes(t)) continue;
-		if (kindFits(g, t, lot)) out.push(shopDef(t));
+		if (kindFits(g, t, lot)) out.push(sizedDef(g, t, lot));
 	}
 	return out;
 }
@@ -3028,6 +3039,7 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 		shopsPlaced: [],
 		lotCell: new Map(),
 		townSeed,
+		profile: townProfile(townSeed, SHOP_QUOTA, SHOP_ESSENTIAL),
 		pace,
 	};
 	const SW = TOWN.SIDEWALK;
@@ -3258,7 +3270,7 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 	};
 	const special: Array<Lot> = w.lots.filter(l => l.kind === "plaza");
 	const residentialFree = (l: Lot) => l.kind === "block" && l.zone === "residential" && l.edges.size() >= 2;
-	const parks = pickLots(PARKS, l => residentialFree(l) && !onAvenue(l), 2, special);
+	const parks = pickLots(g.profile.parks, l => residentialFree(l) && !onAvenue(l), 2, special);
 	for (const l of parks) {
 		l.kind = "park";
 		special.push(l);
@@ -3266,11 +3278,11 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 	// the fire stations (EDI-23): on residential blocks of an avenue, three blocks apart and away from the hospitals --
 	// picked FIRST (the hospitals keep away from them): with four hospitals on the avenues, no block was left three away
 	// from every one of them in 2 towns of 25, and the town had no fire station at all
-	const fireLots = pickLots(FIRE_STATIONS, l => residentialFree(l) && onAvenue(l), 3, []);
+	const fireLots = pickLots(g.profile.fire, l => residentialFree(l) && onAvenue(l), 3, []);
 	// schools in the neighbourhoods, hospitals on the avenues; spread out among their own kind
-	const schools = pickLots(SCHOOLS, l => residentialFree(l) && !onAvenue(l), 3, []);
+	const schools = pickLots(g.profile.schools, l => residentialFree(l) && !onAvenue(l), 3, []);
 	for (const l of schools) l.zone = "civic";
-	const hospitals = pickLots(HOSPITALS, l => residentialFree(l) && onAvenue(l), 3, fireLots);
+	const hospitals = pickLots(g.profile.hospitals, l => residentialFree(l) && onAvenue(l), 3, fireLots);
 	for (const l of hospitals) l.zone = "civic";
 	// the town hall (EDI-19): on a residential street, behind its front lawn -- a few candidate blocks, the first whose
 	// face takes it builds it (the others stay ordinary blocks)
@@ -3279,7 +3291,7 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 	// the stations, then GAS_SPARE more lots from the same shuffle (the shuffle's draws do not depend on how many are
 	// taken): the rest stand by for GAS_MIN (EDI-16)
 	const gasPick = pickLots(
-		GAS_STATIONS + GAS_SPARE,
+		g.profile.gas + GAS_SPARE,
 		l => l.kind === "block" && l.zone !== "civic" && onAvenue(l) && !fireLots.includes(l),
 		2,
 		[],
@@ -3296,7 +3308,7 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 				const n = perAvenue.get(e.road) ?? 0;
 				if (n < GAS_PER_AVENUE && (best < 0 || n < (perAvenue.get(best) ?? 0))) best = e.road;
 			}
-			if (best < 0 || gasLots.size() >= GAS_STATIONS) {
+			if (best < 0 || gasLots.size() >= g.profile.gas) {
 				gasSpare.push(l);
 				continue;
 			}
@@ -3405,7 +3417,7 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 		// special lots are picked among the blocks that are not a primary station's, and a spare is not one of those
 		// (seeds 2010567813 and 1521880358: a station built on the market's block, on the parking lot)
 		const gasSpareFree = gasSpare.includes(lot) && lot.program === undefined;
-		if (gasPrimary || (gasSpareFree && gasPlaced + gasPending < GAS_STATIONS)) {
+		if (gasPrimary || (gasSpareFree && gasPlaced + gasPending < g.profile.gas)) {
 			let done = false;
 			for (const e1 of edges) {
 				if (done) break;
