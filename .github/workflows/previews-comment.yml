@@ -46,18 +46,20 @@ jobs:
         run: |
           set -euo pipefail
           pr=$(node -e 'const m=JSON.parse(require("fs").readFileSync("report/meta.json","utf8")); console.log(String(m.pr)+" "+String(m.sha))')
-          set -- $pr
-          [[ "$1" =~ ^[0-9]+$ ]] || { echo "::error::bad pr number"; exit 1; }
-          [[ "$2" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::bad sha"; exit 1; }
-          [ "$2" = "$RUN_SHA" ] || { echo "::error::the report is for another commit"; exit 1; }
+          read -r num sha <<< "$pr"
+          [[ "$num" =~ ^[0-9]+$ ]] || { echo "::error::bad pr number"; exit 1; }
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::bad sha"; exit 1; }
+          [ "$sha" = "$RUN_SHA" ] || { echo "::error::the report is for another commit"; exit 1; }
           # the pull request must be open and from this repository, at that commit
-          gh api "repos/$REPO/pulls/$1" --jq '[.state, .head.sha, .head.repo.full_name] | @tsv' > pr.tsv
-          read -r state head repo < pr.tsv
-          [ "$repo" = "$REPO" ] || { echo "::error::not a pull request of this repository"; exit 1; }
-          if [ "$state" != "open" ] || [ "$head" != "$2" ]; then echo "stale=true" >> "$GITHUB_OUTPUT"; echo "::notice::pull request closed or moved on: nothing to post"; exit 0; fi
-          echo "pr=$1" >> "$GITHUB_OUTPUT"
-          echo "sha=$2" >> "$GITHUB_OUTPUT"
-          echo "stale=false" >> "$GITHUB_OUTPUT"
+          gh api "repos/$REPO/pulls/$num" --jq '[.state, .head.sha, .head.repo.full_name] | @tsv' > pr.tsv
+          read -r state head head_repo < pr.tsv
+          [ "$head_repo" = "$REPO" ] || { echo "::error::not a pull request of this repository"; exit 1; }
+          if [ "$state" != "open" ] || [ "$head" != "$sha" ]; then echo "stale=true" >> "$GITHUB_OUTPUT"; echo "::notice::pull request closed or moved on: nothing to post"; exit 0; fi
+          {
+            echo "pr=$num"
+            echo "sha=$sha"
+            echo "stale=false"
+          } >> "$GITHUB_OUTPUT"
           find report -type f ! -name '*.png' ! -name 'report.md' ! -name 'meta.json' ! -name 'summary.json' -print -delete
           find report -type l -print -delete
 
@@ -82,7 +84,7 @@ jobs:
           mkdir -p "pr-$PR/$SHA"
           for d in changed new; do [ -d "../report/$d" ] && cp -r "../report/$d" "pr-$PR/$SHA/$d"; done || true
           # the oldest pull requests' folders go first (the branch is a viewing room, not an archive)
-          ls -d pr-* 2>/dev/null | sed 's/^pr-//' | sort -n | head -n -40 | while read -r old; do rm -rf "pr-$old"; done
+          find . -maxdepth 1 -type d -name 'pr-*' -printf '%f\n' | sed 's/^pr-//' | sort -n | head -n -40 | while read -r old; do rm -rf "pr-$old"; done
           echo "Pictures of pull requests, written by .github/workflows/previews-comment.yml. Nothing to review here." > README.md
           git checkout -q --orphan snapshot
           git add -A
