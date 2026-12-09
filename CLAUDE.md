@@ -6,6 +6,8 @@
 
 **O que está na fila:** `docs/ROADMAP.md` — os pedidos do dono ainda não feitos, em ordem de prioridade, com as decisões já tomadas. Leia antes de começar; quem termina um item o tira de lá no mesmo PR.
 
+**O jogo em uma página:** `docs/BRIEFING.md` — autoridade e rede, as famílias de regras da bíblia, dinheiro e bem-estar, o que as pesquisas concluíram e a fila; o mapa para chegar sem reler ~1,8 MB de docs (as fontes vencem quando divergirem).
+
 ## Regras de conteúdo
 
 - Antes de mexer em mapa, sprites, spawns ou UI, siga `docs/DESIGN_RULES.md` (bíblia de ambientação). Regras `[auto]` são checadas por `npm run validate:world` (na CI também em 120 cidades por push, job `world-sweep`, no PR, e em 200 cidades novas por semana, `.github/workflows/world-sweep.yml`: um run vermelho lista as sementes que falharam).
