@@ -26,6 +26,18 @@
  *   PZ_FAKE_ASSETS_STYLE=doc          moderation states as the reference describes them ("Approved"), instead of
  *                                     the API's "MODERATION_STATE_APPROVED"
  *
+ * Place publishing (tools/test-publish.mjs; the state file's `places` lists what was published and which servers were
+ * restarted): PATCH /assets/v1/assets/{placeId} (the Assets API's Update Asset: a multipart `request` with assetType
+ * Place, the numeric assetId of the path and a boolean `published`, and a `fileContent` that is a place file --
+ * application/octet-stream or application/xml, starting with `<roblox`), whose operation answers the version made;
+ * the older POST /universes/v1/{u}/places/{p}/versions?versionType=; POST /cloud/v2/universes/{u}:restartServers.
+ *
+ *   PZ_FAKE_PLACE='denied'            the publish answers 403 (a key without universe:publish)
+ *                 'op:N'              the operation answers done=false for its first N polls
+ *                 'error'             the operation finishes with an error
+ *                 'unpublished'       the operation says isPublished=false even when `published` was true
+ *   PZ_FAKE_RESTART='denied'          restartServers answers 403 (a key without universe:write)
+ *
  * Stricter than the real API on purpose: an entry is only reached by the SCOPED path
  * (`/data-stores/<ds>/scopes/global/entries/<key>`), the one tools/cloud.mjs uses everywhere; the unscoped form answers
  * 400, so a call that drifts to it fails here instead of at the owner's first real run. An upload must be the
@@ -73,6 +85,8 @@ const assets =
 	assetsPath !== undefined && existsSync(assetsPath)
 		? JSON.parse(readFileSync(assetsPath, "utf8"))
 		: { nextId: 9_000_001, nextOp: 1, byId: {}, ops: {}, posts: {} };
+assets.places ??= { nextVersion: 1, versions: [], restarts: [] };
+const placePlan = String(process.env.PZ_FAKE_PLACE ?? "").split(",");
 const plans = JSON.parse(process.env.PZ_FAKE_ASSETS ?? "{}");
 const docStyle = process.env.PZ_FAKE_ASSETS_STYLE === "doc";
 
@@ -175,6 +189,50 @@ async function assetsRoute(u, method, init) {
 		assets.ops[op] = { assetId: asset?.id, polls: 0, opPolls: plan.opPolls, error: plan.error };
 		return json(200, { path: `operations/${op}`, done: false });
 	}
+	const placePatch = /^\/assets\/v1\/assets\/(\d+)$/.exec(path);
+	if (placePatch && method === "PATCH") {
+		const form = init.body;
+		if (!(form instanceof FormData)) return json(400, { message: "multipart form expected" });
+		let request;
+		try {
+			request = JSON.parse(String(form.get("request")));
+		} catch {
+			return json(400, { message: "request is not JSON" });
+		}
+		const file = form.get("fileContent");
+		if (
+			request?.assetType !== "Place" ||
+			String(request.assetId) !== placePatch[1] ||
+			typeof request.published !== "boolean" ||
+			!(file instanceof Blob) ||
+			file.size === 0 ||
+			!["application/octet-stream", "application/xml"].includes(file.type)
+		) {
+			return json(400, { message: "invalid update request" });
+		}
+		const bytes = Buffer.from(await file.arrayBuffer());
+		if (!bytes.subarray(0, 7).equals(Buffer.from("<roblox"))) return json(400, { message: "not a place file" });
+		if (placePlan.includes("denied")) return json(403, { message: "insufficient scope" });
+		const version = assets.places.nextVersion++;
+		assets.places.versions.push({
+			placeId: placePatch[1],
+			version,
+			published: request.published,
+			contentType: file.type,
+			fileName: file.name,
+			size: bytes.length,
+			sha1: createHash("sha1").update(bytes).digest("hex"),
+		});
+		const op = String(assets.nextOp++);
+		const polls = placePlan.find(t => t.startsWith("op:"));
+		assets.ops[op] = {
+			place: { id: placePatch[1], version, published: request.published && !placePlan.includes("unpublished") },
+			polls: 0,
+			opPolls: polls === undefined ? 0 : Number(polls.slice(3)),
+			error: placePlan.includes("error"),
+		};
+		return json(200, { path: `operations/${op}` });
+	}
 	const opMatch = /^\/assets\/v1\/operations\/([^/]+)$/.exec(path);
 	if (opMatch && method === "GET") {
 		const op = assets.ops[decodeURIComponent(opMatch[1])];
@@ -183,6 +241,17 @@ async function assetsRoute(u, method, init) {
 		if (op.polls <= op.opPolls) return json(200, { path: `operations/${opMatch[1]}`, done: false });
 		if (op.error) {
 			return json(200, { path: `operations/${opMatch[1]}`, done: true, error: { code: 3, message: "bad file" } });
+		}
+		if (op.place !== undefined) {
+			return json(200, {
+				path: `operations/${opMatch[1]}`,
+				done: true,
+				response: {
+					path: `assets/${op.place.id}`,
+					revisionId: String(op.place.version),
+					isPublished: op.place.published,
+				},
+			});
 		}
 		const asset = assets.byId[op.assetId];
 		return json(200, { path: `operations/${opMatch[1]}`, done: true, response: assetBody(asset, !asset.nomod) });
@@ -211,6 +280,40 @@ globalThis.fetch = async (url, init = {}) => {
 	const keyHash = keyed ? createHash("sha256").update(key0).digest("hex").slice(0, 12) : "";
 	requests.push({ method, path: decodeURIComponent(u.pathname), host: u.host, keyed, keyHash });
 	if (!keyed) return json(401, { message: "no key" });
+	const restart = /^\/cloud\/v2\/universes\/(\d+):restartServers$/.exec(u.pathname);
+	if (restart && method === "POST") {
+		let body;
+		try {
+			body = JSON.parse(String(init.body));
+		} catch {
+			return json(400, { message: "body is not JSON" });
+		}
+		if (process.env.PZ_FAKE_RESTART === "denied") return json(403, { message: "insufficient scope" });
+		assets.places.restarts.push({ universe: restart[1], ...body, contentType: init.headers?.["Content-Type"] });
+		return json(200, {});
+	}
+	const legacy = /^\/universes\/v1\/(\d+)\/places\/(\d+)\/versions$/.exec(u.pathname);
+	if (legacy && method === "POST") {
+		const versionType = u.searchParams.get("versionType");
+		const bytes = Buffer.from(init.body ?? []);
+		if (
+			!["Saved", "Published"].includes(versionType ?? "") ||
+			!bytes.subarray(0, 7).equals(Buffer.from("<roblox"))
+		) {
+			return json(400, { message: "invalid publish request" });
+		}
+		if (placePlan.includes("denied")) return json(403, { message: "insufficient scope" });
+		const version = assets.places.nextVersion++;
+		assets.places.versions.push({
+			placeId: legacy[2],
+			version,
+			published: versionType === "Published",
+			legacy: true,
+			contentType: init.headers?.["Content-Type"],
+			size: bytes.length,
+		});
+		return json(200, { versionNumber: version });
+	}
 	if (u.pathname.startsWith("/assets/v1/")) {
 		return (await assetsRoute(u, method, init)) ?? json(404, { message: "not an assets route" });
 	}

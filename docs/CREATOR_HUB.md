@@ -227,6 +227,13 @@ O outro lado da mesma proteção (revisão de b0174ed, L-3):
   `game:GetService("DataStoreService"):GetDataStore("ProjectZ_Save_v2_studio"):RemoveAsync("<seu UserId>")`.
   **Nunca** `npm run cloud -- erase`: ele apaga também as chaves **de produção** do jogador.
 
+**Pela CI (sem Studio, sem PC):** o workflow **Publish to Roblox** (`.github/workflows/deploy.yml`) manda o place que a
+CI montou e **reinicia os servidores** na mesma execução (`npm run cloud -- publish --live --restart`: a Assets API
+`PATCH /assets/v1/assets/{place}` e `POST /cloud/v2/universes/{id}:restartServers`, só os servidores de versão antiga
+caem). A chave e os ids vão em ambientes do GitHub (`staging` para uma experiência de teste, `production` com a sua
+aprovação): passo a passo em `docs/CI.md`. O reinício automático cumpre a regra acima; no Creator Hub à mão continua valendo
+o mesmo.
+
 ### Leaderboard — **depois da F2**
 
 Recorde de dias sobrevividos, via `OrderedDataStore`. Depende do XP e do progresso já serem do servidor

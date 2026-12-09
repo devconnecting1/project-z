@@ -68,3 +68,50 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
+
+      # the log of each shard, for the issue below
+      - name: Keep the sweep log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: sweep-log-${{ matrix.shard }}
+          path: sweep.log
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # A red weekly sweep is the generator's bug on a seed nobody has looked at, and nobody opens the Actions tab on a
+  # Sunday: the failing seeds become an issue (title by date, so a re-run the same day edits nothing twice). Only the
+  # scheduled run; this job alone may write issues and runs no code of the repository.
+  report:
+    needs: sweep
+    if: ${{ always() && needs.sweep.result == 'failure' && github.event_name == 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: sweep-log-*
+          path: logs
+          merge-multiple: false
+
+      - name: Open an issue with the failing seeds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          day=$(date -u +%F)
+          {
+            echo "The weekly world sweep ($day) found towns that break an [auto] rule of docs/DESIGN_RULES.md."
+            echo "Repeat one with \`npm run validate:world -- <seed>\`. Run: $RUN_URL"
+            echo
+            echo '```'
+            cat logs/*/sweep.log 2>/dev/null | grep -E '^seed [0-9]+: [0-9]+ failure|^    [A-Z]+-[0-9]+ |^  [A-Z]+-[0-9]+ \(run\)|^(PASS|FAIL):' | head -n 80 || true
+            echo '```'
+          } > body.md
+          node -e 'console.log(JSON.stringify({title: "World sweep failed (" + process.argv[1] + ")", body: require("fs").readFileSync("body.md", "utf8")}))' "$day" > issue.json
+          existing=$(gh api "repos/$REPO/issues?state=open&per_page=100" --jq '.[] | select(.title == "World sweep failed ('"$day"')") | .number' | head -n 1)
+          if [ -n "$existing" ]; then echo "issue #$existing already open"; else gh api -X POST "repos/$REPO/issues" --input issue.json > /dev/null; fi

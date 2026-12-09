@@ -27,7 +27,9 @@ npm run watch                                   # recompila a cada mudança
 
 A CI (`.github/workflows/ci.yml`) compila, roda as checagens e as suítes e publica o place do commit como o artefato
 **place** (`LastTown-ci.rbxl`); na `main`, antes disso, o job `assets` sobe a arte e os sons novos (Open Cloud) e
-commita os ids.
+commita os ids. O workflow **Publish to Roblox** manda esse place para o Roblox pelo Open Cloud, e o comentário
+**Previews** de cada PR mostra o que mudou nas imagens do jogo, sem precisar do Studio: tudo em
+[`docs/CI.md`](docs/CI.md).
 
 ## Testar
 
@@ -70,6 +72,7 @@ A página do jogo mora em [`docs/promo/`](docs/promo/): as cinco thumbnails, o �
 
 - [`docs/DESIGN_RULES.md`](docs/DESIGN_RULES.md) — a bíblia de ambientação: toda decisão de produto, com as regras `[auto]` checadas por código.
 - [`docs/MULTIPLAYER.md`](docs/MULTIPLAYER.md) — o servidor autoritativo, a rede, o save e os tipos de servidor.
+- [`docs/CI.md`](docs/CI.md) — os workflows, a publicação no Roblox e o que configurar no GitHub (pelo celular).
 - [`docs/CREATOR_HUB.md`](docs/CREATOR_HUB.md) — o que configurar no Creator Hub, o RTBF e a CI com Open Cloud.
 - [`docs/ANALYTICS.md`](docs/ANALYTICS.md) e [`docs/MONETIZATION.md`](docs/MONETIZATION.md).
 
