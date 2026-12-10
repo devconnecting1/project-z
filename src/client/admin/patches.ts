@@ -189,6 +189,8 @@ function showAnnouncement(ctx: GameContext, text: string, from: string): void {
 	});
 }
 
+const Players = game.GetService("Players");
+
 export function startAdminListeners(deps: PatchDeps): void {
 	// a LoadAck was adopted (at boot, or later on the way back to the lobby): patches that waited for it apply now
 	saveNet.onActivate(() => {
@@ -204,6 +206,11 @@ export function startAdminListeners(deps: PatchDeps): void {
 			applyPatch(deps, ev);
 		} else if (ev.kind === "announce") {
 			if (typeIs(ev.text, "string") && typeIs(ev.from, "string")) showAnnouncement(deps.ctx, ev.text, ev.from);
+		} else if (ev.kind === "moved") {
+			// an admin moved this survivor (goto / bring / move): one short line, never silent
+			if (typeIs(ev.userIds, "table") && (ev.userIds as Array<number>).includes(Players.LocalPlayer.UserId)) {
+				showAnnouncement(deps.ctx, "Moved by an admin", "Admin");
+			}
 		} else if (ev.kind === "clearFx") {
 			// an admin cleared the blood and the bodies (docs/MULTIPLAYER.md §10): they are this screen's decals
 			deps.loop.clearEffects();

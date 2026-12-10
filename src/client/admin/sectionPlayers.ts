@@ -7,6 +7,7 @@ import {
 	BanHistoryResult,
 	PlayerRow,
 } from "shared/admin/protocol";
+import type { ActionResult } from "./world";
 import { STAT, SURFACE, TEXT, THEME, space } from "../ui/theme";
 import { Table, TableCell, TableColumn, TableSort, fitText } from "../ui/table";
 import {
@@ -99,6 +100,95 @@ export function openKickDialog(p: PanelCtx, row: PlayerRow): void {
 }
 
 /** ban form: duration, shown reason (filtered), private reason, universe / alt-account options */
+/** "Bring all": a confirmation, because it moves every survivor in the town at once */
+export function openBringAllDialog(p: PanelCtx, after: () => void): void {
+	const w = 480;
+	const h = 210;
+	const dlg = Dialog(p.layer, "BringAllDialog", {
+		w,
+		h,
+		title: "Bring everyone to you?",
+		description:
+			"Every living survivor in the town lands round you. Their runs become assisted (no coins, achievements or records).",
+		zIndex: 200,
+	});
+	const pad = space(6);
+	const footerY = h - pad - 40;
+	Button(dlg.card, "Cancel", "Cancel", {
+		x: w - pad - 260 - space(2),
+		y: footerY,
+		w: 130,
+		h: 40,
+		variant: "secondary",
+		onClick: () => dlg.close(),
+	});
+	Button(dlg.card, "Go", "Bring all", {
+		x: w - pad - 130,
+		y: footerY,
+		w: 130,
+		h: 40,
+		variant: "destructive",
+		onClick: () => {
+			task.spawn(() => {
+				const res = p.world.bringEveryone();
+				if (res.ok) p.notify(res.message ?? "Done", "success");
+				else p.notify(res.message, "error");
+				dlg.close();
+				after();
+			});
+		},
+	});
+}
+
+/**
+ * "Send to…": the destination of a survivor, chosen from the other living survivors in the town (no map click, no mouse:
+ * a touch screen picks a name). One button per candidate, as many as the dialog holds.
+ */
+export function openSendDialog(p: PanelCtx, row: PlayerRow, after: () => void): void {
+	const w = 480;
+	const candidates = p.players.filter(r => r.inWorld && !r.dead && r.userId !== row.userId);
+	const shown = math.min(candidates.size(), 6);
+	const rowH = 40;
+	const h = 150 + shown * (rowH + space(1));
+	const dlg = Dialog(p.layer, "SendDialog", {
+		w,
+		h,
+		title: `Send ${row.name} to…`,
+		description:
+			shown === 0 ? "Nobody else is standing in the town." : "They land on free ground beside the one you pick.",
+		zIndex: 200,
+	});
+	const pad = space(6);
+	for (let i = 0; i < shown; i++) {
+		const to = candidates[i];
+		Button(dlg.card, `To${i}`, fitText(rowLabel(to), 30), {
+			x: pad,
+			y: dlg.contentY + i * (rowH + space(1)),
+			w: w - pad * 2,
+			h: rowH,
+			size: "sm",
+			variant: "outline",
+			onClick: () => {
+				task.spawn(() => {
+					const res = p.world.movePlayer(row.userId, to.userId);
+					if (res.ok) p.notify(res.message ?? "Moved", "success");
+					else p.notify(res.message, "error");
+					dlg.close();
+					after();
+				});
+			},
+		});
+	}
+	Button(dlg.card, "Cancel", "Cancel", {
+		x: w - pad - 130,
+		y: h - pad - 40,
+		w: 130,
+		h: 40,
+		variant: "secondary",
+		onClick: () => dlg.close(),
+	});
+}
+
 export function openBanDialog(p: PanelCtx, target: string, label: string): void {
 	const w = 540;
 	const h = 470;
@@ -368,7 +458,7 @@ export function buildPlayers(p: PanelCtx, content: Frame): SectionHandle {
 		});
 
 		const tableY = 38;
-		const tableH = 214;
+		const tableH = 168;
 		// assigned below (it needs the buttons); the table's selection callback reads it
 		let refreshDetail: (live?: PlayerRow) => void = () => {};
 		const grid = Table<PlayerRow>(body, "Players", {
@@ -448,7 +538,9 @@ export function buildPlayers(p: PanelCtx, content: Frame): SectionHandle {
 		});
 
 		// ---- the row actions: select a row, then act (no per-row menu, DESIGN_RULES UI-12)
-		const actionsY = bodyH - 36;
+		const actionsY = bodyH - 36 * 2 - space(2);
+		// the teleports, a row of their own (no mouse needed: a name picks the survivor)
+		const goY = bodyH - 36;
 		const bw = (CONTENT_W - space(2) * 3) / 4;
 		const edit = Button(body, "Edit", "Edit…", {
 			x: 0,
@@ -505,6 +597,65 @@ export function buildPlayers(p: PanelCtx, content: Frame): SectionHandle {
 				if (row !== undefined) openBanDialog(p, tostring(row.userId), `${row.name} (${row.userId})`);
 			},
 		});
+		// ---- the teleports: me to them, them to me, everyone to me, them to another (the SERVER moves the bodies, §10)
+		const sendRes = (res: ActionResult): void => {
+			if (res.ok) p.notify(res.message ?? "Done", "success");
+			else p.notify(res.message, "error");
+			p.refreshPlayers();
+		};
+		const goto = Button(body, "Goto", "Go to", {
+			x: 0,
+			y: goY,
+			w: bw,
+			h: 36,
+			size: "sm",
+			variant: "outline",
+			onClick: () => {
+				const id = selected;
+				if (id === undefined) return;
+				task.spawn(() => sendRes(p.world.gotoPlayer(id)));
+			},
+		});
+		const bring = Button(body, "Bring", "Bring", {
+			x: bw + space(2),
+			y: goY,
+			w: bw,
+			h: 36,
+			size: "sm",
+			variant: "outline",
+			onClick: () => {
+				const id = selected;
+				if (id === undefined) return;
+				task.spawn(() => sendRes(p.world.bringPlayer(id)));
+			},
+		});
+		const bringAll = Button(body, "BringAll", "Bring all", {
+			x: (bw + space(2)) * 2,
+			y: goY,
+			w: bw,
+			h: 36,
+			size: "sm",
+			variant: "outline",
+			onClick: () => {
+				openBringAllDialog(p, () => p.refreshPlayers());
+			},
+		});
+		const send = Button(body, "Send", "Send to…", {
+			x: (bw + space(2)) * 3,
+			y: goY,
+			w: bw,
+			h: 36,
+			size: "sm",
+			variant: "outline",
+			onClick: () => {
+				const row = p.players.find(r => r.userId === selected);
+				if (row !== undefined) openSendDialog(p, row, () => p.refreshPlayers());
+			},
+		});
+		attachTooltip(goto, "Your survivor goes next to theirs (your run becomes assisted)");
+		attachTooltip(bring, "Their survivor comes next to yours (their run becomes assisted)");
+		attachTooltip(bringAll, "Every living survivor in the town comes round you (their runs become assisted)");
+		attachTooltip(send, "Their survivor goes next to another one you pick");
 		attachTooltip(heal, "Only a living survivor in the town; their run becomes assisted");
 		attachTooltip(kick, "Admins (you included) cannot be kicked or banned");
 		attachTooltip(ban, "Admins (you included) cannot be kicked or banned");
@@ -514,6 +665,16 @@ export function buildPlayers(p: PanelCtx, content: Frame): SectionHandle {
 			const locked = row === undefined || row.userId === p.selfUserId || row.isAdmin;
 			setButtonEnabled(edit, row !== undefined);
 			setButtonEnabled(heal, row !== undefined && row.inWorld && !row.dead);
+			// the teleports need a living survivor in the town (and, but for Bring all, someone other than the admin)
+			const here = row !== undefined && row.inWorld && !row.dead;
+			const others = p.players.filter(r => r.userId !== p.selfUserId && r.inWorld && !r.dead).size();
+			setButtonEnabled(goto, here && row.userId !== p.selfUserId);
+			setButtonEnabled(bring, here && row.userId !== p.selfUserId);
+			setButtonEnabled(bringAll, others > 0);
+			setButtonEnabled(
+				send,
+				here && p.players.filter(r => r.inWorld && !r.dead && r.userId !== row.userId).size() > 0,
+			);
 			setButtonEnabled(kick, !locked);
 			setButtonEnabled(ban, !locked);
 			if (row === undefined) {

@@ -255,6 +255,48 @@ export class AdminWorldHost extends LocalAdminWorld {
 		return { ok: true, message: res.message ?? "Teleported", audited: true };
 	}
 
+	// ------------------------------------------------------------ between survivors (no mouse: the panel's buttons)
+
+	/** a survivor-to-survivor move: only where the server owns the world (alone, there is nobody to go to) */
+	private between(op: AdminWorldOp): ActionResult {
+		if (!this.serverWorld()) {
+			return { ok: false, message: "Only on a server that runs the town with other survivors" };
+		}
+		if (!this.ready()) return { ok: false, message: "Start a run first" };
+		const res = adminRequest(this.request(op));
+		this.adopt(res);
+		if (!res.ok) return { ok: false, message: res.error ?? "Refused by the server", audited: true };
+		// when it was the admin's own body that moved (goto), the camera goes now; the prediction snaps with the next snapshot
+		const data = typeIs(res.data, "table") ? (res.data as Partial<AdminWorldData>) : undefined;
+		if (op.op === "goto" && data !== undefined && typeIs(data.x, "number") && typeIs(data.y, "number")) {
+			if (!this.ctx.cam.detached) {
+				this.ctx.cam.x = data.x;
+				this.ctx.cam.y = data.y;
+			}
+		}
+		return { ok: true, message: res.message ?? "Done", audited: true };
+	}
+
+	/** me to a survivor */
+	gotoPlayer(userId: number): ActionResult {
+		return this.between({ op: "goto", userId });
+	}
+
+	/** a survivor to me */
+	bringPlayer(userId: number): ActionResult {
+		return this.between({ op: "bring", userId });
+	}
+
+	/** every other living survivor to me */
+	bringEveryone(): ActionResult {
+		return this.between({ op: "bringAll" });
+	}
+
+	/** a survivor to another survivor */
+	movePlayer(userId: number, toUserId: number): ActionResult {
+		return this.between({ op: "move", userId, toUserId });
+	}
+
 	// ------------------------------------------------------------ view
 
 	setFreeCam(on: boolean): void {
