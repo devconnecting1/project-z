@@ -1,5 +1,5 @@
 {
-	"uploadedAt": "2026-09-25",
+	"uploadedAt": "2026-12-10",
 	"source": "tools/gen-world-art.mjs + npm run cloud -- upload-art (Open Cloud Assets API)",
 	"owner": "user:8424325451",
 	"ids": {
