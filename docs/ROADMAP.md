@@ -87,6 +87,13 @@ qualquer lugar e poder girar.
 - **Desfazer:** recolher a peça recém-posta devolve o material inteiro por alguns segundos (erro de clique não
   custa caro); depois, o valor normal.
 
+## 0.5 Fila do dono de 2026-12-10 (na ordem em que chegou; o que já foi feito sai daqui)
+
+1. **Salas** (docs/ROOMS.md; agentes de servidor e de cliente em andamento): lobby público de **até 32** jogadores, grupo (sala) de **até 8**; a lista de salas é **global** (salas de todos os servidores do lobby, não só do mesmo); ao largar, **todos os membros nascem no mesmo ponto** da cidade nova.
+2. **Sem a tela de morte no multiplayer — espectador até o amanhecer.** Num servidor com mais alguém de pé (grupo ou público), quem morre **não vê** o cartão "Nobody is left standing": a câmera passa a **seguir outro sobrevivente** (trocar de alvo), a HUD continua (Shop, Menu, Bag), e o jogador **revive de graça no próximo amanhecer** (o "esperar o amanhecer" da MP-21, sem o cartão). Sozinho (ninguém mais de pé), morreu é **a vida única**: a tela de fim de vida de hoje, com o New game. Recomendações a decidir: manter um botão discreto **Rebirth now** (moeda) na barra do espectador; o servidor precisa mandar a cidade em volta do alvo seguido (o interesse do jogador morto vai para ele, como a câmera livre do admin, §10).
+3. **Resetar os dados de todos os jogadores** (progresso, nível, moedas, itens, conquistas, recordes), mantendo o que é de Robux e as configurações: por **época de reset** no save (`WIPE_EPOCH`): um save de época antiga é substituído por um novo no próximo carregamento. Sem chave do Open Cloud no PC do dono; nada se apaga à mão.
+4. Ícones dos botões da HUD de celular que digam o que cada botão faz (mochila de verdade, recarregar, usar, menu), com antes e depois.
+
 ## 1. A partida por servidor (pedido do dono, 2026-09-24)
 
 O servidor público vira **uma partida**: a cidade nasce, os sobreviventes vivem nela e ela cai. Decisões já tomadas:
