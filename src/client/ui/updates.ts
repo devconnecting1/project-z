@@ -37,6 +37,7 @@ import { CHANGELOG, ChangeKind, newestUpdate } from "shared/data/changelog";
 import { langGet } from "shared/data/lang";
 import { requestSave, sessionReady } from "../systems/saveClient";
 import { paintPlate } from "./plate";
+import { fixedTextPx, uiScale } from "./skin";
 import { GAME, STAT, SURFACE, TEXT, THEME, TRANSPARENCY, fontOf, space } from "./theme";
 import {
 	Badge,
@@ -64,7 +65,7 @@ const RAIL_W = 224;
 const GAP = space(3);
 /** what a SettingsList takes off its own width for its rows: the groove's padding on both sides and the scroll bar */
 const LIST_INSET = 8 * 2 + 4;
-const RAIL_ROW_H = 68;
+const RAIL_ROW_H = 88;
 const BULLET_W = 20;
 /** the room under an item's text, between two items */
 const ITEM_GAP = 6;
@@ -143,8 +144,31 @@ export function estimateLines(text: string, width: number, size: number, bold = 
 	return lines;
 }
 
+/**
+ * What the engine says a wrapped text takes, in design units (TextService measures the real glyphs at the real size),
+ * or undefined where it cannot be asked (a Node test, a refused call): the estimate below stands in. The guess alone
+ * gave every item a box of twice its lines -- the big empty gaps the owner saw between two bullets (2026-12-10).
+ */
+function measuredHeight(text: string, width: number, size: number, bold: boolean): number | undefined {
+	const scale = uiScale();
+	const [ok, bounds] = pcall(() => {
+		const TextService = game.GetService("TextService");
+		return TextService.GetTextSize(
+			text,
+			fixedTextPx(size) * (bold ? 1.05 : 1),
+			Enum.Font.Roboto,
+			new Vector2(width * scale, 10000),
+		);
+	});
+	if (!ok || !typeIs(bounds, "Vector2") || bounds.Y <= 0) return undefined;
+	// the lines as drawn, and half a line of air: a measure that is a hair short must never cut the last line
+	return math.ceil(bounds.Y / scale + size * 0.5);
+}
+
 /** the height a wrapped text is given: its lines, and a little to spare */
 export function textHeight(text: string, width: number, size: number, bold = false): number {
+	const real = measuredHeight(text, width, size, bold);
+	if (real !== undefined) return real;
 	return math.ceil(estimateLines(text, width, size, bold) * size * LINE_EM);
 }
 
@@ -331,16 +355,16 @@ export function showUpdates(ctx: GameContext): () => void {
 		const z = b.ZIndex + 1;
 		const inset = space(3);
 		const lines: Array<TextLabel> = [
-			makeLabel(b, "Version", `v${e.version}`, inset, 6, 96, 24, TEXT.lg, THEME.foreground, {
+			makeLabel(b, "Version", `v${e.version}`, inset, 6, 110, 28, TEXT.xl, THEME.foreground, {
 				font: BOLD,
 				align: "left",
 				zIndex: z,
 			}),
-			makeLabel(b, "Title", tr(e.title), inset, 30, railW - inset * 2, 18, TEXT.sm, THEME.foreground, {
+			makeLabel(b, "Title", tr(e.title), inset, 36, railW - inset * 2, 24, TEXT.base, THEME.foreground, {
 				align: "left",
 				zIndex: z,
 			}),
-			makeLabel(b, "Date", e.date, inset, 48, railW - inset * 2, 16, TEXT.xs, SURFACE.cellCaption, {
+			makeLabel(b, "Date", e.date, inset, 62, railW - inset * 2, 20, TEXT.sm, SURFACE.cellCaption, {
 				align: "left",
 				zIndex: z,
 			}),
