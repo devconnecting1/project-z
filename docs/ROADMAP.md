@@ -42,21 +42,6 @@ playtest de 2 clientes no Studio):
   prenda o jogador contra a vontade (BEM-01..08). Métricas em Creator Dashboard → Monetization → Creator Rewards;
   ligar ao funil do `docs/ANALYTICS.md` (sessões de 10+ minutos).
 
-## 0.2 Teleporte no painel de admin (pedido do dono, 2026-09-25)
-
-Hoje o admin só se teleporta para um ponto do mapa (`teleport` em `shared/admin/worldOps.ts`). Faltam:
-
-- **Eu → um jogador** (ir até ele), **um jogador → eu** (trazer), **jogador A → jogador B**, e **todos os jogadores
-  do servidor → eu** (reunir).
-- **Regras recomendadas:** só o admin (`src/shared/admin/config.ts`), feito **pelo servidor** como as outras ops do
-  §10/F6-6B (validado, com taxa e auditoria no `ProjectZ_AdminLog`); o destino é o ponto livre mais perto (nunca dentro
-  de parede, móvel ou carro, e o telhado do prédio segue a EDI-04); quem estava montado desce (VEI-05); quem está
-  morto ou esperando o amanhecer não é movido; e mover **outro** jogador marca a run dele como **assistida** (como a
-  M1 dos títulos: ajuda do admin não rende título nem moeda). Mostrar ao jogador movido um aviso curto ("Moved by an
-  admin").
-- **No painel:** botões na linha de cada jogador da tabela (UI-12: "Go to", "Bring") e um "Bring everyone" com
-  confirmação. Testes em `test:admin` (cada op aceita para o admin e "forbidden" para os outros).
-
 ## 0.3 Não enxergar através das paredes (pedido do dono, 2026-09-25) — recomendações
 
 Hoje o telhado esconde o interior de quem está **fora** (EDI-04), mas quem está **dentro** vê o prédio inteiro, todos

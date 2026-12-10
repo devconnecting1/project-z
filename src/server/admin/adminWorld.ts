@@ -673,15 +673,15 @@ export function startAdminWorld(deps: AdminWorldDeps): AdminWorldTools {
 		const ownMove = mover === caller;
 		const whyM = cannotMove(s, mSp, ownMove);
 		if (whyM !== undefined || mSp === undefined) return refuse(op.op, whyM ?? "not in the world", what, targetId);
-		if (aSp === undefined || aSp.state.dead) {
-			return refuse(
-				op.op,
+		const whyA = aSp === undefined ? "not in the world" : aSp.state.dead ? "dead" : undefined;
+		if (whyA !== undefined || aSp === undefined) {
+			const text =
 				anchor === caller
 					? "you are not standing in the world"
-					: "the destination survivor is not standing in the world",
-				what,
-				targetId,
-			);
+					: whyA === "dead"
+						? "that survivor is dead: a Rebirth or the daybreak stands them up"
+						: "that player is not in the world";
+			return refuse(op.op, text, what, targetId);
 		}
 		const at = ringPoint(s, aSp.state.x, aSp.state.y, 0, 96);
 		if (at === undefined) return refuse(op.op, "no free space there", what, targetId);
