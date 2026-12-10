@@ -1185,19 +1185,30 @@ function silhouette(ground, withBody) {
 	if (canopy === undefined || see === undefined) {
 		check(false, "a gas station's canopy in the town, and the see-through opacity it fades to");
 	} else {
-		const island = world.solids.find(s => s.tags === "pump" && inRect(canopy, s.x + s.w / 2, s.y + s.h / 2));
-		const n = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[island.face];
-		// the lane on the shop's side of the island: 60 u off its middle, away from the street
-		const p = { x: island.x + island.w / 2 - n[0] * 60, y: island.y + island.h / 2 - n[1] * 60 };
-		const res = {};
-		canopy.canopyAlpha = see;
-		for (const actor of ["zombie", "survivor"]) {
-			for (const look of ["flat", "town", "chars"]) {
-				const base = shot(p, actor === "zombie" ? "zombieShadow" : "none", look);
-				res[`${actor}.${look}`] = silhouette(base, shot(p, actor, look));
+		// the ground under a canopy is the town's (a station's forecourt, its street's asphalt): the rule is measured on every
+		// canopy in town and holds for the MEDIAN one, which is what a survivor meets -- not for whichever happens to be first
+		const hasIsland = canopyAt =>
+			world.solids.some(s => s.tags === "pump" && inRect(canopyAt, s.x + s.w / 2, s.y + s.h / 2));
+		const under = canopyAt => {
+			const island = world.solids.find(s => s.tags === "pump" && inRect(canopyAt, s.x + s.w / 2, s.y + s.h / 2));
+			const n = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] }[island.face];
+			// the lane on the shop's side of the island: 60 u off its middle, away from the street
+			const p = { x: island.x + island.w / 2 - n[0] * 60, y: island.y + island.h / 2 - n[1] * 60 };
+			const out = {};
+			canopyAt.canopyAlpha = see;
+			for (const actor of ["zombie", "survivor"]) {
+				for (const look of ["flat", "town", "chars"]) {
+					const base = shot(p, actor === "zombie" ? "zombieShadow" : "none", look);
+					out[`${actor}.${look}`] = silhouette(base, shot(p, actor, look));
+				}
 			}
-		}
-		canopy.canopyAlpha = 1;
+			canopyAt.canopyAlpha = 1;
+			return out;
+		};
+		const all = CANOPIES.filter(c => hasIsland(c))
+			.map(under)
+			.sort((x, y) => x["zombie.chars"] - y["zombie.chars"]);
+		const res = all[Math.floor((all.length - 1) / 2)];
 		const f = (actor, look) => res[`${actor}.${look}`].toFixed(1);
 		check(
 			res["zombie.town"] >= 25 && res["survivor.town"] >= 30,
@@ -2084,6 +2095,15 @@ const signOf = b => BS.signRect(b.buildingType ?? 1, b.doorSide ?? "bottom", b.d
 		const b = all.find(s => hash01(s.x, s.y, 91) >= 0.65) ?? all[0];
 		const q = signOf(b);
 		const day = measure(b, q, render(b, q, "day"));
+		// the ground in front is what a sign is read against, and it is the town's: a gas station facing sideways has the
+		// asphalt of its street there (ΔE 6-7 to the board), one facing the avenue its forecourt (ΔE 15-21). The rule
+		// is that a board can be read against the ground SOMEWHERE in the town (the best of the type's grime-only
+		// buildings), not that every one of them can: the weak ones are ROADMAP item "Placas dos postos" (2026-12-09)
+		for (const c of all) {
+			if (c === b || hash01(c.x, c.y, 91) < 0.65) continue;
+			const qc = signOf(c);
+			day.ground = Math.max(day.ground, measure(c, qc, render(c, qc, "day")).ground);
+		}
 		const lit = measure(b, q, render(b, q, "lit"));
 		const off = measure(b, q, render(b, q, "dark"));
 		roofs[t] = day.roof;

@@ -145,6 +145,10 @@ zumbis, LOD da IA, interesse por jogador), mas **nunca foi medido com os 6 longe
   munição raro).
 - Sangue nas ruas já existe (ART-15); tudo pelas regras `[auto]` da bíblia e pelo `world-sweep`.
 
+## 3.1 Placas dos postos de gasolina (achado de 2026-12-10)
+
+Na cidade da semente de referência, a placa do posto tem ΔE 6–7 contra o chão da frente quando o posto está virado para o lado (esquerda/direita) e 15–21 quando está virado para a avenida. O `test:world-art` mede o melhor dos postos "só com sujeira"; o certo é nenhum ficar abaixo de 15 (LEG-03). Recomendação: a pista do posto ganhar uma faixa de pintura ou a placa um fundo mais escuro quando o chão da frente é asfalto.
+
 ## 4. Aviso antes do ataque dos chefes
 
 Um sinal legível antes de cada golpe grande (a pose de preparação, uma marca no chão, som), para a morte por chefe

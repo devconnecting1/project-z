@@ -1056,6 +1056,22 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 		"...enquanto a imagem nao chegou (IsLoaded), o texto continua: o nome nunca e uma caixa vazia",
 		shown(text) && shown(art()),
 	);
+	// a layer that never reports IsLoaded must not leave the text drawn behind the art for good (the white "LAST TOWN" the
+	// owner saw through the red letters, 2026-12-09): after the grace the art alone is what shows
+	{
+		const was = clock;
+		clock = was + 3;
+		layers[0].IsLoaded = true;
+		flush();
+		check(
+			"...mas so por 2 s: uma camada que nunca diz IsLoaded nao deixa o texto branco atras da pixel art",
+			!shown(text) && shown(art()) && layers.every(l => shown(l)),
+			`texto visivel ${shown(text)}`,
+		);
+		clock = was;
+		layers[0].IsLoaded = false;
+		flush();
+	}
 	layers.forEach(l => (l.IsLoaded = true));
 	flush();
 	check(

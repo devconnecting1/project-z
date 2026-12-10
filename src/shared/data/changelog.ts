@@ -87,13 +87,23 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				],
 			},
 			{
+				kind: "new",
+				title: "Every town is different",
+				items: [
+					"What a town has is no longer a fixed list: it is dealt from the town's seed, so two worlds are not the same town. The seed decides how many schools (3 to 5), hospitals (3 to 5), gas stations (4 to 6), parks (9 to 15) and fire stations (2 or 3) it has.",
+					"Every kind of shop has its own count too, a little under or over the usual one: one town has a third bakery and no pawn shop, another two post offices and a single gun shop. Every town still has at least the shops a survivor cannot do without: medicine, food, tools, the law and two gun shops.",
+					"The shops are not all the same size any more: each one is a little wider or deeper than the plan of its kind, so two pharmacies do not look like twins.",
+					"The server and every player deal the same town from the same seed, exactly as before. The roads, the blocks and the houses of a given seed did not change, only what stands on Main Street and at the civic blocks.",
+				],
+			},
+			{
 				kind: "changed",
 				title: "The town grew with the map",
 				items: [
-					"Parks: 12 (6 before), each with a playground, and some with a court and picnic tables.",
-					"Schools: 4 (2 before). Hospitals: 4 (2 before). Every one is at least three blocks from the next of its own kind, and the hospitals are on the avenues.",
-					"Gas stations: up to 6 (4 before), at most 3 on each avenue (2 before). Every town still has at least 2.",
-					"Fire stations: 2 (1 before), three blocks apart. They are now picked before the hospitals, because with four hospitals on the avenues a town could be left without a fire station at all.",
+					"Parks: 9 to 15 (6 before), each with a playground, and some with a court and picnic tables.",
+					"Schools: 3 to 5 (2 before). Hospitals: 3 to 5 (2 before). Every one is at least three blocks from the next of its own kind, and the hospitals are on the avenues.",
+					"Gas stations: 4 to 6 (4 before), at most 3 on each avenue (2 before). Every town still has at least 2.",
+					"Fire stations: 2 or 3 (1 before), three blocks apart. They are now picked before the hospitals, because with four hospitals on the avenues a town could be left without a fire station at all.",
 					"Main Street is longer: downtown now reaches two blocks each way from the crossing of the avenues (one before), so there is room for the larger number of shops.",
 					"Every shop kind can have twice as many: pharmacies up to 4, supermarkets up to 4, grocery stores up to 6, gun shops up to 6, clothing stores up to 4, restaurants up to 4, hardware stores up to 4, auto repair shops up to 4, bakeries up to 4, offices up to 6, electronics stores, pawn shops and post offices up to 2 each, police stations up to 2. How many a town ends up with depends on the room downtown, so some kinds stay lower.",
 					"Electronics stores, pawn shops, post offices and police stations, which had no distance rule when there was one of each, are now kept at least three blocks apart, so two of them never face each other across a street.",
@@ -126,6 +136,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				items: [
 					"Some downtown plazas that were meant to be a newsstand square had no newsstand: the game only tried two sides of the plaza and a few positions along them. It now tries all four sides and nine positions on each, so a kiosk plaza always has its kiosk. This is the failure the weekly world check reported on the old map (seed 1860388140).",
 					"Two post offices could be built facing each other across the same street (see the distance rule above).",
+					"On the title screen a second, white copy of the name LAST TOWN could show through the red pixel-art letters: the plain text that stands in while the picture loads stayed on when the game could not tell the picture had loaded. It now steps aside after two seconds at most.",
 					"A town could be generated without any fire station when the hospitals took every avenue block that was far enough from them (see above).",
 					"Fixed the check that compared how many windows of the college are born broken with the rule: with only about 45 college windows in a sample, the share swings by chance, so it is now allowed three standard errors, not a fixed margin.",
 				],

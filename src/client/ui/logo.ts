@@ -59,6 +59,9 @@ export interface WordmarkView {
 	fade(time: number, transparency: number): void;
 }
 
+/** how long the flat text stands in for a pixel wordmark whose image has not reported loaded, in seconds */
+const ART_GRACE_S = 2;
+
 /** every wordmark on screen: a change of the world art (an override, the art given up) repaints them */
 const live = new Set<Mark>();
 onWorldArtChange(() => {
@@ -74,6 +77,8 @@ class Mark implements WordmarkView {
 	private transparency = 0;
 	/** a recheck of the layers' IsLoaded is scheduled */
 	private polling = false;
+	/** os.clock() when the pixel wordmark was first asked for (undefined: not yet): the stand-in text's grace starts here */
+	private artAt: number | undefined;
 	private readonly w: number;
 	private readonly h: number;
 	private readonly align: "left" | "center";
@@ -127,13 +132,18 @@ class Mark implements WordmarkView {
 		const art = this.art ?? this.build();
 		for (const l of this.layers) if (l.Image !== id) l.Image = id;
 		art.Visible = true;
-		// until every layer's image is in, the text stands in (an image still loading draws nothing)
+		// until every layer's image is in, the text stands in (an image still loading draws nothing) -- but only for
+		// ART_GRACE_S: the text is drawn BEHIND the art, so a layer whose IsLoaded never reads true (the property is not
+		// reliably signalled, and not every client reports it for a sprite-sheet rect) would leave a second, white
+		// "LAST TOWN" showing through the red letters for as long as the title is on screen
+		if (this.artAt === undefined) this.artAt = os.clock();
+		const waiting = os.clock() - this.artAt < ART_GRACE_S;
 		let loaded = true;
 		for (const l of this.layers) if (l.IsLoaded !== true) loaded = false;
-		this.text.Visible = !loaded;
+		this.text.Visible = !loaded && waiting;
 		// IsLoaded is not reliably signalled (the creator docs poll it), so an image that lands without a Changed
-		// event would leave the text drawn behind the art: look again until it is in, or the mark is gone
-		if (!loaded && !this.polling) {
+		// event would leave the text drawn behind the art: look again until it is in, or the grace is over
+		if (!loaded && waiting && !this.polling) {
 			this.polling = true;
 			task.delay(0.25, () => {
 				this.polling = false;
