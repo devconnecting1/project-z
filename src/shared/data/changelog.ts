@@ -10,6 +10,10 @@
  * descending and unique, the newest entry is the package's version, no empty section, every string is in lang.ts through
  * `changelogStrings`, none over the window's line budget).
  *
+ * WHO READS THIS: the players. Write what changed IN THE GAME, in plain words -- never how it was built or tested (no CI, GitHub,
+ * workflows, Claude, tests, tools, file names, admin tools or developer notes: `npm run test:changelog` fails on them). The
+ * `behind` kind is only for game systems a player can feel (saves, network, speed), and may be left out.
+ *
  * Text is the game's English (UI-03): Roblox translates the experience by its source text, so every string here goes to the
  * localization table (lang.ts appends `changelogStrings()` to LANG_TABLE).
  */
@@ -44,7 +48,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 		date: "2026-12-10",
 		title: "Playtest Fixes",
 		summary:
-			"The first fixes after the owner played the Beta on a phone: touch controls that froze, the world map, the admin tools on a touch screen, a plain death screen when you fall alone, chat in the lobby, and the Shop, Wardrobe, Achievements and titles marked as in development for everyone but the developer.",
+			"The first fixes after the owner played the Beta on a phone: touch controls that froze, the world map, a plain death screen when you fall alone, chat in the lobby, and the Shop, Wardrobe, Achievements and titles marked as in development while they are being built.",
 		sections: [
 			{
 				kind: "fixed",
@@ -53,14 +57,6 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Opening the Roblox menu or chat while walking no longer leaves the stick stuck: the survivor stops, and the controls work again when you come back.",
 					"Closing the world map with its X no longer leaves the survivor unable to move or shoot. Opening it is quicker too: the window shows at once and the town is drawn right after, with no trees or shadows on a phone.",
 					"A finger the game never heard lift is let go on the next frame, so one lost touch can never hold the stick.",
-				],
-			},
-			{
-				kind: "fixed",
-				title: "Admin tools on a phone",
-				items: [
-					"The ADMIN button moved to the left edge, halfway down: it no longer sits on the day clock and the Menu and Bag buttons.",
-					"Placing an enemy, an item or a structure works with a finger: tap the map to choose the spot, then PLACE, KEEP to place several, or CANCEL. The sticks stand aside while you place.",
 				],
 			},
 			{
@@ -88,7 +84,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "changed",
 				title: "In development",
 				items: [
-					"The Shop, the Wardrobe, the Achievements and the earned titles are still being built, so they read In development for everyone and open as normal only for the developer, who checks them as they change.",
+					"The Shop, the Wardrobe, the Achievements and the earned titles are still being built, so they read In development for now and open to everyone when they are ready.",
 				],
 			},
 			{
@@ -180,7 +176,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				title: "A fresh start for everyone",
 				items: [
 					"Every survivor's progress was reset once, so everybody starts the bigger town from the beginning: level 1, no skill points, the starting coins of a new survivor, an empty backpack, no achievements, titles or records, day 1. It happens at your next login after this update and only once.",
-					"What you paid Robux for stays yours (the purchases and the outfits bought with them), and so do your settings. Nothing you earned by playing or that an admin gave you during the tests is kept.",
+					"What you paid Robux for stays yours (the purchases and the outfits bought with them), and so do your settings. Nothing you earned by playing during the tests is kept.",
 				],
 			},
 			{
@@ -213,36 +209,14 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"The title screen is now the loading screen. It used to vanish after a second and a half whatever had loaded, and the lobby opened on a town that was still being drawn. Now it stays until the art and sounds, your save and the lobby's town are ready, with a thin bar and a line saying what it is waiting for. It never waits less than a second and a half, and never more than twelve seconds: a slow connection cannot lock you out.",
 					"On the title screen a second, white copy of the name LAST TOWN could show through the red pixel-art letters: the plain text that stands in while the picture loads stayed on when the game could not tell the picture had loaded. It now steps aside after two seconds at most.",
 					"A town could be generated without any fire station when the hospitals took every avenue block that was far enough from them (see above).",
-					"Fixed the check that compared how many windows of the college are born broken with the rule: with only about 45 college windows in a sample, the share swings by chance, so it is now allowed three standard errors, not a fixed margin.",
 				],
 			},
 			{
 				kind: "known",
 				title: "Known limits and what comes next",
 				items: [
-					"The map cannot grow past about 2.1 times the old area without changing how positions are sent over the network (each position is a 16-bit number at half-unit steps). A bigger town than this one needs that change first.",
-					"The server only tells you about survivors within about 1,650 units, so allies farther away than that are not on the world map, and the minimap shows allies only with the GPS in hand. A beacon for far allies (a coarse position once a second) is the next step for co-op on the bigger map.",
 					"The world map shows the whole town at once. Fog of war (a map that fills in as you explore) is an idea for later; it would have to be saved per world.",
-					"There is no map key on the touch controls yet: tap the minimap.",
-					"The How to play screen does not list the M key yet.",
 					"Coming next, not in this update: rooms (a group of up to 8 gathers in the lobby, a countdown runs, and everyone travels together to a new server where the town is generated, all starting at the same spot; the lobby will hold up to 32 players and list the rooms of every server), and a spectator mode instead of the death screen when others are still alive (you follow a survivor until the next day revives you; alone, death stays final).",
-				],
-			},
-			{
-				kind: "behind",
-				title: "Behind the scenes",
-				items: [
-					"Tests now run side by side: the Node suites run in four parallel groups (shards), so a change is checked in about 7 minutes instead of about 25, and a single failing suite no longer hides the rest. One check, ci-ok, stands for all of them.",
-					"New workflow, Publish to Roblox: it sends the place that was built and tested to Roblox through Open Cloud (the Assets API) and restarts the servers. Run it by hand from the Actions tab; automatic publishing is off until it is switched on.",
-					"New workflow, Previews: every pull request that changes the game's code, art or tools gets a comment with before-and-after pictures of the town, the menus, the HUD, the death screens, the wellbeing moments, the ground items and now the maps, drawn by the game's own code. The pictures are kept on a separate branch that is rewritten each time, so it never grows.",
-					"New workflow, Workflow lint (actionlint and shellcheck on every workflow), a monthly grouped dependency update instead of one pull request per package, a pull request template, and an issue opened automatically with the failing seeds when the weekly world sweep fails.",
-					"The Open Cloud tool can now publish a place through the documented Assets API (the old versions endpoint stays behind a flag) and restart the servers, using a key of its own with only the publishing scopes; a fake Open Cloud tests all of it offline.",
-					"New tools: npm run ci:status (reads the result of a CI run without opening a browser), npm run check:suites (every test suite belongs to exactly one shard) and tools/render-worldmap.mjs (draws the maps as PNG with the real UI code). New test suites: worldmap, publish and changelog.",
-					"The world check (validate:world) ran over 65 towns of the new size with no failure, after the three generator fixes above. Its small-sample tolerance for windows was widened (see Fixes), the golden pictures of the town and its interiors were recorded again on purpose because every seed now makes a different, bigger town, and the minimum share of door leaves that rest flat against a wall went from 25% to 20% (the five test towns gave 24%).",
-					"Admin tools (for the people who run the game): the panel and its ADMIN button now appear only while a run is on screen, never on the title screen or the lobby; on a phone the button sits in the top-right corner under Menu and Bag. New in the Players tab, all done by the server and written to the audit log: Go to (your survivor goes next to another one), Bring (they come to you), Bring all (every living survivor lands in a ring round you, after a confirmation) and Send to (one survivor goes to another one). The moved survivors see the notice Moved by an admin and their run counts as assisted, like any other admin help. The dead and anyone on a vehicle are skipped with the reason.",
-					"Admin tools without a mouse: Spawn has a new In front of me button (zombies, items and structures a few steps ahead, in the direction you aim) and a Nearest to me button for removing a structure, because a touch screen has no cursor to click the map with.",
-					"Documentation: a one-page briefing of the whole project and 16 detailed digests of the design rules, the multiplayer design, the shop, analytics and the research (docs/BRIEFING.md and docs/briefing); docs/CI.md explains every workflow and what the owner has to set up; the design bible gained ESC-03 (the size of the map), UI-15 (the maps) and UI-16 (the Updates window).",
-					"A stray 124 KB place file that had been committed by mistake (ProjectZ-ci.rbxl) was removed from the repository and is now ignored.",
 				],
 			},
 		],
@@ -263,7 +237,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Every building can be walked into, with the rooms a building of that kind really has, more than one way in, windows that are whole or broken, and no hiding place the horde cannot reach.",
 					"The everyday town: a street market, a public parking lot, a house under construction, playgrounds and courts in the parks, backyards with sheds and pools, downtown squares with fountains, cafes, kiosks and memorials, and a bank with a vault you can crack with a crowbar, if you can survive the alarm.",
 					"Day and night with a server clock, and weather that matters: fog blinds you and the horde, rain dulls their senses and a thunderclap covers your shots.",
-					"Pixel art for the town, the buildings' signs and entrances, the furniture, the survivor and the outfits, the zombies, the bosses, the pets, the item icons and the blood, all drawn by code and uploaded by the CI.",
+					"Pixel art for the town, the buildings' signs and entrances, the furniture, the survivor and the outfits, the zombies, the bosses, the pets, the item icons and the blood, all in the same pixel-art style.",
 				],
 			},
 			{
