@@ -1,14 +1,14 @@
 {
-	"uploadedAt": "2026-09-24",
+	"uploadedAt": "2026-12-10",
 	"source": "tools/gen-sfx.mjs + npm run cloud -- upload-audio (Open Cloud Assets API, assetType Audio)",
 	"owner": "user:8424325451",
 	"ids": {
-		"ui": "rbxassetid://131940143522051",
-		"weapons": "rbxassetid://136697726232995",
-		"impacts": "rbxassetid://84507833973337",
-		"items": "rbxassetid://86393895691078",
-		"cues": "rbxassetid://114553192552247",
-		"weather": "rbxassetid://78417234333702"
+		"ui": "rbxassetid://127572242082737",
+		"weapons": "rbxassetid://92979936123499",
+		"impacts": "rbxassetid://120425295896895",
+		"items": "rbxassetid://90862094589236",
+		"cues": "rbxassetid://116999881103368",
+		"weather": "rbxassetid://102859863885306"
 	},
 	"sha1": {
 		"ui": "7b10e2b85ad8678986dfea45008cc55f37d043e4",

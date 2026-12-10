@@ -6,12 +6,12 @@ export type AudioBank = "ui" | "items" | "weapons" | "impacts" | "cues" | "weath
 
 /** "rbxassetid://...", or "" until the bank is uploaded (or while the upload is not this bank's WAV) */
 export const AUDIO_BANK_IDS: Record<AudioBank, string> = {
-	ui: "rbxassetid://131940143522051",
-	items: "rbxassetid://86393895691078",
-	weapons: "rbxassetid://136697726232995",
-	impacts: "rbxassetid://84507833973337",
-	cues: "rbxassetid://114553192552247",
-	weather: "rbxassetid://78417234333702",
+	ui: "rbxassetid://127572242082737",
+	items: "rbxassetid://90862094589236",
+	weapons: "rbxassetid://92979936123499",
+	impacts: "rbxassetid://120425295896895",
+	cues: "rbxassetid://116999881103368",
+	weather: "rbxassetid://102859863885306",
 };
 
 /** one take: a window of its bank, in seconds */

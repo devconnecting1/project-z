@@ -172,311 +172,311 @@ export type WorldArtName =
 
 export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	/** tile: road asphalt: grain and tar blotches (cracks are decals: a crack here would repeat every tile) */
-	asphalt: { id: "rbxassetid://139947187986320", w: 64, h: 64 },
+	asphalt: { id: "rbxassetid://115872211361837", w: 64, h: 64 },
 	/** tile: parking-lot asphalt, a little more worn */
-	asphaltLot: { id: "rbxassetid://131239107246922", w: 64, h: 64 },
+	asphaltLot: { id: "rbxassetid://97015186810222", w: 64, h: 64 },
 	/** tile: sidewalk: 64-unit concrete slabs with joints */
-	concrete: { id: "rbxassetid://111427358755563", w: 64, h: 64 },
+	concrete: { id: "rbxassetid://75585092819033", w: 64, h: 64 },
 	/** tile: downtown paving: 32-unit pavers */
-	plaza: { id: "rbxassetid://102643064267008", w: 32, h: 32 },
+	plaza: { id: "rbxassetid://94556594731112", w: 32, h: 32 },
 	/** tile: footpaths to the doors: running-bond pavers */
-	pavers: { id: "rbxassetid://132631299646338", w: 16, h: 16 },
+	pavers: { id: "rbxassetid://131443999232915", w: 16, h: 16 },
 	/** tile: gas forecourt / ambulance bay: poured concrete panels */
-	apron: { id: "rbxassetid://100267191209422", w: 64, h: 64 },
+	apron: { id: "rbxassetid://124387822438810", w: 64, h: 64 },
 	/** tile: mowed lawn */
-	grass: { id: "rbxassetid://80427374458004", w: 64, h: 64 },
+	grass: { id: "rbxassetid://118309875385127", w: 64, h: 64 },
 	/** tile: a yard nobody mowed for a week or two */
-	grassLong: { id: "rbxassetid://81388953288097", w: 64, h: 64 },
+	grassLong: { id: "rbxassetid://118271968414602", w: 64, h: 64 },
 	/** tile: packed earth: park paths, the school yard */
-	dirt: { id: "rbxassetid://125755328792312", w: 32, h: 32 },
+	dirt: { id: "rbxassetid://138598794740356", w: 32, h: 32 },
 	/** tile: tree pits: bark mulch */
-	soil: { id: "rbxassetid://94646897957737", w: 16, h: 16 },
+	soil: { id: "rbxassetid://116651908674452", w: 16, h: 16 },
 	/** tile: tactile paving where a crosswalk lands */
-	tactile: { id: "rbxassetid://100166413819970", w: 4, h: 4 },
+	tactile: { id: "rbxassetid://98172697535201", w: 4, h: 4 },
 	/** tile: road paint, worn (tinted: white zebras, yellow line) */
-	paint: { id: "rbxassetid://92406295373977", w: 16, h: 16 },
+	paint: { id: "rbxassetid://99347122870201", w: 16, h: 16 },
 	/** tile: kerb on a road's north edge (its shadow on the asphalt below) */
-	kerbN: { id: "rbxassetid://101511421124634", w: 16, h: 4 },
+	kerbN: { id: "rbxassetid://138469852944586", w: 16, h: 4 },
 	/** tile: kerb on a road's south edge */
-	kerbS: { id: "rbxassetid://89951142651915", w: 16, h: 4 },
+	kerbS: { id: "rbxassetid://125796579441359", w: 16, h: 4 },
 	/** tile: kerb on a road's west edge */
-	kerbW: { id: "rbxassetid://124833248981056", w: 4, h: 16 },
+	kerbW: { id: "rbxassetid://88394172279110", w: 4, h: 16 },
 	/** tile: kerb on a road's east edge */
-	kerbE: { id: "rbxassetid://78814696375156", w: 4, h: 16 },
+	kerbE: { id: "rbxassetid://81665001081854", w: 4, h: 16 },
 	/** tile: the forest outside the town fence */
-	forest: { id: "rbxassetid://91326499958479", w: 64, h: 64 },
+	forest: { id: "rbxassetid://136745381158426", w: 64, h: 64 },
 	/** tile: board fence along x */
-	fenceH: { id: "rbxassetid://138412336317689", w: 16, h: 2 },
+	fenceH: { id: "rbxassetid://102202826607251", w: 16, h: 2 },
 	/** tile: board fence along y */
-	fenceV: { id: "rbxassetid://75712248326810", w: 2, h: 16 },
+	fenceV: { id: "rbxassetid://73987493387575", w: 2, h: 16 },
 	/** tile: house floors: boards */
-	floorWood: { id: "rbxassetid://136167035387400", w: 32, h: 32 },
+	floorWood: { id: "rbxassetid://94797246212961", w: 32, h: 32 },
 	/** tile: hospital / pharmacy floor: checker tiles */
-	floorTile: { id: "rbxassetid://117700490808662", w: 16, h: 16 },
+	floorTile: { id: "rbxassetid://121037285299677", w: 16, h: 16 },
 	/** tile: shop floor: vinyl tiles */
-	floorShop: { id: "rbxassetid://98147886555678", w: 32, h: 32 },
+	floorShop: { id: "rbxassetid://91488037982008", w: 32, h: 32 },
 	/** tileTint: walls: plaster (tint: the wall colour) */
-	wall: { id: "rbxassetid://91890690308632", w: 8, h: 8 },
+	wall: { id: "rbxassetid://108606113062200", w: 8, h: 8 },
 	/** tileTint: pitched roof shingles, courses along x (tint: roof colour) */
-	roofShingleH: { id: "rbxassetid://121254808626668", w: 32, h: 32 },
+	roofShingleH: { id: "rbxassetid://90552599352953", w: 32, h: 32 },
 	/** tileTint: pitched roof shingles, courses along y */
-	roofShingleV: { id: "rbxassetid://87243143362861", w: 32, h: 32 },
+	roofShingleV: { id: "rbxassetid://125858832862213", w: 32, h: 32 },
 	/** tileTint: flat roof: tar and gravel (shops) */
-	roofGravel: { id: "rbxassetid://74993087626157", w: 32, h: 32 },
+	roofGravel: { id: "rbxassetid://109042354433188", w: 32, h: 32 },
 	/** tileTint: flat roof: welded membrane (school, hospital, gas) */
-	roofMembrane: { id: "rbxassetid://125463832458495", w: 64, h: 64 },
+	roofMembrane: { id: "rbxassetid://129201192857874", w: 64, h: 64 },
 	/** slice: pitched roof rim: drip edge and fascia */
-	eaves: { id: "rbxassetid://129151899583010", w: 12, h: 12, slice: [4, 4, 8, 8] },
+	eaves: { id: "rbxassetid://116296429986721", w: 12, h: 12, slice: [4, 4, 8, 8] },
 	/** slice: flat roof rim: parapet, coping, inner face */
-	parapet: { id: "rbxassetid://106192217360435", w: 12, h: 12, slice: [4, 4, 8, 8] },
+	parapet: { id: "rbxassetid://75633033915948", w: 12, h: 12, slice: [4, 4, 8, 8] },
 	/** slice: soft rectangular drop shadow */
-	shadowBox: { id: "rbxassetid://126704842880759", w: 16, h: 16, slice: [6, 6, 10, 10] },
+	shadowBox: { id: "rbxassetid://73911316559275", w: 16, h: 16, slice: [6, 6, 10, 10] },
 	/** atlas: trees: 41 crowns of 8 kinds (greyscale masks, tint: foliage; their light below) and the trunk (client/view/worldView.ts) */
-	trees: { id: "rbxassetid://108973533068703", w: 512, h: 266 },
+	trees: { id: "rbxassetid://78262635534273", w: 512, h: 266 },
 	/** mask: sedan: body (tint: paint) */
-	car0: { id: "rbxassetid://127118296635301", w: 50, h: 25 },
+	car0: { id: "rbxassetid://93054361697598", w: 50, h: 25 },
 	/** overlay: sedan: glass, lights, wheels, outline */
-	carTrim0: { id: "rbxassetid://136877247095838", w: 50, h: 25 },
+	carTrim0: { id: "rbxassetid://131670559235893", w: 50, h: 25 },
 	/** overlay: sedan: smashed windshield, scratches */
-	carDamage0: { id: "rbxassetid://122941375766700", w: 50, h: 25 },
+	carDamage0: { id: "rbxassetid://113839196033895", w: 50, h: 25 },
 	/** overlay: sedan: burnt out */
-	carWreck0: { id: "rbxassetid://81238785313822", w: 50, h: 25 },
+	carWreck0: { id: "rbxassetid://85035166591307", w: 50, h: 25 },
 	/** mask: hatch: body (tint: paint) */
-	car1: { id: "rbxassetid://117984683875354", w: 50, h: 25 },
+	car1: { id: "rbxassetid://117329912321442", w: 50, h: 25 },
 	/** overlay: hatch: glass, lights, wheels, outline */
-	carTrim1: { id: "rbxassetid://135220244687740", w: 50, h: 25 },
+	carTrim1: { id: "rbxassetid://107934070858776", w: 50, h: 25 },
 	/** overlay: hatch: smashed windshield, scratches */
-	carDamage1: { id: "rbxassetid://84660138593018", w: 50, h: 25 },
+	carDamage1: { id: "rbxassetid://122073660048694", w: 50, h: 25 },
 	/** overlay: hatch: burnt out */
-	carWreck1: { id: "rbxassetid://94089899562906", w: 50, h: 25 },
+	carWreck1: { id: "rbxassetid://92134404645269", w: 50, h: 25 },
 	/** mask: pickup: body (tint: paint) */
-	car2: { id: "rbxassetid://78626762304650", w: 50, h: 25 },
+	car2: { id: "rbxassetid://97002593934748", w: 50, h: 25 },
 	/** overlay: pickup: glass, lights, wheels, outline */
-	carTrim2: { id: "rbxassetid://129271563156608", w: 50, h: 25 },
+	carTrim2: { id: "rbxassetid://107033485657314", w: 50, h: 25 },
 	/** overlay: pickup: smashed windshield, scratches */
-	carDamage2: { id: "rbxassetid://98615341526064", w: 50, h: 25 },
+	carDamage2: { id: "rbxassetid://118966965460992", w: 50, h: 25 },
 	/** overlay: pickup: burnt out */
-	carWreck2: { id: "rbxassetid://74099595483767", w: 50, h: 25 },
+	carWreck2: { id: "rbxassetid://91944796946447", w: 50, h: 25 },
 	/** mask: suv: body (tint: paint) */
-	car3: { id: "rbxassetid://123263422642170", w: 50, h: 25 },
+	car3: { id: "rbxassetid://121712853709303", w: 50, h: 25 },
 	/** overlay: suv: glass, lights, wheels, outline */
-	carTrim3: { id: "rbxassetid://104792167977459", w: 50, h: 25 },
+	carTrim3: { id: "rbxassetid://112371184880589", w: 50, h: 25 },
 	/** overlay: suv: smashed windshield, scratches */
-	carDamage3: { id: "rbxassetid://117701098851376", w: 50, h: 25 },
+	carDamage3: { id: "rbxassetid://105562265907203", w: 50, h: 25 },
 	/** overlay: suv: burnt out */
-	carWreck3: { id: "rbxassetid://118498588242035", w: 50, h: 25 },
+	carWreck3: { id: "rbxassetid://79059763490920", w: 50, h: 25 },
 	/** sprite: wheelie bin */
-	bin: { id: "rbxassetid://140632839899508", w: 9, h: 9 },
+	bin: { id: "rbxassetid://116457535508158", w: 9, h: 9 },
 	/** sprite: spilled litter (flat) */
-	litter0: { id: "rbxassetid://81384883889550", w: 12, h: 12 },
+	litter0: { id: "rbxassetid://116289707503977", w: 12, h: 12 },
 	/** sprite: spilled litter (flat) */
-	litter1: { id: "rbxassetid://106240577299149", w: 12, h: 12 },
+	litter1: { id: "rbxassetid://102433505842064", w: 12, h: 12 },
 	/** sprite: spilled litter (flat) */
-	litter2: { id: "rbxassetid://108989596532824", w: 12, h: 12 },
+	litter2: { id: "rbxassetid://83752708871130", w: 12, h: 12 },
 	/** sprite: dried blood */
-	blood0: { id: "rbxassetid://78229349933249", w: 16, h: 12 },
+	blood0: { id: "rbxassetid://132071801482916", w: 16, h: 12 },
 	/** sprite: dried blood */
-	blood1: { id: "rbxassetid://107297349179269", w: 16, h: 12 },
+	blood1: { id: "rbxassetid://73915867666613", w: 16, h: 12 },
 	/** sprite: oil stain */
-	oil0: { id: "rbxassetid://81641439232774", w: 16, h: 12 },
+	oil0: { id: "rbxassetid://96792104302906", w: 16, h: 12 },
 	/** sprite: oil stain */
-	oil1: { id: "rbxassetid://132324497387006", w: 16, h: 12 },
+	oil1: { id: "rbxassetid://140404729865610", w: 16, h: 12 },
 	/** sprite: asphalt crack */
-	crack0: { id: "rbxassetid://106669207312072", w: 24, h: 8 },
+	crack0: { id: "rbxassetid://86399978338141", w: 24, h: 8 },
 	/** sprite: asphalt crack */
-	crack1: { id: "rbxassetid://79739241366295", w: 24, h: 8 },
+	crack1: { id: "rbxassetid://118696310471263", w: 24, h: 8 },
 	/** sprite: manhole cover */
-	manhole: { id: "rbxassetid://96964095561833", w: 8, h: 8 },
+	manhole: { id: "rbxassetid://130963323848653", w: 8, h: 8 },
 	/** sprite: rain puddle in a gutter: long, stepped edge (sky streaks, lit rim, wet halo) */
-	puddle0: { id: "rbxassetid://133449956224871", w: 38, h: 11 },
+	puddle0: { id: "rbxassetid://71830305003936", w: 38, h: 11 },
 	/** sprite: rain puddle in a gutter: long, stepped edge, on a vertical road */
-	puddle0V: { id: "rbxassetid://133768820371427", w: 11, h: 38 },
+	puddle0V: { id: "rbxassetid://81692932325326", w: 11, h: 38 },
 	/** sprite: rain puddle in a gutter, a small pool past its end (sky streaks, lit rim, wet halo) */
-	puddle1: { id: "rbxassetid://118856175608293", w: 30, h: 10 },
+	puddle1: { id: "rbxassetid://89411595296610", w: 30, h: 10 },
 	/** sprite: rain puddle in a gutter, a small pool past its end, on a vertical road */
-	puddle1V: { id: "rbxassetid://89354468515095", w: 10, h: 30 },
+	puddle1V: { id: "rbxassetid://125407708782865", w: 10, h: 30 },
 	/** sprite: rain puddle in a lane: a dip in the asphalt (sky streaks, lit rim, wet halo) */
-	puddle2: { id: "rbxassetid://82231774772497", w: 22, h: 14 },
+	puddle2: { id: "rbxassetid://129845045347893", w: 22, h: 14 },
 	/** sprite: rain puddle in a lane: a dip in the asphalt, on a vertical road */
-	puddle2V: { id: "rbxassetid://103817440914774", w: 14, h: 22 },
+	puddle2V: { id: "rbxassetid://130803981132969", w: 14, h: 22 },
 	/** sprite: rain puddle in a lane, a small pool before it (sky streaks, lit rim, wet halo) */
-	puddle3: { id: "rbxassetid://130785761895865", w: 32, h: 15 },
+	puddle3: { id: "rbxassetid://91120828935229", w: 32, h: 15 },
 	/** sprite: rain puddle in a lane, a small pool before it, on a vertical road */
-	puddle3V: { id: "rbxassetid://78848680608666", w: 15, h: 32 },
+	puddle3V: { id: "rbxassetid://100517453041830", w: 15, h: 32 },
 	/** sprite: a drop's ring on a puddle (4 texels) */
-	puddleDrop: { id: "rbxassetid://126451428508632", w: 3, h: 3 },
+	puddleDrop: { id: "rbxassetid://124649709591946", w: 3, h: 3 },
 	/** sprite: storm drain */
-	drain: { id: "rbxassetid://96075237212369", w: 8, h: 4 },
+	drain: { id: "rbxassetid://121452273196422", w: 8, h: 4 },
 	/** sprite: fuel dispenser, upright: the station sign's white cabinet, dark display, red stripe, hose and nozzle */
-	dispenser: { id: "rbxassetid://80245658163921", w: 10, h: 13 },
+	dispenser: { id: "rbxassetid://89868700051678", w: 10, h: 13 },
 	/** sprite: rooftop air conditioner */
-	acUnit: { id: "rbxassetid://136406701811442", w: 13, h: 11 },
+	acUnit: { id: "rbxassetid://74397669202558", w: 13, h: 11 },
 	/** sprite: roof vent */
-	vent: { id: "rbxassetid://137900443333837", w: 7, h: 7 },
+	vent: { id: "rbxassetid://104641654146726", w: 7, h: 7 },
 	/** sprite: brick chimney on a house roof */
-	chimney: { id: "rbxassetid://101480024173884", w: 8, h: 8 },
+	chimney: { id: "rbxassetid://139744343635593", w: 8, h: 8 },
 	/** sprite: storefront sign (type 3): an open book on a chalkboard */
-	signSchool: { id: "rbxassetid://114639792286723", w: 32, h: 20 },
+	signSchool: { id: "rbxassetid://81330885981475", w: 32, h: 20 },
 	/** sprite: storefront sign (type 4): the white H of the hospital road sign, on blue */
-	signHospital: { id: "rbxassetid://138502146199770", w: 32, h: 20 },
+	signHospital: { id: "rbxassetid://109652447797323", w: 32, h: 20 },
 	/** sprite: storefront sign (type 5): a fuel pump, its hose and nozzle hanging on its side */
-	signGas: { id: "rbxassetid://108554848118783", w: 24, h: 16 },
+	signGas: { id: "rbxassetid://73711877512111", w: 24, h: 16 },
 	/** sprite: storefront sign (type 6): a green cross lightbox */
-	signPharmacy: { id: "rbxassetid://96112656262295", w: 24, h: 16 },
+	signPharmacy: { id: "rbxassetid://75637309794978", w: 24, h: 16 },
 	/** sprite: storefront sign (type 7): a shopping cart */
-	signMarket: { id: "rbxassetid://93005756413658", w: 32, h: 20 },
+	signMarket: { id: "rbxassetid://73278896413782", w: 32, h: 20 },
 	/** sprite: storefront sign (type 8): a paper grocery bag with a baguette and an apple */
-	signGrocery: { id: "rbxassetid://72537450007132", w: 24, h: 16 },
+	signGrocery: { id: "rbxassetid://113730111933897", w: 24, h: 16 },
 	/** sprite: storefront sign (type 9): a pistol */
-	signGuns: { id: "rbxassetid://117357221086062", w: 24, h: 16 },
+	signGuns: { id: "rbxassetid://87102823453906", w: 24, h: 16 },
 	/** sprite: storefront sign (type 10): a T-shirt */
-	signClothes: { id: "rbxassetid://112674003076505", w: 24, h: 16 },
+	signClothes: { id: "rbxassetid://123350735446192", w: 24, h: 16 },
 	/** sprite: storefront sign (type 11): a plate between a fork and a knife */
-	signDiner: { id: "rbxassetid://128089711622782", w: 32, h: 20 },
+	signDiner: { id: "rbxassetid://70854719510997", w: 32, h: 20 },
 	/** sprite: storefront sign (type 12): a mortarboard, its lit top and its cap, the gold tassel hanging off its corner, on the college's maroon */
-	signCollege: { id: "rbxassetid://80455916168349", w: 24, h: 16 },
+	signCollege: { id: "rbxassetid://140491804182532", w: 24, h: 16 },
 	/** sprite: storefront sign (type 13): books standing on a shelf, gold bands on their spines, on the college's maroon */
-	signLibrary: { id: "rbxassetid://118093291454515", w: 24, h: 16 },
+	signLibrary: { id: "rbxassetid://73041736328535", w: 24, h: 16 },
 	/** sprite: storefront sign (type 14): a flask of green reagent and a test tube, on the college's maroon */
-	signLab: { id: "rbxassetid://118500150708359", w: 24, h: 16 },
+	signLab: { id: "rbxassetid://93105964521783", w: 24, h: 16 },
 	/** sprite: storefront sign (type 15): a bunk bed, pillows and blankets on both bunks, on the college's maroon */
-	signDorm: { id: "rbxassetid://101587899989297", w: 24, h: 16 },
+	signDorm: { id: "rbxassetid://104836797685614", w: 24, h: 16 },
 	/** sprite: storefront sign (type 16): a claw hammer, its steel head over a wooden handle, on hardware orange */
-	signHardware: { id: "rbxassetid://112475833951622", w: 24, h: 16 },
+	signHardware: { id: "rbxassetid://114213493520491", w: 24, h: 16 },
 	/** sprite: storefront sign (type 17): a wheel: the black tyre, its white rim and the hub, on slate blue */
-	signAutoRepair: { id: "rbxassetid://132727573653598", w: 24, h: 16 },
+	signAutoRepair: { id: "rbxassetid://120778245080194", w: 24, h: 16 },
 	/** sprite: storefront sign (type 18): a yellow lightning bolt, on indigo */
-	signElectronics: { id: "rbxassetid://125495331747233", w: 24, h: 16 },
+	signElectronics: { id: "rbxassetid://112502619167782", w: 24, h: 16 },
 	/** sprite: storefront sign (type 19): a scored loaf of bread, on rose */
-	signBakery: { id: "rbxassetid://109554016186223", w: 24, h: 16 },
+	signBakery: { id: "rbxassetid://128693598609660", w: 24, h: 16 },
 	/** sprite: storefront sign (type 20): the pawnbroker's three gold balls hanging from their bar, on dark brown */
-	signPawn: { id: "rbxassetid://83935971759735", w: 24, h: 16 },
+	signPawn: { id: "rbxassetid://119997841757239", w: 24, h: 16 },
 	/** sprite: storefront sign (type 21): an envelope, its flap folded down, on post blue */
-	signPost: { id: "rbxassetid://84561670043448", w: 24, h: 16 },
+	signPost: { id: "rbxassetid://136646260718478", w: 24, h: 16 },
 	/** sprite: storefront sign (type 22): a classical front: pediment, four columns and the steps, on bronze */
-	signBank: { id: "rbxassetid://136758849234651", w: 24, h: 16 },
+	signBank: { id: "rbxassetid://124872721849284", w: 24, h: 16 },
 	/** sprite: storefront sign (type 23): the town hall: a clock tower over its two wings and the front door, on lavender */
-	signTownHall: { id: "rbxassetid://135447358691097", w: 24, h: 16 },
+	signTownHall: { id: "rbxassetid://110896524296414", w: 24, h: 16 },
 	/** sprite: storefront sign (type 24): a yellow flame, its white-hot heart, on fire-engine red */
-	signFire: { id: "rbxassetid://116507123751868", w: 24, h: 16 },
+	signFire: { id: "rbxassetid://106719267843462", w: 24, h: 16 },
 	/** sprite: storefront sign (type 25): a navy shield with a gold star, on pale blue */
-	signPolice: { id: "rbxassetid://96252173679028", w: 24, h: 16 },
+	signPolice: { id: "rbxassetid://96572920827519", w: 24, h: 16 },
 	/** sprite: storefront sign (type 26): a briefcase, its brass clasp, on sea-glass green */
-	signOffice: { id: "rbxassetid://127811014893506", w: 24, h: 16 },
+	signOffice: { id: "rbxassetid://102594684753213", w: 24, h: 16 },
 	/** sprite: hospital roof: the heliport's red H on a white cross */
-	helipad: { id: "rbxassetid://94643764245261", w: 64, h: 64 },
+	helipad: { id: "rbxassetid://119107940658028", w: 64, h: 64 },
 	/** sprite: gas station canopy roof, street to the N: charcoal fascia with a red pinstripe, standing seams, fixtures, drains, weather */
-	gasCanopyN: { id: "rbxassetid://125205539029145", w: 113, h: 29 },
+	gasCanopyN: { id: "rbxassetid://112525847832239", w: 113, h: 29 },
 	/** sprite: gas station canopy roof, street to the S: charcoal fascia with a red pinstripe, standing seams, fixtures, drains, weather */
-	gasCanopyS: { id: "rbxassetid://108385533523804", w: 113, h: 29 },
+	gasCanopyS: { id: "rbxassetid://91585395578519", w: 113, h: 29 },
 	/** sprite: gas station canopy roof, street to the W: charcoal fascia with a red pinstripe, standing seams, fixtures, drains, weather */
-	gasCanopyW: { id: "rbxassetid://115098962444579", w: 29, h: 113 },
+	gasCanopyW: { id: "rbxassetid://75430361158300", w: 29, h: 113 },
 	/** sprite: gas station canopy roof, street to the E: charcoal fascia with a red pinstripe, standing seams, fixtures, drains, weather */
-	gasCanopyE: { id: "rbxassetid://121551836533975", w: 29, h: 113 },
+	gasCanopyE: { id: "rbxassetid://119034763336062", w: 29, h: 113 },
 	/** sprite: gas station price sign: a price pylon: the pump pictogram over three grade tabs and their dark price panels, on a steel post */
-	signPrice: { id: "rbxassetid://128067960365536", w: 16, h: 25 },
+	signPrice: { id: "rbxassetid://124745785255776", w: 16, h: 25 },
 	/** sprite: a bicycle from above, nose to +x: tyres, frame, pedals, saddle, bars */
-	bicycle: { id: "rbxassetid://109042532253105", w: 18, h: 7 },
+	bicycle: { id: "rbxassetid://89670362637078", w: 18, h: 7 },
 	/** sprite: a motorcycle from above, nose to +x: tank, seat, engine, exhaust, lamp */
-	motorcycle: { id: "rbxassetid://82910695205219", w: 22, h: 8 },
+	motorcycle: { id: "rbxassetid://113784696976740", w: 22, h: 8 },
 	/** sprite: the turret's mount: an octagonal steel plate, the ring the head turns on, four bolts */
-	machineTurret: { id: "rbxassetid://83961163882556", w: 16, h: 16 },
+	machineTurret: { id: "rbxassetid://134322824073053", w: 16, h: 16 },
 	/** sprite: the turret's head: a blue dome and the barrel, pointing +x (it turns) */
-	machineTurretHead: { id: "rbxassetid://105237041592826", w: 13, h: 8 },
+	machineTurretHead: { id: "rbxassetid://79848949932372", w: 13, h: 8 },
 	/** sprite: the electric turret: copper coil rings round a steel terminal */
-	machineShock: { id: "rbxassetid://136617266292268", w: 16, h: 16 },
+	machineShock: { id: "rbxassetid://71989347827913", w: 16, h: 16 },
 	/** sprite: the battery box: blue case, the gauge window, the two posts */
-	machineBattery: { id: "rbxassetid://99032517010832", w: 10, h: 10 },
+	machineBattery: { id: "rbxassetid://127745639483770", w: 10, h: 10 },
 	/** sprite: the solar generator: nine blue cells in a steel frame */
-	machineSolar: { id: "rbxassetid://71820992740459", w: 18, h: 18 },
+	machineSolar: { id: "rbxassetid://127190019964626", w: 18, h: 18 },
 	/** sprite: the nuclear reactor: the vessel, its hazard band, the dome and the core */
-	machineReactor: { id: "rbxassetid://124251372179356", w: 20, h: 20 },
+	machineReactor: { id: "rbxassetid://127355925052869", w: 20, h: 20 },
 	/** sprite: the oil generator: the radiator grille, the red tank and its cap, the exhaust */
-	machineOil: { id: "rbxassetid://121680069491151", w: 18, h: 18 },
+	machineOil: { id: "rbxassetid://127648820525727", w: 18, h: 18 },
 	/** sprite: the lamp: a floodlight head on its plate */
-	machineLamp: { id: "rbxassetid://121600531471634", w: 12, h: 12 },
+	machineLamp: { id: "rbxassetid://89423585973066", w: 12, h: 12 },
 	/** sprite: the turret drone's pad: the charging ring and its contacts */
-	machinePadTurret: { id: "rbxassetid://95516115101180", w: 12, h: 12 },
+	machinePadTurret: { id: "rbxassetid://122017404702757", w: 12, h: 12 },
 	/** sprite: the lamp drone's pad */
-	machinePadLamp: { id: "rbxassetid://106435819341933", w: 10, h: 10 },
+	machinePadLamp: { id: "rbxassetid://105403566162499", w: 10, h: 10 },
 	/** sprite: the turret drone: four rotors, the body and its gun, pointing +x (it turns) */
-	machineDroneTurret: { id: "rbxassetid://95984277760340", w: 11, h: 11 },
+	machineDroneTurret: { id: "rbxassetid://114371870047323", w: 11, h: 11 },
 	/** sprite: the lamp drone: four rotors and the lamp */
-	machineDroneLamp: { id: "rbxassetid://139066066075741", w: 11, h: 11 },
+	machineDroneLamp: { id: "rbxassetid://84599685661577", w: 11, h: 11 },
 	/** sprite: the signal generator's base: the plate and the mast */
-	machineBeacon: { id: "rbxassetid://84669381930230", w: 12, h: 12 },
+	machineBeacon: { id: "rbxassetid://85980339264822", w: 12, h: 12 },
 	/** sprite: the signal generator's dish, facing +x (it turns) */
-	machineBeaconDish: { id: "rbxassetid://114854108137842", w: 6, h: 7 },
+	machineBeaconDish: { id: "rbxassetid://114968015047560", w: 6, h: 7 },
 	/** sprite: the cooker: a steel top with two plates and the knobs */
-	machineCooker: { id: "rbxassetid://100036293760025", w: 14, h: 12 },
+	machineCooker: { id: "rbxassetid://131094766882220", w: 14, h: 12 },
 	/** tile: bedroom / office carpet: a low loop pile */
-	floorCarpet: { id: "rbxassetid://76218697454378", w: 16, h: 16 },
+	floorCarpet: { id: "rbxassetid://70766746008363", w: 16, h: 16 },
 	/** tile: kitchen floor: checker tiles */
-	floorKitchen: { id: "rbxassetid://118028356616797", w: 16, h: 16 },
+	floorKitchen: { id: "rbxassetid://90267385657713", w: 16, h: 16 },
 	/** tile: bathroom / cold room: small tiles */
-	floorBath: { id: "rbxassetid://114108861727270", w: 16, h: 16 },
+	floorBath: { id: "rbxassetid://115804815350665", w: 16, h: 16 },
 	/** slice: an interior wall's outline (its centre, tinted) and the shadow at its foot */
-	wallShade: { id: "rbxassetid://104206499325286", w: 7, h: 7, slice: [3, 3, 4, 4] },
+	wallShade: { id: "rbxassetid://126927189130117", w: 7, h: 7, slice: [3, 3, 4, 4] },
 	/** sheet: survivors, plain and Santa: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms in one cell (ART-09) */
-	survivorsA: { id: "rbxassetid://72971918566679", w: 640, h: 800 },
+	survivorsA: { id: "rbxassetid://116137724177638", w: 640, h: 800 },
 	/** mask: survivorsA: white silhouettes of the same cells (tint: hit flash, poison) */
-	survivorsAFill: { id: "rbxassetid://130233128777158", w: 640, h: 800 },
+	survivorsAFill: { id: "rbxassetid://74018529889560", w: 640, h: 800 },
 	/** mask: survivorsA: white outlines of the same cells (tint: the red hit outline, LEG-02) */
-	survivorsARim: { id: "rbxassetid://119464774075098", w: 640, h: 800 },
+	survivorsARim: { id: "rbxassetid://98548726188714", w: 640, h: 800 },
 	/** sheet: survivors, Zombie costume and Cowboy: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
-	survivorsB: { id: "rbxassetid://86243325431728", w: 640, h: 800 },
+	survivorsB: { id: "rbxassetid://127443909437982", w: 640, h: 800 },
 	/** mask: survivorsB: white silhouettes of the same cells (tint: hit flash, poison) */
-	survivorsBFill: { id: "rbxassetid://92264708269652", w: 640, h: 800 },
+	survivorsBFill: { id: "rbxassetid://92058722843827", w: 640, h: 800 },
 	/** mask: survivorsB: white outlines of the same cells (tint: the red hit outline, LEG-02) */
-	survivorsBRim: { id: "rbxassetid://71330821045410", w: 640, h: 800 },
+	survivorsBRim: { id: "rbxassetid://92758259132092", w: 640, h: 800 },
 	/** sheet: weapons in hand: each melee weapon swung and held, then the guns and bows (ART-09) */
-	weapons: { id: "rbxassetid://90202612381580", w: 768, h: 840 },
+	weapons: { id: "rbxassetid://86084023102062", w: 768, h: 840 },
 	/** sheet: zombies: walker, spitter, exploder, charger, jumper x 3 strides; spitter wind-ups, jumper in the air, charger charging (ART-10) */
-	zombies: { id: "rbxassetid://138455388765953", w: 768, h: 504 },
+	zombies: { id: "rbxassetid://114123359783989", w: 768, h: 504 },
 	/** mask: zombies: white silhouettes of the same cells (tint: hit flash, lit fuse) */
-	zombiesFill: { id: "rbxassetid://121468047822975", w: 768, h: 504 },
+	zombiesFill: { id: "rbxassetid://81528634271535", w: 768, h: 504 },
 	/** mask: zombies: white outlines of the same cells (tint: the hit outline, the lit fuse's yellow) */
-	zombiesRim: { id: "rbxassetid://125308639707087", w: 768, h: 504 },
+	zombiesRim: { id: "rbxassetid://102734568208488", w: 768, h: 504 },
 	/** sheet: pets: Carolina, Malamute, Doberman x 3 trot strides + 3 tail wags (ART-11) */
-	dogs: { id: "rbxassetid://90855133643247", w: 576, h: 324 },
+	dogs: { id: "rbxassetid://73455816169773", w: 576, h: 324 },
 	/** sheet: pets: Pigeon, White pigeon, Eagle x landed + 4 wing spreads (ART-11) */
-	birds: { id: "rbxassetid://103677264883916", w: 768, h: 360 },
+	birds: { id: "rbxassetid://135003937063761", w: 768, h: 360 },
 	/** sheet: boss 3, the giant: 3 strides + the lunge x 32 headings (two bands of 16) (ART-14) */
-	bossGiant: { id: "rbxassetid://119328056365175", w: 640, h: 320 },
+	bossGiant: { id: "rbxassetid://78202777242817", w: 640, h: 320 },
 	/** mask: bossGiant: white silhouettes of the same cells (tint: hit flash) */
-	bossGiantFill: { id: "rbxassetid://97770426653085", w: 640, h: 320 },
+	bossGiantFill: { id: "rbxassetid://134706693274234", w: 640, h: 320 },
 	/** mask: bossGiant: white outlines of the same cells (tint: the hit outline) */
-	bossGiantRim: { id: "rbxassetid://80843211195047", w: 640, h: 320 },
+	bossGiantRim: { id: "rbxassetid://128569602738098", w: 640, h: 320 },
 	/** sheet: boss 4, the hedgehog: 3 strides x 32 headings (two bands of 16) (ART-14) */
-	bossHedgehog: { id: "rbxassetid://73507768340942", w: 640, h: 240 },
+	bossHedgehog: { id: "rbxassetid://123609623794677", w: 640, h: 240 },
 	/** mask: bossHedgehog: white silhouettes of the same cells (tint: hit flash) */
-	bossHedgehogFill: { id: "rbxassetid://79135650137095", w: 640, h: 240 },
+	bossHedgehogFill: { id: "rbxassetid://140522678189467", w: 640, h: 240 },
 	/** mask: bossHedgehog: white outlines of the same cells (tint: the hit outline) */
-	bossHedgehogRim: { id: "rbxassetid://119127789280354", w: 640, h: 240 },
+	bossHedgehogRim: { id: "rbxassetid://140160927768749", w: 640, h: 240 },
 	/** sheet: boss 1, the centipede: head (fangs shut, open), body segment x 3 leg beats, tail x 32 headings (ART-14) */
-	bossCentipede: { id: "rbxassetid://136951627821617", w: 640, h: 480 },
+	bossCentipede: { id: "rbxassetid://93935055518904", w: 640, h: 480 },
 	/** mask: bossCentipede: white silhouettes of the same cells (tint: hit flash) */
-	bossCentipedeFill: { id: "rbxassetid://96385645324175", w: 640, h: 480 },
+	bossCentipedeFill: { id: "rbxassetid://86212487274176", w: 640, h: 480 },
 	/** mask: bossCentipede: white outlines of the same cells (tint: the hit outline) */
-	bossCentipedeRim: { id: "rbxassetid://121384731032432", w: 640, h: 480 },
+	bossCentipedeRim: { id: "rbxassetid://102806757926100", w: 640, h: 480 },
 	/** sheet: boss 2, the rafflesia: 12 beats of its six vines sweeping round (it never turns) (ART-14) */
-	bossRafflesia: { id: "rbxassetid://104897167530631", w: 816, h: 68 },
+	bossRafflesia: { id: "rbxassetid://98558565384654", w: 816, h: 68 },
 	/** mask: bossRafflesia: white silhouettes of the same cells (tint: hit flash) */
-	bossRafflesiaFill: { id: "rbxassetid://76796714766849", w: 816, h: 68 },
+	bossRafflesiaFill: { id: "rbxassetid://72031415104910", w: 816, h: 68 },
 	/** mask: bossRafflesia: white outlines of the same cells (tint: the hit outline) */
-	bossRafflesiaRim: { id: "rbxassetid://125105479176447", w: 816, h: 68 },
+	bossRafflesiaRim: { id: "rbxassetid://99602578871929", w: 816, h: 68 },
 	/** atlas: item icons: 99 icons, their dimmed copies and 12 glyphs (client/ui/itemIcon.ts) */
-	itemIcons: { id: "rbxassetid://87218977110707", w: 288, h: 244 },
+	itemIcons: { id: "rbxassetid://117267120259744", w: 288, h: 244 },
 	/** atlas: interiors: 1707 cells of furniture, decoration and frames (client/view/interiorArt.ts) */
-	furniture: { id: "rbxassetid://107932658085342", w: 1024, h: 923 },
+	furniture: { id: "rbxassetid://129733888285282", w: 1024, h: 923 },
 	/** atlas: combat blood: 44 cells of drops, splats and smears, matte and wet (client/view/bloodView.ts) */
-	blood: { id: "rbxassetid://138018740222052", w: 96, h: 264 },
+	blood: { id: "rbxassetid://129396957060701", w: 96, h: 264 },
 	/** atlas: the town's fixtures: 362 cells of market, street, park, backyard and building-site pieces and their ground (client/view/townPropArt.ts) */
-	townProps: { id: "rbxassetid://134027712396620", w: 1024, h: 702 },
+	townProps: { id: "rbxassetid://110713898456788", w: 1024, h: 702 },
 	/** atlas: the buildings' entrances: 836 cells of stoops, door leaves, frames and lintels, each side baked on its own (client/view/entranceArt.ts) */
-	entrances: { id: "rbxassetid://133379865386550", w: 1024, h: 176 },
+	entrances: { id: "rbxassetid://120219585976482", w: 1024, h: 176 },
 	/** ui: the LAST TOWN wordmark: three 86 x 13 cells top to bottom, the ink (tint: background), the fill of LAST (tint: brand) and of TOWN (tint: foreground) (client/ui/logo.ts) */
-	wordmark: { id: "rbxassetid://132745135799721", w: 86, h: 39 },
+	wordmark: { id: "rbxassetid://70885549730602", w: 86, h: 39 },
 };
 
 /** every texture of the world art (the item icon atlas too), for the preload pass */
