@@ -69,8 +69,7 @@ servidor. Vive no **MemoryStore** (dado efêmero, sem RTBF, como a lista Servers
 O desenho de CPU e de rede é de **6 sobreviventes** (`docs/MULTIPLAYER.md` §3.2; `docs/ROADMAP.md` §2 ainda manda medir
 6 espalhados). Com 8: o teto de 150 zumbis dá ~19 por jogador, a banda por cliente sobe (interesse por jogador
 ajuda), o flow field multi-fonte cresce com as fontes. **Recomendação:** `ROOM_MAX = 8` como constante, mas só liberar
-acima de 6 depois de `test:server-sim` / `test:replication` / `test:ai` com 8 sobreviventes (p95 ≤ 6 ms por tick); até
-lá a sala abre com o teto que a medição permitir (`ROOM_MAX_SAFE`, hoje 6). O **MaxPlayers do place** (Creator Hub →
+acima de 6 depois de `test:server-sim` / `test:replication` / `test:ai` com 8 sobreviventes (p95 ≤ 6 ms por tick); a sala já abre com 8 (`ROOM_MAX_SAFE` = 8, decisão do dono de 2026-12-10); se a medição mostrar tick estourado, baixe a constante. O **MaxPlayers do place** (Creator Hub →
 Game Settings → Places) tem de ser **8** — só o dono muda; o lobby público também fica com 8.
 
 ## 7. Segurança e limites (o mesmo rigor do Play solo)
@@ -98,7 +97,7 @@ Game Settings → Places) tem de ser **8** — só o dono muda; o lobby público
 4. **Quanto esperar.** **90 s por padrão**, escolha do anfitrião 30–120 s; sala de amigos e privada podem esperar mais
    (até 5 min) porque o anfitrião convida por fora.
 5. **Um segundo place?** **Não** (§2).
-6. **8 já?** **Não de cara**: construir com `ROOM_MAX = 8`, abrir com `ROOM_MAX_SAFE` = 6 e liberar o 7º e o 8º na medição (§6): é um passo curto (8 contra 6 medidos).
+6. **8 já?** **Sim (o dono pediu, 2026-12-10)**: `ROOM_MAX = ROOM_MAX_SAFE = 8`. O servidor foi medido para 6; a medição com 8 (§6) continua pendente, e baixar `ROOM_MAX_SAFE` é o caminho de volta.
 
 ## 9. Como dividir o trabalho (≤ 2 agentes, depois da sua resposta)
 

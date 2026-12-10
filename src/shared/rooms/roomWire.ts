@@ -31,10 +31,11 @@ export const REMOTE_ROOMS = "Rooms";
 /** the most a room holds, host included (the Roblox place's MaxPlayers is set to this: Creator Hub, Game Settings) */
 export const ROOM_MAX = 8;
 /**
- * The most a room may ask for TODAY: the server was measured for 6 survivors (docs/MULTIPLAYER.md §3.2); it is raised
- * to ROOM_MAX only after test:server-sim / test:replication / test:ai pass with that many (docs/ROOMS.md §6).
+ * The most a room may ask for TODAY. The owner released all 8 at once (2026-12-10) although the server was measured for 6
+ * survivors (docs/MULTIPLAYER.md §3.2): lowering this constant is the one-line way back if test:server-sim / test:replication
+ * / test:ai with 8 survivors (docs/ROOMS.md §6) show a tick over budget.
  */
-export const ROOM_MAX_SAFE = 6;
+export const ROOM_MAX_SAFE = 8;
 export const ROOM_MIN = 1;
 
 /** the clock a room starts with (host's choice in ROOM_WAITS), in seconds */
