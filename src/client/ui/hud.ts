@@ -13,8 +13,6 @@ import {
 	placeTouchSky,
 } from "./hudConsole";
 import { HudNav } from "./hudNav";
-import { PixelIcon } from "./pixelIcon";
-import type { PixelIconKind } from "./pixelIcon";
 import { QuickDeck, quickViewsOf } from "./hudQuick";
 import { currentScheme } from "./tutorial";
 import type { PlayerSaveData } from "shared/game/save";
@@ -213,9 +211,6 @@ function placeAt(f: Frame, at: PlacedAt, x: number, y: number): void {
 	f.Position = new UDim2(x, 0, y, 0);
 }
 
-/** the four pixel icons the touch buttons wear (pixelIcon.ts): the kit's, in the kit's own colours (UI-01) */
-type TouchIcon = Extract<PixelIconKind, "use" | "reload" | "bag" | "menu">;
-
 export class Hud {
 	onPause: (() => void) | undefined;
 	onBackpack: (() => void) | undefined;
@@ -309,7 +304,6 @@ export class Hud {
 	private aimCentreX = 0;
 	private aimCentreY = 0;
 	private joyDead: Frame | undefined;
-	private useLabel: TextLabel | undefined;
 	private reloadBtn: TextButton | undefined;
 	private hintGamepad: boolean | undefined;
 
@@ -568,7 +562,6 @@ export class Hud {
 		this.fireBtn = undefined;
 		this.fireHeld = undefined;
 		this.actionBtn = undefined;
-		this.useLabel = undefined;
 		this.reloadBtn = undefined;
 		this.bagFlash = undefined;
 		if (!this.touch) return;
@@ -676,15 +669,13 @@ export class Hud {
 		this.aimCursor = cursor;
 
 		// ---- contextual buttons
-		this.actionBtn = this.touchButton(layer, "UseBtn", L.use, "use", "default", () => this.onAction?.());
+		// each button says what it is, in a word (the owner, 2026-12-10: "remove the icons, put text"): BAG, MENU, RELOAD, USE
+		this.actionBtn = this.touchButton(layer, "UseBtn", L.use, this.tr("USE"), "default", () => this.onAction?.());
 		this.actionBtn.Visible = false;
-		this.useLabel = this.touchCaption(layer, "UseCap", L.use, this.tr("USE"));
-		this.useLabel.Visible = false;
-		this.reloadBtn = this.touchButton(layer, "ReloadBtn", L.reload, "reload", "secondary", () => {
+		this.reloadBtn = this.touchButton(layer, "ReloadBtn", L.reload, this.tr("RELOAD"), "secondary", () => {
 			this.ctx.input.reloadPressed = true;
 		});
-		this.touchCaption(layer, "ReloadCap", L.reload, this.tr("RELOAD"));
-		const bag = this.touchButton(layer, "BagBtn", L.bag, "bag", "secondary", () => this.onBackpack?.());
+		const bag = this.touchButton(layer, "BagBtn", L.bag, this.tr("BAG"), "secondary", () => this.onBackpack?.());
 		// ITM-07: the light that flashes over the Bag when something goes into it (hidden until then)
 		const size = math.max(L.bag.r * 2, MIN_TOUCH_PX);
 		this.bagFlash = makeFrame(bag, "PickupFlash", 0, 0, size, size, THEME.foreground, {
@@ -693,70 +684,34 @@ export class Hud {
 			zIndex: bag.ZIndex + 5,
 		});
 		this.bagFlashT = 1;
-		this.touchButton(layer, "MenuBtn", L.pause, "menu", "secondary", () => this.onPause?.());
+		this.touchButton(layer, "MenuBtn", L.pause, this.tr("MENU"), "secondary", () => this.onPause?.());
 	}
 
-	/** one round touch button of the pixel layer: kit relief, a frame-drawn icon and a >= 44 px hit box */
+	/**
+	 * one round touch button of the pixel layer: kit relief, its WORD (a short one: BAG, MENU, RELOAD, USE -- a word says
+	 * what a button does where a 9 x 9 icon of a backpack or an arrow was a guess) and a >= 44 px hit box. The word's
+	 * size follows the button, never under the 9 px floor and small enough that RELOAD fits the 44 px circle.
+	 */
 	private touchButton(
 		layer: Frame,
 		name: string,
 		at: TouchButton,
-		icon: TouchIcon,
+		text: string,
 		variant: "default" | "secondary",
 		onClick: () => void,
 	): TextButton {
 		const size = math.max(at.r * 2, MIN_TOUCH_PX);
-		const b = Button(layer, name, "", {
+		return Button(layer, name, text, {
 			x: at.x - size / 2,
 			y: at.y - size / 2,
 			w: size,
 			h: size,
-			size: "icon",
+			size: "sm",
 			variant,
 			radius: RADIUS.full,
 			zIndex: 20,
 			onClick,
 		});
-		const host = makeFrame(b, `${name}Icon`, 0, 0, size, size, THEME.background, {
-			transparency: 1,
-			zIndex: b.ZIndex + 6,
-		});
-		// a 9 x 9 pixel icon about half the button: a whole number of screen pixels per bitmap pixel (pixelIcon.ts)
-		PixelIcon(
-			host,
-			"Icon",
-			icon,
-			size / 2,
-			size / 2,
-			size * 0.7,
-			variant === "default" ? THEME.primaryForeground : THEME.secondaryForeground,
-			b.ZIndex + 7,
-		);
-		return b;
-	}
-
-	/**
-	 * The word over a touch button (USE and RELOAD are new to the player; BAG and MENU are not). Above and
-	 * not below: below would put the text on the aim pad's rim, which is exactly where the thumb is.
-	 */
-	private touchCaption(layer: Frame, name: string, at: TouchButton, text: string): TextLabel {
-		const w = at.r * 3;
-		const h = math.max(14 * getTouchLayout().scale, 12);
-		return makeLabel(
-			layer,
-			name,
-			text,
-			at.x - w / 2,
-			at.y - at.r - 2 - h,
-			w,
-			h,
-			asPixels(h * 0.8),
-			THEME.foreground,
-			{
-				font: "label",
-				zIndex: 21,
-			},
-		);
 	}
 
 	/**
@@ -936,7 +891,6 @@ export class Hud {
 		this.aimKnob = undefined;
 		this.aimArrow = undefined;
 		this.aimCursor = undefined;
-		this.useLabel = undefined;
 		this.reloadBtn = undefined;
 		this.hintBox = undefined;
 		this.hintKey = undefined;
@@ -1324,11 +1278,9 @@ export class Hud {
 		const box = this.hintBox;
 		if (box === undefined) return;
 		const btn = this.actionBtn;
-		const cap = this.useLabel;
 		if (text === undefined || text === "") {
 			if (box.Visible) box.Visible = false;
 			if (btn !== undefined && btn.Visible) btn.Visible = false;
-			if (cap !== undefined && cap.Visible) cap.Visible = false;
 			return;
 		}
 		const actionable = text.sub(1, 3) === "E: ";
@@ -1344,7 +1296,6 @@ export class Hud {
 		this.setText(this.hintLabel, "hint", actionable ? text.sub(4) : text);
 		const showBtn = actionable && touch;
 		if (btn !== undefined && btn.Visible !== showBtn) btn.Visible = showBtn;
-		if (cap !== undefined && cap.Visible !== showBtn) cap.Visible = showBtn;
 	}
 
 	/** extra red flash (e.g. explosions); the regular hit flash comes from HudState.hitFlash */

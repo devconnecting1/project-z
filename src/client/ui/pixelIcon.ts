@@ -31,11 +31,7 @@ export type PixelIconKind =
 	| "restart"
 	| "home"
 	| "save"
-	| "close"
-	| "bag"
-	| "menu"
-	| "reload"
-	| "use";
+	| "close";
 
 /** bitmap side (pixels) */
 const N = 9;
@@ -245,54 +241,6 @@ const BITMAPS: Record<PixelIconKind, Array<string>> = {
 		"..#...#..",
 		".#.....#.",
 		".........",
-	],
-	// a backpack: the handle, the body and its front pocket (the Bag: the in-run inventory)
-	bag: [
-		"...###...",
-		"..#...#..",
-		".#######.",
-		"##.....##",
-		"##.###.##",
-		"##.###.##",
-		"##.....##",
-		"##.###.##",
-		".#######.",
-	],
-	// three bars: a menu -- never two upright bars, which would promise a pause (UI-06)
-	menu: [
-		".........",
-		"#########",
-		"#########",
-		".........",
-		"#########",
-		"#########",
-		".........",
-		"#########",
-		"#########",
-	],
-	// the circular arrow round a round: RELOAD
-	reload: [
-		"..###.#..",
-		".#...###.",
-		"#.....#.#",
-		"#.......#",
-		"#...#...#",
-		"#.......#",
-		".#.....#.",
-		"..#####..",
-		".........",
-	],
-	// an open hand: USE (take, open, interact)
-	use: [
-		"....#....",
-		".#.#.#.#.",
-		".#.#.#.#.",
-		".#.#.#.#.",
-		".#######.",
-		"#########",
-		".#######.",
-		"..#####..",
-		"...###...",
 	],
 };
 

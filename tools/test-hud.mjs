@@ -1864,10 +1864,7 @@ console.log("\n5c) o dispositivo do jogador: UserInputService.PreferredInput, um
 		const shown = measure(() => hud.setInteractHint(pill));
 		check(
 			'modo de construcao no celular: a pilula "E: Cancel build" e o botao USE aparece (sair sem colocar), sem Instance nova',
-			pill === "E: Cancel build" &&
-				deep(hudRoot(), "UseBtn")?.Visible === true &&
-				deep(hudRoot(), "UseCap")?.Visible === true &&
-				shown.created === 0,
+			pill === "E: Cancel build" && deep(hudRoot(), "UseBtn")?.Visible === true && shown.created === 0,
 			`${pill}; USE ${deep(hudRoot(), "UseBtn")?.Visible}, ${shown.created} criadas`,
 		);
 		refs.pendingPlace = -1;
