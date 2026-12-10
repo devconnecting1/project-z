@@ -57,6 +57,7 @@ import { showSettings } from "./ui/settings";
 import { showCredits } from "./ui/credits";
 import { nearestCamp, navGadgetOf } from "./ui/hudNav";
 import { showWorldMap } from "./ui/worldMap";
+import { featureGate } from "./ui/features";
 import { showTutorial } from "./ui/tutorial";
 import { announceUpdate } from "./ui/updates";
 import { showPause } from "./ui/pauseMenu";
@@ -362,6 +363,10 @@ function toggleMap(): void {
 	}
 	const refs = loop.getRefs();
 	mapCleanup = showWorldMap(ctx, refs.world, {
+		// closed by its own X or Back: forget it here too (a map still "open" here holds the survivor still, no move, no shot)
+		closed: () => {
+			mapCleanup = undefined;
+		},
 		player: () => [refs.player.x, refs.player.y],
 		allies: () => {
 			const out = new Array<[number, number]>();
@@ -446,6 +451,7 @@ function menuScreen(phase: GamePhase): void {
 
 /** `back` is where the shop's Back button goes: the lobby by default, or the suspended run when opened from the menu. */
 function openShop(back: () => void = goLobby): void {
+	if (!featureGate(ctx, "shop", langGet("Shop", ctx.save.settings.langType))) return;
 	menuScreen("shop");
 	// the shop's "Wardrobe" is a door: its X comes back to this shop, whose Back still goes where it went before
 	cleanup = showShop(ctx, back, () => openWardrobe(() => openShop(back)));
@@ -453,6 +459,7 @@ function openShop(back: () => void = goLobby): void {
 
 /** MON-04: outfits and pets, tried on, bought (by the server) and worn -- from the lobby or from the shop */
 function openWardrobe(back: () => void, slot?: number): void {
+	if (!featureGate(ctx, "wardrobe", langGet("Wardrobe", ctx.save.settings.langType))) return;
 	menuScreen("shop");
 	cleanup = showWardrobe(ctx, { onBack: back, onEquip: equipItem, onUnequip: unequipSlot, slot });
 }
@@ -675,6 +682,8 @@ function openPause(): void {
 			onResume: closePause,
 			onHome: goLobby,
 			onShop: () => {
+				// closed to the public: say so BEFORE the run is put away
+				if (!featureGate(ctx, "shop", langGet("Shop", ctx.save.settings.langType))) return;
 				stopGame();
 				net.requestSave("lobby");
 				// opened from the menu: Back should return to the suspended run, not drop to the lobby

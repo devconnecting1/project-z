@@ -76,10 +76,9 @@ export function startProximityChat(options: ProximityChatOptions): void {
 			// a TextSource whose Player has already left the server has no body either, and the rule says no
 			const speaker = from !== undefined ? Players.GetPlayerByUserId(from.UserId) : undefined;
 			const to = Players.GetPlayerByUserId(listener.UserId);
-			return shouldDeliver(
-				speaker !== undefined ? options.bodyOf(speaker) : undefined,
-				to !== undefined ? options.bodyOf(to) : undefined,
-			);
+			// a speaker who already left the server is heard by nobody (the lobby rule must not take "no Player" for "in the lobby")
+			if (speaker === undefined || to === undefined) return false;
+			return shouldDeliver(options.bodyOf(speaker), options.bodyOf(to));
 		};
 	});
 }

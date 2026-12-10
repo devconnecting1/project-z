@@ -250,6 +250,8 @@ const textOf = row => row.FindFirstChild("Text")?.Text;
 const railRow = id => find(root(), `Update${id}`);
 const newest = CHANGELOG[0];
 const older = CHANGELOG[CHANGELOG.length - 1];
+/** the oldest entry's position in the rail (a row's LayoutOrder is position * 10000 + n) */
+const olderAt = CHANGELOG.length - 1;
 const itemsOf = e => e.sections.flatMap(s => s.items);
 
 settings().seenUpdate = 0;
@@ -381,10 +383,10 @@ check(
 	"escolher outra entrada mostra a dela (titulo, itens) e esconde a primeira",
 	textOf(find(notesList(), "Title")) !== undefined &&
 		rowsOf(0).every(r => !r.Visible) &&
-		rowsOf(1).length > 0 &&
-		rowsOf(1).every(r => r.Visible) &&
-		textOf(rowsOf(1).find(r => r.Name === "Title")) === older.title &&
-		rowsOf(1).filter(r => /^Item\d+$/.test(r.Name)).length === itemsOf(older).length,
+		rowsOf(olderAt).length > 0 &&
+		rowsOf(olderAt).every(r => r.Visible) &&
+		textOf(rowsOf(olderAt).find(r => r.Name === "Title")) === older.title &&
+		rowsOf(olderAt).filter(r => /^Item\d+$/.test(r.Name)).length === itemsOf(older).length,
 	`${chose.created} Instances montadas`,
 );
 check("...e a rolagem volta ao topo", notesList().CanvasPosition.Y === 0 && notesList().CanvasPosition.X === 0);

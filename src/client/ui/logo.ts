@@ -15,9 +15,9 @@ import { fadeText, makeFrame, makeLabel, makeScreen } from "./widgets";
  *
  * The FLAT WORDMARK is text: "LAST TOWN" in `foreground` with LAST in the brand colour, RichText, no stroke (UI-04),
  * which the scrim of the flyover holds at 4,5:1 (test:contrast). It is what shows while the texture has no id (before
- * CI uploads it), while its image has not loaded yet (ImageLabel.IsLoaded -- a moderated image never loads, so a
- * refused upload simply keeps the text), and once the world art is given up (client/view/worldArt.ts). So the name
- * is never a blank box.
+ * CI uploads it, or a refused upload) and once the world art is given up (client/view/worldArt.ts). With an id it is
+ * never drawn, not even while the image loads: the text stood BEHIND the art and flashed through it on the way in
+ * (owner, 2026-12-10), and a blink of nothing is better than that.
  *
  * The pixel wordmark keeps every texel a WHOLE number of screen pixels (like client/ui/pixelIcon.ts): its size is
  * recomputed when the screen changes, as big as its box allows at up to its design size, never bigger than the box.
@@ -59,9 +59,6 @@ export interface WordmarkView {
 	fade(time: number, transparency: number): void;
 }
 
-/** how long the flat text stands in for a pixel wordmark whose image has not reported loaded, in seconds */
-const ART_GRACE_S = 2;
-
 /** every wordmark on screen: a change of the world art (an override, the art given up) repaints them */
 const live = new Set<Mark>();
 onWorldArtChange(() => {
@@ -75,10 +72,6 @@ class Mark implements WordmarkView {
 	private art: Frame | undefined;
 	private readonly layers: Array<ImageLabel> = [];
 	private transparency = 0;
-	/** a recheck of the layers' IsLoaded is scheduled */
-	private polling = false;
-	/** os.clock() when the pixel wordmark was first asked for (undefined: not yet): the stand-in text's grace starts here */
-	private artAt: number | undefined;
 	private readonly w: number;
 	private readonly h: number;
 	private readonly align: "left" | "center";
@@ -132,24 +125,10 @@ class Mark implements WordmarkView {
 		const art = this.art ?? this.build();
 		for (const l of this.layers) if (l.Image !== id) l.Image = id;
 		art.Visible = true;
-		// until every layer's image is in, the text stands in (an image still loading draws nothing) -- but only for
-		// ART_GRACE_S: the text is drawn BEHIND the art, so a layer whose IsLoaded never reads true (the property is not
-		// reliably signalled, and not every client reports it for a sprite-sheet rect) would leave a second, white
-		// "LAST TOWN" showing through the red letters for as long as the title is on screen
-		if (this.artAt === undefined) this.artAt = os.clock();
-		const waiting = os.clock() - this.artAt < ART_GRACE_S;
-		let loaded = true;
-		for (const l of this.layers) if (l.IsLoaded !== true) loaded = false;
-		this.text.Visible = !loaded && waiting;
-		// IsLoaded is not reliably signalled (the creator docs poll it), so an image that lands without a Changed
-		// event would leave the text drawn behind the art: look again until it is in, or the grace is over
-		if (!loaded && waiting && !this.polling) {
-			this.polling = true;
-			task.delay(0.25, () => {
-				this.polling = false;
-				if (live.has(this)) this.refresh();
-			});
-		}
+		// the flat text NEVER stands behind the pixel art (owner, 2026-12-10: a text "muito rápido" flashes behind the title
+		// on the way into the lobby): an image still loading draws nothing, and a blink of nothing is better than a second,
+		// white "LAST TOWN" through the red letters. The text is only for a name whose art has no id (none yet, or moderated)
+		this.text.Visible = false;
 	}
 
 	private build(): Frame {
@@ -174,7 +153,6 @@ class Mark implements WordmarkView {
 			l.ImageTransparency = this.transparency;
 			// the ink under both fills (siblings: the higher ZIndex draws on top)
 			l.ZIndex = i === 0 ? 1 : 2;
-			l.GetPropertyChangedSignal("IsLoaded").Connect(() => this.refresh());
 			l.Parent = art;
 			this.layers.push(l);
 		});

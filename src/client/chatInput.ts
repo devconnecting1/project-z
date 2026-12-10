@@ -51,7 +51,7 @@ function whispersOff(): void {
 }
 
 function tryHint(text: string, triesLeft: number): void {
-	if (hinted || lastOn !== false) return;
+	if (hinted) return;
 	const channels = TextChatService.FindFirstChild("TextChannels");
 	const channel = channels?.FindFirstChild("RBXSystem") ?? channels?.FindFirstChild("RBXGeneral");
 	if (channel !== undefined && channel.IsA("TextChannel")) {
@@ -84,13 +84,16 @@ pcall(() => {
 /** called on every phase change (client/bootstrap.ts setPhase): `inWorld` = the survivor has a body in the town */
 export function syncChatInput(inWorld: boolean, langType: number): void {
 	lang = langType;
-	const on = chatInputEnabled(inWorld);
+	const on = chatInputEnabled();
 	if (on === lastOn) return;
 	lastOn = on;
 	pcall(applyBar, BAR_TRIES);
 	pcall(whispersOff);
-	if (!on) {
-		const hint = langGet("Chat reaches the survivors near you in town. Enter the city to talk.", langType);
+	if (!inWorld) {
+		const hint = langGet(
+			"Lobby chat: survivors in the lobby hear you. Enter the city to talk to the street.",
+			langType,
+		);
 		tryHint(hint, HINT_TRIES);
 	}
 }

@@ -47,6 +47,7 @@
  */
 import { langGet } from "shared/data/lang";
 import { titleFromWire } from "shared/data/titles";
+import { featureOpen } from "./features";
 import { OVER_WORLD, TEXT, THEME, fontOf, space } from "./theme";
 import { screenSize } from "./device";
 import { fixedTextPx, motionTween, onLayoutChange, reducedMotion, textShadow, uiScale } from "./skin";
@@ -292,7 +293,7 @@ export class Nameplate {
 			this.levelLabel.Text = `${this.levelWord} ${level}`;
 			if (levelUp) this.pulse();
 		}
-		const shownTitle = title > 0 ? title : 0;
+		const shownTitle = title > 0 && featureOpen("titles") ? title : 0;
 		if (shownTitle !== this.lastTitle) {
 			this.lastTitle = shownTitle;
 			const id = titleFromWire(shownTitle);
