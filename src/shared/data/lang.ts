@@ -927,6 +927,7 @@ export const LANG_TABLE: Array<string> = [
 	"BAG",
 	"MENU",
 	"RELOAD",
+	"BETA",
 	// the Survivor screen's loadout (UI-10): a slot the lobby cannot change says where it is changed
 	"Change in the Bag during a match",
 	"Not owned",

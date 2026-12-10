@@ -866,6 +866,7 @@ You are still here: try again in a moment."
 ,,,BAG
 ,,,MENU
 ,touch-button caption (all caps): reload the gun,,RELOAD
+,,,BETA
 ,,,Change in the Bag during a match
 ,,,Not owned
 ,,,Currently equipped.
@@ -1061,6 +1062,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"The minimap is a map of what you know. The things you find are still the gadgets' job: the GPS machine still adds your camp, your allies and the distance to the camp, and the Compass still points a needle to your camp. With a Compass in hand and the minimap on, the compass plate sits just under the minimap."
 ,,,"This window. The lobby has a new Updates plate with every update of the game, newest first, each with what was added, changed, fixed and removed and what changed behind the scenes."
 ,,,"When the game updates, the Updates window opens by itself once, the first time you reach the lobby, and does not come back until the next update. A brand new survivor, who has nothing to compare with, is not shown it."
+,,,"Last Town is in Beta. The lobby now says BETA and the number of the update under the game name, the same number Settings shows, so a bug report can say which update it was."
 ,,,Every town is different
 ,,,"What a town has is no longer a fixed list: it is dealt from the town's seed, so two worlds are not the same town. The seed decides how many schools (3 to 5), hospitals (3 to 5), gas stations (4 to 6), parks (9 to 15) and fire stations (2 or 3) it has."
 ,,,"Every kind of shop has its own count too, a little under or over the usual one: one town has a third bakery and no pawn shop, another two post offices and a single gun shop. Every town still has at least the shops a survivor cannot do without: medicine, food, tools, the law and two gun shops."

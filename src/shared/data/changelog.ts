@@ -84,6 +84,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				items: [
 					"This window. The lobby has a new Updates plate with every update of the game, newest first, each with what was added, changed, fixed and removed and what changed behind the scenes.",
 					"When the game updates, the Updates window opens by itself once, the first time you reach the lobby, and does not come back until the next update. A brand new survivor, who has nothing to compare with, is not shown it.",
+					"Last Town is in Beta. The lobby now says BETA and the number of the update under the game name, the same number Settings shows, so a bug report can say which update it was.",
 				],
 			},
 			{

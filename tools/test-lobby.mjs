@@ -898,6 +898,12 @@ check(
 	"todas em ferro (secondary)",
 	nav.every(b => variantOf(b) === "secondary"),
 );
+const pkgVersion = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+check(
+	"o selo BETA com o numero da atualizacao (a versao do package.json) sob o nome do jogo",
+	menuPage().FindFirstChild("Stage")?.Text === `BETA v${pkgVersion}` && shown(menuPage().FindFirstChild("Stage")),
+	menuPage().FindFirstChild("Stage")?.Text,
+);
 check(
 	"sem icones: cada placa e so a palavra (e o subtitulo, onde diz algo)",
 	[start, ...nav].every(b => b.FindFirstChild("Icon") === undefined),

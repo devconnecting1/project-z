@@ -3,6 +3,7 @@ import { ownsEquip, outfitLookOf, petLookOf, totalPendingPacks } from "shared/ga
 import { COSTUMES, REBIRTH_FREE_ATTR } from "shared/data/shop";
 import { cosmeticSlotOf, PetLook } from "shared/data/cosmetics";
 import { newestUpdate } from "shared/data/changelog";
+import { GAME_VERSION } from "shared/version";
 import { langGet } from "shared/data/lang";
 import { townNameOf } from "shared/data/townNames";
 import { MAX_PLAYERS } from "shared/net/mpConfig";
@@ -251,6 +252,22 @@ class MenuPage {
 		makeLabel(frame, "Tagline", tr("Zombie survival"), MARGIN + 2, 80, 400, 22, TEXT.sm, THEME.foreground, {
 			align: "left",
 		});
+		// the release stage and the update number, under the tagline (the number the Updates window and Settings also show)
+		makeLabel(
+			frame,
+			"Stage",
+			tr("BETA") + " v" + GAME_VERSION,
+			MARGIN + 2,
+			103,
+			260,
+			16,
+			TEXT.sm,
+			THEME.foreground,
+			{
+				align: "left",
+				font: BOLD,
+			},
+		);
 		this.coins = makeCoinPill(frame, "Coins", 850, 28, 230, 52, () => ctx.save.money, handlers.onShop);
 		this.statusPlate = makeFrame(frame, "StatusPlate", NOTE_X, NOTE_Y, NOTE_W, NOTE_H, SURFACE.panel, {});
 		this.status = makeLabel(
@@ -341,7 +358,7 @@ class MenuPage {
 				onClick: item.onClick,
 			});
 			const z = b.ZIndex + 1;
-			makeLabel(b, "Title", tr(item.key), 20, 0, 200, ITEM_H, TEXT.lg, ifg, {
+			makeLabel(b, "Title", tr(item.key), 20, 0, 190, ITEM_H, TEXT.lg, ifg, {
 				font: BOLD,
 				align: "left",
 				zIndex: z,
