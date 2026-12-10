@@ -64,6 +64,7 @@ import { TownServices, startTownServices } from "./match/townServices";
 import * as Analytics from "./analytics/events";
 import { grantWelcomePack } from "./config/experiments";
 import { MatchHost, readKind, startMatch } from "./match/matchHost";
+import { startRooms } from "./rooms/roomsHost";
 import { soloWorldLog } from "./match/soloWorldLog";
 
 /*
@@ -2198,6 +2199,15 @@ match = startMatch({
 		guarded("save before a teleport", () => flush(s, false), s.key);
 	},
 });
+
+// ---------------------------------------------------------------- rooms (docs/ROOMS.md, MP-27)
+
+/*
+ * A group gathers in a room (MemoryStore), a clock runs, and at zero everybody goes together to a new reserved server
+ * whose town is theirs alone (server/rooms/roomsHost.ts). It uses the match host's gates and save-before-teleport,
+ * plugs itself into both hosts, and owns everything else in its own modules.
+ */
+startRooms({ match, host: () => mpHost, floodDrop: (player, malformed) => floodDrop(player, malformed) });
 
 // ---------------------------------------------------------------- proximity chat (§4.3, §9.1)
 

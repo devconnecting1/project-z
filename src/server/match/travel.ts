@@ -85,6 +85,11 @@ export interface TravelHost {
 	blocker: (player: Player) => TripRefusal | undefined;
 	/** the player is still connected to this server */
 	connected: (player: Player) => boolean;
+	/**
+	 * Another teleport of this player is under way that this module did not start: a room's trip (server/rooms/*).
+	 * `inFlight` counts it, so the Servers list and the city's admission wait for it too: one teleport at a time.
+	 */
+	elsewhere?: (player: Player) => boolean;
 	/** banks the body and writes the save, keeping the lock (it yields in the game) */
 	prepare: (player: Player) => void;
 	notify: (player: Player, notice: MatchNotice) => void;
@@ -136,8 +141,13 @@ export class TownTravel {
 		this.host = host;
 	}
 
-	/** a trip in flight for this player */
+	/** a trip in flight for this player: this module's own, or a room's (`TravelHost.elsewhere`) */
 	inFlight(player: Player): boolean {
+		return this.trips.has(player) || this.host.elsewhere?.(player) === true;
+	}
+
+	/** a trip of THIS module (Play solo, New town) in flight for this player */
+	ownTrip(player: Player): boolean {
 		return this.trips.has(player);
 	}
 
@@ -189,7 +199,8 @@ export class TownTravel {
 	private refusalOf(player: Player): TripRefusal | undefined {
 		const host = this.host;
 		if (host.kind === "studio") return "studio";
-		if (host.kind === "solo") return "solo";
+		// a solo town is one's own already; a room's match is the group's, and ends with the room (docs/ROOMS.md §5)
+		if (host.kind === "solo" || host.kind === "room") return "solo";
 		if (host.port === undefined) return "unavailable";
 		if (this.trips.has(player)) return "busy";
 		return host.blocker(player);

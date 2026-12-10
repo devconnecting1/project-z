@@ -1,0 +1,279 @@
+/*
+ * A room's MATCH server (docs/ROOMS.md §5): the reserved server the room's decider reserved at zero. SERVER ONLY; pure
+ * -- the store, the clocks, the kick and the teleport home are ports (server/rooms/roomsHost.ts plugs them in).
+ *
+ * HOW IT KNOWS ITSELF. A reserved server boots as `solo` (server/match/matchHost.ts: PrivateServerId set, owner 0) and
+ * becomes `room` only on the room's own word, read from the MemoryStore -- never on the ticket (TeleportData passes
+ * through the client, §7.4): at reserve time the decider stored, BEFORE anybody could be sent here, `m_<psid>` = the
+ * room's id, where psid is ReserveServerAsync's second value, the reserved server's PrivateServerId; the record itself
+ * carries the same psid. This server reads `m_<game.PrivateServerId>`, then the record, and is a room's match only if the
+ * record is "starting"/"started" AND names THIS PrivateServerId. A Play solo town has no such entry; a ticket forged to
+ * name a room changes nothing. (The access code is not what links them: the destination cannot read it. Its
+ * PrivateServerId it can, and ReserveServerAsync hands it to the origin.) If the store cannot be read after
+ * RESOLVE_TRIES, the server stays `solo` -- the pre-rooms behaviour: only teleported members are here anyway (the access
+ * code never left the servers), but the day is the first loader's life day and nobody gets the room's new life.
+ *
+ * WHO IS IN. Only the room's members (the record's list, read once here): anybody else is kicked with "This match is for
+ * a private group". Capacity = the members; a member who dropped may come back (the lobby finds the way through
+ * `u_<userId>`); nobody else, ever -- no late join (§8.2).
+ *
+ * THE TOWN. New, DAY 1 (server/match/matchHost.ts settles it on day 1 for a room), and each member's first load here is
+ * a NEW LIFE (New game: level, skills, coins and packs stay; §8.1) -- `arrivalLife`, asked by server/net/mpHost.ts
+ * `adopt` before the LoadAck shows the save.
+ *
+ * THE END. When the town falls (MP-22: everybody dead, the host builds a new town) the room is over: every member is
+ * told ("left", "ended"), the record ends, and RETURN_S later each is sent back to the public game (TeleportAsync to
+ * this place, no reservation) after the save is written with its lock kept. One new room needs a new Create.
+ */
+import { PlayerSaveData, SAVE_LIMITS, resetRun } from "shared/game/save";
+import { TripAudit } from "../match/rules";
+import { RoomRecord, RoomsNotice, endChange, readRoomTicket } from "./roomLogic";
+import type { RoomStore } from "./roomStore";
+
+/** reads of the room's record at boot, and the waits between them (s) */
+export const RESOLVE_TRIES = 3;
+export const RESOLVE_WAITS = [1, 2];
+/** a member's first load waits at most this long for the room check (it takes a MemoryStore read or two) (s) */
+export const ARRIVAL_WAIT_S = 10;
+/** the record (and the members' way back) is renewed this often while the match runs (s) */
+export const MATCH_RENEW_S = 60;
+export const USER_RENEW_S = 300;
+/** the town fell: the members are sent home this long after (the end of the world is told first) (s) */
+export const RETURN_S = 8;
+/** a trip home that throws is tried this many times, a second apart */
+export const HOME_TRIES = 3;
+/** what a stranger is told (shown by the Roblox kick screen; game texts are English) */
+export const STRANGER_MESSAGE = "This match is for a private group";
+
+export interface RoomMatchHost {
+	/** this server is a reserved one (DataModel: PrivateServerId set, owner 0, not Studio) */
+	reserved: boolean;
+	/** game.PrivateServerId */
+	psid: string;
+	placeId: number;
+	/** undefined: no MemoryStore */
+	store: RoomStore | undefined;
+	clock: () => number;
+	delay: (seconds: number, fn: () => void) => void;
+	/** task.wait (it yields in the game; a test's advances its clock) */
+	wait: (seconds: number) => void;
+	players: () => Array<Player>;
+	kick: (player: Player, message: string) => void;
+	/** Player:GetJoinData() (only to log an arrival) */
+	joinData: (player: Player) => unknown;
+	/** the seed of the town the server runs now (server/net/mpHost.ts `seed`): a new one means the town fell */
+	townSeed: () => number | undefined;
+	/** the world's day now */
+	worldDay: () => number | undefined;
+	/** banks the body and writes the save, keeping the lock (before the trip home) */
+	prepare: (player: Player) => void;
+	/** TeleportAsync(game.PlaceId, {player}) with no reservation: the public game */
+	home: (player: Player) => { ok: true } | { ok: false; err: string };
+	notify: (player: Player, notice: RoomsNotice) => void;
+	/** analytics' MatchEnded, once per member here when the town falls */
+	ended: (player: Player, members: number, day: number) => void;
+	audit: TripAudit;
+	warn: (what: string, detail: string) => void;
+}
+
+export class RoomMatch {
+	private readonly host: RoomMatchHost;
+	private answer: "room" | "solo" | undefined;
+	private room?: RoomRecord;
+	private readonly members = new Set<number>();
+	private readonly granted = new Set<number>();
+	private readonly looked = new Set<Player>();
+	private seed: number | undefined;
+	private renewAt = -math.huge;
+	private userAt = -math.huge;
+	private over = false;
+	/** strangers kicked, since boot */
+	strangers = 0;
+
+	constructor(host: RoomMatchHost) {
+		this.host = host;
+		// not a reserved server, or no store to ask: a solo town (or not a town of anybody's) at once
+		if (!host.reserved || host.store === undefined || host.psid === "") this.answer = "solo";
+	}
+
+	/** "room", "solo", or undefined while the record is being read */
+	kind(): "room" | "solo" | undefined {
+		return this.answer;
+	}
+
+	/** the room this server runs (undefined: not a room's match) */
+	record(): RoomRecord | undefined {
+		return this.room;
+	}
+
+	isMember(userId: number): boolean {
+		return this.members.has(userId);
+	}
+
+	/** reads who this server is (it yields): once, at boot, in its own thread */
+	resolve(): void {
+		const h = this.host;
+		if (this.answer !== undefined) return;
+		const store = h.store!;
+		for (let attempt = 1; attempt <= RESOLVE_TRIES; attempt++) {
+			const found = store.matchOf(h.psid);
+			if (found.ok) {
+				if (found.value === undefined) {
+					this.settle("solo", "no room names this server");
+					return;
+				}
+				const read = store.read(found.value);
+				if (read.ok) {
+					const rec = read.value;
+					if (
+						rec !== undefined &&
+						(rec.state === "starting" || rec.state === "started") &&
+						rec.psid === h.psid
+					) {
+						this.room = rec;
+						for (const m of rec.members) this.members.add(m.id);
+						this.seed = h.townSeed();
+						this.settle("room", `${rec.id} ${rec.members.size()} members`);
+						return;
+					}
+					this.settle("solo", rec === undefined ? "the room is gone" : "the room does not name this server");
+					return;
+				}
+			}
+			if (attempt < RESOLVE_TRIES) h.wait(RESOLVE_WAITS[attempt - 1] ?? 2);
+		}
+		h.warn("a reserved server could not read whether a room started it", "stays a solo town");
+		this.settle("solo", "the store could not be read");
+	}
+
+	private settle(answer: "room" | "solo", detail: string): void {
+		this.answer = answer;
+		this.host.audit.add({ t: this.host.clock(), userId: 0, route: "room", what: `match ${answer}`, detail });
+		if (answer === "room") this.strangerSweep();
+	}
+
+	/**
+	 * server/net/mpHost.ts `adopt`, before the LoadAck: a member's FIRST load here is a new life (New game; §8.1). It
+	 * waits (bounded) for the room check, so the first save the client sees is already the right one. True when it
+	 * changed the save.
+	 */
+	arrivalLife(player: Player, save: PlayerSaveData): boolean {
+		const h = this.host;
+		const t0 = h.clock();
+		while (this.answer === undefined && h.clock() - t0 < ARRIVAL_WAIT_S) h.wait(0.25);
+		if (this.answer !== "room" || !this.members.has(player.UserId) || this.granted.has(player.UserId)) return false;
+		this.granted.add(player.UserId);
+		resetRun(save);
+		save.runRev = math.min(save.runRev + 1, SAVE_LIMITS.COUNTER_MAX);
+		h.audit.add({ t: h.clock(), userId: player.UserId, route: "room", what: "new life", detail: this.room!.id });
+		return true;
+	}
+
+	/** a player arrived: a stranger is sent away (once the room is known; until then `tick` looks again) */
+	playerAdded(player: Player): void {
+		if (this.answer === "room") this.look(player);
+	}
+
+	private strangerSweep(): void {
+		for (const p of this.host.players()) this.look(p);
+	}
+
+	private look(player: Player): void {
+		if (this.looked.has(player)) return;
+		this.looked.add(player);
+		const h = this.host;
+		const room = this.room!;
+		if (!this.members.has(player.UserId)) {
+			this.strangers += 1;
+			h.audit.add({ t: h.clock(), userId: player.UserId, route: "room", what: "stranger", detail: room.id });
+			h.kick(player, STRANGER_MESSAGE);
+			return;
+		}
+		const ticket = readRoomTicket(h.joinData(player), h.placeId);
+		const ok = ticket !== undefined && ticket.room === room.id;
+		h.audit.add({
+			t: h.clock(),
+			userId: player.UserId,
+			route: "room",
+			what: ok ? "arrived" : "ticket",
+			detail: ok ? room.id : `${room.id} ${ticket === undefined ? "none" : "another room"}`,
+		});
+	}
+
+	playerLeft(player: Player): void {
+		this.looked.delete(player);
+	}
+
+	/** every second: strangers, the record kept alive, and the town's fall */
+	tick(): void {
+		if (this.answer !== "room" || this.over) return;
+		const h = this.host;
+		const store = h.store!;
+		const room = this.room!;
+		this.strangerSweep();
+		const clock = h.clock();
+		if (clock - this.renewAt >= MATCH_RENEW_S) {
+			this.renewAt = clock;
+			// an UpdateAsync that keeps the record as it is renews its TTL: the lobbies still read the access code from it
+			// for a member's Try again or way back
+			store.change(room.id, old =>
+				old !== undefined && old.state !== "ended" ? { next: old, out: true } : { out: false },
+			);
+			if (room.psid !== undefined) store.setMatch(room.psid, room.id);
+		}
+		if (clock - this.userAt >= USER_RENEW_S) {
+			this.userAt = clock;
+			for (const id of this.members) store.setUser(id, room.id);
+		}
+		const seed = h.townSeed();
+		if (this.seed !== undefined && seed !== undefined && seed !== this.seed) this.end();
+	}
+
+	/** the town fell (MP-22): the room is over, and every member goes back to the public game */
+	private end(): void {
+		const h = this.host;
+		const store = h.store!;
+		const room = this.room!;
+		this.over = true;
+		const day = math.max(1, math.floor(h.worldDay() ?? 1));
+		store.change(room.id, old => endChange(old, "ended"));
+		if (room.psid !== undefined) store.freeMatch(room.psid);
+		for (const id of this.members) store.freeUser(id);
+		const here = h.players();
+		h.audit.add({ t: h.clock(), userId: 0, route: "room", what: "ended", detail: `${room.id} day ${day}` });
+		for (const p of here) {
+			h.ended(p, this.members.size(), day);
+			h.notify(p, { k: "left", why: "ended" });
+		}
+		h.delay(RETURN_S, () => {
+			for (const p of h.players()) this.sendHome(p, 1);
+		});
+	}
+
+	private sendHome(player: Player, attempt: number): void {
+		const h = this.host;
+		if (attempt === 1) {
+			const [ok, err] = pcall(() => h.prepare(player));
+			if (!ok) h.warn("a save before a room's trip home failed", tostring(err));
+		}
+		const res = h.home(player);
+		if (res.ok) {
+			h.audit.add({
+				t: h.clock(),
+				userId: player.UserId,
+				route: "room",
+				what: "home",
+				detail: `attempt ${attempt}`,
+			});
+			h.notify(player, { k: "go", s: "going" });
+			return;
+		}
+		if (attempt < HOME_TRIES) {
+			h.delay(1, () => this.sendHome(player, attempt + 1));
+			return;
+		}
+		// they stay here, in the town that rose, and may play on or leave: nobody is stranded without a world
+		h.warn("a room's trip home failed", res.err);
+		h.notify(player, { k: "go", s: "failed", why: "teleport" });
+	}
+}

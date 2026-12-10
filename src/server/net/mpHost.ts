@@ -266,6 +266,13 @@ export interface MpHost {
 	 */
 	adopt(player: Player, save: PlayerSaveData): boolean;
 	/**
+	 * A room's match (docs/ROOMS.md §8.1, server/rooms/roomMatch.ts sets it there and nowhere else): asked by `adopt`,
+	 * before the keeper meets the save, whether this load is a member's FIRST arrival here -- and then it has already
+	 * made it a new life (New game: `resetRun`, a new `runRev`; level, skills, coins and packs stay), so the LoadAck
+	 * shows the new life. True when it changed the save. Unset everywhere else.
+	 */
+	arrivalLife?: (player: Player, save: PlayerSaveData) => boolean;
+	/**
 	 * A retry just loaded the real save of a session that had been playing on the blank, read-only one (status
 	 * "error"): what the body lived through on that blank table is nobody's, and is forgotten (server/sim/life.ts
 	 * `forgetUnsaved`; review of de4ba1e, R3b). Call it BEFORE `adopt`. True when something was dropped.
@@ -1132,7 +1139,9 @@ export function startMpHost(options: MpHostOptions): MpHost {
 			return lives.settle(player.UserId, save);
 		},
 		adopt(player, save) {
-			return lives.adopt(player.UserId, save);
+			// a room's match: a member's first load here is a new life (server/rooms/roomMatch.ts), met as a first sight
+			const fresh = host.arrivalLife !== undefined && host.arrivalLife(player, save);
+			return lives.adopt(player.UserId, save) || fresh;
 		},
 		forgetUnsaved(player, blank) {
 			return lives.forgetUnsaved(player.UserId, blank);
