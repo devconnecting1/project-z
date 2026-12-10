@@ -34,7 +34,7 @@ export const ROOM_MAX = 8;
  * The most a room may ask for TODAY: the server was measured for 6 survivors (docs/MULTIPLAYER.md §3.2); it is raised
  * to ROOM_MAX only after test:server-sim / test:replication / test:ai pass with that many (docs/ROOMS.md §6).
  */
-export const ROOM_MAX_SAFE = 6;
+export const ROOM_MAX_SAFE = 8;
 export const ROOM_MIN = 1;
 
 /** the clock a room starts with (host's choice in ROOM_WAITS), in seconds */
