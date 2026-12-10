@@ -29,7 +29,7 @@ export const REMOTE_ROOMS = "Rooms";
 // ---------------------------------------------------------------- limits (the owner's answers, 2026-12-10)
 
 /** the most a room holds, host included (the Roblox place's MaxPlayers is set to this: Creator Hub, Game Settings) */
-export const ROOM_MAX = 15;
+export const ROOM_MAX = 8;
 /**
  * The most a room may ask for TODAY: the server was measured for 6 survivors (docs/MULTIPLAYER.md §3.2); it is raised
  * to ROOM_MAX only after test:server-sim / test:replication / test:ai pass with that many (docs/ROOMS.md §6).

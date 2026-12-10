@@ -8,7 +8,7 @@
 ## 1. O pedido, em uma frase
 
 Um **gerenciador de salas**: o jogador cria uma sala (pública, só de amigos ou privada por código) ou entra na de
-outro; até **15 jogadores** (com o anfitrião); uma **contagem regressiva**; no zero, **todos vão juntos para um servidor
+outro; até **8 jogadores** (com o anfitrião; eram 15 no pedido de 2026-12-10, o dono reduziu para 8 no mesmo dia); uma **contagem regressiva**; no zero, **todos vão juntos para um servidor
 novo, onde a cidade é gerada, só com quem estava na sala**. Quem joga solo já faz isso hoje (Play solo).
 
 **Como se chama:** é um **lobby de pré-jogo (_party_)** com **servidor de partida** separado — o que o Roblox chama de
@@ -16,10 +16,10 @@ _matchmaking com servidores reservados_ (`TeleportService:ReserveServerAsync`). 
 
 ## 2. A ideia central: dois tipos de servidor, um place
 
-| Servidor | O que faz | Como nasce |
-| --- | --- | --- |
-| **Lobby** (público, o de hoje) | mostra as salas, deixa criar e entrar, guarda o grupo esperando; **não** gera a cidade de ninguém no meio da espera | o Roblox o cria sozinho |
-| **Partida** (reservado, `route: "room"`) | gera a cidade (dia 1) e roda a partida só com a sala | `ReserveServerAsync` no zero da contagem |
+| Servidor                                 | O que faz                                                                                                           | Como nasce                               |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| **Lobby** (público, o de hoje)           | mostra as salas, deixa criar e entrar, guarda o grupo esperando; **não** gera a cidade de ninguém no meio da espera | o Roblox o cria sozinho                  |
+| **Partida** (reservado, `route: "room"`) | gera a cidade (dia 1) e roda a partida só com a sala                                                                | `ReserveServerAsync` no zero da contagem |
 
 **Recomendação: o MESMO place** (não um segundo). Um place a mais é outra publicação, outro `ROBLOX_PLACE_ID`, outra
 cópia do save e do analytics para manter; e o Play solo já prova que "o mesmo place, outro servidor" funciona. O
@@ -44,7 +44,7 @@ servidor. Vive no **MemoryStore** (dado efêmero, sem RTBF, como a lista Servers
 1. O anfitrião cria a sala: `startsAt = agora + ROOM_WAIT_S` (**recomendo 90 s**; o anfitrião escolhe 30/60/90/120).
    A hora é absoluta (`os.time()` no servidor que a gravou): todo cliente mostra o mesmo relógio.
 2. Enquanto espera: lista dos membros, botão **Start now** (só o anfitrião), **Leave**, **Kick** (só o anfitrião), o
-   relógio. Sala cheia (15) **não** larga antes: espera o relógio, a menos que o anfitrião aperte **Start now**.
+   relógio. Sala cheia (8) **não** larga antes: espera o relógio, a menos que o anfitrião aperte **Start now**.
 3. **No zero** o servidor do anfitrião (ou, se ele caiu, o de menor `jobId` entre os membros: um só decide) faz, nesta
    ordem: marca a sala `starting` → `ReserveServerAsync` (o código **nunca vai ao cliente**) → grava o código na sala →
    publica `RoomGo {id}` no **MessagingService**. Cada servidor que tem membros da sala lê o código e **teleporta os seus
@@ -60,18 +60,18 @@ servidor. Vive no **MemoryStore** (dado efêmero, sem RTBF, como a lista Servers
   código): **só entra quem é membro da sala** (lista branca lida da sala; os outros são expulsos com a mensagem "This
   match is for a private group"). O bilhete **não decide nada** (§7.4): quem é membro vem do MemoryStore.
 - **Cidade nova, dia 1** (semente sorteada no servidor; todos os clientes a leem como hoje, MP-26). Capacidade = os
-  membros da sala (até 15). As regras de sempre: MP-21 (Rebirth/amanhecer), MP-22 (todos mortos → cidade nova), UI-06.
+  membros da sala (até 8). As regras de sempre: MP-21 (Rebirth/amanhecer), MP-22 (todos mortos → cidade nova), UI-06.
 - **Fim:** quando a cidade cai (MP-22) a sala **acaba**: todos voltam ao lobby (teleporte de volta ao place público) com o
   placar da partida (MP-23); quem quer joga de novo criando outra sala. Sem entrada tardia (a sala já largou) — ver §8.
 
-## 6. Capacidade: 15 não é o que o servidor foi medido para
+## 6. Capacidade: 8 é mais do que o servidor foi medido (6)
 
 O desenho de CPU e de rede é de **6 sobreviventes** (`docs/MULTIPLAYER.md` §3.2; `docs/ROADMAP.md` §2 ainda manda medir
-6 espalhados). Com 15: o teto de 150 zumbis dá ~10 por jogador, a banda por cliente sobe (interesse por jogador
-ajuda), o flow field multi-fonte cresce com as fontes. **Recomendação:** `ROOM_MAX = 15` como constante, mas só liberar
-acima de 6 depois de `test:server-sim` / `test:replication` / `test:ai` com 15 sobreviventes (p95 ≤ 6 ms por tick); até
+6 espalhados). Com 8: o teto de 150 zumbis dá ~19 por jogador, a banda por cliente sobe (interesse por jogador
+ajuda), o flow field multi-fonte cresce com as fontes. **Recomendação:** `ROOM_MAX = 8` como constante, mas só liberar
+acima de 6 depois de `test:server-sim` / `test:replication` / `test:ai` com 8 sobreviventes (p95 ≤ 6 ms por tick); até
 lá a sala abre com o teto que a medição permitir (`ROOM_MAX_SAFE`, hoje 6). O **MaxPlayers do place** (Creator Hub →
-Game Settings → Places) tem de ser **15** — só o dono muda; o lobby público também fica com 15.
+Game Settings → Places) tem de ser **8** — só o dono muda; o lobby público também fica com 8.
 
 ## 7. Segurança e limites (o mesmo rigor do Play solo)
 
@@ -98,7 +98,7 @@ Game Settings → Places) tem de ser **15** — só o dono muda; o lobby públic
 4. **Quanto esperar.** **90 s por padrão**, escolha do anfitrião 30–120 s; sala de amigos e privada podem esperar mais
    (até 5 min) porque o anfitrião convida por fora.
 5. **Um segundo place?** **Não** (§2).
-6. **15 já?** **Não**: construir com `ROOM_MAX = 15` e medir; liberar na medição (§6).
+6. **8 já?** **Não de cara**: construir com `ROOM_MAX = 8`, abrir com `ROOM_MAX_SAFE` = 6 e liberar o 7º e o 8º na medição (§6): é um passo curto (8 contra 6 medidos).
 
 ## 9. Como dividir o trabalho (≤ 2 agentes, depois da sua resposta)
 
