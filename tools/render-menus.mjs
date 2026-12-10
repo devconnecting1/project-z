@@ -50,6 +50,16 @@ const { showLobby } = require(join(SRC, "client/ui/lobby.ts"));
 const { showShop } = require(join(SRC, "client/ui/shop.ts"));
 const Fly = require(join(SRC, "client/view/townFlyover.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
+// the Rooms window (UI-18) exists only in the versions that have it: a before / after render of an older checkout skips its screens
+let RoomsNet;
+let RoomsUI;
+try {
+	RoomsNet = require(join(SRC, "client/net/roomsClient.ts"));
+	RoomsUI = require(join(SRC, "client/ui/rooms.ts"));
+} catch {
+	RoomsNet = undefined;
+	RoomsUI = undefined;
+}
 flush();
 
 // ---------------------------------------------------------------- the images behind the ids
@@ -187,7 +197,7 @@ const SCREENS = [
 			const nav = ctx.uiLayer
 				.FindFirstChild("Lobby")
 				?.GetDescendants()
-				.find(d => d.Name === "Nav2");
+				.find(d => d.Name === "Nav3");
 			nav?.Activated.Fire();
 			flush();
 			return () => {
@@ -206,7 +216,7 @@ const SCREENS = [
 			ctx.uiLayer
 				.FindFirstChild("Lobby")
 				?.GetDescendants()
-				.find(d => d.Name === "Nav2")
+				.find(d => d.Name === "Nav3")
 				?.Activated.Fire();
 			flush();
 			return () => {
@@ -306,6 +316,144 @@ const SCREENS = [
 	},
 ];
 
+// ---------------------------------------------------------------- the Rooms window (UI-18), over a fake server
+
+const roomsHeard = new Set();
+/** the lobby of a hosted public server, the Rooms plate pressed, and a fake server to talk to: `say` is what it sends */
+function openRooms(setup) {
+	const Workspace = service("Workspace");
+	Workspace.SetAttribute("pz_server_kind", "public");
+	const lobby = showLobby(ctx, lobbyHandlers, { ...lobbyStatus, hosted: true }, "menu");
+	flush();
+	roomsHeard.clear();
+	RoomsNet.useRoomsPort({
+		send: () => {},
+		listen: fn => {
+			roomsHeard.add(fn);
+			return () => roomsHeard.delete(fn);
+		},
+	});
+	const say = raw => {
+		for (const h of [...roomsHeard]) h(raw);
+		flush();
+	};
+	plateWithTitle("Rooms")?.Activated.Fire();
+	flush();
+	setup(say, RoomsUI.showRooms(ctx));
+	return () => {
+		RoomsUI.showRooms(ctx).close();
+		lobby.close();
+		RoomsNet.useRoomsPort(undefined);
+		Workspace.SetAttribute("pz_server_kind", undefined);
+	};
+}
+const demoRooms = [
+	{ id: "RMAB0001", hostName: "Brackenmere", kind: "public", n: 3, max: 8, left: 74 },
+	{ id: "RMAB0002", hostName: "Ploverstead", kind: "friends", n: 1, max: 4, left: 205 },
+	{ id: "RMAB0003", hostName: "Wrenvale", kind: "public", n: 6, max: 6, left: 12 },
+	{ id: "RMAB0004", hostName: "Marlowe", kind: "public", n: 2, max: 8, left: 118 },
+	{ id: "RMAB0005", hostName: "Hollowby", kind: "public", n: 5, max: 8, left: 41 },
+];
+const crew = ["Marlowe", "Wrenvale", "Hollowby", "Ploverstead", "Dunmere", "Tester", "Ashby", "Quill"];
+/** a room of `n` survivors, the host first (me, or somebody else) */
+function demoView(n, asHost, over = {}) {
+	const members = [];
+	for (let i = 0; i < n; i++) {
+		const you = asHost ? i === 0 : i === n - 1;
+		members.push({ slot: i + 1, name: you ? "Tester" : crew[i], host: i === 0, you });
+	}
+	return {
+		id: "RMAB0001",
+		code: "K7MQ2X",
+		kind: "friends",
+		state: "open",
+		max: 8,
+		members,
+		left: 64,
+		askSolo: false,
+		host: asHost,
+		...over,
+	};
+}
+if (RoomsUI !== undefined) {
+	SCREENS.push(
+		{
+			// the list of open rooms, one chosen, the create form as it opens
+			name: "rooms-browse",
+			wrapRoot: "Rooms",
+			wrapText: true,
+			open: () =>
+				openRooms((say, win) => {
+					say({ k: "list", rooms: demoRooms });
+					win.rooms.select("RMAB0001");
+					flush();
+				}),
+		},
+		{
+			// the form filled in (friends, four seats, five minutes) and a code typed wrong
+			name: "rooms-create",
+			wrapRoot: "Rooms",
+			wrapText: true,
+			open: () =>
+				openRooms((say, win) => {
+					say({ k: "list", rooms: demoRooms });
+					const root = ctx.uiLayer.FindFirstChild("Rooms");
+					const tab = (bar, i) =>
+						root
+							.GetDescendants()
+							.find(d => d.Name === bar)
+							?.FindFirstChild(`Tab${i}`);
+					tab("CreateKind", 1).Activated.Fire();
+					tab("CreateSize", 3).Activated.Fire();
+					tab("CreateWait", 4).Activated.Fire();
+					root
+						.GetDescendants()
+						.find(d => d.Name === "CodeField")
+						.FindFirstChild("Box").Text = "k7m";
+					flush();
+					root.GetDescendants()
+						.find(d => d.Name === "JoinCode")
+						.Activated.Fire();
+					flush();
+					void win;
+				}),
+		},
+		{
+			// the host's waiting room: a friends room with five in it, the code, a survivor chosen to Kick
+			name: "rooms-waiting",
+			wrapRoot: "Rooms",
+			wrapText: true,
+			open: () =>
+				openRooms((say, win) => {
+					say({ k: "room", room: demoView(5, true) });
+					win.members.select("3");
+					flush();
+				}),
+		},
+		{
+			// the clock ran out with only the host in: "start solo?" with its own clock
+			name: "rooms-solo",
+			wrapRoot: "Rooms",
+			wrapText: true,
+			open: () =>
+				openRooms(say => {
+					say({ k: "room", room: demoView(1, true, { askSolo: true, left: 11, code: "", kind: "public" }) });
+				}),
+		},
+		{
+			// the trip failed: the reason in words, the red edge, the room still there
+			name: "rooms-failed",
+			wrapRoot: "Rooms",
+			wrapText: true,
+			open: () =>
+				openRooms(say => {
+					say({ k: "room", room: demoView(4, false, { left: 0, state: "started", code: "" }) });
+					say({ k: "go", s: "failed", why: "reserve" });
+				}),
+		},
+	);
+}
+
 const SIZES = (arg("--sizes") ?? "770x554,1030x560,1920x1080,844x390").split(",").map(s => {
 	const [w, h] = s.split("x").map(Number);
 	// the Roblox bar: 58 px with its buttons over the left 160 px on a desktop, 36 px on a phone (test:screens' cases)
@@ -330,7 +478,7 @@ for (const rich of RICH ? [false, true] : [false]) {
 				frame();
 				layoutGame(ui, ctx, 3);
 			}
-			if (sc.wrapText === true) breakWrappedText(ctx.uiLayer.FindFirstChild("Updates"));
+			if (sc.wrapText === true) breakWrappedText(ctx.uiLayer.FindFirstChild(sc.wrapRoot ?? "Updates"));
 			// a list scrolled to its end (the achievements' not-started rows), when the screen asks for it
 			if (sc.scrollEnd === true) {
 				for (const d of ctx.uiLayer.GetDescendants()) {

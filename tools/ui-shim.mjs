@@ -719,6 +719,8 @@ function install(options) {
 			playerGui.Name = "PlayerGui";
 			playerGui.Parent = player;
 			s.LocalPlayer = player;
+			// the Rooms window counts the players on the server (client/ui/rooms.ts); a suite fills the lobby by replacing this
+			s.GetPlayers = () => [player];
 		} else if (name === "StarterGui") {
 			s.SetCoreGuiEnabled = () => {};
 		}
