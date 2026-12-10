@@ -49,7 +49,7 @@ jobs:
     steps:
       # the TIP of main, not this event's commit: a run that waited in the queue sees the ids the previous one pushed
       # (so nothing is uploaded twice); no token left on disk (only the commit step gets one)
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
@@ -59,7 +59,7 @@ jobs:
         id: head
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -163,9 +163,9 @@ jobs:
       matrix:
         base: [424242, 777]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -191,11 +191,11 @@ jobs:
       FULL: ${{ github.event_name != 'push' }}
     steps:
 
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.assets.outputs.sha }}
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -263,14 +263,14 @@ jobs:
         run: npm run test:assets-ci
 
       - name: Upload compiled Luau
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: out
           path: out/
           if-no-files-found: error
 
       - name: Upload rbxts include
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: include
           path: include/
@@ -298,7 +298,7 @@ jobs:
       # apply (a pull request, another branch)
       - name: Upload place file
         if: needs.assets.result == 'success' || needs.assets.result == 'skipped'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: place
           path: LastTown-ci.rbxl
@@ -319,9 +319,9 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
