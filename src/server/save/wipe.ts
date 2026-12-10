@@ -21,9 +21,17 @@ import { carryRobuxPurchases, defaultSave, PlayerSaveData, SAVE_LIMITS } from "s
 /** 2026-12-10 08:00 UTC: every save that began before this is wiped at its next load */
 export const WIPE_BEFORE_EPOCH = 1796889600;
 
+/** the cutoff in force: WIPE_BEFORE_EPOCH, but a test world has no history to wipe (setWipeCutoff) */
+let cutoff = WIPE_BEFORE_EPOCH;
+
+/** TESTS ONLY (tools/luau-shim.mjs sets it to 0 for every Node suite; test:save sets it back to test the wipe itself) */
+export function setWipeCutoff(epoch: number): void {
+	cutoff = epoch;
+}
+
 /** does this stored save belong to a history the wipe ended */
 export function needsWipe(save: PlayerSaveData): boolean {
-	return save.titleEpoch < WIPE_BEFORE_EPOCH;
+	return save.titleEpoch < cutoff;
 }
 
 /** the new player's save that replaces `old`: Robux purchases and settings carried, everything else a start */

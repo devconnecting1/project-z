@@ -3272,6 +3272,7 @@ section(
 		"\nO reset de todos os saves (2026-12-10): quem comecou antes recomeca, uma vez; o Robux e as configuracoes ficam\n",
 	);
 	const WIPE = require(join(SRC, "server/save/wipe.ts"));
+	WIPE.setWipeCutoff(WIPE.WIPE_BEFORE_EPOCH); // the shim turned the wipe off for every suite: this section tests it
 	const old = SAVE.defaultSave();
 	old.titleEpoch = WIPE.WIPE_BEFORE_EPOCH - 1000;
 	old.money = 19367;
