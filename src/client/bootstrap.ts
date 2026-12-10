@@ -811,8 +811,9 @@ function releaseAllInput(): void {
 }
 
 UserInputService.WindowFocusReleased.Connect(releaseAllInput);
-GuiService.MenuOpened.Connect(releaseAllInput);
-GuiService.MenuClosed.Connect(releaseAllInput);
+// (guarded: a shim without the Roblox menu's signals, a tool or a test, simply has nothing to listen to)
+pcall(() => GuiService.MenuOpened.Connect(releaseAllInput));
+pcall(() => GuiService.MenuClosed.Connect(releaseAllInput));
 
 /**
  * A finger the engine already ended but the game never heard about (any overlay can swallow the end): the next
