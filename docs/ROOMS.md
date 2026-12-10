@@ -111,3 +111,18 @@ Game Settings → Places) tem de ser **8** — só o dono muda; o lobby público
   cortado em seis telas, o relógio que bate com o do servidor) e as imagens do antes/depois.
 - Eu (orquestrador) escrevo o contrato `roomWire.ts` primeiro e revisamos juntos; merge grande: revisão independente de
   correção e de segurança. O teleporte de verdade só se testa no jogo publicado (`docs/MULTIPLAYER.md` §7.4, "Como testar").
+
+## 10. Cliente (feito, `docs/DESIGN_RULES.md` UI-18)
+
+- **Onde:** `client/net/roomsClient.ts` (o remote `Rooms` atrás de uma porta que o teste troca por um servidor falso; lê cada mensagem
+  defensivamente; um pedido no ar por vez; o relógio desce localmente e cada `room` o ressincroniza), `client/ui/rooms.ts` (a janela:
+  lista, formulário, código, sala de espera) e a placa **Rooms** do lobby (a primeira sob o START, só onde o Play solo é oferecido).
+  `npm run test:rooms-ui`. O `main.client.ts` não mudou (o lobby liga o cliente).
+- **A lista é global** (pedido do dono, 2026-12-10): mostra o que o servidor responde a `list` — as salas públicas abertas de **todos** os
+  servidores do lobby —, com o cabeçalho "Rooms from every server"; nada na janela assume que a sala é local. O lobby público comporta
+  `LOBBY_MAX` = 32 (a janela mostra "n / 32 in the lobby"); uma sala comporta `ROOM_MAX` = 8.
+- **A sala de espera** diz onde todos aparecem ("Everyone starts at the same spot.").
+- **Lacunas do fio que a janela contorna sem inventar** (decisão do dono, se quiser fechá-las): não há pedido "Keep waiting" para a
+  pergunta "start solo?" (sem resposta o servidor vai solo em `ROOM_SOLO_ASK_S`; a janela oferece só **Start solo** e **Leave room**) nem
+  "Try again" depois de uma viagem que falhou (a janela mostra o motivo e deixa **Leave room**); com `askSolo` ligado a janela entende
+  `left` como a contagem da pergunta quando maior que zero e, quando zero, conta `ROOM_SOLO_ASK_S` desde que a viu.
