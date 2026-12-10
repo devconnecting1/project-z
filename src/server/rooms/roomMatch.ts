@@ -26,7 +26,10 @@
  * this place, no reservation) after the save is written with its lock kept. One new room needs a new Create.
  */
 import { PlayerSaveData, SAVE_LIMITS, resetRun } from "shared/game/save";
+import { PLAYER_RADIUS } from "shared/game/physics";
+import type { WorldData } from "shared/game/world";
 import { TripAudit } from "../match/rules";
+import { SPAWN_RELAXED_ZOMBIE, findSpawnPoint, spawnPointOk } from "../sim/players";
 import { RoomRecord, RoomsNotice, endChange, readRoomTicket } from "./roomLogic";
 import type { RoomStore } from "./roomStore";
 
@@ -44,6 +47,16 @@ export const RETURN_S = 8;
 export const HOME_TRIES = 3;
 /** what a stranger is told (shown by the Roblox kick screen; game texts are English) */
 export const STRANGER_MESSAGE = "This match is for a private group";
+/**
+ * THE GATHERING: a room arrives TOGETHER (the owner's order, 2026-12-10). The first member's fresh body takes ONE safe
+ * spawn point for the whole roster (`findSpawnPoint` with no ally: a street near the centre, ≥ 900 u from any zombie,
+ * MP-04), and every other member's first body goes beside it, on rings RALLY_SPACING apart (six to a ring: no two
+ * bodies overlap) -- instead of each one's own safe spawn. Only within RALLY_WINDOW_S of the first entry: a member
+ * whose first entry comes later, or who comes back after a drop, enters by the usual rule (§7.1: near a standing ally).
+ */
+export const RALLY_SPACING = PLAYER_RADIUS * 2 + 12;
+export const RALLY_PER_RING = 6;
+export const RALLY_WINDOW_S = 180;
 
 export interface RoomMatchHost {
 	/** this server is a reserved one (DataModel: PrivateServerId set, owner 0, not Studio) */
@@ -65,6 +78,10 @@ export interface RoomMatchHost {
 	townSeed: () => number | undefined;
 	/** the world's day now */
 	worldDay: () => number | undefined;
+	/** the town the server runs now (server/net/mpHost.ts `world`), for the gathering's spawn point */
+	world: () => WorldData | undefined;
+	/** the live zombies (the spawn keeps clear of them, MP-04) */
+	zombies: () => ReadonlyArray<{ x: number; y: number }>;
 	/** banks the body and writes the save, keeping the lock (before the trip home) */
 	prepare: (player: Player) => void;
 	/** TeleportAsync(game.PlaceId, {player}) with no reservation: the public game */
@@ -82,6 +99,12 @@ export class RoomMatch {
 	private room?: RoomRecord;
 	private readonly members = new Set<number>();
 	private readonly granted = new Set<number>();
+	/** members whose first body already entered (a later fresh body is a return: near an ally, §7.1) */
+	private readonly entered = new Set<number>();
+	/** the gathering's one spawn point, when it was taken, and how many spots beside it are taken */
+	private rally?: { x: number; y: number };
+	private rallyAt = 0;
+	private rallyNext = 0;
 	private readonly looked = new Set<Player>();
 	private seed: number | undefined;
 	private renewAt = -math.huge;
@@ -198,6 +221,58 @@ export class RoomMatch {
 			what: ok ? "arrived" : "ticket",
 			detail: ok ? room.id : `${room.id} ${ticket === undefined ? "none" : "another room"}`,
 		});
+	}
+
+	/** the spot `k` of the gathering: 0 is the point itself, then rings of RALLY_PER_RING, RALLY_SPACING apart */
+	static rallySpot(rally: { x: number; y: number }, k: number): { x: number; y: number } {
+		if (k <= 0) return { x: rally.x, y: rally.y };
+		const ring = 1 + math.floor((k - 1) / RALLY_PER_RING);
+		const angle =
+			(((k - 1) % RALLY_PER_RING) / RALLY_PER_RING) * 2 * math.pi + (ring - 1) * (math.pi / RALLY_PER_RING);
+		const r = RALLY_SPACING * ring;
+		return { x: rally.x + math.cos(angle) * r, y: rally.y + math.sin(angle) * r };
+	}
+
+	/**
+	 * server/sim/life.ts `spawnFor`: where a member's FRESH body enters -- beside the gathering's one spawn point, for
+	 * the first body of each member within RALLY_WINDOW_S; undefined (the usual safe spawn, near a standing ally) for
+	 * anybody else, a member's return, or a gathering with no free spot left beside it.
+	 */
+	spawnFor(userId: number): { x: number; y: number } | undefined {
+		const h = this.host;
+		if (this.answer !== "room" || !this.members.has(userId) || this.entered.has(userId)) return undefined;
+		this.entered.add(userId);
+		const world = h.world();
+		if (world === undefined) return undefined;
+		const zombies = h.zombies();
+		if (this.rally === undefined) {
+			const p = findSpawnPoint(world, { zombies });
+			this.rally = { x: p.x, y: p.y };
+			this.rallyAt = h.clock();
+			h.audit.add({
+				t: h.clock(),
+				userId,
+				route: "room",
+				what: "gathering",
+				detail: `${this.room!.id} at ${math.floor(p.x)},${math.floor(p.y)}`,
+			});
+		} else if (h.clock() - this.rallyAt > RALLY_WINDOW_S) {
+			return undefined;
+		}
+		const rally = this.rally;
+		// the first free spot beside the point that is free ground away from the horde (relaxed: allies stand there)
+		for (let tries = 0; tries < RALLY_PER_RING * 4; tries++) {
+			const k = this.rallyNext;
+			this.rallyNext += 1;
+			const spot = RoomMatch.rallySpot(rally, k);
+			if (spawnPointOk(world, spot.x, spot.y, zombies, SPAWN_RELAXED_ZOMBIE)) return spot;
+		}
+		return undefined;
+	}
+
+	/** the gathering's point (tests): undefined until the first member's body entered */
+	rallyPoint(): { x: number; y: number } | undefined {
+		return this.rally;
 	}
 
 	playerLeft(player: Player): void {

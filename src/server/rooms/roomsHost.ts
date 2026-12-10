@@ -26,6 +26,8 @@
  *   - DataModel.PrivateServerId: on a reserved server, the same id ReserveServerAsync returned to the origin.
  */
 import { GAME_NAME } from "shared/module";
+import { langGet } from "shared/data/lang";
+import { langTypeOfLocale } from "shared/data/rules";
 import { NET_FOLDER } from "shared/net/net";
 import { SAVE_VERSION } from "shared/game/save";
 import { REMOTE_ROOMS, RoomTicket, readRoomsRequest } from "shared/rooms/roomWire";
@@ -208,8 +210,9 @@ export function startRooms(options: RoomsHostOptions): RoomsHost {
 			task.wait(seconds);
 		},
 		players: () => Players.GetPlayers(),
+		// the stranger's message in their account's language (lang.ts), like every kick of this game
 		kick: (player, message) => {
-			pcall(() => player.Kick(message));
+			pcall(() => player.Kick(langGet(message, langTypeOfLocale(player.LocaleId))));
 		},
 		joinData: player => {
 			const [ok, data] = pcall(() => player.GetJoinData());
@@ -217,6 +220,8 @@ export function startRooms(options: RoomsHostOptions): RoomsHost {
 		},
 		townSeed: () => options.host()?.seed,
 		worldDay: () => options.host()?.simulation.clock.day,
+		world: () => options.host()?.world,
+		zombies: () => options.host()?.simulation.horde?.zombies ?? [],
 		prepare: player => match.prepare(player),
 		home: player => (tp !== undefined ? tp.port.home(player) : { ok: false, err: "no TeleportService" }),
 		notify,
@@ -291,7 +296,11 @@ export function startRooms(options: RoomsHostOptions): RoomsHost {
 	});
 	// ...and the MP host asks for a member's new life on a room's match (server/net/mpHost.ts `adopt`)
 	const mp = options.host();
-	if (reserved && mp !== undefined) mp.arrivalLife = (player, save) => roomMatch.arrivalLife(player, save);
+	// ...and, on a room's match, where each member's first body enters: together, beside one spawn point (the gathering)
+	if (reserved && mp !== undefined) {
+		mp.arrivalLife = (player, save) => roomMatch.arrivalLife(player, save);
+		mp.lives.spawnFor = userId => roomMatch.spawnFor(userId);
+	}
 	if (roomMatch.kind() === undefined) task.spawn(() => roomMatch.resolve());
 
 	const conns = new Array<RBXScriptConnection>();

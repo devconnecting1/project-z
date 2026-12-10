@@ -25,6 +25,7 @@ import {
 	ROOM_CODE_LEN,
 	ROOM_KINDS,
 	ROOM_MAX,
+	ROOM_MAX_SAFE,
 	ROOM_SOLO_ASK_S,
 	RoomKind,
 	RoomLeft,
@@ -38,8 +39,23 @@ import {
 	clampRoomWait,
 } from "shared/rooms/roomWire";
 import type { TripFailure } from "shared/match/matchWire";
+import { MAX_PLAYERS } from "shared/net/mpConfig";
 
 // ---------------------------------------------------------------- the numbers
+
+/**
+ * The players a public LOBBY server holds (the owner's decision, 2026-12-10: the place's MaxPlayers in the Creator
+ * Hub, Game Settings -> Places, is 32). The lobby is where rooms are made and joined; its town still admits only
+ * MAX_PLAYERS bodies at once (shared/net/mpConfig.ts) -- the others wait in the lobby, or make a room.
+ */
+export const LOBBY_MAX = 32;
+/**
+ * The seats a room opens with: the contract's ceiling (ROOM_MAX_SAFE, 8 since the owner's order) held to what a match
+ * server's town can admit at once (MAX_PLAYERS bodies, shared/net/mpConfig.ts): a seat whose member could never enter
+ * the town is not a seat. When MAX_PLAYERS is raised (a protocol and simulation change, measured: docs/ROOMS.md §6),
+ * this follows by itself; lowering ROOM_MAX_SAFE is the way back.
+ */
+export const ROOM_SEATS = math.min(ROOM_MAX_SAFE, MAX_PLAYERS);
 
 /** the record's shape version: a server reads only its own */
 export const ROOM_RECORD_V = 1;
@@ -299,7 +315,7 @@ export function newRoomRecord(input: {
 	invite: string;
 	ceiling?: number;
 }): RoomRecord {
-	const max = clampRoomMax(input.maxAsk, input.ceiling);
+	const max = clampRoomMax(input.maxAsk, input.ceiling ?? ROOM_SEATS);
 	const wait = clampRoomWait(input.waitAsk, input.kind);
 	const now = math.floor(input.now);
 	return {

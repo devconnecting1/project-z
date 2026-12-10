@@ -22,15 +22,7 @@
  * reservation's access code never leaves the servers (§7).
  */
 import type { TripFailure, TripRefusal } from "shared/match/matchWire";
-import {
-	ROOM_MAX_SAFE,
-	RoomKind,
-	RoomLeft,
-	RoomListing,
-	RoomRefusal,
-	RoomsRequest,
-	cleanRoomCode,
-} from "shared/rooms/roomWire";
+import { RoomKind, RoomLeft, RoomListing, RoomRefusal, RoomsRequest, cleanRoomCode } from "shared/rooms/roomWire";
 import { TripAudit } from "../match/rules";
 import {
 	CreateGate,
@@ -38,6 +30,7 @@ import {
 	RoomsNotice,
 	START_STALE_S,
 	ROOM_RENEW_S,
+	ROOM_SEATS,
 	askSoloChange,
 	beginStartChange,
 	endChange,
@@ -135,7 +128,7 @@ export interface RoomLobbyHost {
 	events: RoomEvents;
 	audit: TripAudit;
 	warn: (what: string, detail: string) => void;
-	/** the room's ceiling today (ROOM_MAX_SAFE) */
+	/** the seats a room opens with (roomLogic.ts ROOM_SEATS; a test may pass another) */
 	ceiling?: number;
 }
 
@@ -439,7 +432,7 @@ export class RoomLobby {
 			sv: h.saveVersion,
 			now: h.now(),
 			invite,
-			ceiling: h.ceiling ?? ROOM_MAX_SAFE,
+			ceiling: h.ceiling ?? ROOM_SEATS,
 		});
 		const made = store.create(rec);
 		if (!made.ok || !made.value) {
