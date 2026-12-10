@@ -3265,6 +3265,55 @@ section(
 	checkEq(NEWER.newerThanBuild(one), `titles ${TITLES.length + 1} > ${TITLES.length}`, "o motivo diz qual lista");
 }
 
+// ---------------------------------------------------------------- the wipe of 2026-12-10 (server/save/wipe.ts)
+
+{
+	console.log(
+		"\nO reset de todos os saves (2026-12-10): quem comecou antes recomeca, uma vez; o Robux e as configuracoes ficam\n",
+	);
+	const WIPE = require(join(SRC, "server/save/wipe.ts"));
+	const old = SAVE.defaultSave();
+	old.titleEpoch = WIPE.WIPE_BEFORE_EPOCH - 1000;
+	old.money = 19367;
+	old.level = 262;
+	old.day = 3;
+	old.bestDay = 31;
+	old.deathCount = 2;
+	old.zombieKills = 1234;
+	old.settings.sfx = 0.3;
+	old.costumes[1] = 1;
+	old.robuxReceipts = [{ c: 1, p: 7 }];
+	check(WIPE.needsWipe(old), "um save que comecou antes do corte precisa do reset");
+	const v4 = SAVE.sanitizeStoredSave(JSON.parse(JSON.stringify(old)));
+	v4.titleEpoch = 0;
+	check(WIPE.needsWipe(v4), "...e um vindo do v4 (epoca 0) tambem");
+	const fresh = WIPE.wipedSave(old, WIPE.WIPE_BEFORE_EPOCH + 5000);
+	check(
+		fresh.level === 1 && fresh.day === 1 && fresh.bestDay <= 1 && fresh.deathCount === 0 && fresh.zombieKills === 0,
+		"o save novo e de um jogador novo: nivel 1, dia 1, sem mortes nem abates",
+		`nivel ${fresh.level} dia ${fresh.day} melhor ${fresh.bestDay}`,
+	);
+	checkEq(fresh.money, ECONOMY.STARTING_COINS, "as moedas voltam as de um jogador novo (nao as 19.367)");
+	checkEq(fresh.settings.sfx, 0.3, "as configuracoes ficam");
+	check(
+		fresh.robuxReceipts.length === 1 && fresh.robuxReceipts[0].p === 7,
+		"o que foi pago em Robux (os recibos) fica: dinheiro de verdade nunca e tirado",
+	);
+	check(
+		fresh.titleEpoch >= WIPE.WIPE_BEFORE_EPOCH && !WIPE.needsWipe(fresh),
+		"a epoca do save novo e posterior ao corte: nunca e resetado duas vezes",
+		String(fresh.titleEpoch),
+	);
+	check(
+		WIPE.wipedSave(old, 5).titleEpoch === WIPE.WIPE_BEFORE_EPOCH,
+		"mesmo com o relogio do servidor antes do corte, a epoca nova nao fica abaixo dele",
+	);
+	const kept = SAVE.defaultSave();
+	kept.titleEpoch = WIPE.WIPE_BEFORE_EPOCH + 10;
+	check(!WIPE.needsWipe(kept), "um jogador que comecou depois do corte nao e tocado");
+	checkEq(old.money, 19367, "o save antigo na memoria nao foi mexido pelo reset (so lido)");
+}
+
 // ---------------------------------------------------------------- verdict
 
 console.log("");

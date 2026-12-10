@@ -15,6 +15,7 @@ import {
 	sanitizeStoredSave,
 	walletOf,
 } from "shared/game/save";
+import { needsWipe, wipedSave } from "./save/wipe";
 import { ECONOMY, REBIRTH_FREE_ATTR, rebirthCharge, SHOP_PACKS } from "shared/data/shop";
 import { breakNudgeEarned } from "shared/data/wellbeing";
 import {
@@ -816,6 +817,8 @@ function readSession(s: Session): void {
 	let status: LoadStatus;
 	let save: PlayerSaveData;
 	let migrated = false;
+	/** the stored save began before the wipe of 2026-12-10 (server/save/wipe.ts): it was replaced by a new player's */
+	let wiped = false;
 	/** what an experiment decided for a save created now (server/config/experiments.ts), for the onboarding funnel */
 	let arm: string | undefined;
 	const loaded: LoadOutcome = dataStore === undefined ? { kind: "failed", err: "no DataStore" } : loadWithLock(s);
@@ -837,6 +840,10 @@ function readSession(s: Session): void {
 		if (decoded) {
 			status = "ok";
 			save = sanitizeStoredSave(value);
+			if (needsWipe(save)) {
+				save = wipedSave(save, os.time());
+				wiped = true;
+			}
 			if (migrated && save.money > LEGACY_MONEY_CAP) {
 				warn(`[${GAME_NAME}] v1 balance capped on migration`);
 				print(`[${GAME_NAME}] ${s.key}: v1 balance ${save.money} capped to ${LEGACY_MONEY_CAP}`);
@@ -876,7 +883,7 @@ function readSession(s: Session): void {
 	if (status === "ok" || status === "new") {
 		const read = TitleRecord.loadTitleRecord(s.key);
 		const record = read.ok ? read.record : undefined;
-		if (status === "new") {
+		if (status === "new" || wiped) {
 			// no save: a first visit, or a key deleted on purpose. Whatever the record holds is a history that ended
 			// -- never merged, replaced at the first write (as is one that could not be read), and this save starts
 			// a later one
@@ -900,7 +907,7 @@ function readSession(s: Session): void {
 	s.titleMark = titleMark;
 	s.titleStep = titleStep;
 	s.titleReplace = titleReplace;
-	s.dirty = status === "new" || (status === "ok" && migrated) || restored;
+	s.dirty = status === "new" || (status === "ok" && migrated) || restored || wiped;
 	s.lockLost = false;
 	s.token = HttpService.GenerateGUID(false);
 	s.pending = undefined;

@@ -114,9 +114,17 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "changed",
+				title: "A fresh start for everyone",
+				items: [
+					"Every survivor's progress was reset once, so everybody starts the bigger town from the beginning: level 1, no skill points, the starting coins of a new survivor, an empty backpack, no achievements, titles or records, day 1. It happens at your next login after this update and only once.",
+					"What you paid Robux for stays yours (the purchases and the outfits bought with them), and so do your settings. Nothing you earned by playing or that an admin gave you during the tests is kept.",
+				],
+			},
+			{
+				kind: "changed",
 				title: "Settings and controls",
 				items: [
-					"Touch controls on a phone were redrawn: smaller (the move stick, the fire pad and the buttons are about a fifth smaller; no button is under the 44 pixel thumb size) and tidier. The Menu and Bag buttons now wear the game's pixel icons, the move stick is a dark disc with a light ring instead of a pale veil over the town, and the fire button is a ring with a red core.",
+					"Touch controls on a phone were redrawn: smaller (the move stick, the fire pad and the buttons are about a fifth smaller; no button is under the 44 pixel thumb size) and tidier. The Bag, Menu, Reload and Use buttons now wear pixel icons that say what they do (a backpack, three bars, a circular arrow round a round, an open hand), the move stick is a dark disc with a light ring instead of a pale veil over the town, and the fire button is a ring with a red core.",
 					"New places on a phone: the day clock and the survivors chip moved to the top-left corner, where no thumb reaches, so the top-right corner holds only Menu and Bag with room around them. The thumbs keep the bottom: the move stick on the left, the fire pad on the right, with Reload and Use on the arc above it. Left-handed mode mirrors the thumbs as before. Where the corner is taken (a long banner, a portrait phone) the clock goes back under the row of buttons.",
 					"New key: M opens and closes the world map (and closes the Bag if it was open).",
 					"Two new saved settings, both kept by the server with the rest of your settings: whether the minimap is shown, and the last update whose notes you have read. Saves from before this update load with the minimap on and the notes unread; nothing else in your save changes.",
@@ -153,6 +161,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"The world map shows the whole town at once. Fog of war (a map that fills in as you explore) is an idea for later; it would have to be saved per world.",
 					"There is no map key on the touch controls yet: tap the minimap.",
 					"The How to play screen does not list the M key yet.",
+					"Coming next, not in this update: rooms (a group of up to 8 gathers in the lobby, a countdown runs, and everyone travels together to a new server where the town is generated, all starting at the same spot; the lobby will hold up to 32 players and list the rooms of every server), and a spectator mode instead of the death screen when others are still alive (you follow a survivor until the next day revives you; alone, death stays final).",
 				],
 			},
 			{
@@ -166,6 +175,8 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"The Open Cloud tool can now publish a place through the documented Assets API (the old versions endpoint stays behind a flag) and restart the servers, using a key of its own with only the publishing scopes; a fake Open Cloud tests all of it offline.",
 					"New tools: npm run ci:status (reads the result of a CI run without opening a browser), npm run check:suites (every test suite belongs to exactly one shard) and tools/render-worldmap.mjs (draws the maps as PNG with the real UI code). New test suites: worldmap, publish and changelog.",
 					"The world check (validate:world) ran over 65 towns of the new size with no failure, after the three generator fixes above. Its small-sample tolerance for windows was widened (see Fixes), the golden pictures of the town and its interiors were recorded again on purpose because every seed now makes a different, bigger town, and the minimum share of door leaves that rest flat against a wall went from 25% to 20% (the five test towns gave 24%).",
+					"Admin tools (for the people who run the game): the panel and its ADMIN button now appear only while a run is on screen, never on the title screen or the lobby; on a phone the button sits in the top-right corner under Menu and Bag. New in the Players tab, all done by the server and written to the audit log: Go to (your survivor goes next to another one), Bring (they come to you), Bring all (every living survivor lands in a ring round you, after a confirmation) and Send to (one survivor goes to another one). The moved survivors see the notice Moved by an admin and their run counts as assisted, like any other admin help. The dead and anyone on a vehicle are skipped with the reason.",
+					"Admin tools without a mouse: Spawn has a new In front of me button (zombies, items and structures a few steps ahead, in the direction you aim) and a Nearest to me button for removing a structure, because a touch screen has no cursor to click the map with.",
 					"Documentation: a one-page briefing of the whole project and 16 detailed digests of the design rules, the multiplayer design, the shop, analytics and the research (docs/BRIEFING.md and docs/briefing); docs/CI.md explains every workflow and what the owner has to set up; the design bible gained ESC-03 (the size of the map), UI-15 (the maps) and UI-16 (the Updates window).",
 					"A stray 124 KB place file that had been committed by mistake (ProjectZ-ci.rbxl) was removed from the repository and is now ignored.",
 				],

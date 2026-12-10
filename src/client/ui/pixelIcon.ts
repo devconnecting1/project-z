@@ -246,17 +246,17 @@ const BITMAPS: Record<PixelIconKind, Array<string>> = {
 		".#.....#.",
 		".........",
 	],
-	// a satchel: the Bag (the in-run inventory button)
+	// a backpack: the handle, the body and its front pocket (the Bag: the in-run inventory)
 	bag: [
-		"..#####..",
-		".#.....#.",
-		".#.....#.",
-		"#########",
-		"#.......#",
-		"#.#####.#",
-		"#.......#",
-		"#.......#",
-		"#########",
+		"...###...",
+		"..#...#..",
+		".#######.",
+		"##.....##",
+		"##.###.##",
+		"##.###.##",
+		"##.....##",
+		"##.###.##",
+		".#######.",
 	],
 	// three bars: a menu -- never two upright bars, which would promise a pause (UI-06)
 	menu: [
@@ -270,29 +270,29 @@ const BITMAPS: Record<PixelIconKind, Array<string>> = {
 		"#########",
 		"#########",
 	],
-	// a magazine and the arrow that seats it: RELOAD
+	// the circular arrow round a round: RELOAD
 	reload: [
-		"....#....",
-		"...###...",
-		"..#.#.#..",
-		"....#....",
-		"....#....",
-		".#######.",
+		"..###.#..",
+		".#...###.",
+		"#.....#.#",
+		"#.......#",
+		"#...#...#",
+		"#.......#",
 		".#.....#.",
-		".#.....#.",
-		".#######.",
+		"..#####..",
+		".........",
 	],
-	// a hand pressing a plate: USE (the interact button)
+	// an open hand: USE (take, open, interact)
 	use: [
 		"....#....",
+		".#.#.#.#.",
+		".#.#.#.#.",
+		".#.#.#.#.",
+		".#######.",
+		"#########",
+		".#######.",
+		"..#####..",
 		"...###...",
-		"....#....",
-		".#######.",
-		"#.......#",
-		"#.#####.#",
-		"#.#...#.#",
-		"#.#####.#",
-		".#######.",
 	],
 };
 
