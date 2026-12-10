@@ -255,8 +255,8 @@ class MenuPage {
 		// the release stage and the update number, under the tagline (the number the Updates window and Settings also show)
 		makeLabel(
 			frame,
-			"Stage",
-			tr("BETA") + " v" + GAME_VERSION,
+			"Release",
+			tr("BETA") + " " + GAME_VERSION,
 			MARGIN + 2,
 			103,
 			260,

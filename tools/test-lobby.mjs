@@ -901,8 +901,8 @@ check(
 const pkgVersion = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 check(
 	"o selo BETA com o numero da atualizacao (a versao do package.json) sob o nome do jogo",
-	menuPage().FindFirstChild("Stage")?.Text === `BETA v${pkgVersion}` && shown(menuPage().FindFirstChild("Stage")),
-	menuPage().FindFirstChild("Stage")?.Text,
+	menuPage().FindFirstChild("Release")?.Text === `BETA ${pkgVersion}` && shown(menuPage().FindFirstChild("Release")),
+	menuPage().FindFirstChild("Release")?.Text,
 );
 check(
 	"sem icones: cada placa e so a palavra (e o subtitulo, onde diz algo)",
