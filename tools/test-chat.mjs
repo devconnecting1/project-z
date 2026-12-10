@@ -160,7 +160,7 @@ console.log("\n2) quem nao esta no mundo nao fala nem ouve");
 	check("dois no mundo e perto: entrega", shouldDeliver(near, alsoNear, 1));
 	check("quem fala esta no lobby", shouldDeliver(undefined, alsoNear, 1) === false);
 	check("quem ouve esta no lobby", shouldDeliver(near, undefined, 1) === false);
-	check("os dois no lobby", shouldDeliver(undefined, undefined, 1) === false);
+	check("os dois no lobby: o lobby e uma sala so (todos se ouvem)", shouldDeliver(undefined, undefined, 1));
 	// being in the world is not enough on its own
 	check("no mundo, mas longe", shouldDeliver(near, at(CHAT_RANGE + 1), 1) === false);
 	// you always hear yourself: distance zero, and the same body on both sides
@@ -241,14 +241,16 @@ console.log("\n6) o balao fica solido e so apaga no fim");
 console.log("\n7) sem corpo, sem barra de chat: o lobby nao finge que alguem ouviu (MP-18)");
 {
 	check("no mundo: barra ligada", chatInputEnabled(true, 1));
-	check("no lobby, na loja, nos creditos: desligada", chatInputEnabled(false, 1) === false);
+	check("no lobby, na loja, nos creditos: ligada (o lobby tem a sua sala)", chatInputEnabled(false, 1));
 	check("MP_PHASE = 0 (todos ouvem todos): sempre ligada", chatInputEnabled(false, 0));
 	// the bar and the delivery rule say the same thing: whoever may type is heard by a body next to them
 	const near = { x: 0, y: 0 };
 	check(
-		"quem pode digitar e ouvido por quem esta perto; quem nao pode, por ninguem",
+		"quem digita na rua e ouvido por quem esta perto; quem digita no lobby, so por quem esta no lobby (nunca a rua)",
 		chatInputEnabled(true, 1) === shouldDeliver(near, near, 1) &&
-			chatInputEnabled(false, 1) === shouldDeliver(undefined, near, 1),
+			chatInputEnabled(false, 1) === shouldDeliver(undefined, undefined, 1) &&
+			shouldDeliver(undefined, near, 1) === false &&
+			shouldDeliver(near, undefined, 1) === false,
 	);
 	const boot = readFileSync(join(SRC, "client/bootstrap.ts"), "utf8");
 	const setPhase = boot.slice(boot.indexOf("export function setPhase("));

@@ -210,9 +210,10 @@ function enableAdmin(deps: AdminDeps): AdminMode {
 		const w = touch ? BADGE_TOUCH_W : BADGE_W;
 		const h = touch ? BADGE_TOUCH_H : BADGE_H;
 		const key = device === "gamepad" ? "R3" : "F2";
-		// with a mouse: bottom-left. On a phone: the top-right, under the row of Menu and Bag (the top-left is the day clock's,
-		// the bottom is the thumbs'). Either way it only exists while a run is on screen (the Heartbeat below)
-		const box = makeAnchored(gui, "AdminBadge", touch ? 1 : 0, touch ? 0 : 1, w, h, 14, touch ? 100 : 14, touch);
+		// with a mouse: bottom-left. On a phone: the left edge, halfway down (under the minimap, above the stick): the
+		// top-right was the clock's and the Menu / Bag row's, and the badge sat on both (owner, 2026-12-10). Either way it
+		// only exists while a run is on screen (the Heartbeat below)
+		const box = makeAnchored(gui, "AdminBadge", 0, touch ? 0.5 : 1, w, h, 14, touch ? 0 : 14, false);
 		Button(
 			box,
 			"Badge",

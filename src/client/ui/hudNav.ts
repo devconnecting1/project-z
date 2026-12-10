@@ -492,7 +492,13 @@ export class HudNav {
 			// what the lot holds besides grass: a parking lot, a forecourt, a school yard, bare earth
 			for (const g of lot.ground) {
 				if (sp >= MAX_SPECIALS) break;
-				if (g.kind !== "parking" && g.kind !== "apron" && g.kind !== "playground" && g.kind !== "waste") {
+				if (
+					g.kind !== "parking" &&
+					g.kind !== "apron" &&
+					g.kind !== "playground" &&
+					g.kind !== "waste" &&
+					g.kind !== "bed"
+				) {
 					continue;
 				}
 				if (!this.placeRect(this.specials[sp], x0, y0, g.x, g.y, g.w, g.h)) continue;
@@ -503,7 +509,9 @@ export class HudNav {
 							? MAP.apron
 							: g.kind === "playground"
 								? MAP.playground
-								: MAP.waste;
+								: g.kind === "bed"
+									? MAP.park
+									: MAP.waste;
 				if (this.specials[sp].BackgroundColor3 !== st) this.specials[sp].BackgroundColor3 = st;
 				sp++;
 			}

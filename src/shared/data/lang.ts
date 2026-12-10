@@ -287,7 +287,7 @@ export const LANG_TABLE: Array<string> = [
 	// or a phone (the panel itself is English on purpose, UI-03)
 	"ADMIN",
 	// the lobby has no body, so nobody hears it (MP-18): the chat bar is off there, and this says why, once
-	"Chat reaches the survivors near you in town. Enter the city to talk.",
+	"Lobby chat: survivors in the lobby hear you. Enter the city to talk to the street.",
 	// "/w name ..." with whispers off (MP-17): said to nobody, and the sender is told why (client/chatInput.ts)
 	"Whispers are off. Only survivors near you in town hear the chat.",
 	"Arrival",
@@ -928,6 +928,10 @@ export const LANG_TABLE: Array<string> = [
 	"MENU",
 	"RELOAD",
 	"BETA",
+	"A new town begins in",
+	"In development",
+	"this is still being built and opens to everyone soon.",
+	"OK",
 	// the Survivor screen's loadout (UI-10): a slot the lobby cannot change says where it is changed
 	"Change in the Bag during a match",
 	"Not owned",

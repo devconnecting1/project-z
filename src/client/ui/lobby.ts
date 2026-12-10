@@ -3,6 +3,7 @@ import { ownsEquip, outfitLookOf, petLookOf, totalPendingPacks } from "shared/ga
 import { COSTUMES, REBIRTH_FREE_ATTR } from "shared/data/shop";
 import { cosmeticSlotOf, PetLook } from "shared/data/cosmetics";
 import { newestUpdate } from "shared/data/changelog";
+import { featureOpen, featureGate } from "./features";
 import { GAME_VERSION } from "shared/version";
 import { langGet } from "shared/data/lang";
 import { townNameOf } from "shared/data/townNames";
@@ -310,18 +311,23 @@ class MenuPage {
 		// ---- the rest of the menu: iron plates with a title and, where it says something, a subtitle (no icons: the owner,
 		// 2026-12-10 -- a word says what a plate opens, a 9 x 9 drawing was a guess)
 		const items: Array<NavItem> = [
-			{ key: "Shop", onClick: handlers.onShop, sub: () => tr("Packs & costumes") },
+			{
+				key: "Shop",
+				onClick: handlers.onShop,
+				sub: () => (featureOpen("shop") ? tr("Packs & costumes") : tr("In development")),
+			},
 			{
 				key: "Wardrobe",
 				onClick: (): void => handlers.onWardrobe("menu"),
-				sub: () => this.wardrobeCount(),
+				sub: () => (featureOpen("wardrobe") ? this.wardrobeCount() : tr("In development")),
 			},
 			{
 				key: "Achievements",
 				onClick: (): void => {
-					showAchievements(ctx);
+					if (featureGate(ctx, "achievements", tr("Achievements"))) showAchievements(ctx);
 				},
 				sub: () => {
+					if (!featureOpen("achievements")) return tr("In development");
 					const [done, total] = achievementCounts(ctx.save);
 					return `${done} / ${total}`;
 				},

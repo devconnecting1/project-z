@@ -715,6 +715,8 @@ function install(options) {
 			const player = makeInstance("Player", false);
 			// DisplayName: the wardrobe's Titles tab previews the player's own nameplate (MON-05)
 			Object.assign(player, { Name: "Tester", DisplayName: "Tester", UserId: 1 });
+			// the tests run as the developer: the Shop, the Wardrobe, the Achievements and the titles are open to them (features.ts)
+			player.SetAttribute("PZAdmin", true);
 			const playerGui = makeInstance("PlayerGui", false);
 			playerGui.Name = "PlayerGui";
 			playerGui.Parent = player;

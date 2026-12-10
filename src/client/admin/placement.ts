@@ -1,7 +1,8 @@
 import type { GameContext } from "shared/game/context";
 import type { ItemGroup } from "shared/admin/ops";
 import { TEXT, THEME, TRANSPARENCY, space } from "../ui/theme";
-import { Card, makeAnchored, makeLabel } from "../ui/widgets";
+import { Button, Card, makeAnchored, makeLabel } from "../ui/widgets";
+import { inputDevice, touchOffset } from "../ui/device";
 import { toast } from "../ui/popup";
 import type { PlacementPreview } from "./overlay";
 import type { ActionResult, AdminWorld, SpawnKind, StructureKind, WorldPoint } from "./world";
@@ -34,6 +35,11 @@ function fmtPoint(p: WorldPoint): string {
 export class Placement {
 	private spec?: PlacementSpec;
 	private pill?: Frame;
+	/** on a phone: the point of the last tap on the map, where the ghost stands until PLACE confirms it */
+	private target?: WorldPoint;
+	private touchMode = false;
+	private keepPlacing = false;
+	private tapConn?: RBXScriptConnection;
 	/** the next game-side action press (right click) belongs to the placement, not to the survivor */
 	swallowAction = false;
 
@@ -53,6 +59,20 @@ export class Placement {
 			return;
 		}
 		this.spec = spec;
+		this.touchMode = inputDevice() === "touch";
+		this.target = undefined;
+		this.keepPlacing = false;
+		if (this.touchMode) {
+			// a phone has no cursor: a tap on the map picks the point, the PLACE plate confirms it, and the sticks
+			// stand aside (a thumb on a floating stick would drive the survivor instead)
+			this.ctx.input.sticksLocked = true;
+			this.tapConn?.Disconnect();
+			this.tapConn = UserInputService.InputBegan.Connect((obj, gpe) => {
+				if (gpe || this.spec === undefined || obj.UserInputType !== Enum.UserInputType.Touch) return;
+				const off = touchOffset();
+				this.target = this.world.screenToWorld(obj.Position.X + off.X, obj.Position.Y + off.Y);
+			});
+		}
 		this.showPill(spec);
 	}
 
@@ -61,12 +81,16 @@ export class Placement {
 		this.world.setPreview(undefined);
 		this.pill?.Destroy();
 		this.pill = undefined;
+		this.tapConn?.Disconnect();
+		this.tapConn = undefined;
+		this.target = undefined;
+		this.ctx.input.sticksLocked = false;
 	}
 
 	private showPill(spec: PlacementSpec): void {
 		this.pill?.Destroy();
 		const w = 620;
-		const h = 52;
+		const h = this.touchMode ? 108 : 52;
 		const box = makeAnchored(this.gui, "PlacementPill", 0.5, 0, w, h, 0, 84, true);
 		box.ZIndex = 50;
 		const card = Card(box, "Card", {
@@ -98,7 +122,9 @@ export class Placement {
 		makeLabel(
 			card,
 			"Hint",
-			"Click the map · Shift+click keeps placing · right-click or F2 cancels",
+			this.touchMode
+				? "Tap the map to choose the spot · PLACE puts it there · KEEP stays armed"
+				: "Click the map · Shift+click keeps placing · right-click or F2 cancels",
 			space(4),
 			26,
 			w - space(8),
@@ -107,10 +133,50 @@ export class Placement {
 			THEME.mutedForeground,
 			{ align: "left", zIndex: 51 },
 		);
+		if (this.touchMode) {
+			// thumb-sized plates: nothing else on a phone can place, keep or cancel
+			const bw = (w - space(4) * 2 - 16) / 3;
+			const by = 52;
+			Button(card, "Place", "PLACE", {
+				x: space(4),
+				y: by,
+				w: bw,
+				h: 48,
+				variant: "default",
+				zIndex: 52,
+				onClick: () => this.place(this.keepPlacing),
+			});
+			const keep = Button(card, "Keep", "KEEP: OFF", {
+				x: space(4) + bw + 8,
+				y: by,
+				w: bw,
+				h: 48,
+				variant: "secondary",
+				zIndex: 52,
+				onClick: () => {
+					this.keepPlacing = !this.keepPlacing;
+					const text = this.keepPlacing ? "KEEP: ON" : "KEEP: OFF";
+					const label = keep.FindFirstChild("Label");
+					if (label !== undefined && label.IsA("TextLabel")) label.Text = text;
+					else keep.Text = text;
+				},
+			});
+			Button(card, "Cancel", "CANCEL", {
+				x: space(4) + (bw + 8) * 2,
+				y: by,
+				w: bw,
+				h: 48,
+				variant: "destructive",
+				zIndex: 52,
+				onClick: () => this.cancel(),
+			});
+		}
 		this.pill = box;
 	}
 
-	private cursorWorld(): WorldPoint {
+	/** where the cursor points (a phone: the last tap, or nothing until one lands) */
+	private cursorWorld(): WorldPoint | undefined {
+		if (this.touchMode) return this.target;
 		const m = UserInputService.GetMouseLocation();
 		return this.world.screenToWorld(m.X, m.Y);
 	}
@@ -188,7 +254,8 @@ export class Placement {
 			this.cancel();
 			return;
 		}
-		this.world.setPreview(this.resolve(this.cursorWorld()));
+		const c = this.cursorWorld();
+		this.world.setPreview(c === undefined ? undefined : this.resolve(c));
 	}
 
 	/** left click on the map (not on a GUI) while placing */
@@ -196,6 +263,10 @@ export class Placement {
 		const spec = this.spec;
 		if (spec === undefined) return;
 		const c = this.cursorWorld();
+		if (c === undefined) {
+			toast(this.ctx, "Tap the map first: that is where it goes", "error");
+			return;
+		}
 		let res: ActionResult;
 		let what: string;
 		if (spec.kind === "zombie") {

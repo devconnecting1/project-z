@@ -36,7 +36,7 @@ export interface MapBuilding {
 }
 
 /** what worldView paints on a lot besides its grass, which the maps keep: parking, a forecourt, a school yard, bare earth */
-export type MapSpecialKind = "parking" | "apron" | "playground" | "waste";
+export type MapSpecialKind = "parking" | "apron" | "playground" | "waste" | "bed";
 
 export interface MapSpecial extends MapRect {
 	kind: MapSpecialKind;
@@ -212,7 +212,13 @@ export function buildMapModel(w: WorldData): MapModel {
 	const specials: Array<MapSpecial> = [];
 	for (const lot of w.lots) {
 		for (const g of lot.ground) {
-			if (g.kind === "parking" || g.kind === "apron" || g.kind === "playground" || g.kind === "waste") {
+			if (
+				g.kind === "parking" ||
+				g.kind === "apron" ||
+				g.kind === "playground" ||
+				g.kind === "waste" ||
+				g.kind === "bed"
+			) {
 				specials.push({ kind: g.kind, x: g.x, y: g.y, w: g.w, h: g.h });
 			}
 		}

@@ -73,6 +73,13 @@ export class InputState {
 	 */
 	held = false;
 
+	/**
+	 * The touch sticks and the aim pad ignore every finger while this is true: a tool that needs taps on the map (the
+	 * admin's "place here") sets it, because a thumb down on a floating stick would drive the survivor instead of
+	 * choosing a point (owner, 2026-12-10: "os joysticks atrapalham ao posicionar o inimigo").
+	 */
+	sticksLocked = false;
+
 	// raw keys
 	keyW = false;
 	keyA = false;

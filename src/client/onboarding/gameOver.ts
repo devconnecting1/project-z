@@ -540,6 +540,52 @@ function buildDeathScreen(
 		});
 	}
 
+	// ---- the solo card: nobody is left standing (or nobody will stand you up) -- the word and the way out, nothing else.
+	// Built with the screen (the per-frame half creates no Instance, test:screens) and shown in its place (owner,
+	// 2026-12-10: "ao morrer sozinho deveria aparecer apenas o título e os botões pra recomeçar ou sair")
+	const soloW = 520;
+	const soloRowY = top + SUB_H + space(5);
+	const soloRect = centredRect(soloW, soloRowY + actionH + PAD);
+	const soloScreen = makeScreen(ctx.uiLayer, "RunOverSolo", {
+		color: THEME.background,
+		transparency: TRANSPARENCY.overWorld,
+		zIndex: 250,
+		content: soloRect,
+	});
+	const soloWin = Window(soloScreen.body, "Window", { ...soloRect, title: "", titleSize: TITLE_SIZE }).frame;
+	const soloTitle = soloWin.FindFirstChild("Title") as TextLabel;
+	const soloZ = soloWin.ZIndex + 1;
+	const soloLine = makeLabel(soloWin, "Line", "", PAD, top, soloW - PAD * 2, SUB_H, TEXT.sm, THEME.mutedForeground, {
+		zIndex: soloZ,
+	});
+	const soloBtnH = actionH;
+	const soloHome = Button(soloWin, "Home", "", {
+		x: PAD,
+		y: soloRowY,
+		w: HOME_W,
+		h: soloBtnH,
+		variant: "secondary",
+		zIndex: soloZ,
+		onClick: (): void => handlers.onHome?.(),
+	});
+	dress(soloHome, "home", tr("Home"), HOME_W, soloBtnH, "secondary");
+	if (handlers.onNewRun !== undefined) {
+		const again = handlers.onNewRun;
+		const soloNew = Button(soloWin, "NewGame", "", {
+			x: PAD + HOME_W + GAP,
+			y: soloRowY,
+			w: soloW - PAD * 2 - HOME_W - GAP,
+			h: soloBtnH,
+			variant: "default",
+			zIndex: soloZ,
+			onClick: (): void => again(),
+		});
+		dress(soloNew, "restart", tr("New game"), soloW - PAD * 2 - HOME_W - GAP, soloBtnH, "default");
+	}
+	setVisible(soloScreen.root, false);
+	let shownSolo = "";
+	let shownSoloLine = "";
+
 	// ---- the per-frame half: writes only what changed
 	let shownMode: Mode | undefined;
 	let shownTitle = "";
@@ -612,6 +658,19 @@ function buildDeathScreen(
 		else if (mode === "falls") title = tr("Nobody is left standing");
 		else if (newLife) title = tr("New life at first light");
 		shownTitle = write(titleLabel, title, shownTitle);
+		// alone (the town falls, or nobody will stand this survivor up): the compact card takes the screen
+		const alone = mode === "falls" || mode === "over";
+		setVisible(root, !alone);
+		setVisible(soloScreen.root, alone);
+		if (alone) {
+			shownSolo = write(soloTitle, newLife ? tr("New life at first light") : tr("You died"), shownSolo);
+			const left = math.max(0, wipeLeft ?? 0);
+			const line =
+				mode === "falls"
+					? `${tr("A new town begins in")} ${countdown(left)}`
+					: `${tr("Day")} ${fmtInt(summary.days)} · ${tr("Level")} ${fmtInt(summary.level)}`;
+			shownSoloLine = write(soloLine, line, shownSoloLine);
+		}
 
 		// the hero: the label, the number, the caption
 		let key: string;
@@ -701,6 +760,7 @@ function buildDeathScreen(
 		close(): void {
 			confirm?.Destroy();
 			confirm = undefined;
+			soloScreen.root.Destroy();
 			root.Destroy();
 		},
 	};

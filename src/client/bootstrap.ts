@@ -383,6 +383,7 @@ export function setAimTargets(provider: (() => Array<AimTarget>) | undefined): v
  * 60 Hz command (docs/MULTIPLAYER.md §2.2) like any other aim.
  */
 export function refreshAim(px: number, py: number): number {
+	dropDeadFingers();
 	if (input.aimMode === "touch") {
 		// the thumb has been on the pad long enough: the trigger goes down (automatics fire, semi-autos wait)
 		if (aimFinger !== undefined && !aimHoldArmed && os.clock() - aimHoldStart >= AIM_GRACE) {
@@ -711,6 +712,7 @@ function applyAim(x: number, y: number): void {
 }
 
 function handleTouchBegin(t: InputObject): void {
+	if (input.sticksLocked) return;
 	// on a touch screen GetMouseLocation() is the last finger (e.g. the fire button): never aim with it
 	input.aimMode = "touch";
 	const pos = touchPos(t);
@@ -770,7 +772,13 @@ function handleTouchEnd(t: InputObject): void {
 	tapAttack();
 }
 
-UserInputService.WindowFocusReleased.Connect(() => {
+/**
+ * Lets go of every key, finger and trigger. Called when the game loses the input: the window loses focus, or the
+ * Roblox menu / chat opens over the game (GuiService.MenuOpened). A finger that was down then never reports its
+ * end to the game (the core UI took it), so without this the stick stays held and the survivor walks on forever
+ * (owner, 2026-12-10: "abro o menu do Roblox andando e o joystick trava").
+ */
+function releaseAllInput(): void {
 	input.keyW = false;
 	input.keyA = false;
 	input.keyS = false;
@@ -800,7 +808,27 @@ UserInputService.WindowFocusReleased.Connect(() => {
 	aimFinger = undefined;
 	aimHoldArmed = false;
 	touchRoles.clear();
-});
+}
+
+UserInputService.WindowFocusReleased.Connect(releaseAllInput);
+GuiService.MenuOpened.Connect(releaseAllInput);
+GuiService.MenuClosed.Connect(releaseAllInput);
+
+/**
+ * A finger the engine already ended but the game never heard about (any overlay can swallow the end): the next
+ * frame frees its stick or pad, so one lost event can never hold the survivor for longer than a frame.
+ */
+function dropDeadFingers(): void {
+	if (input.sticksLocked) {
+		// a tool took the taps (input.sticksLocked): let go of the sticks it found held
+		if (moveFinger !== undefined || aimFinger !== undefined) releaseAllInput();
+		return;
+	}
+	const dead = (t: InputObject): boolean =>
+		t.UserInputState === Enum.UserInputState.End || t.UserInputState === Enum.UserInputState.Cancel;
+	if (moveFinger !== undefined && dead(moveFinger)) handleTouchEnd(moveFinger);
+	if (aimFinger !== undefined && dead(aimFinger)) handleTouchEnd(aimFinger);
+}
 
 export function syncKeyboardMove(): void {
 	if (input.keyW || input.keyA || input.keyS || input.keyD) {

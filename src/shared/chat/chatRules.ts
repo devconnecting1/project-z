@@ -50,6 +50,9 @@ export function shouldDeliver(
 	phase = MP_PHASE,
 ): boolean {
 	if (phase < 1) return true;
+	// the lobby is a room of its own (owner, 2026-12-10: the chat on the title screen "é pra ficar habilitado"): whoever
+	// is in the lobby, the shop or the credits hears everyone else there, and neither side hears the street
+	if (speaker === undefined && listener === undefined) return true;
 	if (speaker === undefined || listener === undefined) return false;
 	return withinChatRange(speaker, listener);
 }
@@ -61,8 +64,9 @@ export function shouldDeliver(
  * nobody, but Roblox always shows the sender their own line, so the bar that seemed to work was a lie. Off it goes
  * where nobody can hear; with MP_PHASE = 0 everyone hears everyone, so it stays on.
  */
-export function chatInputEnabled(inWorld: boolean, phase = MP_PHASE): boolean {
-	return phase < 1 || inWorld;
+export function chatInputEnabled(): boolean {
+	// always on: in the town the street hears you, in the lobby the lobby does (`shouldDeliver`: both bodiless)
+	return true;
 }
 
 // ---------------------------------------------------------------- whispers (server/chat/proximityChat.ts)

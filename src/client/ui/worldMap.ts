@@ -27,6 +27,7 @@ import { MapBuilding, MapLandmarkKind, MapModel, MapRect, buildMapModel, isCivic
 import { WorldData } from "shared/game/world";
 import { langGet } from "shared/data/lang";
 import { registerBack } from "./backStack";
+import { inputDevice } from "./device";
 import { TEXT, THEME, TRANSPARENCY } from "./theme";
 import { Button, autoFocus, badgeWidth, centredRect, makeFrame, makeLabel, makeScreen } from "./widgets";
 import * as Kit from "./window";
@@ -36,6 +37,8 @@ export interface MapFeed {
 	player: () => [number, number];
 	allies: () => Array<[number, number]>;
 	camp: () => [number, number] | undefined;
+	/** the window closed itself (its X, B / Back): the owner must forget it, or it holds the survivor still for good */
+	closed?: () => void;
 }
 
 const WIN_W = 880;
@@ -134,6 +137,8 @@ function specialTone(kind: string): Color3 {
 	if (kind === "parking") return MAP.parking;
 	if (kind === "apron") return MAP.apron;
 	if (kind === "playground") return MAP.playground;
+	// a pocket park's planted bed: grass in the paving, and the map says so (owner, 2026-12-10: "no minimapa não é gramado")
+	if (kind === "bed") return MAP.park;
 	return MAP.waste;
 }
 
@@ -271,6 +276,7 @@ export function showWorldMap(ctx: GameContext, world: WorldData, feed: MapFeed):
 		closed = true;
 		conn?.Disconnect();
 		root.Destroy();
+		feed.closed?.();
 	};
 	const win = Kit.Window(body, "Window", {
 		x: rect.x,
@@ -291,8 +297,16 @@ export function showWorldMap(ctx: GameContext, world: WorldData, feed: MapFeed):
 	});
 	const z0 = well.ZIndex + 1;
 	// the Graphics setting on Low keeps the map light: no trees, no shadows (a third of the Frames)
-	drawTown(well, world, model, MAP_W, mapH, z0, ctx.save.settings.graphics !== 2);
-	drawLabels(well, world, model, MAP_W, z0 + 12, tr);
+	// the window is up at once and the town (thousands of Frames) is drawn the frame after: a tap on the minimap answers
+	// on the spot instead of stalling a phone (owner, 2026-12-10: "demora pra abrir"); a phone also skips the trees and
+	// the shadows (a third of the Frames), like the Low setting. Everything it draws carries its own ZIndex, so the later
+	// frame lands in the right order
+	const detail = ctx.save.settings.graphics !== 2 && inputDevice() !== "touch";
+	task.defer(() => {
+		if (closed) return;
+		drawTown(well, world, model, MAP_W, mapH, z0, detail);
+		drawLabels(well, world, model, MAP_W, z0 + 12, tr);
+	});
 	const z = z0 + 17;
 	const s = MAP_W / world.width;
 	// the markers: the camp, the allies, you (a diamond: it points nowhere, the camera never turns)

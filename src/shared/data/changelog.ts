@@ -39,6 +39,68 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 	{
+		id: 3,
+		version: "0.2.1",
+		date: "2026-12-10",
+		title: "Playtest Fixes",
+		summary:
+			"The first fixes after the owner played the Beta on a phone: touch controls that froze, the world map, the admin tools on a touch screen, a plain death screen when you fall alone, chat in the lobby, and the Shop, Wardrobe, Achievements and titles marked as in development for everyone but the developer.",
+		sections: [
+			{
+				kind: "fixed",
+				title: "Touch controls",
+				items: [
+					"Opening the Roblox menu or chat while walking no longer leaves the stick stuck: the survivor stops, and the controls work again when you come back.",
+					"Closing the world map with its X no longer leaves the survivor unable to move or shoot. Opening it is quicker too: the window shows at once and the town is drawn right after, with no trees or shadows on a phone.",
+					"A finger the game never heard lift is let go on the next frame, so one lost touch can never hold the stick.",
+				],
+			},
+			{
+				kind: "fixed",
+				title: "Admin tools on a phone",
+				items: [
+					"The ADMIN button moved to the left edge, halfway down: it no longer sits on the day clock and the Menu and Bag buttons.",
+					"Placing an enemy, an item or a structure works with a finger: tap the map to choose the spot, then PLACE, KEEP to place several, or CANCEL. The sticks stand aside while you place.",
+				],
+			},
+			{
+				kind: "changed",
+				title: "Dying alone",
+				items: [
+					"When nobody else is standing, the death screen is just You died, a line telling when a new town begins, and two buttons: Home and New game.",
+				],
+			},
+			{
+				kind: "new",
+				title: "Lobby chat",
+				items: [
+					"The chat works on the title screen: everyone in the lobby of the server reads and answers. The street keeps its own rule, only the survivors near you in town hear you, and the lobby and the street never hear each other.",
+				],
+			},
+			{
+				kind: "fixed",
+				title: "The minimap",
+				items: [
+					"A pocket park's planted lawn is drawn as grass on the minimap and on the world map. It was drawn as paving.",
+				],
+			},
+			{
+				kind: "changed",
+				title: "In development",
+				items: [
+					"The Shop, the Wardrobe, the Achievements and the earned titles are still being built, so they read In development for everyone and open as normal only for the developer, who checks them as they change.",
+				],
+			},
+			{
+				kind: "known",
+				title: "Known limits and what comes next",
+				items: [
+					"START still opens the Survivor screen. The server list, where you create a room or join friends and public ones, is the next big piece.",
+				],
+			},
+		],
+	},
+	{
 		id: 2,
 		version: "0.2.0",
 		date: "2026-12-09",
