@@ -899,14 +899,8 @@ check(
 	nav.every(b => variantOf(b) === "secondary"),
 );
 check(
-	"cada uma com um icone de pixel desenhado com Frames",
-	[start, ...nav].every(
-		b =>
-			(b
-				.FindFirstChild("Icon")
-				?.GetChildren()
-				.filter(p => p.Name === "Px").length ?? 0) > 0,
-	),
+	"sem icones: cada placa e so a palavra (e o subtitulo, onde diz algo)",
+	[start, ...nav].every(b => b.FindFirstChild("Icon") === undefined),
 );
 const subOf = b =>
 	shown(b?.FindFirstChild("Sub") ?? { IsA: () => false, Parent: undefined })

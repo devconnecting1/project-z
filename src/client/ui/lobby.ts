@@ -194,7 +194,6 @@ const EXTRA_BOLD = fontOf("sans", Enum.FontWeight.ExtraBold);
 
 interface NavItem {
 	key: string;
-	icon: PixelIconKind;
 	onClick: () => void;
 	/** the one-line subtitle, only where it carries real information */
 	sub?: () => string;
@@ -281,29 +280,27 @@ class MenuPage {
 		});
 		this.start = start;
 		const fg = buttonForeground("default");
-		PixelIcon(start, "Icon", "start", 44, START_H / 2, 36, fg, start.ZIndex + 1);
-		this.startTitle = makeLabel(start, "Title", tr("START"), 84, 16, NAV_W - 104, 40, TEXT.xl3, fg, {
+		this.startTitle = makeLabel(start, "Title", tr("START"), 28, 16, NAV_W - 56, 40, TEXT.xl3, fg, {
 			font: EXTRA_BOLD,
 			align: "left",
 			zIndex: start.ZIndex + 1,
 		});
-		this.startSub = makeLabel(start, "Sub", "", 84, 56, NAV_W - 104, 22, TEXT.base, fg, {
+		this.startSub = makeLabel(start, "Sub", "", 28, 56, NAV_W - 56, 22, TEXT.base, fg, {
 			align: "left",
 			zIndex: start.ZIndex + 1,
 		});
 
-		// ---- the rest of the menu: iron plates with a pixel icon, a title and, where it says something, a subtitle
+		// ---- the rest of the menu: iron plates with a title and, where it says something, a subtitle (no icons: the owner,
+		// 2026-12-10 -- a word says what a plate opens, a 9 x 9 drawing was a guess)
 		const items: Array<NavItem> = [
-			{ key: "Shop", icon: "shop", onClick: handlers.onShop, sub: () => tr("Packs & costumes") },
+			{ key: "Shop", onClick: handlers.onShop, sub: () => tr("Packs & costumes") },
 			{
 				key: "Wardrobe",
-				icon: "wardrobe",
 				onClick: (): void => handlers.onWardrobe("menu"),
 				sub: () => this.wardrobeCount(),
 			},
 			{
 				key: "Achievements",
-				icon: "trophy",
 				onClick: (): void => {
 					showAchievements(ctx);
 				},
@@ -314,24 +311,22 @@ class MenuPage {
 			},
 			{
 				key: "Records",
-				icon: "records",
 				onClick: (): void => {
 					showRecords(ctx);
 				},
 				sub: () => `${tr("Best day")} ${ctx.save.bestDay}`,
 			},
-			{ key: "How to play", icon: "help", onClick: (): void => handlers.onTutorial(false) },
+			{ key: "How to play", onClick: (): void => handlers.onTutorial(false) },
 			{
 				key: "Updates",
-				icon: "restart",
 				onClick: (): void => {
 					showUpdates(ctx);
 				},
 				// NEW until the survivor has read the newest update (closing its window is reading it)
 				sub: () => (ctx.save.settings.seenUpdate < newestUpdate() ? tr("NEW") : ""),
 			},
-			{ key: "Settings", icon: "settings", onClick: handlers.onSettings },
-			{ key: "Credits", icon: "credits", onClick: (): void => handlers.onCredits?.() },
+			{ key: "Settings", onClick: handlers.onSettings },
+			{ key: "Credits", onClick: (): void => handlers.onCredits?.() },
 		];
 		this.items = items;
 		const ifg = buttonForeground("secondary");
@@ -346,8 +341,7 @@ class MenuPage {
 				onClick: item.onClick,
 			});
 			const z = b.ZIndex + 1;
-			PixelIcon(b, "Icon", item.icon, 26, ITEM_H / 2, 20, ifg, z);
-			makeLabel(b, "Title", tr(item.key), 48, 0, 160, ITEM_H, TEXT.lg, ifg, {
+			makeLabel(b, "Title", tr(item.key), 20, 0, 200, ITEM_H, TEXT.lg, ifg, {
 				font: BOLD,
 				align: "left",
 				zIndex: z,
@@ -528,7 +522,7 @@ class MenuPage {
 		const high = sub !== "";
 		if (this.titleHigh !== high) {
 			this.titleHigh = high;
-			this.startTitle.Position = UDim2.fromScale(84 / NAV_W, (high ? 16 : (START_H - 40) / 2) / START_H);
+			this.startTitle.Position = UDim2.fromScale(28 / NAV_W, (high ? 16 : (START_H - 40) / 2) / START_H);
 		}
 
 		if (status.loading) {
