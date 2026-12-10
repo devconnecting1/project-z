@@ -256,7 +256,7 @@ export function showLogo(layer: Instance, onDone: () => void, loading?: () => Sp
 	}
 
 	// the loading bar: a track and its fill (tokens of the theme: UI-01), and the line that says what is loading
-	const track = makeFrame(body, "LoadTrack", 310, 430, 500, 8, THEME.muted);
+	const track = makeFrame(body, "LoadTrack", 310, 430, 500, 8, THEME.secondary);
 	const fill = makeFrame(body, "LoadFill", 310, 430, 0, 8, THEME.primary);
 	const what = makeLabel(
 		body,

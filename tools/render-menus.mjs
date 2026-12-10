@@ -47,6 +47,7 @@ const boot = require(join(SRC, "client/bootstrap.ts"));
 const saveClient = require(join(SRC, "client/systems/saveClient.ts"));
 saveClient.requestSave = () => true;
 const { showLobby } = require(join(SRC, "client/ui/lobby.ts"));
+const { showLogo } = require(join(SRC, "client/ui/logo.ts"));
 const { showShop } = require(join(SRC, "client/ui/shop.ts"));
 const Fly = require(join(SRC, "client/view/townFlyover.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
@@ -126,6 +127,12 @@ const lobbyStatus = { loading: false, run: "fresh", hosted: false, seed: DESIGN.
 const frame = (dt = 1 / 60) => {
 	RunService.RenderStepped.Fire(dt);
 	flush();
+	// the engine reports a loaded image (ImageLabel.IsLoaded) once its texture is in: the pixel wordmark's three layers
+	// are in by the time a player looks, so the plain text that stands in for them goes (client/ui/logo.ts); the fake
+	// tree never says it on its own, and the preview would show that text behind the red letters
+	for (const d of ctx.uiLayer.GetDescendants()) {
+		if (d.ClassName === "ImageLabel" && d.IsLoaded !== true) d.IsLoaded = true;
+	}
 };
 
 /** a button of `root` whose text (its own, or its Label's) is `text` */
@@ -213,6 +220,28 @@ const SCREENS = [
 				ctx.uiLayer.FindFirstChild("Achievements")?.Destroy();
 				lobby.close();
 			};
+		},
+	},
+	{
+		// the loading screen (UI-17): the title with its bar and the line saying what the game is waiting for, 60% in
+		name: "loading",
+		open: () => {
+			const timers = [];
+			const realDelay = globalThis.task.delay;
+			globalThis.task.delay = (s, fn) => {
+				timers.push(fn);
+			};
+			showLogo(
+				ctx.uiLayer,
+				() => {},
+				() => ({ fraction: 0.62, label: "Building the town", done: false }),
+			);
+			flush();
+			// the bar's own ticks (task.delay does not run in the fake tree): enough of them for it to catch up
+			for (let i = 0; i < 40; i++) for (const fn of timers.splice(0)) fn();
+			globalThis.task.delay = realDelay;
+			flush();
+			return () => ctx.uiLayer.FindFirstChild("Logo")?.Destroy();
 		},
 	},
 	{
