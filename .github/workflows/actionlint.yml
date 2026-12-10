@@ -1,0 +1,28 @@
+name: Workflow lint
+
+# The workflows are code the CI cannot run on itself until it is too late: a typo in an expression, a wrong `needs`,
+# a `${{ }}` in a script (shell injection), a mistyped action input. actionlint reads them (and shellcheck, for the
+# `run:` blocks) in seconds. Only when a workflow changes. Pinned: the binary is downloaded by version.
+on:
+  pull_request:
+    paths: [".github/workflows/**", ".github/actions/**"]
+  push:
+    branches: [main]
+    paths: [".github/workflows/**", ".github/actions/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  actionlint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: actionlint (+ shellcheck over the run blocks)
+        run: |
+          bash <(curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/v1.7.7/scripts/download-actionlint.bash) 1.7.7
+          ./actionlint -color

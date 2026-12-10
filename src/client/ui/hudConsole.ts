@@ -318,7 +318,6 @@ export function thumbRects(L: TouchLayout): Array<PxRect> {
 	};
 	circle(L.move.homeX, L.move.homeY, L.floating ? L.move.baseR : math.max(L.move.baseR, L.move.grabR));
 	circle(L.aim.homeX, L.aim.homeY, L.aim.baseR);
-	circle(L.reload.x, L.reload.y, math.max(L.reload.r, MIN_TOUCH_PX / 2));
 	circle(L.use.x, L.use.y, math.max(L.use.r, MIN_TOUCH_PX / 2));
 	return out;
 }
@@ -445,7 +444,6 @@ export function placeTouchSky(
 	const spots: Array<[number, number]> = [
 		[homeX, homeY],
 		[L.pause.x - L.pause.r - gap - w, top],
-		[edge, top],
 		[cx, deck[3] + gap],
 		[cx, deck[1] - gap - h],
 	];

@@ -42,21 +42,6 @@ playtest de 2 clientes no Studio):
   prenda o jogador contra a vontade (BEM-01..08). Métricas em Creator Dashboard → Monetization → Creator Rewards;
   ligar ao funil do `docs/ANALYTICS.md` (sessões de 10+ minutos).
 
-## 0.2 Teleporte no painel de admin (pedido do dono, 2026-09-25)
-
-Hoje o admin só se teleporta para um ponto do mapa (`teleport` em `shared/admin/worldOps.ts`). Faltam:
-
-- **Eu → um jogador** (ir até ele), **um jogador → eu** (trazer), **jogador A → jogador B**, e **todos os jogadores
-  do servidor → eu** (reunir).
-- **Regras recomendadas:** só o admin (`src/shared/admin/config.ts`), feito **pelo servidor** como as outras ops do
-  §10/F6-6B (validado, com taxa e auditoria no `ProjectZ_AdminLog`); o destino é o ponto livre mais perto (nunca dentro
-  de parede, móvel ou carro, e o telhado do prédio segue a EDI-04); quem estava montado desce (VEI-05); quem está
-  morto ou esperando o amanhecer não é movido; e mover **outro** jogador marca a run dele como **assistida** (como a
-  M1 dos títulos: ajuda do admin não rende título nem moeda). Mostrar ao jogador movido um aviso curto ("Moved by an
-  admin").
-- **No painel:** botões na linha de cada jogador da tabela (UI-12: "Go to", "Bring") e um "Bring everyone" com
-  confirmação. Testes em `test:admin` (cada op aceita para o admin e "forbidden" para os outros).
-
 ## 0.3 Não enxergar através das paredes (pedido do dono, 2026-09-25) — recomendações
 
 Hoje o telhado esconde o interior de quem está **fora** (EDI-04), mas quem está **dentro** vê o prédio inteiro, todos
@@ -102,6 +87,13 @@ qualquer lugar e poder girar.
 - **Desfazer:** recolher a peça recém-posta devolve o material inteiro por alguns segundos (erro de clique não
   custa caro); depois, o valor normal.
 
+## 0.5 Fila do dono de 2026-12-10 (na ordem em que chegou; o que já foi feito sai daqui)
+
+1. **Salas** (docs/ROOMS.md; agentes de servidor e de cliente em andamento): lobby público de **até 32** jogadores, grupo (sala) de **até 8**; a lista de salas é **global** (salas de todos os servidores do lobby, não só do mesmo); ao largar, **todos os membros nascem no mesmo ponto** da cidade nova.
+2. **Sem a tela de morte no multiplayer — espectador até o amanhecer.** Num servidor com mais alguém de pé (grupo ou público), quem morre **não vê** o cartão "Nobody is left standing": a câmera passa a **seguir outro sobrevivente** (trocar de alvo), a HUD continua (Shop, Menu, Bag), e o jogador **revive de graça no próximo amanhecer** (o "esperar o amanhecer" da MP-21, sem o cartão). Sozinho (ninguém mais de pé), morreu é **a vida única**: a tela de fim de vida de hoje, com o New game. Recomendações a decidir: manter um botão discreto **Rebirth now** (moeda) na barra do espectador; o servidor precisa mandar a cidade em volta do alvo seguido (o interesse do jogador morto vai para ele, como a câmera livre do admin, §10).
+3. **Resetar os dados de todos os jogadores** (progresso, nível, moedas, itens, conquistas, recordes), mantendo o que é de Robux e as configurações: por **época de reset** no save (`WIPE_EPOCH`): um save de época antiga é substituído por um novo no próximo carregamento. Sem chave do Open Cloud no PC do dono; nada se apaga à mão.
+4. Ícones dos botões da HUD de celular que digam o que cada botão faz (mochila de verdade, recarregar, usar, menu), com antes e depois.
+
 ## 1. A partida por servidor (pedido do dono, 2026-09-24)
 
 O servidor público vira **uma partida**: a cidade nasce, os sobreviventes vivem nela e ela cai. Decisões já tomadas:
@@ -118,6 +110,8 @@ O servidor público vira **uma partida**: a cidade nasce, os sobreviventes vivem
   (MP-26), analytics (o funil). Merge grande: revisão independente de correção e de segurança.
 
 ## 2. Multiplayer de 6 sobreviventes espalhados (análise pedida pelo dono, 2026-09-25)
+
+> **O mapa dobrou em 2026-12-09 (ESC-03: 30.080 × 24.320 u):** o grupo fica mais longe (dois sobreviventes ao acaso estão a ≤ 1.500 u ~1% do tempo, era 2%); medir de novo com o mapa novo e fazer o farol de aliado distante (pesquisa P1-5) antes do resto.
 
 O desenho já existe (`docs/MULTIPLAYER.md` §3.2–§3.5: aglomerados, S(k), inimigos por aglomerado, teto de 150
 zumbis, LOD da IA, interesse por jogador), mas **nunca foi medido com os 6 longe uns dos outros**. A fazer:
@@ -143,17 +137,16 @@ zumbis, LOD da IA, interesse por jogador), mas **nunca foi medido com os 6 longe
   munição raro).
 - Sangue nas ruas já existe (ART-15); tudo pelas regras `[auto]` da bíblia e pelo `world-sweep`.
 
-## 4. Mapa 1,5× maior
+## 3.1 Placas dos postos de gasolina (achado de 2026-12-10)
 
-Mais bairros, não ruas mais largas (ESC-01). Custo a medir: geração em fatias (`test:cache`), memória, flow field,
-banda, o voo do lobby e o `world-sweep`. Rever as distâncias de chefes, postos e ondas.
+Na cidade da semente de referência, a placa do posto tem ΔE 6–7 contra o chão da frente quando o posto está virado para o lado (esquerda/direita) e 15–21 quando está virado para a avenida. O `test:world-art` mede o melhor dos postos "só com sujeira"; o certo é nenhum ficar abaixo de 15 (LEG-03). Recomendação: a pista do posto ganhar uma faixa de pintura ou a placa um fundo mais escuro quando o chão da frente é asfalto.
 
-## 5. Aviso antes do ataque dos chefes
+## 4. Aviso antes do ataque dos chefes
 
 Um sinal legível antes de cada golpe grande (a pose de preparação, uma marca no chão, som), para a morte por chefe
 ser justa. Por chefe, na pixel art dele (ART-14), com Reduzir Movimento respeitado.
 
-## 6. Mais veículos (pedido do dono, 2026-09-25) — recomendações
+## 5. Mais veículos (pedido do dono, 2026-09-25) — recomendações
 
 Hoje se pilotam a **bicicleta** e a **moto** (VEI-05); os carros da cidade são cenário (VEI-01..04). A proposta, na
 ordem em que eu faria (cada um só entra se fizer sentido no jogo, não só na lista):

@@ -6,7 +6,17 @@
  *   npm run cloud -- save <userId>          read a player's live save (read-only)
  *   npm run cloud -- stores                 list the DataStores of the universe
  *   npm run cloud -- bans                   list active user restrictions
- *   npm run cloud -- publish [--live]       build with rojo and upload; --live goes to players
+ *   npm run cloud -- publish [--live] [--file <place.rbxl>] [--restart] [--dry-run] [--legacy]
+ *                                           build with rojo (or take --file, e.g. the CI's artifact) and upload it with
+ *                                           the Assets API the place-publishing guide documents (PATCH
+ *                                           /assets/v1/assets/{placeId}, then the operation is polled until Roblox says
+ *                                           which version it made); --live goes to players, without it the version is only
+ *                                           saved; --restart then restarts the servers of older versions; --dry-run
+ *                                           checks the file and prints the plan without reading a key; --legacy: the
+ *                                           older POST /universes/v1/.../versions
+ *   npm run cloud -- restart-servers [--all-versions] [--bleed <minutes>]
+ *                                           POST /cloud/v2/universes/{id}:restartServers (every publish needs it,
+ *                                           docs/CREATOR_HUB.md "Publicar"); by default only servers of OLDER versions
  *   npm run cloud -- upload-art [--dry-run] upload design/world-art/*.png (new or changed ones only), write their
  *                                           ids to design/world-art/assets.json and regenerate
  *                                           src/client/view/worldArtAssets.ts; --dry-run lists without a key
@@ -55,7 +65,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
 	AUDIT_KEY_PREFIX,
@@ -111,6 +121,7 @@ function stepSummary(markdown) {
 const CREDENTIAL_NAMES = [
 	"ROBLOX_API_KEY",
 	"ROBLOX_ERASE_API_KEY",
+	"ROBLOX_PUBLISH_API_KEY",
 	"ROBLOX_UNIVERSE_ID",
 	"ROBLOX_PLACE_ID",
 	"ROBLOX_CREATOR_USER_ID",
@@ -322,24 +333,185 @@ async function bans() {
 	for (const u of list) console.log("  " + JSON.stringify(u));
 }
 
-async function publish(live) {
-	// rojo build is what CI already does, so what goes up is exactly what CI verified
-	// place properties a script cannot set (Players.BanningEnabled) ride on the build: refuse to publish without them
-	execFileSync(process.execPath, [join(ROOT, "tools", "check-place.mjs")], { cwd: ROOT, stdio: "inherit" });
-	const out = join(ROOT, "LastTown-cloud.rbxl");
-	console.log("montando o lugar com o rojo...");
-	execFileSync("rojo", ["build", "-o", out], { cwd: ROOT, stdio: "inherit" });
-	const bytes = readFileSync(out);
-	console.log(`  ${(statSync(out).size / 1024).toFixed(0)} kB`);
+/** the value after `--name` in a command's arguments (undefined when the flag is absent or last) */
+function optionValue(args, name) {
+	const i = args.indexOf(name);
+	return i >= 0 && i + 1 < args.length && !args[i + 1].startsWith("--") ? args[i + 1] : undefined;
+}
 
+/**
+ * A place file the Roblox engine wrote (Rojo's `build -o x.rbxl` is binary, `.rbxlx` is XML): checked by its first
+ * bytes, so a wrong path or a half-written download never reaches the API.
+ */
+function readPlaceFile(path) {
+	if (!existsSync(path)) fail(`não achei o arquivo do place: ${path}`);
+	const bytes = readFileSync(path);
+	const head = bytes.subarray(0, 8).toString("latin1");
+	const kind = head === "<roblox!" ? "binary" : head.startsWith("<roblox") ? "xml" : "";
+	if (kind === "") fail(`${path} não parece um place do Roblox (.rbxl / .rbxlx): os primeiros bytes não batem`);
+	return {
+		bytes,
+		kind,
+		name: basename(path),
+		mime: kind === "binary" ? "application/octet-stream" : "application/xml",
+		sha1: sha1(bytes),
+	};
+}
+
+/** a finished (or not) place-publish operation: { state: "running" | "error" | "done", operation, why, revision, published } */
+function placeOperation(op) {
+	if (!op?.done) return { state: "running", operation: operationId(op) };
+	if (op.error && (op.error.code || op.error.message)) {
+		return { state: "error", why: `a operação falhou: ${op.error.message ?? op.error.code}` };
+	}
+	const res = op.response ?? {};
+	return { state: "done", revision: res.revisionId, published: res.isPublished === true };
+}
+
+/**
+ * Publishes a place. The way the place-publishing guide documents (cloud/guides/usage-place-publishing): the Assets
+ * API's Update Asset, `PATCH /assets/v1/assets/{placeId}`, a multipart form with `request` (assetType Place, and
+ * `published` true for players -- without it the upload is only a saved version) and `fileContent`. Roblox answers an
+ * operation, polled until it says which version it made. The key: `universe:publish` for players, `universe-places:write`
+ * for a saved version, made under a USER account (a group's key cannot hold the publish scope).
+ * --legacy is the older Publish a Place (`POST /universes/v1/{u}/places/{p}/versions?versionType=`), --file takes a
+ * place somebody else built (the CI's artifact: what is published is what the CI verified), --dry-run reads no key.
+ */
+async function publish(args) {
+	const live = args.includes("--live");
+	const legacy = args.includes("--legacy");
+	const dryRun = args.includes("--dry-run");
+	const restart = args.includes("--restart");
+	const fileArg = optionValue(args, "--file");
+	if (args.includes("--file") && fileArg === undefined) fail("--file pede o caminho do place (.rbxl / .rbxlx)");
+	let path;
+	if (fileArg !== undefined) path = resolvePath(fileArg);
+	else {
+		// rojo build is what CI already does, so what goes up is exactly what CI verified
+		// place properties a script cannot set (Players.BanningEnabled) ride on the build: refuse to publish without them
+		execFileSync(process.execPath, [join(ROOT, "tools", "check-place.mjs")], { cwd: ROOT, stdio: "inherit" });
+		path = join(ROOT, "LastTown-cloud.rbxl");
+		console.log("montando o lugar com o rojo...");
+		execFileSync("rojo", ["build", "-o", path], { cwd: ROOT, stdio: "inherit" });
+	}
+	const place = readPlaceFile(path);
 	const versionType = live ? "Published" : "Saved";
-	console.log(`enviando como ${versionType}${live ? " (VAI PARA OS JOGADORES)" : " (fica como versão salva)"}...`);
-	const r = await call(
-		`https://apis.roblox.com/universes/v1/${UNIVERSE}/places/${PLACE}/versions?versionType=${versionType}`,
-		{ method: "POST", body: bytes, contentType: "application/octet-stream" },
+	console.log(
+		`${place.name}: ${(place.bytes.length / 1024).toFixed(0)} kB (${place.kind}), sha1 ${place.sha1.slice(0, 12)}`,
 	);
-	if (!r.ok) fail(`${r.why}\n  ${r.body ?? ""}`);
-	console.log(`ok — versão ${r.data.versionNumber ?? "?"}`);
+	const how = legacy ? "a API antiga (universes/v1 ... /versions)" : "a Assets API (PATCH /assets/v1/assets/{place})";
+	if (dryRun) {
+		console.log(
+			`--dry-run: enviaria como ${versionType} por ${how}${restart ? " e reiniciaria os servidores" : ""}; nada foi enviado, nenhuma chave foi lida`,
+		);
+		return;
+	}
+	console.log(`enviando como ${versionType}${live ? " (VAI PARA OS JOGADORES)" : " (fica como versão salva)"}...`);
+
+	let version;
+	if (legacy) {
+		const r = await call(`${API}/universes/v1/${UNIVERSE}/places/${PLACE}/versions?versionType=${versionType}`, {
+			method: "POST",
+			body: place.bytes,
+			contentType: place.mime,
+		});
+		if (!r.ok) fail(`${publishHint(r, live)}\n  ${r.body ?? ""}`);
+		version = r.data.versionNumber ?? "?";
+	} else {
+		const sent = await call(`${API}/assets/v1/assets/${PLACE}`, {
+			method: "PATCH",
+			body: () => {
+				const form = new FormData();
+				form.append("request", JSON.stringify({ assetId: Number(PLACE), assetType: "Place", published: live }));
+				form.append("fileContent", new Blob([place.bytes], { type: place.mime }), place.name);
+				return form;
+			},
+		});
+		if (!sent.ok) fail(`${publishHint(sent, live)}\n  ${sent.body ?? ""}`);
+		let cur = sent.data;
+		for (let i = 0; i < PLACE_POLLS && !cur.done && operationId(cur) !== ""; i++) {
+			await sleep(OP_POLL_MS);
+			const r = await call(`${API}/assets/v1/operations/${encodeURIComponent(operationId(cur))}`);
+			if (!r.ok) fail(`a consulta da operação falhou: ${r.why}\n  ${r.body ?? ""}`);
+			cur = r.data;
+		}
+		const got = placeOperation(cur);
+		if (got.state === "error") fail(got.why);
+		if (got.state === "running") {
+			fail(
+				`o Roblox ainda não terminou a operação ${got.operation} depois de ${PLACE_POLLS} consultas: ` +
+					"confira a versão no Creator Hub antes de enviar de novo",
+			);
+		}
+		if (live && !got.published) {
+			fail(
+				`a versão ${got.revision ?? "?"} foi criada mas NÃO publicada (isPublished falso): publique pelo Creator Hub`,
+			);
+		}
+		version = got.revision ?? "?";
+	}
+	console.log(`ok — versão ${version} (${live ? "publicada" : "salva"})`);
+	annotate("notice", "Roblox place", `versão ${version} ${live ? "publicada" : "salva"} (place ${PLACE})`);
+	stepSummary(
+		[
+			`### Place ${live ? "publicado" : "salvo"}: versão ${version}`,
+			"",
+			"| | |",
+			"| --- | --- |",
+			`| Place | ${PLACE} (universo ${UNIVERSE}) |`,
+			`| Arquivo | ${place.name}, ${(place.bytes.length / 1024).toFixed(0)} kB, sha1 ${place.sha1.slice(0, 12)} |`,
+			`| Commit | ${process.env.PZ_PLACE_COMMIT ?? "?"} |`,
+			`| Como | ${how} |`,
+		].join("\n"),
+	);
+	if (restart) {
+		if (!live) console.log("(--restart só faz sentido com --live: uma versão salva não chega aos servidores)");
+		else await restartServers([]);
+	}
+}
+
+/** a 403 on a publish is nearly always the scope or the account type of the key: say which */
+function publishHint(r, live) {
+	if (r.status !== 403) return r.why;
+	return (
+		`${r.why}: para ${live ? "publicar" : "salvar"} a chave precisa de ` +
+		`${live ? "universe:publish" : "universe-places:write"} NESTE universo e ser de uma conta de usuário ` +
+		"(a chave de um grupo não recebe universe:publish); veja docs/CI.md"
+	);
+}
+
+/**
+ * Restarts the servers (every publish needs it: docs/CREATOR_HUB.md "Publicar"). By default only the servers of
+ * OLDER versions, and only when a new version was published; --all-versions restarts every one; --bleed <minutes>
+ * stops matchmaking and lets them run that long first (1-60). Scope `universe:write`.
+ */
+async function restartServers(args) {
+	const body = { closeAllVersions: args.includes("--all-versions") };
+	const bleed = optionValue(args, "--bleed");
+	if (args.includes("--bleed")) {
+		const minutes = Number(bleed);
+		if (!Number.isInteger(minutes) || minutes < 1 || minutes > 60) fail("--bleed pede minutos inteiros de 1 a 60");
+		body.bleedOffServers = true;
+		body.bleedOffDurationMinutes = minutes;
+	}
+	console.log(
+		`reiniciando os servidores${body.closeAllVersions ? " de TODAS as versões" : " das versões antigas"}` +
+			`${body.bleedOffServers ? ` (esvaziando por ${body.bleedOffDurationMinutes} min antes)` : " (já)"}...`,
+	);
+	const r = await call(`${API}/cloud/v2/universes/${UNIVERSE}:restartServers`, {
+		method: "POST",
+		body: JSON.stringify(body),
+		contentType: "application/json",
+	});
+	if (!r.ok) {
+		const why = r.status === 403 ? `${r.why}: a chave precisa de universe:write neste universo` : r.why;
+		fail(`${why}\n  ${r.body ?? ""}\n  (o place já foi publicado: reinicie pelo Creator Hub, Restart servers)`);
+	}
+	console.log("ok — pedido de reinício aceito");
+	annotate("notice", "Roblox servers", "reinício dos servidores pedido");
+	stepSummary(
+		"Servidores: reinício pedido (" + (body.closeAllVersions ? "todas as versões" : "versões antigas") + ")",
+	);
 }
 
 // ---------------------------------------------------------------- uploads (Open Cloud Assets API)
@@ -351,6 +523,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 /** polls of an upload's operation (one per OP_POLL_MS) before it is left `pending` for a later look */
 const OP_POLLS = 30;
+/** polls of a place publish's operation (one per OP_POLL_MS): a place is processed in seconds, not moderated */
+const PLACE_POLLS = 90;
 const OP_POLL_MS = UNDER_TEST ? 1 : 1000;
 /** the Assets API allows 120 uploads and 120 asset reads per minute per key owner: keep well under both */
 const UPLOAD_GAP_MS = UNDER_TEST ? 0 : 700;
@@ -1138,7 +1312,8 @@ const commands = {
 	stores,
 	bans,
 	save: () => save(rest[0]),
-	publish: () => publish(rest.includes("--live")),
+	publish: () => publish(rest),
+	"restart-servers": () => restartServers(rest),
 	"upload-art": () => uploadArt(uploadFlags(rest)),
 	"upload-audio": () => uploadAudio(uploadFlags(rest)),
 	erase: () => erase(rest),
@@ -1147,14 +1322,21 @@ const commands = {
 if (cmd === "has") process.exit(rest.length === 1 && Object.hasOwn(commands, rest[0]) ? 0 : 1);
 if (!cmd || !Object.hasOwn(commands, cmd)) {
 	console.log(
-		"uso: npm run cloud -- <whoami|stores|save <userId>|bans|publish [--live]|" +
+		"uso: npm run cloud -- <whoami|stores|save <userId>|bans|" +
+			"publish [--live] [--file <place>] [--restart] [--dry-run] [--legacy]|restart-servers [--all-versions] [--bleed <min>]|" +
 			"upload-art [--dry-run] [--reupload-all]|upload-audio [--dry-run] [--reupload-all]|" +
 			"erase <userId> [--dry-run | --yes]> [--ci]",
 	);
 	process.exit(cmd ? 1 : 0);
 }
 // the uploads and erase ask for their own key (a dry run of any of them reads none)
-if (cmd !== "upload-art" && cmd !== "upload-audio" && cmd !== "erase") useKey();
+// publish and restart-servers have a key of their own too (ROBLOX_PUBLISH_API_KEY: publish scopes only), falling back to
+// the general one; a --dry-run publish reads none
+if (cmd === "publish" || cmd === "restart-servers") {
+	if (!(cmd === "publish" && rest.includes("--dry-run"))) {
+		useKey(["ROBLOX_UNIVERSE_ID", "ROBLOX_PLACE_ID"], "ROBLOX_PUBLISH_API_KEY");
+	}
+} else if (cmd !== "upload-art" && cmd !== "upload-audio" && cmd !== "erase") useKey();
 let code;
 try {
 	code = await commands[cmd]();

@@ -1,0 +1,171 @@
+name: Publish to Roblox
+
+# The place that CI built, sent to Roblox through Open Cloud (docs/CI.md has the one-time setup, step by step).
+#
+#   by hand     Actions -> Publish to Roblox -> Run workflow: pick `production` (the game) or `staging` (a test
+#               experience, if you made one) and tick "save_only" to only SAVE a version. This is the way to go live:
+#               the tap is the gate. Give `production` "Required reviewers" to also have an approval step.
+#   automatic   OFF until you turn it on: set the variable AUTO_PUBLISH to `saved` (every green CI run of main saves a
+#               version, players do not get it; it also proves the key works) or `live` (they DO get it, servers
+#               restarted -- only for a test experience). It runs in the `staging` environment.
+#
+# The place and universe ids and the key are read from the environment's secret/variable of that name, or from the
+# repository's (what is already in Settings -> Secrets and variables -> Actions works as it is). The key is
+# ROBLOX_PUBLISH_API_KEY, or ROBLOX_API_KEY when there is none (docs/CI.md says why a key of its own is better).
+#
+# Never from a pull request: nothing here fires on one, and a CI run is only taken when it is a push (or a Run
+# workflow) on main of THIS repository -- a fork's branch named "main" is refused. The key is the environment's secret,
+# read by one step; the place is the artifact of the CI run, so what goes up is exactly what CI built and tested.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Where to publish (an environment of this repository)"
+        type: choice
+        options: [production, staging]
+        default: production
+      save_only:
+        description: "Only SAVE a version (players do not get it); untick to publish it live"
+        type: boolean
+        default: false
+      restart:
+        description: "Restart the running servers after a live publish (they leave on the old version otherwise)"
+        type: boolean
+        default: true
+      run_id:
+        description: "CI run to publish (a whole number; empty: the latest green run of main)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    # automatic: only a green CI run of main that came from a push or a Run workflow; by hand: always (it verifies the run)
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # per-environment secret and variables (Settings -> Environments); production can require your approval
+    environment: ${{ inputs.target || 'staging' }}
+    permissions:
+      contents: read
+      actions: read
+    # one publish at a time; a newer one waits and is never cancelled midway (a half-sent place is worse than a late one)
+    concurrency:
+      group: roblox-publish-${{ inputs.target || 'staging' }}
+      cancel-in-progress: false
+    env:
+      # ids are not credentials: a variable, or the secret of the same name that the repository already has
+      ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID || secrets.ROBLOX_UNIVERSE_ID }}
+      ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID || secrets.ROBLOX_PLACE_ID }}
+      AUTO_PUBLISH: ${{ vars.AUTO_PUBLISH }}
+      VAR_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}
+      GH_TOKEN: ${{ github.token }}
+      TRIGGER: ${{ github.event_name }}
+      EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+      INPUT_RUN_ID: ${{ inputs.run_id }}
+      SAVE_ONLY: ${{ inputs.save_only }}
+      RESTART: ${{ github.event_name == 'workflow_run' || inputs.restart }}
+    steps:
+      # nothing configured yet, or an automatic run nobody asked for = nothing to do (green, with a notice). `live` is
+      # decided here, once: by hand it is "not save_only"; automatic it is what AUTO_PUBLISH says
+      - name: Is this run wanted, and is the environment set up?
+        id: cfg
+        run: |
+          ready=true
+          live=false
+          if [ -z "$ROBLOX_UNIVERSE_ID" ] || [ -z "$ROBLOX_PLACE_ID" ]; then
+            echo "::notice title=Publish to Roblox::no ROBLOX_UNIVERSE_ID / ROBLOX_PLACE_ID (variable or secret) in this environment: nothing published (docs/CI.md)"
+            ready=false
+          elif [ "$TRIGGER" = "workflow_run" ]; then
+            case "$AUTO_PUBLISH" in
+              saved) live=false ;;
+              live)
+                # an automatic LIVE publish only to a place named by a variable (a test experience's own), never to the
+                # game that the repository-wide secrets name
+                if [ -n "$VAR_PLACE_ID" ]; then live=true; else
+                  echo "::notice title=Publish to Roblox::AUTO_PUBLISH=live needs a ROBLOX_PLACE_ID *variable* in this environment (the repository secret may be the real game): nothing published"
+                  ready=false
+                fi ;;
+              *) echo "::notice title=Publish to Roblox::automatic publishing is off (set the variable AUTO_PUBLISH to saved or live): nothing published"; ready=false ;;
+            esac
+          elif [ "$SAVE_ONLY" != "true" ]; then
+            live=true
+          fi
+          {
+            echo "ready=$ready"
+            echo "live=$live"
+          } >> "$GITHUB_OUTPUT"
+
+      # which CI run: the one that just finished (automatic), the one typed (a number only), or the latest green one;
+      # then the same checks for all three -- a green CI run of THIS repository's main, on a push or a Run workflow
+      - name: The CI run to publish (verified)
+        id: run
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          id="$EVENT_RUN_ID"
+          if [ "$TRIGGER" = "workflow_dispatch" ]; then
+            id="$INPUT_RUN_ID"
+            case "$id" in
+              "") id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=30" \
+                    --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | select(.head_repository.full_name == "'"$GITHUB_REPOSITORY"'")][0].id // empty') ;;
+              *[!0-9]*) echo "::error::run_id must be a whole number"; exit 1 ;;
+            esac
+          fi
+          [ -n "$id" ] || { echo "::error::no green CI run of main to publish"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" > run.json
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync("run.json", "utf8"));
+            const bad = [];
+            if (r.path !== ".github/workflows/ci.yml") bad.push("not the CI workflow (" + r.path + ")");
+            if (r.head_branch !== "main") bad.push("not main (" + r.head_branch + ")");
+            if (r.event !== "push" && r.event !== "workflow_dispatch") bad.push("event " + r.event);
+            if (r.head_repository?.full_name !== process.env.GITHUB_REPOSITORY) bad.push("another repository");
+            if (r.conclusion !== "success") bad.push("not green (" + r.conclusion + ")");
+            if (bad.length) { console.error("::error::refusing run " + r.id + ": " + bad.join(", ")); process.exit(1); }
+            const out = process.env.GITHUB_OUTPUT;
+            require("fs").appendFileSync(out, "id=" + r.id + "\nsha=" + r.head_sha + "\n");
+          '
+
+      # the tools of the commit that run tested; no token left on disk
+      - uses: actions/checkout@v5
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          ref: ${{ steps.run.outputs.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          node-version: 22
+
+      - name: Download the place CI built
+        if: steps.cfg.outputs.ready == 'true'
+        uses: actions/download-artifact@v6
+        with:
+          name: place
+          run-id: ${{ steps.run.outputs.id }}
+          github-token: ${{ github.token }}
+
+      # --live as decided above; --restart only after a live publish. The inputs reach the script through the env.
+      # The only step that sees a key; without a key of its own tools/cloud.mjs falls back to ROBLOX_API_KEY and says so
+      - name: Publish (node tools/cloud.mjs publish --file LastTown-ci.rbxl --ci)
+        if: steps.cfg.outputs.ready == 'true'
+        env:
+          ROBLOX_PUBLISH_API_KEY: ${{ secrets.ROBLOX_PUBLISH_API_KEY }}
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          PZ_PLACE_COMMIT: ${{ steps.run.outputs.sha }}
+          LIVE: ${{ steps.cfg.outputs.live }}
+        run: |
+          set -- --file LastTown-ci.rbxl --ci
+          if [ "$LIVE" = "true" ]; then
+            set -- "$@" --live
+            if [ "$RESTART" = "true" ]; then set -- "$@" --restart; fi
+          fi
+          node tools/cloud.mjs publish "$@"

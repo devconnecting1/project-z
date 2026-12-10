@@ -185,11 +185,12 @@ jobs:
     needs: assets
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    # the Node suites run on the pull request and on Run workflow; the push that merges an already-green pull request
-    # skips them (same code) and keeps the typecheck, the Luau limits, lint, format, the world rules and the place
+    # the Node suites now run in the `suites` job (four shards side by side); `build` keeps what only it needs: the
+    # typecheck, the Luau limits, lint, format, the world rules, the art and the CI asset suite, and the place
     env:
       FULL: ${{ github.event_name != 'push' }}
     steps:
+
       - uses: actions/checkout@v5
         with:
           ref: ${{ needs.assets.outputs.sha }}
@@ -201,6 +202,11 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      # every `test:*` script is in exactly one shard of the `suites` job (or named in OUTSIDE): a suite added to
+      # package.json and not wired fails here, never silently skipped
+      - name: Every test suite is wired into a shard (tools/ci-suites.mjs --check)
+        run: npm run check:suites
 
       # Settings > About shows the version: src/shared/version.ts is generated from package.json (`npm run stamp`) and
       # committed with GAME_BUILD "dev"; the CI checks that copy, then stamps its own with the commit it builds (never
@@ -241,74 +247,6 @@ jobs:
           npm run theme
           git diff --exit-code -- src/client/ui/themeTokens.ts
 
-      - name: Colour contrast (WCAG 4,5:1 for text, 3:1 for outlines and bars)
-        if: env.FULL == 'true'
-        run: npm run test:contrast
-
-      - name: The Bag is built once (tab switches and actions create no Instances)
-        if: env.FULL == 'true'
-        run: npm run test:backpack
-
-      - name: The HUD console (600 frames without creating an Instance, hotbar = keys 1-5, click = key, touch uncovered)
-        if: env.FULL == 'true'
-        run: npm run test:hud
-
-      # UI-06: no menu pauses the world -- the client's own input with the Bag open, against the real server
-      - name: No menu pauses the world (Bag open, the horde, the clock and the damage go on; the hit flash)
-        if: env.FULL == 'true'
-        run: npm run test:menus
-
-      - name: Cosmetics are drawn (outfits, pets that follow, the wardrobe preview; MON-04)
-        if: env.FULL == 'true'
-        run: npm run test:cosmetics
-
-      # IA-05: the blue dot, the gold "?" and the red "!" over the horde, measured on every ground and at night
-      - name: Zombie awareness marks (shape + colour, LEG-03 contrast, never over a survivor, Reduce Motion, no churn)
-        if: env.FULL == 'true'
-        run: npm run test:awareness
-
-      - name: Night light map (cost per frame, High looks the same, lightAt agrees, Low never tears, Auto hysteresis)
-        if: env.FULL == 'true'
-        run: npm run test:light
-
-      - name: A struck tree or car stops shaking (every client-side flinch is aged by one clock)
-        if: env.FULL == 'true'
-        run: npm run test:flinch
-
-      # UI-07 / UI-10 / UI-06: windows centred on the full screen, the town behind every menu, the world behind a run's
-      - name: Menu screens (centred clear of the Roblox buttons; the town flyover pinned behind every menu)
-        if: env.FULL == 'true'
-        run: npm run test:screens
-
-      - name: Lobby and Survivor screen (UI-10; the town behind them without creating Instances once warm)
-        if: env.FULL == 'true'
-        run: npm run test:lobby
-
-      # every Settings row followed to its real effect: the mixer, the HUD size, the touch geometry, the keys, the save
-      - name: Settings do what they say (audio, HUD size, touch layout, every SCHEMES key, Defaults, persistence)
-        if: env.FULL == 'true'
-        run: npm run test:settings
-
-      # every menu walked as a player would; the pad; achievements and records; every string in lang.ts and the CSV
-      - name: Menus and strings (open / close / focus without leaks, the pad, achievements, lang.ts and the locale CSV)
-        if: env.FULL == 'true'
-        run: npm run test:nav
-
-      # UI-12 / MP-23: the kit's Table and forms, the admin panel, Records and the match scoreboard
-      - name: Tables and forms (row pools without churn, nothing sent while a field is wrong, the scoreboard)
-        if: env.FULL == 'true'
-        run: npm run test:tables
-
-      # MON-05 / MON-07: every earned title through the server's real paths, nobody else grants one, an admin's help
-      # makes a run assisted, and the Supporter mark is only the server's word
-      - name: Earned titles and the Supporter mark (each trigger once, only titles.ts grants, the assisted run)
-        if: env.FULL == 'true'
-        run: npm run test:titles
-
-      - name: Item icon atlas (cell = the Frames drawing, no id = the same Frames, with an id one image, no churn)
-        if: env.FULL == 'true'
-        run: npm run test:icons
-
       # ART-01..06: the generated art (PNGs, manifest, worldArtAssets.ts, itemIconAtlas.ts) is what the generator
       # writes -- a pull request catches a forgotten `npm run art:world` before main does -- and the town's art only
       # ever adds to the flat town
@@ -323,136 +261,6 @@ jobs:
       - name: CI asset uploads (skip without secrets, moderation, rejection, partial success, rebase, the workflow)
         if: env.FULL == 'true'
         run: npm run test:assets-ci
-
-      # the world renderer's pool: one sub-pool per ZIndex, no ZIndex write in steady state, the lobby warm-up
-      - name: Renderer pool (same draw order, a birth or death costs O(1), no ZIndex writes, warm-up without churn)
-        if: env.FULL == 'true'
-        run: npm run test:pool
-
-      - name: Net protocol tests (round-trip, limits, fuzz)
-        if: env.FULL == 'true'
-        run: npm run test:net
-
-      - name: Simulation determinism (client prediction must match the server)
-        if: env.FULL == 'true'
-        run: npm run test:sim
-
-      - name: Server simulation (authority, input abuse, hostile payloads)
-        if: env.FULL == 'true'
-        run: npm run test:server-sim
-
-      - name: Client prediction (divergence under latency, loss and reordering)
-        if: env.FULL == 'true'
-        run: npm run test:predict
-
-      - name: Input queue (how often the server's queue runs dry with the real sender over a jittery link)
-        if: env.FULL == 'true'
-        run: npm run test:input
-
-      - name: Replication (three clients, one horde; interest, bandwidth and tick cost)
-        if: env.FULL == 'true'
-        run: npm run test:replication
-
-      - name: Zombie AI (perception, alert, flanking, pace director, cost)
-        if: env.FULL == 'true'
-        run: npm run test:ai
-
-      - name: Authoritative combat (hit validation, rewind, cadence, server-side progress)
-        if: env.FULL == 'true'
-        run: npm run test:combat
-
-      - name: Match clock and night waves (one server clock, lossy client, the original headcount)
-        if: env.FULL == 'true'
-        run: npm run test:clock
-
-      - name: World day vs life day, the daybreak wait and the runRev retry (MP-13, MP-20, MP-21)
-        if: env.FULL == 'true'
-        run: npm run test:life
-
-      - name: The body is the server's (Leave/Enter, reconnect, Rebirth, New game, daybreak, the world wipe)
-        if: env.FULL == 'true'
-        run: npm run test:body
-
-      - name: Admin world tools on the server (auth, validation, every op, audit, flood kick, reset body, the panel)
-        if: env.FULL == 'true'
-        run: npm run test:admin
-
-      - name: The world ends when everyone is dead (MP-22 -- a new town on day 1, the world log; New game is a new life)
-        if: env.FULL == 'true'
-        run: npm run test:reset
-
-      - name: Night waves end to end (queue -> real spawner -> zombie, the sterile world, the daybreak revive)
-        if: env.FULL == 'true'
-        run: npm run test:waves
-
-      - name: Analytics (onboarding funnel once and in order, economy balances, no per-kill event, under the rate cap)
-        if: env.FULL == 'true'
-        run: npm run test:analytics
-
-      - name: Where a survivor plays (the fresh-town offer, Play solo's reserved town, TeleportData, matchmaking attributes)
-        if: env.FULL == 'true'
-        run: npm run test:match
-
-      - name: World on the server (items, doors, building, loot, the outbox and its audiences; F3)
-        if: env.FULL == 'true'
-        run: npm run test:world
-
-      - name: Vehicles (top speeds, handling, riding on the server, the odometer, drawn without churn; VEI-05)
-        if: env.FULL == 'true'
-        run: npm run test:vehicles
-
-      - name: Power and defence (every machine a build, the grid, turrets and lamps on the server)
-        if: env.FULL == 'true'
-        run: npm run test:power
-
-      # MP-26: the server's seed IS the town -- server = client seed by seed, sliced = whole, no clock/random/Map
-      # order/libm read -- and the lobby's town, generated a slice per frame, handed to the match with no regeneration
-      - name: One seed, one town everywhere (server = client, sliced = whole, any libm)
-        if: env.FULL == 'true'
-        run: npm run test:seed
-
-      - name: The lobby's town goes to the match (sliced generation, zero regeneration, preload plan, warm-up)
-        if: env.FULL == 'true'
-        run: npm run test:cache
-
-      # MP-26: the lobby's Servers list -- MemoryStore publish / read / join validation and the quota, on fakes
-      - name: The Servers list (who publishes, the list, the join checks, the MemoryStore quota)
-        if: env.FULL == 'true'
-        run: npm run test:serverlist
-
-      - name: Save v3 (migration from v2, rollback, and every field survives copySaveInto)
-        if: env.FULL == 'true'
-        run: npm run test:save
-
-      - name: Every item row by row (weapons, equipment, usables, recipes, skills, loot, shop; known bugs listed)
-        if: env.FULL == 'true'
-        run: npm run test:items
-
-      # MON-07 / docs/SHOP.md: the price a screen shows is the price the server takes, what is bought is unlocked (and
-      # still there on another server), and every price sits in its tier's band of hours of play
-      - name: The shop end to end (shown = charged, bought = unlocked, the economy model's price bands)
-        if: env.FULL == 'true'
-        run: npm run test:shop
-
-      - name: Footstep cadence (the walk cycle drives the sound)
-        if: env.FULL == 'true'
-        run: npm run test:footsteps
-
-      - name: Audio (the catalogue, world sounds on the wire, loops that always end, no spam, 10 minutes without churn, our own SFX banks, upload-audio)
-        if: env.FULL == 'true'
-        run: npm run test:audio
-
-      - name: Remote smoothing (an ally is drawn continuously, not in snapshot steps)
-        if: env.FULL == 'true'
-        run: npm run test:smoothness
-
-      - name: The horde as drawn (server -> wire -> client -> camera -> pixel; clean link, WAN, Studio frames)
-        if: env.FULL == 'true'
-        run: npm run test:zombie-motion
-
-      - name: Proximity chat (earshot, presence and the bubble stack)
-        if: env.FULL == 'true'
-        run: npm run test:chat
 
       - name: Upload compiled Luau
         uses: actions/upload-artifact@v6
@@ -495,3 +303,51 @@ jobs:
           name: place
           path: LastTown-ci.rbxl
           if-no-files-found: error
+
+  # The Node suites (tools/ci-suites.mjs: every `test:*` script, in four shards of about the same length), side by side:
+  # ~20 minutes of work in one job is ~6 minutes of waiting in four. On the pull request and on Run workflow, not on
+  # the push that merges an already-green pull request (same code). Inside a shard the suites run one after the other
+  # (the timing suites measure against the clock and must not share a core) and NONE stops the rest: one run lists
+  # every red suite with the tail of its output. Total minutes are a little above the single job's (four installs):
+  # the price of the wait, kept low by the npm cache.
+  suites:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Node suites, shard ${{ matrix.shard }} (node tools/ci-suites.mjs)
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: node tools/ci-suites.mjs --shard "$SHARD"
+
+  # One required check for branch protection: green only when every job above is green or was skipped on purpose (a
+  # roadmap-only edit never gets here; the push to main skips `suites` and `world-sweep`). A cancelled or failed job
+  # makes it red, so the list of required checks stays this one name however the shards change.
+  ci-ok:
+    if: ${{ always() }}
+    needs: [assets, world-sweep, suites, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          case " $RESULTS " in
+            *" failure "* | *" cancelled "*) echo "::error::a CI job did not pass"; exit 1 ;;
+          esac

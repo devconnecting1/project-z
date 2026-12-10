@@ -228,6 +228,11 @@ export const TRANSPARENCY = {
 	/** touch controls drawn over the world (thumbs must still see the map): joystick base idle / dragging */
 	touchIdle: 0.85,
 	touchActive: 0.7,
+	/** the move stick's graphite base (a dark disc over the world: the pale veil it was washed out the town) idle / dragging */
+	touchBaseIdle: 0.62,
+	touchBaseActive: 0.4,
+	/** the stick's and the pad's knob, a lighter disc over that base */
+	touchKnobSolid: 0.25,
 	/** joystick knob and the outline of the touch controls */
 	touchKnob: 0.45,
 	touchStroke: 0.6,

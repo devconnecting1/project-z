@@ -1318,7 +1318,8 @@ function drawScene(world, scene, opts) {
 			alpha: 0.3,
 			zIndex: Z.actorShadow,
 		});
-		HV.drawHumanoid(renderer, cam, z.x, z.y, z.angle, rad / 18, HV.zombieColor(z.type), 0, 1, 0.8, Z.zombie);
+		// the game's own call (actorsView): the type's pixel art once its sheet is live, the flat humanoid otherwise
+		HV.drawZombie(renderer, cam, z.x, z.y, z.angle, rad / 18, z.type, 0, 1, 0.8, Z.zombie, 0, false, false, false);
 	}
 	let aim = 0;
 	if (actors.survivor !== undefined) {

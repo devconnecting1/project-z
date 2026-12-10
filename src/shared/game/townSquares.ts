@@ -818,8 +818,14 @@ function kioskSquare(sq: Sq, cx: number, cy: number): void {
 	let mid = sideMid(s, side);
 	// its spot, a step along the side, or the far side where something round it pinches (EDI-11)
 	let placed = false;
-	for (const q of [side, opposite(side)]) {
-		for (const off of [0, -48, 48, -96, 96]) {
+	// then the far side, then the two ends: a square whose street side and far side are both pinched (a building, a
+	// tree pit or a sidewalk cut near each end) once got no newsstand at all -- the weekly sweep's MOB-07 "not what a
+	// kiosk holds" (seed 1860388140, and 850888299 when the map doubled) -- so the offsets go further out and the other
+	// two sides are tried before giving up
+	const tries: Array<DoorSide> = [side, opposite(side)];
+	for (const q of ALL_SIDES) if (!tries.includes(q)) tries.push(q);
+	for (const q of tries) {
+		for (const off of [0, -48, 48, -96, 96, -144, 144, -192, 192]) {
 			if (placed) break;
 			const u = sideMid(s, q) + off;
 			placed = stand(sq, "kiosk", alongSide(s, q, u, KIOSK_L, KIOSK_D, 24), false, { face: q }) !== undefined;

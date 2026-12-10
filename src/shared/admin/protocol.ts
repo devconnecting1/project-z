@@ -213,6 +213,8 @@ export interface AuditEntry {
 }
 
 export type AdminEvent =
+	/** survivors an admin moved (goto / bring / move): each of those clients says "Moved by an admin" */
+	| { kind: "moved"; userIds: Array<number> }
 	| {
 			kind: "patch";
 			rev: number;

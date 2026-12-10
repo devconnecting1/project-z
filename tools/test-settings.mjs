@@ -229,6 +229,10 @@ const ROWS = {
 const NO_ROW = {
 	langType:
 		"a troca English / Korean saiu: o Roblox traduz pela conta do jogador; o campo so escolhe um OVERRIDE de lang.ts",
+	minimap:
+		"o interruptor mora no painel lateral do mapa do mundo (UI-15, client/ui/worldMap.ts; test:worldmap), nao na Settings",
+	seenUpdate:
+		"a ultima atualizacao cujas notas o jogador viu (UI-16, client/ui/updates.ts): so a janela de atualizacoes a escreve",
 };
 
 setViewport(1120, 630);
@@ -563,7 +567,6 @@ const CONTROLS = [
 	["JoyBase", "Stick", l => ({ x: l.move.homeX, y: l.move.homeY, r: l.move.baseR })],
 	["AimPad", "Aim", l => ({ x: l.aim.homeX, y: l.aim.homeY, r: l.aim.baseR })],
 	["UseBtn", "Use", l => l.use],
-	["ReloadBtn", "Reload", l => l.reload],
 	["BagBtn", "Bag", l => l.bag],
 	["MenuBtn", "Menu", l => l.pause],
 ];
@@ -1023,12 +1026,6 @@ const PROBES = {
 			hudButton("UseBtn").Activated.Fire();
 			return calls.action === 1;
 		}),
-	RELOAD: () =>
-		withTouchHud(() => {
-			fresh();
-			hudButton("ReloadBtn").Activated.Fire();
-			return input.reloadPressed;
-		}),
 	"Tap a weapon": () =>
 		withTouchHud(() => {
 			fresh();
@@ -1248,6 +1245,8 @@ function scrambled() {
 		mirror: true,
 		langType: 2,
 		graphics: 2,
+		minimap: false,
+		seenUpdate: 9,
 	};
 }
 closeSettings = showSettings(
@@ -1409,6 +1408,8 @@ console.log("\n8) persistencia: salvo com o progresso, de volta num reload, sane
 		mirror: true,
 		langType: 1,
 		graphics: 1,
+		minimap: false,
+		seenUpdate: 3,
 	};
 	const client = defaultSave();
 	client.settings = { ...mine };
@@ -1429,7 +1430,7 @@ console.log("\n8) persistencia: salvo com o progresso, de volta num reload, sane
 	const d = defaultSettings();
 	for (const f of Object.keys(d)) {
 		const isBool = typeof d[f] === "boolean";
-		const max = f === "langType" ? 3 : f === "graphics" ? 2 : 1;
+		const max = f === "langType" ? 3 : f === "graphics" ? 2 : f === "seenUpdate" ? 100000 : 1;
 		const cases = isBool
 			? [
 					["texto", "yes", d[f]],
@@ -1437,7 +1438,7 @@ console.log("\n8) persistencia: salvo com o progresso, de volta num reload, sane
 					["ausente", undefined, d[f]],
 				]
 			: [
-					["acima", 7, max],
+					["acima", f === "seenUpdate" ? 1e9 : 7, max],
 					["abaixo", -3, 0],
 					["texto", "0.4", d[f]],
 					["NaN", NaN, d[f]],

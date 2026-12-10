@@ -43,7 +43,6 @@ import {
 	makeLabel,
 	reducedMotion,
 	setBadge,
-	setButtonEnabled,
 	setDesign,
 	setSurfaceTransparency,
 	topInset,
@@ -211,45 +210,6 @@ function placeAt(f: Frame, at: PlacedAt, x: number, y: number): void {
 	f.Position = new UDim2(x, 0, y, 0);
 }
 
-type TouchIcon = "use" | "reload" | "bag" | "menu";
-
-/**
- * Icons drawn from plain Frames (no image assets): every colour is an exact theme token, so UI-01 holds and
- * they stay crisp at any scale. `s` is the icon's box in the host's own units (pixels on the touch layer).
- */
-function drawIcon(host: Frame, kind: TouchIcon, s: number, color: Color3, zIndex: number): void {
-	const c = s / 2;
-	const bar = s * 0.13;
-	if (kind === "menu") {
-		// three bars, the menu everybody knows -- NOT the two upright bars of "pause": no menu pauses the
-		// world (DESIGN_RULES UI-06), so the button that opens one must not promise it
-		const w = s * 0.56;
-		const h = s * 0.1;
-		pxRect(host, "Bar1", c, c - s * 0.18, w, h, color, zIndex, 0, RADIUS.sm);
-		pxRect(host, "Bar2", c, c, w, h, color, zIndex, 0, RADIUS.sm);
-		pxRect(host, "Bar3", c, c + s * 0.18, w, h, color, zIndex, 0, RADIUS.sm);
-		return;
-	}
-	if (kind === "bag") {
-		// a satchel: body + the two straps of its handle
-		pxRect(host, "Body", c, c + s * 0.1, s * 0.62, s * 0.46, color, zIndex, 0, RADIUS.sm);
-		pxRect(host, "HandleL", c - s * 0.16, c - s * 0.2, bar * 0.8, s * 0.22, color, zIndex, 20, RADIUS.sm);
-		pxRect(host, "HandleR", c + s * 0.16, c - s * 0.2, bar * 0.8, s * 0.22, color, zIndex, -20, RADIUS.sm);
-		return;
-	}
-	if (kind === "reload") {
-		// a magazine sliding up into the chevron above it
-		pxRect(host, "Mag", c, c + s * 0.2, s * 0.3, s * 0.34, color, zIndex, 0, RADIUS.sm);
-		pxRect(host, "ChevL", c - s * 0.12, c - s * 0.16, bar * 0.9, s * 0.34, color, zIndex, 42, RADIUS.sm);
-		pxRect(host, "ChevR", c + s * 0.12, c - s * 0.16, bar * 0.9, s * 0.34, color, zIndex, -42, RADIUS.sm);
-		return;
-	}
-	// "use": a hand tapping — a ring with a filled dot in it
-	const ring = pxCircle(host, "Ring", c, c, s * 0.34, color, zIndex, 1);
-	addStroke(ring, color, 0, 2);
-	pxCircle(host, "Dot", c, c, s * 0.14, color, zIndex + 1, 0);
-}
-
 export class Hud {
 	onPause: (() => void) | undefined;
 	onBackpack: (() => void) | undefined;
@@ -289,6 +249,7 @@ export class Hud {
 	private feedMaxW = FEED_W;
 	/** top left: the compass's needle or the GPS map, when one is in hand (E2, client/ui/hudNav.ts) */
 	private nav: HudNav | undefined;
+	private mapHandler: (() => void) | undefined;
 	/** the "UI size" setting at mount (80%..120%) */
 	private uiK = 1;
 	private vignette: Array<Frame> = [];
@@ -342,8 +303,6 @@ export class Hud {
 	private aimCentreX = 0;
 	private aimCentreY = 0;
 	private joyDead: Frame | undefined;
-	private useLabel: TextLabel | undefined;
-	private reloadBtn: TextButton | undefined;
 	private hintGamepad: boolean | undefined;
 
 	constructor(ctx: GameContext) {
@@ -385,6 +344,7 @@ export class Hud {
 		const tr = (key: string): string => this.tr(key);
 		if (mobile) [this.skyFrame, this.sky] = skyPlate(root, tr);
 		this.nav = new HudNav(root, tr, k);
+		this.nav.onMap = this.mapHandler;
 		// one console at the bottom centre; on touch the compact one (bars + hotbar: the touch layer has the Bag
 		// and Menu buttons), sized and placed between the thumbs by placeConsole()
 		this.console = new HudConsole(root, tr, mobile, k, {
@@ -600,8 +560,6 @@ export class Hud {
 		this.fireBtn = undefined;
 		this.fireHeld = undefined;
 		this.actionBtn = undefined;
-		this.useLabel = undefined;
-		this.reloadBtn = undefined;
 		this.bagFlash = undefined;
 		if (!this.touch) return;
 
@@ -624,9 +582,9 @@ export class Hud {
 			L.move.homeX,
 			L.move.homeY,
 			L.move.baseR,
-			THEME.foreground,
+			THEME.background,
 			10,
-			TRANSPARENCY.touchIdle,
+			TRANSPARENCY.touchBaseIdle,
 		);
 		addStroke(joyBase, THEME.foreground, TRANSPARENCY.touchStroke, 2);
 		this.joyBase = joyBase;
@@ -642,7 +600,7 @@ export class Hud {
 			L.move.knobR,
 			THEME.foreground,
 			12,
-			TRANSPARENCY.touchKnob,
+			TRANSPARENCY.touchKnobSolid,
 		);
 
 		// ---- aim / fire pad
@@ -708,15 +666,12 @@ export class Hud {
 		this.aimCursor = cursor;
 
 		// ---- contextual buttons
-		this.actionBtn = this.touchButton(layer, "UseBtn", L.use, "use", "default", () => this.onAction?.());
+		// each button says what it is, in a word (the owner, 2026-12-10: "remove the icons, put text"): BAG, MENU, RELOAD, USE
+		this.actionBtn = this.touchButton(layer, "UseBtn", L.use, this.tr("USE"), "default", () => this.onAction?.());
 		this.actionBtn.Visible = false;
-		this.useLabel = this.touchCaption(layer, "UseCap", L.use, this.tr("USE"));
-		this.useLabel.Visible = false;
-		this.reloadBtn = this.touchButton(layer, "ReloadBtn", L.reload, "reload", "secondary", () => {
-			this.ctx.input.reloadPressed = true;
-		});
-		this.touchCaption(layer, "ReloadCap", L.reload, this.tr("RELOAD"));
-		const bag = this.touchButton(layer, "BagBtn", L.bag, "bag", "secondary", () => this.onBackpack?.());
+		// (no RELOAD button on touch: the weapon reloads by itself -- an empty magazine at once, a half-empty one after a
+		// second of rest, a shotgun's tube always -- so the thumb has nothing to press, and one button fewer is room)
+		const bag = this.touchButton(layer, "BagBtn", L.bag, this.tr("BAG"), "secondary", () => this.onBackpack?.());
 		// ITM-07: the light that flashes over the Bag when something goes into it (hidden until then)
 		const size = math.max(L.bag.r * 2, MIN_TOUCH_PX);
 		this.bagFlash = makeFrame(bag, "PickupFlash", 0, 0, size, size, THEME.foreground, {
@@ -725,60 +680,34 @@ export class Hud {
 			zIndex: bag.ZIndex + 5,
 		});
 		this.bagFlashT = 1;
-		this.touchButton(layer, "MenuBtn", L.pause, "menu", "secondary", () => this.onPause?.());
+		this.touchButton(layer, "MenuBtn", L.pause, this.tr("MENU"), "secondary", () => this.onPause?.());
 	}
 
-	/** one round touch button of the pixel layer: kit relief, a frame-drawn icon and a >= 44 px hit box */
+	/**
+	 * one round touch button of the pixel layer: kit relief, its WORD (a short one: BAG, MENU, RELOAD, USE -- a word says
+	 * what a button does where a 9 x 9 icon of a backpack or an arrow was a guess) and a >= 44 px hit box. The word's
+	 * size follows the button, never under the 9 px floor and small enough that RELOAD fits the 44 px circle.
+	 */
 	private touchButton(
 		layer: Frame,
 		name: string,
 		at: TouchButton,
-		icon: TouchIcon,
+		text: string,
 		variant: "default" | "secondary",
 		onClick: () => void,
 	): TextButton {
 		const size = math.max(at.r * 2, MIN_TOUCH_PX);
-		const b = Button(layer, name, "", {
+		return Button(layer, name, text, {
 			x: at.x - size / 2,
 			y: at.y - size / 2,
 			w: size,
 			h: size,
-			size: "icon",
+			size: "sm",
 			variant,
 			radius: RADIUS.full,
 			zIndex: 20,
 			onClick,
 		});
-		const host = makeFrame(b, `${name}Icon`, 0, 0, size, size, THEME.background, {
-			transparency: 1,
-			zIndex: b.ZIndex + 6,
-		});
-		drawIcon(host, icon, size, variant === "default" ? THEME.primaryForeground : THEME.secondaryForeground, 1);
-		return b;
-	}
-
-	/**
-	 * The word over a touch button (USE and RELOAD are new to the player; BAG and MENU are not). Above and
-	 * not below: below would put the text on the aim pad's rim, which is exactly where the thumb is.
-	 */
-	private touchCaption(layer: Frame, name: string, at: TouchButton, text: string): TextLabel {
-		const w = at.r * 3;
-		const h = math.max(14 * getTouchLayout().scale, 12);
-		return makeLabel(
-			layer,
-			name,
-			text,
-			at.x - w / 2,
-			at.y - at.r - 2 - h,
-			w,
-			h,
-			asPixels(h * 0.8),
-			THEME.foreground,
-			{
-				font: "label",
-				zIndex: 21,
-			},
-		);
 	}
 
 	/**
@@ -958,8 +887,6 @@ export class Hud {
 		this.aimKnob = undefined;
 		this.aimArrow = undefined;
 		this.aimCursor = undefined;
-		this.useLabel = undefined;
-		this.reloadBtn = undefined;
 		this.hintBox = undefined;
 		this.hintKey = undefined;
 		this.hintLabel = undefined;
@@ -981,6 +908,12 @@ export class Hud {
 	/** the match scoreboard of this mount (MP-23), for tests and the admin overlay */
 	scoreboard(): Scoreboard | undefined {
 		return this.board;
+	}
+
+	/** the minimap was clicked or tapped: main.client.ts opens the world map (UI-15) */
+	setOnMap(f: (() => void) | undefined): void {
+		if (this.nav !== undefined) this.nav.onMap = f;
+		this.mapHandler = f;
 	}
 
 	/** the navigation plate of this mount (E2), for tests */
@@ -1020,15 +953,6 @@ export class Hud {
 		this.updatePickups(now);
 		this.dawn?.update(now);
 		const hpRatio = state.hpMax > 0 ? state.hp / state.hpMax : 0;
-
-		// a melee weapon has nothing to reload, nor a weapon put away (ITM-06): the touch button says so instead of doing
-		// nothing when pressed
-		if (this.reloadBtn !== undefined) {
-			const canReload = state.magSize > 0 && state.holstered !== true;
-			if ((this.reloadBtn.GetAttribute("Disabled") !== true) !== canReload) {
-				setButtonEnabled(this.reloadBtn, canReload);
-			}
-		}
 
 		// damage vignette: hit flash + a slow pulse when HP is low -- held at its middle under Reduce Motion, as the hit
 		// flash over the menus holds instead of easing (dangerFlash.ts): the danger still shows, it just does not throb
@@ -1106,7 +1030,9 @@ export class Hud {
 			}
 			if (active !== this.joyActive) {
 				this.joyActive = active;
-				this.joyBase.BackgroundTransparency = active ? TRANSPARENCY.touchActive : TRANSPARENCY.touchIdle;
+				this.joyBase.BackgroundTransparency = active
+					? TRANSPARENCY.touchBaseActive
+					: TRANSPARENCY.touchBaseIdle;
 				if (this.joyDead !== undefined) this.joyDead.Visible = active;
 				if (!active) this.joyKnob.Position = CENTER;
 			}
@@ -1338,11 +1264,9 @@ export class Hud {
 		const box = this.hintBox;
 		if (box === undefined) return;
 		const btn = this.actionBtn;
-		const cap = this.useLabel;
 		if (text === undefined || text === "") {
 			if (box.Visible) box.Visible = false;
 			if (btn !== undefined && btn.Visible) btn.Visible = false;
-			if (cap !== undefined && cap.Visible) cap.Visible = false;
 			return;
 		}
 		const actionable = text.sub(1, 3) === "E: ";
@@ -1358,7 +1282,6 @@ export class Hud {
 		this.setText(this.hintLabel, "hint", actionable ? text.sub(4) : text);
 		const showBtn = actionable && touch;
 		if (btn !== undefined && btn.Visible !== showBtn) btn.Visible = showBtn;
-		if (cap !== undefined && cap.Visible !== showBtn) cap.Visible = showBtn;
 	}
 
 	/** extra red flash (e.g. explosions); the regular hit flash comes from HudState.hitFlash */

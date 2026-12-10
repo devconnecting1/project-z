@@ -600,6 +600,155 @@ export function startAdminWorld(deps: AdminWorldDeps): AdminWorldTools {
 		return done(caller, op, "Teleported", marked, "own run", "", 0, at.x, at.y);
 	}
 
+	// ------------------------------------------------------------ teleports between survivors (no mouse needed)
+
+	/** why a survivor cannot be moved right now, or undefined when they can (`self`: the caller's own words) */
+	function cannotMove(s: ServerSimulation, sp: ServerPlayer | undefined, own: boolean): string | undefined {
+		if (sp === undefined) {
+			return own ? "start a run first: you are not in the world" : "that player is not in the world";
+		}
+		if (sp.state.dead) {
+			return own ? "you are dead" : "that survivor is dead: a Rebirth or the daybreak stands them up";
+		}
+		// the vehicle IS where its rider is: it would land in whatever the rider was moved into
+		if (s.vehicles?.riding(sp.slot) === true) {
+			return own ? "get off the vehicle first" : "that survivor is on a vehicle: they must get off first";
+		}
+		return undefined;
+	}
+
+	/**
+	 * The free ground nearest to the point `k` of a ring of radius `r` round (x, y): a group brought to one survivor
+	 * stands round them, never in one pile (`k` is the order, a golden-angle step apart), and never inside a wall, a car
+	 * or a tree. Undefined when there is no room at all.
+	 */
+	function ringPoint(
+		s: ServerSimulation,
+		x: number,
+		y: number,
+		k: number,
+		r: number,
+	): { x: number; y: number } | undefined {
+		const a = k * 2.399963;
+		const [x0, y0, x1, y1] = W.townBounds(s.world, PLAYER_RADIUS);
+		const px = math.clamp(x + math.cos(a) * r, x0, x1);
+		const py = math.clamp(y + math.sin(a) * r, y0, y1);
+		return W.freePointIn(s.world, px, py, PLAYER_RADIUS + 2) ?? W.freePointIn(s.world, x, y, PLAYER_RADIUS + 2);
+	}
+
+	/** `sp` stands at `at` now; the prediction of that client snaps to it with the next snapshot */
+	function land(sp: ServerPlayer, at: { x: number; y: number }): void {
+		sp.state.x = at.x;
+		sp.state.y = at.y;
+		sp.state.reactionSpeed = 0;
+	}
+
+	/** tells the moved clients (one short line each: "Moved by an admin") */
+	function told(ids: Array<number>): void {
+		if (ids.size() > 0) deps.broadcast({ kind: "moved", userIds: ids });
+	}
+
+	/** goto: the caller to a survivor; bring / move / bringAll: other survivors to the caller or to another one */
+	function visit(caller: Player, host: MpHost, op: W.AdminWorldOp & { op: "goto" | "bring" | "move" }): WorldOutcome {
+		const s = host.simulation;
+		const what = W.describeWorldOp(op);
+		const targetId = op.userId;
+		const who = Players.GetPlayerByUserId(op.userId);
+		if (who === undefined) return refuse(op.op, "that player is not in this server", what, targetId);
+		// goto: the caller moves; bring: the target moves to the caller; move: the target moves to `toUserId`
+		let mover: Player = caller;
+		let anchor: Player = who;
+		if (op.op === "bring") {
+			mover = who;
+			anchor = caller;
+		} else if (op.op === "move") {
+			const to = Players.GetPlayerByUserId(op.toUserId);
+			if (to === undefined) return refuse(op.op, "the destination player is not in this server", what, targetId);
+			mover = who;
+			anchor = to;
+		}
+		if (mover === anchor) return refuse(op.op, "that is you: nowhere to go", what, targetId);
+		const mSp = host.playerOf(mover);
+		const aSp = host.playerOf(anchor);
+		const ownMove = mover === caller;
+		const whyM = cannotMove(s, mSp, ownMove);
+		if (whyM !== undefined || mSp === undefined) return refuse(op.op, whyM ?? "not in the world", what, targetId);
+		const whyA = aSp === undefined ? "not in the world" : aSp.state.dead ? "dead" : undefined;
+		if (whyA !== undefined || aSp === undefined) {
+			const text =
+				anchor === caller
+					? "you are not standing in the world"
+					: whyA === "dead"
+						? "that survivor is dead: a Rebirth or the daybreak stands them up"
+						: "that player is not in the world";
+			return refuse(op.op, text, what, targetId);
+		}
+		const at = ringPoint(s, aSp.state.x, aSp.state.y, 0, 96);
+		if (at === undefined) return refuse(op.op, "no free space there", what, targetId);
+		land(mSp, at);
+		// moving ANOTHER survivor helps their run; the caller's own move helps the caller's (same rule as a teleport)
+		const marked = deps.markAssisted(mover);
+		if (!ownMove) told([mover.UserId]);
+		const message =
+			op.op === "goto"
+				? `Went to ${who.Name}`
+				: op.op === "bring"
+					? `${who.Name} brought to you`
+					: `${who.Name} sent to ${anchor.Name}`;
+		return done(
+			caller,
+			op,
+			message,
+			ownMove && marked,
+			ownMove ? "own run" : "",
+			marked ? "run now assisted" : "",
+			targetId,
+			at.x,
+			at.y,
+		);
+	}
+
+	function bringAll(caller: Player, host: MpHost, op: W.AdminWorldOp & { op: "bringAll" }): WorldOutcome {
+		const s = host.simulation;
+		const csp = host.playerOf(caller);
+		if (csp === undefined || csp.state.dead) return refuse(op.op, "you must be standing in the world", "");
+		let moved = 0;
+		let skipped = 0;
+		const ids = new Array<number>();
+		let k = 0;
+		for (const sp of s.players()) {
+			if (sp === csp) continue;
+			if (cannotMove(s, sp, false) !== undefined) {
+				skipped += 1;
+				continue;
+			}
+			// a ring that widens every eight survivors, so a full server is not one pile on the caller
+			const r = 96 + math.floor(k / 8) * 64;
+			const at = ringPoint(s, csp.state.x, csp.state.y, k, r);
+			k += 1;
+			if (at === undefined) {
+				skipped += 1;
+				continue;
+			}
+			land(sp, at);
+			const target = Players.GetPlayerByUserId(sp.userId);
+			if (target !== undefined) deps.markAssisted(target);
+			ids.push(sp.userId);
+			moved += 1;
+		}
+		told(ids);
+		if (moved === 0 && skipped === 0) return refuse(op.op, "nobody else is in the world", "");
+		const note = skipped > 0 ? ` (${skipped} skipped: dead, on a vehicle or no room)` : "";
+		return done(
+			caller,
+			op,
+			`Brought ${moved} survivor${moved === 1 ? "" : "s"} to you${note}`,
+			false,
+			"all",
+			`${moved} moved, ${skipped} skipped`,
+		);
+	}
+
 	function clearFx(caller: Player, s: ServerSimulation, op: W.AdminWorldOp): WorldOutcome {
 		// the acid on the server (it slows whoever steps in it); the blood and the corpses live on each client
 		const refs = s.horde?.refs;
@@ -748,6 +897,8 @@ export function startAdminWorld(deps: AdminWorldDeps): AdminWorldTools {
 		if (op.op === "heal") return heal(caller, host, op);
 		if (op.op === "god" || op.op === "noclip" || op.op === "ammo") return toggle(caller, host, op);
 		if (op.op === "teleport") return teleport(caller, host, op);
+		if (op.op === "goto" || op.op === "bring" || op.op === "move") return visit(caller, host, op);
+		if (op.op === "bringAll") return bringAll(caller, host, op);
 		if (op.op === "clearFx") return clearFx(caller, s, op);
 		if (op.op === "spawnItem") return spawnItem(caller, s, op);
 		if (op.op === "spawnStructure") return spawnStructure(caller, s, op);

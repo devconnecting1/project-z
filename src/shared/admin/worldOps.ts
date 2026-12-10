@@ -183,6 +183,14 @@ export type AdminWorldOp =
 	| { op: "noclip"; on: boolean }
 	| { op: "ammo"; on: boolean }
 	| { op: "teleport"; x: number; y: number }
+	/** the caller goes to a survivor in the world (no mouse: the panel's "Go to") */
+	| { op: "goto"; userId: number }
+	/** a survivor in the world comes to the caller ("Bring") */
+	| { op: "bring"; userId: number }
+	/** every other living survivor in the world comes to the caller, spread on a ring round them ("Bring everyone") */
+	| { op: "bringAll" }
+	/** a survivor goes to another one ("Send to") */
+	| { op: "move"; userId: number; toUserId: number }
 	/** blood, acid and corpses, on the server and on every client */
 	| { op: "clearFx" }
 	| { op: "spawnItem"; group: ItemGroup; index: number; count: number; x: number; y: number }
@@ -209,6 +217,10 @@ const OP_NAMES = new Set<string>([
 	"noclip",
 	"ammo",
 	"teleport",
+	"goto",
+	"bring",
+	"bringAll",
+	"move",
 	"clearFx",
 	"spawnItem",
 	"spawnStructure",
@@ -244,7 +256,7 @@ export function readWorldOp(raw: Record<string, unknown>): AdminWorldOp | string
 	const op = raw.op;
 	if (!typeIs(op, "string") || !OP_NAMES.has(op)) return "unknown world tool";
 	const L = ADMIN_WORLD_LIMITS;
-	if (op === "state" || op === "night" || op === "dawn" || op === "wave" || op === "clearFx") {
+	if (op === "state" || op === "night" || op === "dawn" || op === "wave" || op === "clearFx" || op === "bringAll") {
 		return { op } as AdminWorldOp;
 	}
 	if (op === "spawn") {
@@ -276,9 +288,15 @@ export function readWorldOp(raw: Record<string, unknown>): AdminWorldOp | string
 		if (!isInt(raw.weather) || !isWeather(raw.weather)) return `weather: 0 to ${WEATHER_MAX}`;
 		return { op, weather: raw.weather };
 	}
-	if (op === "heal") {
+	if (op === "heal" || op === "goto" || op === "bring") {
 		if (!isInt(raw.userId) || raw.userId === 0 || math.abs(raw.userId) >= 1e15) return "invalid player";
-		return { op, userId: raw.userId };
+		return { op, userId: raw.userId } as AdminWorldOp;
+	}
+	if (op === "move") {
+		if (!isInt(raw.userId) || raw.userId === 0 || math.abs(raw.userId) >= 1e15) return "invalid player";
+		if (!isInt(raw.toUserId) || raw.toUserId === 0 || math.abs(raw.toUserId) >= 1e15) return "invalid player";
+		if (raw.userId === raw.toUserId) return "choose two different players";
+		return { op, userId: raw.userId, toUserId: raw.toUserId };
 	}
 	if (op === "teleport") {
 		if (!isCoord(raw.x) || !isCoord(raw.y)) return "invalid point";
@@ -329,6 +347,7 @@ export function describeWorldOp(o: AdminWorldOp): string {
 		return o.on ? "on" : "off";
 	}
 	if (o.op === "teleport") return `to ${at(o.x, o.y)}`;
+	if (o.op === "move") return `to player ${o.toUserId}`;
 	if (o.op === "weather") return weatherName(o.weather);
 	if (o.op === "removeStructure") return `near ${at(o.x, o.y)}`;
 	if (o.op === "spawnItem") return `${o.group}[${o.index}] ×${o.count} at ${at(o.x, o.y)}`;

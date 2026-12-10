@@ -27,7 +27,19 @@ npm run watch                                   # recompila a cada mudança
 
 A CI (`.github/workflows/ci.yml`) compila, roda as checagens e as suítes e publica o place do commit como o artefato
 **place** (`LastTown-ci.rbxl`); na `main`, antes disso, o job `assets` sobe a arte e os sons novos (Open Cloud) e
-commita os ids.
+commita os ids. O comentário **Previews** de cada PR mostra o que mudou nas imagens do jogo, sem precisar do Studio.
+
+## Publicar no Roblox (sem PC)
+
+Actions → **Publish to Roblox** → Run workflow: manda o place que a CI montou para o Roblox pelo Open Cloud e reinicia
+os servidores. Já usa os secrets que o repositório tem (`ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID`).
+
+1. **Teste primeiro com `save_only` marcado:** só salva uma versão (os jogadores não a recebem) e prova que a chave e os ids servem.
+2. **Depois sem marcar:** vai para os jogadores. O seu toque é o portão; nada publica sozinho.
+3. **Recomendado:** uma chave só para publicar (`ROBLOX_PUBLISH_API_KEY`, com os escopos `universe-places:write`, `universe:publish` e `universe:write`, só nesta experiência) em vez de alargar a `ROBLOX_API_KEY` (que só sobe arte e som); o ambiente `production` com você como aprovador; e a `main` protegida exigindo o check `ci-ok`.
+
+O passo a passo, a experiência de teste e a publicação automática (desligada por padrão) estão em
+[`docs/CI.md`](docs/CI.md).
 
 ## Testar
 
@@ -70,6 +82,7 @@ A página do jogo mora em [`docs/promo/`](docs/promo/): as cinco thumbnails, o �
 
 - [`docs/DESIGN_RULES.md`](docs/DESIGN_RULES.md) — a bíblia de ambientação: toda decisão de produto, com as regras `[auto]` checadas por código.
 - [`docs/MULTIPLAYER.md`](docs/MULTIPLAYER.md) — o servidor autoritativo, a rede, o save e os tipos de servidor.
+- [`docs/CI.md`](docs/CI.md) — os workflows, a publicação no Roblox e o que configurar no GitHub (pelo celular).
 - [`docs/CREATOR_HUB.md`](docs/CREATOR_HUB.md) — o que configurar no Creator Hub, o RTBF e a CI com Open Cloud.
 - [`docs/ANALYTICS.md`](docs/ANALYTICS.md) e [`docs/MONETIZATION.md`](docs/MONETIZATION.md).
 

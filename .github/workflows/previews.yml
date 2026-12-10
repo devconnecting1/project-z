@@ -1,0 +1,96 @@
+name: Previews
+
+# What a pull request did to the pictures the game draws, shown BEFORE it is merged -- so the owner (phone in hand, no
+# Studio) sees the town, the menus, the HUD and the death screens of the change, the changed ones stacked over the
+# base's. The pictures are drawn by the game's REAL code under Node (tools/render-previews.mjs, the render tools
+# beside it), no Roblox needed; nothing here gates the merge (a changed picture is not a wrong one).
+#
+# Two workflows on purpose: this one runs the pull request's code with NO secret and a read-only token; the comment
+# is posted by previews-comment.yml, which never runs the pull request's code (it only reads the pictures this one
+# uploaded as an artifact). Pull requests from forks are skipped.
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "design/**"
+      - "tools/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/previews*.yml"
+
+permissions:
+  contents: read
+
+# a newer push to the same pull request replaces the older run
+concurrency:
+  group: previews-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      # the pull request merged into its base (what main would become) ...
+      - uses: actions/checkout@v5
+        with:
+          path: after
+          persist-credentials: false
+
+      # ... and the base alone, only for its src/ (the "before")
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: before
+          persist-credentials: false
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: after/package-lock.json
+
+      - name: Install dependencies
+        working-directory: after
+        run: npm ci
+
+      # a failing picture is a warning, never a red run: the set goes on with the others
+      - name: Draw the pictures of the base and of the change
+        working-directory: after
+        run: |
+          node tools/render-previews.mjs --out ../previews/before --src ../before/src
+          node tools/render-previews.mjs --out ../previews/after
+
+      # only what differs is stacked (base above, change below); the comment embeds the files from the ci-previews branch
+      - name: Compare them (what changed, what is new)
+        working-directory: after
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          node tools/preview-report.mjs --before ../previews/before --after ../previews/after --out ../previews/report \
+            --base-url "https://github.com/$REPO/blob/ci-previews/pr-$PR_NUMBER/$HEAD_SHA" --label "PR #$PR_NUMBER"
+          printf '{"pr":%s,"sha":"%s"}\n' "$PR_NUMBER" "$HEAD_SHA" > ../previews/report/meta.json
+          cat ../previews/report/report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the report and the pictures
+        uses: actions/upload-artifact@v6
+        with:
+          name: previews
+          path: previews/report/
+          retention-days: 14
+          if-no-files-found: error
+
+      # everything drawn, both sides, for a closer look (downloadable from the run page)
+      - name: Upload every picture (before and after)
+        uses: actions/upload-artifact@v6
+        with:
+          name: previews-all
+          path: |
+            previews/before/
+            previews/after/
+          retention-days: 7
+          if-no-files-found: warn

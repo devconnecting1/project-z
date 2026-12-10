@@ -1,0 +1,114 @@
+name: Previews comment
+
+# Posts the pictures of Previews on the pull request: the files go to the `ci-previews` branch (one squashed commit,
+# rewritten each time, so it never grows) and the comment -- one per pull request, edited in place -- embeds them.
+# This workflow NEVER checks out or runs the pull request's code: it only reads the report artifact (a few PNGs, a
+# Markdown file and a two-field JSON, all validated below) with the token that may write. That is what makes it safe
+# to run on pull requests: the code that can write never meets the code that can be changed by the pull request.
+on:
+  workflow_run:
+    workflows: [Previews]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    # one publish to the branch at a time
+    concurrency:
+      group: ci-previews-branch
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Download the report
+        uses: actions/download-artifact@v6
+        with:
+          name: previews
+          path: report
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # the artifact is data from a pull request: only a number and a commit id are taken from it, and only if they are
+      # what the run itself says; only .png files are published
+      - name: Validate what was uploaded
+        id: meta
+        run: |
+          set -euo pipefail
+          pr=$(node -e 'const m=JSON.parse(require("fs").readFileSync("report/meta.json","utf8")); console.log(String(m.pr)+" "+String(m.sha))')
+          read -r num sha <<< "$pr"
+          [[ "$num" =~ ^[0-9]+$ ]] || { echo "::error::bad pr number"; exit 1; }
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::bad sha"; exit 1; }
+          [ "$sha" = "$RUN_SHA" ] || { echo "::error::the report is for another commit"; exit 1; }
+          # the pull request must be open and from this repository, at that commit
+          gh api "repos/$REPO/pulls/$num" --jq '[.state, .head.sha, .head.repo.full_name] | @tsv' > pr.tsv
+          read -r state head head_repo < pr.tsv
+          [ "$head_repo" = "$REPO" ] || { echo "::error::not a pull request of this repository"; exit 1; }
+          if [ "$state" != "open" ] || [ "$head" != "$sha" ]; then echo "stale=true" >> "$GITHUB_OUTPUT"; echo "::notice::pull request closed or moved on: nothing to post"; exit 0; fi
+          {
+            echo "pr=$num"
+            echo "sha=$sha"
+            echo "stale=false"
+          } >> "$GITHUB_OUTPUT"
+          find report -type f ! -name '*.png' ! -name 'report.md' ! -name 'meta.json' ! -name 'summary.json' -print -delete
+          find report -type l -print -delete
+
+      # the pictures to the `ci-previews` branch: one orphan commit, the other pull requests' folders kept (newest 40)
+      - name: Publish the pictures to the ci-previews branch
+        if: steps.meta.outputs.stale == 'false'
+        env:
+          PR: ${{ steps.meta.outputs.pr }}
+          SHA: ${{ steps.meta.outputs.sha }}
+        run: |
+          set -euo pipefail
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          mkdir pages && cd pages
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config http.https://github.com/.extraheader "AUTHORIZATION: basic $auth"
+          git remote add origin "https://github.com/$REPO.git"
+          if git fetch -q --depth 1 origin ci-previews; then git checkout -q FETCH_HEAD -- . ; fi
+          rm -rf "pr-$PR"
+          mkdir -p "pr-$PR/$SHA"
+          for d in changed new; do [ -d "../report/$d" ] && cp -r "../report/$d" "pr-$PR/$SHA/$d"; done || true
+          # the oldest pull requests' folders go first (the branch is a viewing room, not an archive)
+          find . -maxdepth 1 -type d -name 'pr-*' -printf '%f\n' | sed 's/^pr-//' | sort -n | head -n -40 | while read -r old; do rm -rf "pr-$old"; done
+          echo "Pictures of pull requests, written by .github/workflows/previews-comment.yml. Nothing to review here." > README.md
+          git checkout -q --orphan snapshot
+          git add -A
+          git commit -q -m "previews: PR #$PR at $SHA [skip ci]"
+          git push -q --force origin snapshot:ci-previews
+
+      - name: Post (or update) the comment
+        if: steps.meta.outputs.stale == 'false'
+        env:
+          PR: ${{ steps.meta.outputs.pr }}
+          SHA: ${{ steps.meta.outputs.sha }}
+        run: |
+          set -euo pipefail
+          marker='<!-- last-town-previews -->'
+          {
+            echo "$marker"
+            cat report/report.md
+            echo
+            echo "<sub>commit \`${SHA:0:7}\` · drawn by the game's own code, no Roblox needed · [run](https://github.com/$REPO/actions/runs/$RUN_ID)</sub>"
+          } > body.md
+          node -e 'console.log(JSON.stringify({body: require("fs").readFileSync("body.md","utf8")}))' > body.json
+          id=$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" --paginate --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("'"$marker"'"))) | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" --input body.json > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" --input body.json > /dev/null
+          fi

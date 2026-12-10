@@ -15,7 +15,7 @@
  * uses, plus attribute signals and the gradient datatypes), and checks:
  *
  *   1. THE MENU        no ticker and no survivor column; START (steel blue, bigger) then Shop, Wardrobe,
- *                      Achievements, Records, How to play, Settings and Credits (iron), each with a pixel icon and a
+ *                      Achievements, Records, How to play, Updates, Settings and Credits (iron), each with a pixel icon and a
  *                      subtitle only where it says something; the stage draws the survivor (from the uploaded
  *                      characters' sheets, and flat without them); the menu counts no bosses (the Survivor's Stats do);
  *                      the game's name, LAST TOWN (client/ui/logo.ts): the flat text wordmark without the `wordmark`
@@ -839,7 +839,7 @@ function alive() {
 // ================================================================ 1. the menu
 
 console.log(`Lobby: fonte ${SRC}\n`);
-console.log("1) o menu: sem ticker, sem coluna do sobrevivente, START e sete chapas\n");
+console.log("1) o menu: sem ticker, sem coluna do sobrevivente, START e oito chapas\n");
 
 setScreen(1120, 630);
 const renderBefore = RunService.RenderStepped.conns.length;
@@ -875,7 +875,7 @@ check(
 	texts(menuPage()).join(" | "),
 );
 const start = menuPage().FindFirstChild("Start");
-const NAV = ["Shop", "Wardrobe", "Achievements", "Records", "How to play", "Settings", "Credits"];
+const NAV = ["Shop", "Wardrobe", "Achievements", "Records", "How to play", "Updates", "Settings", "Credits"];
 const nav = NAV.map((_, i) => menuPage().FindFirstChild(`Nav${i}`));
 check(
 	'o botao principal virou START (azul-aco, "default")',
@@ -888,7 +888,7 @@ check(
 	`${(start.Size.Y.Scale / nav[0].Size.Y.Scale).toFixed(2)}x`,
 );
 check(
-	"depois dele, em coluna e nesta ordem: Shop, Wardrobe, Achievements, Records, How to play, Settings, Credits",
+	"depois dele, em coluna e nesta ordem: Shop, Wardrobe, Achievements, Records, How to play, Updates, Settings, Credits",
 	nav.every((b, i) => b?.FindFirstChild("Title")?.Text === NAV[i]) &&
 		nav.every((b, i) => i === 0 || b.Position.Y.Scale > nav[i - 1].Position.Y.Scale) &&
 		nav[0].Position.Y.Scale > start.Position.Y.Scale,
@@ -898,15 +898,15 @@ check(
 	"todas em ferro (secondary)",
 	nav.every(b => variantOf(b) === "secondary"),
 );
+const pkgVersion = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 check(
-	"cada uma com um icone de pixel desenhado com Frames",
-	[start, ...nav].every(
-		b =>
-			(b
-				.FindFirstChild("Icon")
-				?.GetChildren()
-				.filter(p => p.Name === "Px").length ?? 0) > 0,
-	),
+	"o selo BETA com o numero da atualizacao (a versao do package.json) sob o nome do jogo",
+	menuPage().FindFirstChild("Release")?.Text === `BETA ${pkgVersion}` && shown(menuPage().FindFirstChild("Release")),
+	menuPage().FindFirstChild("Release")?.Text,
+);
+check(
+	"sem icones: cada placa e so a palavra (e o subtitulo, onde diz algo)",
+	[start, ...nav].every(b => b.FindFirstChild("Icon") === undefined),
 );
 const subOf = b =>
 	shown(b?.FindFirstChild("Sub") ?? { IsA: () => false, Parent: undefined })
@@ -918,9 +918,31 @@ check(
 		/^\d+ \/ \d+$/.test(subOf(nav[1]) ?? "") &&
 		/^\d+ \/ \d+$/.test(subOf(nav[2]) ?? "") &&
 		subOf(nav[3]) === `Best day ${save.bestDay}` &&
-		nav.slice(4).every(b => b.FindFirstChild("Sub") === undefined),
+		nav.slice(4, 5).every(b => b.FindFirstChild("Sub") === undefined) &&
+		nav.slice(6).every(b => b.FindFirstChild("Sub") === undefined),
 	nav.map(b => subOf(b) ?? "-").join(" | "),
 );
+// the Updates plate (UI-16): NEW until the newest update has been read, then nothing; its click opens the window, and
+// closing it (reading it) takes the NEW away from the plate behind it
+check("a placa Updates diz NEW enquanto a atualizacao nao foi lida", subOf(nav[5]) === "NEW", String(subOf(nav[5])));
+nav[5].Activated.Fire();
+check(
+	"...e abre a janela Updates (sobre o lobby, que segue de pe)",
+	ctx.uiLayer.FindFirstChild("Updates") !== undefined && lobbyRoot() !== undefined,
+);
+ctx.uiLayer
+	.FindFirstChild("Updates")
+	?.GetDescendants()
+	.find(d => d.Name === "Close")
+	?.Activated.Fire();
+check(
+	"fechar a janela e le-la: a placa nao diz mais NEW e a janela some",
+	ctx.uiLayer.FindFirstChild("Updates") === undefined && (subOf(nav[5]) ?? "") === "",
+	String(subOf(nav[5])),
+);
+save.settings.seenUpdate = 0;
+lobby.refresh(status());
+check("(devolve o save ao de antes: NEW de novo)", subOf(nav[5]) === "NEW");
 check("START de um save novo nao tem subtitulo", !shown(start.FindFirstChild("Sub")));
 // the stage's survivor (SurvivorPreview), both ways the world draws one: from the characters' sheets (ART-09: the
 // body's cell of the outfit worn -- none, so the plain rows of survivorsA -- and the dagger's cell), and without them
@@ -1034,6 +1056,22 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 		"...enquanto a imagem nao chegou (IsLoaded), o texto continua: o nome nunca e uma caixa vazia",
 		shown(text) && shown(art()),
 	);
+	// a layer that never reports IsLoaded must not leave the text drawn behind the art for good (the white "LAST TOWN" the
+	// owner saw through the red letters, 2026-12-09): after the grace the art alone is what shows
+	{
+		const was = clock;
+		clock = was + 3;
+		layers[0].IsLoaded = true;
+		flush();
+		check(
+			"...mas so por 2 s: uma camada que nunca diz IsLoaded nao deixa o texto branco atras da pixel art",
+			!shown(text) && shown(art()) && layers.every(l => shown(l)),
+			`texto visivel ${shown(text)}`,
+		);
+		clock = was;
+		layers[0].IsLoaded = false;
+		flush();
+	}
 	layers.forEach(l => (l.IsLoaded = true));
 	flush();
 	check(
@@ -1100,6 +1138,87 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 			(splash.Destroy(), alive() === before),
 		splashText?.Text,
 	);
+}
+
+// the title is the LOADING screen (DESIGN_RULES UI-17): it stays until the art, the save and the town are ready
+{
+	const { showLogo } = require(join(SRC, "client/ui/logo.ts"));
+	const timers = [];
+	const savedDelay = task.delay;
+	task.delay = (s, fn) => {
+		timers.push([clock + s, fn]);
+	};
+	const advance = sec => {
+		for (let left = sec; left > 0; left -= 0.05) {
+			clock += 0.05;
+			for (let i = timers.findIndex(x => x[0] <= clock); i >= 0; i = timers.findIndex(x => x[0] <= clock)) {
+				timers.splice(i, 1)[0][1]();
+			}
+		}
+	};
+	const state = { fraction: 0.3, label: "Loading art and sounds", done: false };
+	let opened = 0;
+	const before = alive();
+	showLogo(
+		ctx.uiLayer,
+		() => opened++,
+		() => state,
+	);
+	flush();
+	advance(5);
+	const logo = () => ctx.uiLayer.FindFirstChild("Logo");
+	const fillW = () => deep(logo(), "LoadFill")?.Size.X.Offset ?? -1;
+	const labelOf = () => deep(logo(), "LoadLabel")?.Text;
+	check(
+		"o splash e a tela de carregamento: 5 s depois, sem o jogo pronto, continua la, com a barra no passo e o que falta",
+		opened === 0 &&
+			logo() !== undefined &&
+			fillW() > 0 &&
+			fillW() <= 500 * 0.3 + 1 &&
+			labelOf() === "Loading art and sounds",
+		`aberto ${opened}, barra ${fillW()} de 500, "${labelOf()}"`,
+	);
+	state.fraction = 0.75;
+	state.label = "Building the town";
+	advance(3);
+	check(
+		"...a barra segue o carregamento (so avanca) e o texto diz o passo",
+		opened === 0 && fillW() > 500 * 0.3 && fillW() <= 500 * 0.75 + 1 && labelOf() === "Building the town",
+		`barra ${fillW()}, "${labelOf()}"`,
+	);
+	state.fraction = 1;
+	state.label = "Ready";
+	state.done = true;
+	advance(3);
+	check(
+		"...e so quando tudo carregou ela sai, abre o lobby uma vez e nao deixa nada",
+		opened === 1 && logo() === undefined && alive() === before,
+		`abriu ${opened}x`,
+	);
+	// a step that never finishes cannot lock the game: the cap opens the lobby anyway
+	const stuck = { fraction: 0.4, label: "Loading your save", done: false };
+	let capped = 0;
+	showLogo(
+		ctx.uiLayer,
+		() => capped++,
+		() => stuck,
+	);
+	flush();
+	advance(11);
+	const waiting = capped === 0 && logo() !== undefined;
+	advance(2);
+	check(
+		"um passo que nunca termina nao trava o jogo: depois de 12 s o lobby abre assim mesmo",
+		waiting && capped === 1 && logo() === undefined,
+		`antes do teto ${waiting}, depois ${capped}`,
+	);
+	// without a loading function the splash is what it was: a fixed time
+	let plain = 0;
+	showLogo(ctx.uiLayer, () => plain++);
+	flush();
+	advance(2);
+	check("sem a funcao de carregamento o splash e o de antes: o tempo fixo", plain === 1 && logo() === undefined);
+	task.delay = savedDelay;
 }
 
 // ================================================================ 2. the Survivor screen

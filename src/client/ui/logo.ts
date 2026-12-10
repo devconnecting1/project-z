@@ -59,6 +59,9 @@ export interface WordmarkView {
 	fade(time: number, transparency: number): void;
 }
 
+/** how long the flat text stands in for a pixel wordmark whose image has not reported loaded, in seconds */
+const ART_GRACE_S = 2;
+
 /** every wordmark on screen: a change of the world art (an override, the art given up) repaints them */
 const live = new Set<Mark>();
 onWorldArtChange(() => {
@@ -74,6 +77,8 @@ class Mark implements WordmarkView {
 	private transparency = 0;
 	/** a recheck of the layers' IsLoaded is scheduled */
 	private polling = false;
+	/** os.clock() when the pixel wordmark was first asked for (undefined: not yet): the stand-in text's grace starts here */
+	private artAt: number | undefined;
 	private readonly w: number;
 	private readonly h: number;
 	private readonly align: "left" | "center";
@@ -127,13 +132,18 @@ class Mark implements WordmarkView {
 		const art = this.art ?? this.build();
 		for (const l of this.layers) if (l.Image !== id) l.Image = id;
 		art.Visible = true;
-		// until every layer's image is in, the text stands in (an image still loading draws nothing)
+		// until every layer's image is in, the text stands in (an image still loading draws nothing) -- but only for
+		// ART_GRACE_S: the text is drawn BEHIND the art, so a layer whose IsLoaded never reads true (the property is not
+		// reliably signalled, and not every client reports it for a sprite-sheet rect) would leave a second, white
+		// "LAST TOWN" showing through the red letters for as long as the title is on screen
+		if (this.artAt === undefined) this.artAt = os.clock();
+		const waiting = os.clock() - this.artAt < ART_GRACE_S;
 		let loaded = true;
 		for (const l of this.layers) if (l.IsLoaded !== true) loaded = false;
-		this.text.Visible = !loaded;
+		this.text.Visible = !loaded && waiting;
 		// IsLoaded is not reliably signalled (the creator docs poll it), so an image that lands without a Changed
-		// event would leave the text drawn behind the art: look again until it is in, or the mark is gone
-		if (!loaded && !this.polling) {
+		// event would leave the text drawn behind the art: look again until it is in, or the grace is over
+		if (!loaded && waiting && !this.polling) {
 			this.polling = true;
 			task.delay(0.25, () => {
 				this.polling = false;
@@ -204,11 +214,25 @@ export function Wordmark(
 	return new Mark(parent, name, [x, y, w, h], size, align);
 }
 
+/** the splash stays at least this long (the name and its subtitle fade in), and gives up waiting after the cap */
+const SPLASH_MIN_S = 1.5;
+const SPLASH_CAP_S = 12;
+
+/** what the splash waits for (client/boot/loadGate.ts): a bar, and a line saying what is loading */
+export interface SplashLoad {
+	fraction: number;
+	label: string;
+	done: boolean;
+}
+
 /**
  * splash: the game's name on the base background, in `layer`, and "Zombie Survival" under it. The two lines fade in
- * through the kit's fade (skin.ts motionTween), so under Reduce Motion they are simply there.
+ * through the kit's fade (skin.ts motionTween), so under Reduce Motion they are simply there. With `loading` the
+ * splash is the LOADING screen (DESIGN_RULES UI-17): a thin bar and a line under the name follow what the game has
+ * loaded, and it goes only when everything is (and never before SPLASH_MIN_S, nor after SPLASH_CAP_S); without it, the
+ * old fixed time.
  */
-export function showLogo(layer: Instance, onDone: () => void): void {
+export function showLogo(layer: Instance, onDone: () => void, loading?: () => SplashLoad): void {
 	const { root, body } = makeScreen(layer, "Logo", { zIndex: 500 });
 
 	const title = Wordmark(body, "LogoTitle", 60, 230, 1000, 110, 84, "center");
@@ -222,8 +246,52 @@ export function showLogo(layer: Instance, onDone: () => void): void {
 
 	title.fade(0.9, 0);
 	task.delay(0.35, (): void => fadeText(sub, 0.9, 0));
-	task.delay(1.5, (): void => {
-		root.Destroy();
-		onDone();
-	});
+
+	if (loading === undefined) {
+		task.delay(SPLASH_MIN_S, (): void => {
+			root.Destroy();
+			onDone();
+		});
+		return;
+	}
+
+	// the loading bar: a track and its fill (tokens of the theme: UI-01), and the line that says what is loading
+	const track = makeFrame(body, "LoadTrack", 310, 430, 500, 8, THEME.secondary);
+	const fill = makeFrame(body, "LoadFill", 310, 430, 0, 8, THEME.primary);
+	const what = makeLabel(
+		body,
+		"LoadLabel",
+		"Loading art and sounds",
+		60,
+		448,
+		1000,
+		30,
+		TEXT.base,
+		THEME.mutedForeground,
+		{
+			font: "label",
+			align: "center",
+		},
+	);
+	const t0 = os.clock();
+	let shown = 0;
+	let finished = false;
+	const tick = (): void => {
+		if (finished) return;
+		const waited = os.clock() - t0;
+		const s = loading();
+		// the bar only ever moves forward, a step at a time (a smooth catch-up, never a jump back)
+		shown = math.max(shown, math.min(s.fraction, shown + 0.08));
+		fill.Size = UDim2.fromOffset(math.floor(500 * shown), 8);
+		if (what.Text !== s.label) what.Text = s.label;
+		if ((s.done && waited >= SPLASH_MIN_S && shown >= 0.999) || waited >= SPLASH_CAP_S) {
+			finished = true;
+			track.Destroy();
+			root.Destroy();
+			onDone();
+			return;
+		}
+		task.delay(0.05, tick);
+	};
+	task.delay(0.05, tick);
 }

@@ -179,7 +179,25 @@ function allIds() {
 // ---------------------------------------------------------------- the reference night fight
 
 const world = generateTown(DESIGN.TOWN_SEED);
-const AT = { x: 8400, y: 10250 };
+// the reference fight's screen: where the town has the glass of a shop to break. It was a fixed point (8400 x 10250, a
+// gun shop's windows on the town before the map doubled, 2026-12-09); the town moves its buildings when its rules or its
+// size change, so it is the nearest broken-in window to that old point now.
+const AT = (() => {
+	let best = { x: 8400, y: 10250 };
+	let bestD = Infinity;
+	for (const s of world.solids) {
+		if (s.kind !== "building" || s.openings === undefined) continue;
+		for (const o of s.openings) {
+			if (o.kind !== "window" || o.glass === undefined) continue;
+			const d = Math.hypot(o.x - 8400, o.y - 10250);
+			if (d < bestD) {
+				bestD = d;
+				best = { x: Math.round(o.x), y: Math.round(o.y) };
+			}
+		}
+	}
+	return best;
+})();
 
 /** a survivor's fresh blood stain (a ParticleSystem decal record) of diameter `d`, for the real BloodView */
 function stainAt(x, y, d) {

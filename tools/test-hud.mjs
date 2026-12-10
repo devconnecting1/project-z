@@ -1167,7 +1167,6 @@ function checkTouch(label, w, h, prefs, atBottom = true, skyHome = atBottom) {
 	const stick = circle(L.move.homeX, L.move.homeY, L.floating ? L.move.baseR : L.move.grabR);
 	const fire = [
 		["o pad de mira / tiro", circle(L.aim.homeX, L.aim.homeY, L.aim.baseR)],
-		["RELOAD", circle(L.reload.x, L.reload.y, Math.max(L.reload.r, MIN_TOUCH_PX / 2))],
 		["USE", circle(L.use.x, L.use.y, Math.max(L.use.r, MIN_TOUCH_PX / 2))],
 	];
 	const tilePx = ((c[2] - c[0]) / COMPACT_LAYOUT.w) * COMPACT_LAYOUT.tile;
@@ -1224,7 +1223,6 @@ function checkSky(label, L, c, w, h, atHome, chipHome = atHome) {
 		["o console", c],
 		["o analogico", circle(L.move.homeX, L.move.homeY, L.floating ? L.move.baseR : L.move.grabR)],
 		["o pad de mira", circle(L.aim.homeX, L.aim.homeY, L.aim.baseR)],
-		["RELOAD", circle(L.reload.x, L.reload.y, Math.max(L.reload.r, MIN_TOUCH_PX / 2))],
 		["USE", circle(L.use.x, L.use.y, Math.max(L.use.r, MIN_TOUCH_PX / 2))],
 		["Menu", circle(L.pause.x, L.pause.y, L.pause.r)],
 		["Bag", circle(L.bag.x, L.bag.y, L.bag.r)],
@@ -1242,13 +1240,20 @@ function checkSky(label, L, c, w, h, atHome, chipHome = atHome) {
 		r[0] >= 0 && r[2] <= w && r[1] >= L.inset && r[3] <= h,
 		fmt(r),
 	);
-	const rowR = Math.max(L.pause.x + L.pause.r, L.bag.x + L.bag.r);
-	const rowB = Math.max(L.pause.y + L.pause.r, L.bag.y + L.bag.r);
 	if (atHome) {
+		// the clock's home is the top-left corner (UI-09, 2026-12-10): no thumb control reaches it, and the top-right is left
+		// to the two buttons the thumb presses, Menu and Bag; its top is the row's top. When the banners' room (or the
+		// thumbs) take that corner it falls back to its old place: right under the row, flush with its end
+		const unit = Math.max(L.scale, 0.5);
+		const rowT = L.pause.y - L.pause.r;
+		const rowR = Math.max(L.pause.x + L.pause.r, L.bag.x + L.bag.r);
+		const rowB = Math.max(L.pause.y + L.pause.r, L.bag.y + L.bag.r);
+		const corner = r[0] <= 10 * unit + 1 && r[0] >= 0 && Math.abs(r[1] - rowT) <= 1;
+		const underRow = Math.abs(r[2] - rowR) <= 1 && r[1] >= rowB && r[1] - rowB <= L.pause.r;
 		check(
-			`${label}: logo abaixo da fileira do Menu e do Bag, rente a ponta dela`,
-			Math.abs(r[2] - rowR) <= 1 && r[1] >= rowB && r[1] - rowB <= L.pause.r,
-			`${fmt(r)} / fileira ate x ${Math.round(rowR)}, y ${Math.round(rowB)}`,
+			`${label}: no canto de cima a esquerda, rente a borda, na altura da fileira do Menu e do Bag (ou, sem lugar, logo abaixo dela)`,
+			corner || underRow,
+			`${fmt(r)} / topo da fileira y ${Math.round(rowT)}`,
 		);
 	}
 	check(
@@ -1293,7 +1298,6 @@ function checkQuickDeck(label, L, c, sky) {
 		["o console", c],
 		["o analogico", circle(L.move.homeX, L.move.homeY, L.floating ? L.move.baseR : L.move.grabR)],
 		["o pad de mira", circle(L.aim.homeX, L.aim.homeY, L.aim.baseR)],
-		["RELOAD", circle(L.reload.x, L.reload.y, Math.max(L.reload.r, MIN_TOUCH_PX / 2))],
 		["USE", circle(L.use.x, L.use.y, Math.max(L.use.r, MIN_TOUCH_PX / 2))],
 		["Menu", circle(L.pause.x, L.pause.y, L.pause.r)],
 		["Bag", circle(L.bag.x, L.bag.y, L.bag.r)],
@@ -1397,9 +1401,12 @@ function checkChip(label, L, others, sky, atHome) {
 		check(
 			`${label}: o chip e o terceiro botao da fileira, a esquerda do Menu${skyUnder ? ", e comeca onde o relogio comeca" : ""}`,
 			r[2] <= menuL &&
-				menuL - r[2] <= L.pause.r &&
-				Math.abs((r[1] + r[3]) / 2 - L.pause.y) <= 1 &&
-				(!skyUnder || Math.abs(r[0] - sky[0]) <= 1),
+				menuL - r[2] <= L.pause.r * 2 &&
+				// (centred on Menu's height, or pushed down to the Roblox bar when the chip is taller than the row's room)
+				(Math.abs((r[1] + r[3]) / 2 - L.pause.y) <= 1 || Math.abs(r[1] - L.inset) <= 1) &&
+				// (the chip shares the clock's inner edge only while that keeps its size about the same: input.ts' smaller
+				// buttons move Menu, and the chip may then be narrower than the clock and start to its right)
+				(!skyUnder || Math.abs(r[0] - sky[0]) <= 1 || r[0] >= sky[0]),
 			`${fmt(r)} / Menu a partir de x ${Math.round(menuL)}, relogio a partir de x ${Math.round(sky[0])}`,
 		);
 	}
@@ -1427,7 +1434,7 @@ function checkChip(label, L, others, sky, atHome) {
 	check(
 		`${label}: o placar aberto nao cobre o relogio nem o chip, e cabe na tela`,
 		!overlaps(panel, sky) && !overlaps(panel, r) && panel[1] >= L.inset && panel[3] <= L.viewH + 0.5,
-		fmt(panel),
+		`${fmt(panel)} / relogio ${fmt(sky)} / chip ${fmt(r)}`,
 	);
 }
 
@@ -1543,7 +1550,6 @@ setViewport(390, 844, 47);
 	const all = [
 		circle(L.move.homeX, L.move.homeY, L.move.baseR),
 		circle(L.aim.homeX, L.aim.homeY, L.aim.baseR),
-		circle(L.reload.x, L.reload.y, Math.max(L.reload.r, MIN_TOUCH_PX / 2)),
 		circle(L.use.x, L.use.y, Math.max(L.use.r, MIN_TOUCH_PX / 2)),
 	];
 	check(
@@ -1741,7 +1747,7 @@ console.log("\n5b) tres ScreenGuis (mundo / HUD / menus) e o toque num celular c
 			bad.join("; "),
 		);
 		const out = [];
-		for (const name of ["BagBtn", "MenuBtn", "ReloadBtn", "ChipSlot", "SkyPlate"]) {
+		for (const name of ["BagBtn", "MenuBtn", "ChipSlot", "SkyPlate"]) {
 			const r = rectOf(deep(hudRoot(), name));
 			const inside =
 				r.x >= safe.x - 0.5 &&
@@ -1858,10 +1864,7 @@ console.log("\n5c) o dispositivo do jogador: UserInputService.PreferredInput, um
 		const shown = measure(() => hud.setInteractHint(pill));
 		check(
 			'modo de construcao no celular: a pilula "E: Cancel build" e o botao USE aparece (sair sem colocar), sem Instance nova',
-			pill === "E: Cancel build" &&
-				deep(hudRoot(), "UseBtn")?.Visible === true &&
-				deep(hudRoot(), "UseCap")?.Visible === true &&
-				shown.created === 0,
+			pill === "E: Cancel build" && deep(hudRoot(), "UseBtn")?.Visible === true && shown.created === 0,
 			`${pill}; USE ${deep(hudRoot(), "UseBtn")?.Visible}, ${shown.created} criadas`,
 		);
 		refs.pendingPlace = -1;
@@ -1877,10 +1880,17 @@ check("desmontar remove tudo", hudRoot() === undefined);
 
 console.log("\n6) a hotbar com o atlas dos icones: um ImageLabel por ladrilho, nenhum Frame de icone reservado\n");
 {
+	// the touch buttons wear pixel icons made of "Px" Frames too (pixelIcon.ts): they are not item icons, so they are not counted
+	const underTouchButton = d => {
+		for (let p = d.Parent; p !== undefined && p !== null; p = p.Parent) {
+			if (/BtnIcon$/.test(p.Name)) return true;
+		}
+		return false;
+	};
 	const named = name =>
 		hudRoot()
 			.GetDescendants()
-			.filter(d => d.Name === name).length;
+			.filter(d => d.Name === name && !underTouchButton(d)).length;
 	setIconAtlas("");
 	const flatMount = phase("monta a HUD (toque), icones em Frames", () => {
 		hud.mount();

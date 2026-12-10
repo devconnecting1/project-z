@@ -2,7 +2,7 @@
 	"name": "last-town",
 	"description": "Last Town: Zombie Survival -- a top-down co-op zombie survival game for Roblox, drawn in pixel art and written in roblox-ts",
 	"private": true,
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"scripts": {
 		"build": "rbxtsc",
 		"watch": "rbxtsc -w",
@@ -14,12 +14,14 @@
 		"promo": "node tools/render-promo.mjs",
 		"promo:products": "node tools/render-products.mjs",
 		"cloud": "node tools/cloud.mjs",
+		"ci:status": "node tools/ci-status.mjs",
 		"locale": "node tools/gen-locale.mjs",
 		"stamp": "node tools/gen-version.mjs",
 		"validate:world": "node tools/validate-world.mjs",
 		"check:registers": "node tools/check-registers.mjs",
 		"check:luau": "node tools/check-luau.mjs",
 		"check:place": "node tools/check-place.mjs",
+		"check:suites": "node tools/ci-suites.mjs --check",
 		"test:net": "node tools/test-net.mjs",
 		"test:sim": "node tools/test-sim.mjs",
 		"test:server-sim": "node tools/test-server-sim.mjs",
@@ -68,6 +70,9 @@
 		"test:seed": "node tools/test-seed.mjs",
 		"test:serverlist": "node tools/test-serverlist.mjs",
 		"test:assets-ci": "node tools/test-assets-ci.mjs",
+		"test:worldmap": "node tools/test-worldmap.mjs",
+		"test:publish": "node tools/test-publish.mjs",
+		"test:changelog": "node tools/test-changelog.mjs",
 		"lint": "eslint \"src/**/*.ts\" --max-warnings 0",
 		"format": "prettier --write \"src/**/*.ts\"",
 		"format:check": "prettier --check \"src/**/*.ts\""
@@ -81,5 +86,8 @@
 		"roblox-ts": "^3.0.0",
 		"typescript": "^5.9.3",
 		"typescript-eslint": "^8.70.1"
+	},
+	"engines": {
+		"node": ">=22"
 	}
 }

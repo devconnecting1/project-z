@@ -49,10 +49,11 @@ export const SIGN_ART: Record<string, Color3> = {
 	a: Color3.fromRGB(96, 140, 204),
 	b: Color3.fromRGB(46, 92, 166),
 	B: Color3.fromRGB(30, 60, 114),
-	// the school's chalkboard
-	j: Color3.fromRGB(72, 104, 86),
-	h: Color3.fromRGB(50, 80, 64),
-	H: Color3.fromRGB(36, 58, 47),
+	// the school's chalkboard: darker since the map doubled (2026-12-09) -- on the lawn in front of two of the four schools of
+	// a town the board read at only 11 on the ΔE scale (the old chalkboard green is the lawn's own hue); an old slate now
+	j: Color3.fromRGB(46, 72, 60),
+	h: Color3.fromRGB(30, 52, 44),
+	H: Color3.fromRGB(20, 36, 30),
 	// paper
 	c: Color3.fromRGB(234, 222, 188),
 	C: Color3.fromRGB(186, 170, 132),

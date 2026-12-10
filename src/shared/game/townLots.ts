@@ -761,6 +761,8 @@ const STALL_JITTER = 8;
 const TABLE_DOWN = 0.18;
 /** the share of the pairs with one table only (a vendor who never set up, or packed up early) */
 const HALF_PAIR = 0.12;
+/** a market has at least this many tables standing (EDI-21; validate-world.mjs checks the same number) */
+const MARKET_STALLS_MIN = 8;
 /** a tent's overhang past its tables, picked per tent: the vendors' tents were never one size */
 const TENT_OVER: ReadonlyArray<number> = [8, 16, 24, 40];
 /** how far a tent sits askew (radians, either way): drawn only, it is aerial (COL-02) */
@@ -827,6 +829,10 @@ export function placeMarket(kit: TownKit, lot: Lot): boolean {
 	const pairCount = n * starts.size();
 	let pairsLeft = pairCount;
 	let downLeft = pairCount >= 6 ? 2 + kit.rng.int(0, TENTS_DOWN - 2) : 1;
+	// the tables the market can lose (a pair with one table only, a table knocked over, a pair that does not fit) and
+	// still have MARKET_STALLS_MIN standing (EDI-21): a small block of Main Street drew 7 (seed 1917318201). The draws
+	// are all made as before; only a loss that would take the market under the minimum is not taken
+	let spare = pairCount * 2 - MARKET_STALLS_MIN;
 	for (let b = 0; b < n; b++) {
 		const line = c0 + b * (block + MARKET_AISLE);
 		for (const start of starts) {
@@ -836,14 +842,18 @@ export function placeMarket(kit: TownKit, lot: Lot): boolean {
 			const down = downLeft > 0 && kit.rng.chance(downLeft / pairsLeft);
 			pairsLeft -= 1;
 			const pair = frameRect(ax, a, a + STALL_W, cb, cb + block);
-			if (!kit.canPlace(pair.x, pair.y, pair.w, pair.h, 0)) continue;
+			if (!kit.canPlace(pair.x, pair.y, pair.w, pair.h, 0)) {
+				spare -= 2;
+				continue;
+			}
 			if (down) downLeft -= 1;
 			const tableLow = frameRect(ax, a, a + STALL_W, cb, cb + STALL_D);
 			const tableHigh = frameRect(ax, a, a + STALL_W, cb + block - STALL_D, cb + block);
 			const cm = a + (STALL_W - CRATE) / 2;
 			// one table only now and then; the low row's table faces the low aisle, the high row's the high one
 			// (never on the first row's side the food truck parks along: that side stays one straight edge, EDI-11)
-			const half = kit.rng.chance(HALF_PAIR);
+			const half = kit.rng.chance(HALF_PAIR) && spare >= 1;
+			if (half) spare -= 1;
 			const either = kit.rng.chance(0.5) ? sideHigh : sideLow;
 			const lone = !half ? undefined : b > 0 ? either : n > 1 ? sideLow : sideHigh;
 			for (const [r, face] of [
@@ -851,7 +861,9 @@ export function placeMarket(kit: TownKit, lot: Lot): boolean {
 				[tableHigh, sideHigh],
 			] as Array<[Rect, DoorSide]>) {
 				if (face === lone) continue;
-				if (kit.rng.chance(TABLE_DOWN)) {
+				const knocked = kit.rng.chance(TABLE_DOWN);
+				if (knocked && spare >= 1) {
+					spare -= 1;
 					// knocked over: the trestle on its back, its cloth and wares spilled on the aisle before it
 					prop(kit, "trestle", r, true, { face, variant: kit.rng.int(0, 2) });
 					const fromLow = face === sideLow;

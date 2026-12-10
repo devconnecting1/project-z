@@ -188,6 +188,8 @@ function enableAdmin(deps: AdminDeps): AdminMode {
 
 	/** opens or closes the panel; `pad`: opened from a gamepad, which then needs a control selected to navigate */
 	const togglePanel = (pad: boolean): void => {
+		// the panel is a tool of the run: nothing opens it from the lobby (the ADMIN button is not even there)
+		if (os.clock() - lastRender >= RENDER_STALE) return;
 		if (placement.active()) {
 			placement.cancel();
 			return;
@@ -208,7 +210,9 @@ function enableAdmin(deps: AdminDeps): AdminMode {
 		const w = touch ? BADGE_TOUCH_W : BADGE_W;
 		const h = touch ? BADGE_TOUCH_H : BADGE_H;
 		const key = device === "gamepad" ? "R3" : "F2";
-		const box = makeAnchored(gui, "AdminBadge", 0, touch ? 0 : 1, w, h, 14, 14, touch);
+		// with a mouse: bottom-left. On a phone: the top-right, under the row of Menu and Bag (the top-left is the day clock's,
+		// the bottom is the thumbs'). Either way it only exists while a run is on screen (the Heartbeat below)
+		const box = makeAnchored(gui, "AdminBadge", touch ? 1 : 0, touch ? 0 : 1, w, h, 14, touch ? 100 : 14, touch);
 		Button(
 			box,
 			"Badge",
@@ -330,6 +334,9 @@ function enableAdmin(deps: AdminDeps): AdminMode {
 		RunService.Heartbeat.Connect(dt => {
 			const now = os.clock();
 			const inGame = now - lastRender < RENDER_STALE;
+			// the whole admin layer (the ADMIN button, the panel, the stats card) is on screen only with a run on screen
+			if (gui.Enabled !== inGame) gui.Enabled = inGame;
+			if (!inGame && panel !== undefined && panel.isOpen()) panel.toggle();
 			if (!inGame) {
 				world.hideOverlay();
 				if (placement.active()) placement.cancel();

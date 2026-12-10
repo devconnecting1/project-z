@@ -1072,7 +1072,7 @@ check(
 	/if \(input\.scoreboardPressed\) hud\.toggleScoreboard\(\);/.test(mainSrc) &&
 		mainSrc.indexOf("scoreboardPressed") < mainSrc.indexOf("loop.update(dt)"),
 );
-const menuOpenLine = (mainSrc.match(/const menuOpen = [^;]+;/) ?? [""])[0];
+const menuOpenLine = (mainSrc.match(/const menuOpen =\s+[^;]+;/) ?? [""])[0];
 check(
 	"UI-06: o placar nao entra no menuOpen (nao segura o sobrevivente)",
 	menuOpenLine !== "" && !/board|score/i.test(menuOpenLine),
@@ -1439,7 +1439,6 @@ for (const [w, h, bar, label, buttons] of SCREENS) {
 				circle(L.pause.x, L.pause.y, Math.max(L.pause.r, MIN_TOUCH_PX / 2)),
 				circle(L.move.homeX, L.move.homeY, L.move.baseR),
 				circle(L.aim.homeX, L.aim.homeY, L.aim.baseR),
-				circle(L.reload.x, L.reload.y, Math.max(L.reload.r, MIN_TOUCH_PX / 2)),
 				circle(L.use.x, L.use.y, Math.max(L.use.r, MIN_TOUCH_PX / 2)),
 			];
 			check(

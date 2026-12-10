@@ -2109,6 +2109,8 @@ section(
 				const s = bareSave();
 				s.equipHand = hand;
 				if (hand >= 0) s.invenEquip[hand] = 1;
+				// the gadgets are measured on their own: the minimap setting (on by default, UI-15) has its own suite, test:worldmap
+				s.settings.minimap = false;
 				return s;
 			};
 			let t = 0;

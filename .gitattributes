@@ -1,0 +1,15 @@
+# Line endings: the repo is LF everywhere (the owner's Windows checkout must not turn tools/*.mjs, the generated
+# modules or the workflows into CRLF files that `format:check` and the drift checks then reject).
+* text=auto eol=lf
+*.png binary
+*.wav binary
+*.rbxl binary
+*.rbxlx text eol=lf
+# generated: GitHub folds them in the diff of a pull request, and they are never reviewed by hand
+src/shared/data/audioAssets.ts linguist-generated=true
+src/client/view/worldArtAssets.ts linguist-generated=true
+src/client/ui/itemIconAtlas.ts linguist-generated=true
+src/client/ui/themeTokens.ts linguist-generated=true
+src/shared/version.ts linguist-generated=true
+design/world-art/assets.json linguist-generated=true
+design/audio/assets.json linguist-generated=true

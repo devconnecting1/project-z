@@ -44,6 +44,8 @@ export class InputState {
 	actionGlass = false;
 	reloadPressed = false;
 	backpackPressed = false;
+	/** M: the world map (client/ui/worldMap.ts, DESIGN_RULES UI-15) opens or closes */
+	mapPressed = false;
 	pausePressed = false;
 	/** the pad's Back / Select this frame: opens or closes the match scoreboard (MP-23) */
 	scoreboardPressed = false;
@@ -110,6 +112,7 @@ export class InputState {
 		this.actionGlass = false;
 		this.reloadPressed = false;
 		this.backpackPressed = false;
+		this.mapPressed = false;
 		this.pausePressed = false;
 		this.scoreboardPressed = false;
 		this.weaponSlotPressed = -1;
@@ -218,8 +221,6 @@ export interface TouchLayout {
 	aim: TouchStick;
 	/** interact ("USE"), next to the aim thumb */
 	use: TouchButton;
-	/** reload, above the aim pad */
-	reload: TouchButton;
 	/** backpack and pause: the top-right corner, never under the Roblox bar */
 	bag: TouchButton;
 	pause: TouchButton;
@@ -231,19 +232,19 @@ export interface TouchLayout {
  */
 /** Apple HIG / Material floor for a touch target — every button below is at least this wide. */
 export const MIN_TOUCH_PX = 44;
-const STICK_BASE_R = 62;
-const STICK_TRAVEL = 56;
+const STICK_BASE_R = 50;
+const STICK_TRAVEL = 44;
 /** 20% of the travel: enough to absorb thumb tremor, small enough that the survivor never feels lag */
-const STICK_DEAD = 11;
-const STICK_KNOB_R = 26;
-const AIM_PAD_R = 58;
-const AIM_TRAVEL = 52;
+const STICK_DEAD = 9;
+const STICK_KNOB_R = 21;
+const AIM_PAD_R = 46;
+const AIM_TRAVEL = 42;
 /** the aim pad barely has a dead zone: a 6 px flick must already turn the survivor */
 const AIM_DEAD = 6;
-const AIM_KNOB_R = 24;
-const BUTTON_R = 27;
-const BUTTON_GAP = 12;
-const MARGIN = 22;
+const AIM_KNOB_R = 19;
+const BUTTON_R = 22;
+const BUTTON_GAP = 10;
+const MARGIN = 20;
 
 function clamp(v: number, lo: number, hi: number): number {
 	return v < lo ? lo : v > hi ? hi : v;
@@ -344,8 +345,6 @@ export function computeTouchLayout(prefs: TouchPrefs, viewW: number, viewH: numb
 	const mirrored = prefs.mirror;
 	const moveSideX = (r: number): number => (mirrored ? viewW - marginX - r : marginX + r);
 	const aimSideX = (r: number): number => (mirrored ? marginX + r : viewW - marginX - r);
-	/** +1 when the action side points to the screen centre going right */
-	const aimInward = mirrored ? 1 : -1;
 
 	const move: TouchStick = {
 		homeX: moveSideX(moveBaseR),
@@ -367,14 +366,9 @@ export function computeTouchLayout(prefs: TouchPrefs, viewW: number, viewH: numb
 		grabR: aimPadR * 1.55,
 	};
 
-	// the two in-combat buttons ride on an arc around the aim pad: RELOAD straight up, USE up and inwards,
-	// both one full button clear of the pad so a thumb on the pad never brushes them
-	const reload: TouchButton = { x: aim.homeX, y: math.max(aim.homeY - arc, topY + btnR * 2 + gap), r: btnR };
-	const use: TouchButton = {
-		x: aim.homeX + aimInward * arc * 0.94,
-		y: math.max(aim.homeY - arc * 0.52, topY + btnR * 2 + gap),
-		r: btnR,
-	};
+	// the one in-combat button, USE, rides straight above the aim pad, one full button clear of it so a thumb on the pad
+	// never brushes it (there is no RELOAD button: the weapon reloads by itself, 2026-12-10, the owner's observation)
+	const use: TouchButton = { x: aim.homeX, y: math.max(aim.homeY - arc, topY + btnR * 2 + gap), r: btnR };
 	// backpack + pause live in the top-right corner, clear of both thumbs (the vitals are in the HUD's bottom
 	// console, which client/ui/hudConsole.ts fits between the thumbs from these same numbers)
 	const bag: TouchButton = { x: viewW - marginX - btnR, y: topY, r: btnR };
@@ -393,7 +387,6 @@ export function computeTouchLayout(prefs: TouchPrefs, viewW: number, viewH: numb
 		move,
 		aim,
 		use,
-		reload,
 		bag,
 		pause,
 	};

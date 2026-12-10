@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /*
- * The lobby's Achievements window and the Shop (Packs, Earn coins) as a player sees them, in PNG: the REAL lobby.ts /
+ * The lobby's menu, its Achievements and Updates windows (UI-16: `updates`, `updates-end`, `updates-first`) and the Shop
+ * (Packs, Earn coins) as a player sees them, in PNG: the REAL lobby.ts /
  * shop.ts / widgets.ts / window.ts / plate.ts / skin.ts on the counted fake tree (tools/ui-shim.mjs), with the town
  * flyover behind the menus (client/view/townFlyover.ts), laid out at a screen size (tools/ui-layout.mjs) and painted
  * (tools/ui-raster.mjs) with the real skin textures (design/ui-skin), the town's art and the item-icon atlas
@@ -46,6 +47,7 @@ const boot = require(join(SRC, "client/bootstrap.ts"));
 const saveClient = require(join(SRC, "client/systems/saveClient.ts"));
 saveClient.requestSave = () => true;
 const { showLobby } = require(join(SRC, "client/ui/lobby.ts"));
+const { showLogo } = require(join(SRC, "client/ui/logo.ts"));
 const { showShop } = require(join(SRC, "client/ui/shop.ts"));
 const Fly = require(join(SRC, "client/view/townFlyover.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
@@ -125,6 +127,12 @@ const lobbyStatus = { loading: false, run: "fresh", hosted: false, seed: DESIGN.
 const frame = (dt = 1 / 60) => {
 	RunService.RenderStepped.Fire(dt);
 	flush();
+	// the engine reports a loaded image (ImageLabel.IsLoaded) once its texture is in: the pixel wordmark's three layers
+	// are in by the time a player looks, so the plain text that stands in for them goes (client/ui/logo.ts); the fake
+	// tree never says it on its own, and the preview would show that text behind the red letters
+	for (const d of ctx.uiLayer.GetDescendants()) {
+		if (d.ClassName === "ImageLabel" && d.IsLoaded !== true) d.IsLoaded = true;
+	}
 };
 
 /** a button of `root` whose text (its own, or its Label's) is `text` */
@@ -136,6 +144,44 @@ function buttonWithText(root, text) {
 				(d.ClassName === "TextButton" && d.Text === text) ||
 				(d.ClassName === "TextButton" && d.FindFirstChild("Label")?.Text === text),
 		);
+}
+
+/** the lobby's plate titled `title` (its place in the column may move: the screens ask by name) */
+function plateWithTitle(title) {
+	return ctx.uiLayer
+		.FindFirstChild("Lobby")
+		?.GetDescendants()
+		.find(
+			d => d.ClassName === "TextButton" && /^Nav\d+$/.test(d.Name) && d.FindFirstChild("Title")?.Text === title,
+		);
+}
+
+/**
+ * The rasteriser draws a label on ONE line unless its text has a "\n" (tools/ui-raster.mjs has no word wrap), so a wrapped
+ * paragraph would show as a tiny clipped line. For a screen of long texts (the Updates window) give every wrapped label the
+ * line breaks the engine's own wrap would make -- the label's laid-out width, its text size at the cap, about 0,52 em a
+ * character (0,57 bold), words whole -- and the pixel font then shrinks to the longest line. The breaks are the picture's
+ * only: nothing but the Text of a label of a screen that is destroyed right after is written.
+ */
+function breakWrappedText(root) {
+	for (const d of root?.GetDescendants() ?? []) {
+		if (d.ClassName !== "TextLabel" || d.TextWrapped !== true || d.Text.includes("\n")) continue;
+		const cap = d.FindFirstChildOfClass("UITextSizeConstraint")?.MaxTextSize ?? d.TextSize;
+		const bold = /Bold|SemiBold|ExtraBold|Heavy/.test(d.FontFace?.Weight?.Name ?? "");
+		const perLine = Math.max(1, Math.floor(d.AbsoluteSize.X / (cap * (bold ? 0.57 : 0.52))));
+		const lines = [];
+		let line = "";
+		for (const word of d.Text.split(" ")) {
+			if (line === "") line = word;
+			else if (line.length + 1 + word.length <= perLine) line += ` ${word}`;
+			else {
+				lines.push(line);
+				line = word;
+			}
+		}
+		lines.push(line);
+		if (lines.length > 1) d.Text = lines.join("\n");
+	}
 }
 
 /** the screens: how each one is opened over the lobby's town, and how it is closed */
@@ -172,6 +218,89 @@ const SCREENS = [
 			flush();
 			return () => {
 				ctx.uiLayer.FindFirstChild("Achievements")?.Destroy();
+				lobby.close();
+			};
+		},
+	},
+	{
+		// the loading screen (UI-17): the title with its bar and the line saying what the game is waiting for, 60% in
+		name: "loading",
+		open: () => {
+			const timers = [];
+			const realDelay = globalThis.task.delay;
+			globalThis.task.delay = (s, fn) => {
+				timers.push(fn);
+			};
+			showLogo(
+				ctx.uiLayer,
+				() => {},
+				() => ({ fraction: 0.62, label: "Building the town", done: false }),
+			);
+			flush();
+			// the bar's own ticks (task.delay does not run in the fake tree): enough of them for it to catch up
+			for (let i = 0; i < 40; i++) for (const fn of timers.splice(0)) fn();
+			globalThis.task.delay = realDelay;
+			flush();
+			return () => ctx.uiLayer.FindFirstChild("Logo")?.Destroy();
+		},
+	},
+	{
+		// the lobby's menu itself: START and the eight plates under it, the Updates plate (UI-16) with its NEW among them
+		name: "lobby",
+		open: () => {
+			const lobby = showLobby(ctx, lobbyHandlers, lobbyStatus, "menu");
+			flush();
+			return () => lobby.close();
+		},
+	},
+	{
+		// the Updates window (UI-16): the lobby's Updates plate opens the patch notes, the newest entry chosen
+		name: "updates",
+		wrapText: true,
+		open: () => {
+			const lobby = showLobby(ctx, lobbyHandlers, lobbyStatus, "menu");
+			flush();
+			plateWithTitle("Updates")?.Activated.Fire();
+			flush();
+			return () => {
+				ctx.uiLayer.FindFirstChild("Updates")?.Destroy();
+				lobby.close();
+			};
+		},
+	},
+	{
+		// the same window scrolled to the end of its notes: the last sections, "Behind the scenes" among them
+		name: "updates-end",
+		wrapText: true,
+		scrollEnd: true,
+		open: () => {
+			const lobby = showLobby(ctx, lobbyHandlers, lobbyStatus, "menu");
+			flush();
+			plateWithTitle("Updates")?.Activated.Fire();
+			flush();
+			return () => {
+				ctx.uiLayer.FindFirstChild("Updates")?.Destroy();
+				lobby.close();
+			};
+		},
+	},
+	{
+		// the first update's notes, chosen from the rail
+		name: "updates-first",
+		wrapText: true,
+		open: () => {
+			const lobby = showLobby(ctx, lobbyHandlers, lobbyStatus, "menu");
+			flush();
+			plateWithTitle("Updates")?.Activated.Fire();
+			flush();
+			const rows = ctx.uiLayer
+				.FindFirstChild("Updates")
+				?.GetDescendants()
+				.filter(d => /^Update\d+$/.test(d.Name));
+			rows?.[rows.length - 1]?.Activated.Fire();
+			flush();
+			return () => {
+				ctx.uiLayer.FindFirstChild("Updates")?.Destroy();
 				lobby.close();
 			};
 		},
@@ -230,6 +359,7 @@ for (const rich of RICH ? [false, true] : [false]) {
 				frame();
 				layoutGame(ui, ctx, 3);
 			}
+			if (sc.wrapText === true) breakWrappedText(ctx.uiLayer.FindFirstChild("Updates"));
 			// a list scrolled to its end (the achievements' not-started rows), when the screen asks for it
 			if (sc.scrollEnd === true) {
 				for (const d of ctx.uiLayer.GetDescendants()) {

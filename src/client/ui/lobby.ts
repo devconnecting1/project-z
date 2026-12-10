@@ -2,6 +2,8 @@ import { GameContext } from "shared/game/context";
 import { ownsEquip, outfitLookOf, petLookOf, totalPendingPacks } from "shared/game/save";
 import { COSTUMES, REBIRTH_FREE_ATTR } from "shared/data/shop";
 import { cosmeticSlotOf, PetLook } from "shared/data/cosmetics";
+import { newestUpdate } from "shared/data/changelog";
+import { GAME_VERSION } from "shared/version";
 import { langGet } from "shared/data/lang";
 import { townNameOf } from "shared/data/townNames";
 import { MAX_PLAYERS } from "shared/net/mpConfig";
@@ -18,6 +20,7 @@ import { showRecords } from "./records";
 import { askRestartTown, showServers } from "./servers";
 import { RunState, SURVIVOR_WINDOW, SurvivorScreen } from "./survivor";
 import { SURFACE, TEXT, THEME, fontOf, space } from "./theme";
+import { onUpdatesRead, showUpdates } from "./updates";
 import { drawingBox } from "./wardrobe";
 import {
 	Button,
@@ -50,6 +53,7 @@ export type { RunState } from "./survivor";
  *   [🏆 Achievements        3 / 18]   │ [☀ Day 7   ] [👤 2 / 6  ] [✝ Day 12]      │
  *   [▮ Records         Best day 12]   │   Afternoon    in town     last fell      │
  *   [? How to play               ]   └──────────────────────────────────────────┘
+ *   [↻ Updates                NEW]
  *   [⚙ Settings                  ]
  *   [★ Credits                   ]
  *
@@ -159,8 +163,9 @@ const NAV_Y = 120;
 const NAV_W = 380;
 const START_H = 92;
 const START_GAP = space(3.5);
-const ITEM_H = 46;
-const ITEM_GAP = 6;
+/** eight plates under START (the Updates plate, UI-16): 41 + 4 keeps the column inside the Town section's bottom edge, as seven did at 46 + 6 */
+const ITEM_H = 41;
+const ITEM_GAP = 4;
 const ITEMS_Y = NAV_Y + START_H + START_GAP;
 const RIGHT_X = NAV_X + NAV_W + space(8);
 const RIGHT_W = 1120 - MARGIN - RIGHT_X;
@@ -190,7 +195,6 @@ const EXTRA_BOLD = fontOf("sans", Enum.FontWeight.ExtraBold);
 
 interface NavItem {
 	key: string;
-	icon: PixelIconKind;
 	onClick: () => void;
 	/** the one-line subtitle, only where it carries real information */
 	sub?: () => string;
@@ -248,6 +252,22 @@ class MenuPage {
 		makeLabel(frame, "Tagline", tr("Zombie survival"), MARGIN + 2, 80, 400, 22, TEXT.sm, THEME.foreground, {
 			align: "left",
 		});
+		// the release stage and the update number, under the tagline (the number the Updates window and Settings also show)
+		makeLabel(
+			frame,
+			"Release",
+			tr("BETA") + " " + GAME_VERSION,
+			MARGIN + 2,
+			103,
+			260,
+			16,
+			TEXT.sm,
+			THEME.foreground,
+			{
+				align: "left",
+				font: BOLD,
+			},
+		);
 		this.coins = makeCoinPill(frame, "Coins", 850, 28, 230, 52, () => ctx.save.money, handlers.onShop);
 		this.statusPlate = makeFrame(frame, "StatusPlate", NOTE_X, NOTE_Y, NOTE_W, NOTE_H, SURFACE.panel, {});
 		this.status = makeLabel(
@@ -277,29 +297,27 @@ class MenuPage {
 		});
 		this.start = start;
 		const fg = buttonForeground("default");
-		PixelIcon(start, "Icon", "start", 44, START_H / 2, 36, fg, start.ZIndex + 1);
-		this.startTitle = makeLabel(start, "Title", tr("START"), 84, 16, NAV_W - 104, 40, TEXT.xl3, fg, {
+		this.startTitle = makeLabel(start, "Title", tr("START"), 28, 16, NAV_W - 56, 40, TEXT.xl3, fg, {
 			font: EXTRA_BOLD,
 			align: "left",
 			zIndex: start.ZIndex + 1,
 		});
-		this.startSub = makeLabel(start, "Sub", "", 84, 56, NAV_W - 104, 22, TEXT.base, fg, {
+		this.startSub = makeLabel(start, "Sub", "", 28, 56, NAV_W - 56, 22, TEXT.base, fg, {
 			align: "left",
 			zIndex: start.ZIndex + 1,
 		});
 
-		// ---- the rest of the menu: iron plates with a pixel icon, a title and, where it says something, a subtitle
+		// ---- the rest of the menu: iron plates with a title and, where it says something, a subtitle (no icons: the owner,
+		// 2026-12-10 -- a word says what a plate opens, a 9 x 9 drawing was a guess)
 		const items: Array<NavItem> = [
-			{ key: "Shop", icon: "shop", onClick: handlers.onShop, sub: () => tr("Packs & costumes") },
+			{ key: "Shop", onClick: handlers.onShop, sub: () => tr("Packs & costumes") },
 			{
 				key: "Wardrobe",
-				icon: "wardrobe",
 				onClick: (): void => handlers.onWardrobe("menu"),
 				sub: () => this.wardrobeCount(),
 			},
 			{
 				key: "Achievements",
-				icon: "trophy",
 				onClick: (): void => {
 					showAchievements(ctx);
 				},
@@ -310,15 +328,22 @@ class MenuPage {
 			},
 			{
 				key: "Records",
-				icon: "records",
 				onClick: (): void => {
 					showRecords(ctx);
 				},
 				sub: () => `${tr("Best day")} ${ctx.save.bestDay}`,
 			},
-			{ key: "How to play", icon: "help", onClick: (): void => handlers.onTutorial(false) },
-			{ key: "Settings", icon: "settings", onClick: handlers.onSettings },
-			{ key: "Credits", icon: "credits", onClick: (): void => handlers.onCredits?.() },
+			{ key: "How to play", onClick: (): void => handlers.onTutorial(false) },
+			{
+				key: "Updates",
+				onClick: (): void => {
+					showUpdates(ctx);
+				},
+				// NEW until the survivor has read the newest update (closing its window is reading it)
+				sub: () => (ctx.save.settings.seenUpdate < newestUpdate() ? tr("NEW") : ""),
+			},
+			{ key: "Settings", onClick: handlers.onSettings },
+			{ key: "Credits", onClick: (): void => handlers.onCredits?.() },
 		];
 		this.items = items;
 		const ifg = buttonForeground("secondary");
@@ -333,8 +358,7 @@ class MenuPage {
 				onClick: item.onClick,
 			});
 			const z = b.ZIndex + 1;
-			PixelIcon(b, "Icon", item.icon, 26, ITEM_H / 2, 20, ifg, z);
-			makeLabel(b, "Title", tr(item.key), 48, 0, 160, ITEM_H, TEXT.lg, ifg, {
+			makeLabel(b, "Title", tr(item.key), 20, 0, 190, ITEM_H, TEXT.lg, ifg, {
 				font: BOLD,
 				align: "left",
 				zIndex: z,
@@ -493,6 +517,13 @@ class MenuPage {
 		if (label.Text !== text) label.Text = text;
 	}
 
+	/** the plates' one-line subtitles (the counts, the best day, the Updates plate's NEW) */
+	writeSubs(): void {
+		for (const item of this.items) {
+			if (item.sub !== undefined && item.subLabel !== undefined) this.write(item.subLabel, item.sub());
+		}
+	}
+
 	refresh(status: LobbyStatus): void {
 		const tr = this.tr;
 		const save = this.ctx.save;
@@ -508,7 +539,7 @@ class MenuPage {
 		const high = sub !== "";
 		if (this.titleHigh !== high) {
 			this.titleHigh = high;
-			this.startTitle.Position = UDim2.fromScale(84 / NAV_W, (high ? 16 : (START_H - 40) / 2) / START_H);
+			this.startTitle.Position = UDim2.fromScale(28 / NAV_W, (high ? 16 : (START_H - 40) / 2) / START_H);
 		}
 
 		if (status.loading) {
@@ -521,9 +552,7 @@ class MenuPage {
 			this.write(this.status, "");
 		}
 		setVisible(this.statusPlate, this.status.Text !== "");
-		for (const item of this.items) {
-			if (item.sub !== undefined && item.subLabel !== undefined) this.write(item.subLabel, item.sub());
-		}
+		this.writeSubs();
 		this.coins.refresh();
 
 		const Players = game.GetService("Players");
@@ -689,6 +718,7 @@ export function showLobby(
 			closed = true;
 			for (const c of conns) c.Disconnect();
 			unsubscribe();
+			unsubscribeRead();
 			// the flyover is not this screen's: it stays pinned behind the next menu screen, gliding on, until the run
 			// releases it (main.client.ts mountRun)
 			menu.destroy();
@@ -731,6 +761,10 @@ export function showLobby(
 		if (closed) return;
 		menu.refresh(status);
 		if (survivor !== undefined) survivor.refresh(survivorState());
+	});
+	// the Updates window was closed (or the news was marked read): the plate stops saying NEW
+	const unsubscribeRead = onUpdatesRead(() => {
+		if (!closed) menu.writeSubs();
 	});
 
 	handle.refresh(status);

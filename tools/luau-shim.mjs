@@ -394,5 +394,10 @@ function install() {
 			compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 		});
 		m._compile(out.outputText, filename);
+		// a test world has no history to wipe: saves a suite stores begin at epoch 0, and the one-time wipe of 2026-12-10
+		// (server/save/wipe.ts) would replace them with a new player's. test:save turns it back on for its own section
+		if (filename.endsWith("server/save/wipe.ts") && typeof m.exports.setWipeCutoff === "function") {
+			m.exports.setWipeCutoff(0);
+		}
 	};
 }

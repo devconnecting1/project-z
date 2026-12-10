@@ -141,6 +141,11 @@ export interface AdminWorld {
 	setNoclip(on: boolean): ActionResult;
 	noclip(): boolean;
 	teleport(x: number, y: number): ActionResult;
+	/** between survivors, by name (no mouse): only where the server owns the town and others are in it */
+	gotoPlayer(userId: number): ActionResult;
+	bringPlayer(userId: number): ActionResult;
+	bringEveryone(): ActionResult;
+	movePlayer(userId: number, toUserId: number): ActionResult;
 	buildingCount(buildingType: number): number;
 	teleportToBuilding(buildingType: number): ActionResult;
 
@@ -605,6 +610,26 @@ export class LocalAdminWorld implements AdminWorld {
 
 	noclip(): boolean {
 		return this.loop.admin.noclip;
+	}
+
+	// a world of this client's own has no other survivors: the teleports between survivors need the server's town
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the server's world overrides these with the same signature
+	gotoPlayer(_userId: number): ActionResult {
+		return { ok: false, message: "No other survivors in a town of your own" };
+	}
+
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars -- same signature as the server's world
+	bringPlayer(_userId: number): ActionResult {
+		return { ok: false, message: "No other survivors in a town of your own" };
+	}
+
+	bringEveryone(): ActionResult {
+		return { ok: false, message: "No other survivors in a town of your own" };
+	}
+
+	// eslint-disable-next-line @typescript-eslint/no-unused-vars -- same signature as the server's world
+	movePlayer(_userId: number, _toUserId: number): ActionResult {
+		return { ok: false, message: "No other survivors in a town of your own" };
 	}
 
 	teleport(x: number, y: number): ActionResult {

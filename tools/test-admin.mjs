@@ -1533,6 +1533,100 @@ section("8) teleport moves the admin's SERVER body to a walkable point", () => {
 	verify("from the lobby: refused", !res.ok && /not in the world/.test(res.error), res.error);
 });
 
+// ================================================================ 8b: goto / bring / bringAll / move
+
+section("8b) Go to, Bring, Bring all, Send to: the SERVER moves the bodies, no mouse, assisted and told", () => {
+	const t = town();
+	const A = t.s.body(t.admin).state;
+	const B = t.s.body(t.bob).state;
+	// bob far from the admin
+	const far = freeNear(t.s, t.spB, 900);
+	B.x = far.x;
+	B.y = far.y;
+	const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+	let res = t.tool(t.admin, { op: "goto", userId: t.bob.UserId });
+	verify(
+		"Go to Bob: the admin's body lands next to Bob's, on free ground; only the admin's run is assisted",
+		res.ok &&
+			dist(A, B) < 200 &&
+			circleBlocked(t.s.sim.world, A.x, A.y, PLAYER_RADIUS) === undefined &&
+			!t.pays(t.admin) &&
+			t.pays(t.bob),
+		`${res.message} ${Math.round(dist(A, B))} u apart`,
+	);
+	const line = t.audit().find(e => e.action === "world:goto" && e.ok);
+	verify("...audited, naming Bob", line !== undefined && line.target.includes(String(t.bob.UserId)), J(line));
+	const home = freeNear(t.s, t.spA, 1400);
+	A.x = home.x;
+	A.y = home.y;
+	const evBefore = t.EV.sent.length;
+	res = t.tool(t.admin, { op: "bring", userId: t.bob.UserId });
+	verify(
+		"Bring Bob: Bob's body comes next to the admin's, Bob's run becomes assisted, the admin's does not",
+		res.ok && dist(A, B) < 200 && !t.pays(t.bob),
+		`${res.message} ${Math.round(dist(A, B))} u`,
+	);
+	const moved = t.EV.sent.slice(evBefore).find(e => e.args[0]?.kind === "moved");
+	verify(
+		"...every client got the 'moved' notice naming Bob (and only Bob)",
+		moved !== undefined && moved.args[0].userIds.length === 1 && moved.args[0].userIds[0] === t.bob.UserId,
+		J(moved?.args[0]),
+	);
+	// Send to: bob to the admin's spot through the move op (bob -> admin)
+	B.x = far.x;
+	B.y = far.y;
+	res = t.tool(t.admin, { op: "move", userId: t.bob.UserId, toUserId: t.admin.UserId });
+	verify(
+		"Send Bob to the admin: lands next to the admin",
+		res.ok && dist(A, B) < 200,
+		`${res.message} ${Math.round(dist(A, B))} u`,
+	);
+	res = t.tool(t.admin, { op: "move", userId: t.bob.UserId, toUserId: t.bob.UserId });
+	verify("Send Bob to Bob: refused", !res.ok && /different players/.test(res.error), res.error);
+	// Bring all
+	const carol = t.s.join(newUser(), "Carol");
+	t.s.enter(carol);
+	const C = t.s.body(carol).state;
+	C.x = far.x + 30;
+	C.y = far.y;
+	B.x = far.x;
+	B.y = far.y;
+	const dead = t.s.join(newUser(), "Dead");
+	t.s.enter(dead);
+	t.s.immortal.delete(dead);
+	t.s.kill(dead);
+	res = t.tool(t.admin, { op: "bringAll" });
+	verify(
+		"Bring all: every living survivor lands round the admin (a ring, not one pile), the dead one is skipped and counted",
+		res.ok && dist(A, B) < 260 && dist(A, C) < 260 && dist(B, C) > 20 && /skipped/.test(res.message),
+		`${res.message} bob ${Math.round(dist(A, B))} carol ${Math.round(dist(A, C))} apart ${Math.round(dist(B, C))}`,
+	);
+	verify("...and their runs are assisted", !t.pays(t.bob) && !t.pays(carol));
+	res = t.tool(t.admin, { op: "goto", userId: dead.UserId });
+	verify("Go to a dead survivor: refused", !res.ok && /dead/.test(res.error), res.error);
+	res = t.tool(t.admin, { op: "goto", userId: 424242 });
+	verify("Go to somebody not on this server: refused", !res.ok && /not in this server/.test(res.error), res.error);
+	// a stranger cannot use any of them
+	const stranger = t.bob;
+	for (const op of [
+		{ op: "goto", userId: t.admin.UserId },
+		{ op: "bring", userId: t.admin.UserId },
+		{ op: "bringAll" },
+	]) {
+		res = t.tool(stranger, op);
+		verify(`${op.op} by a non-admin: forbidden`, !res.ok && /forbidden/i.test(res.error ?? ""), res.error);
+	}
+	// strict reading
+	for (const [raw, why] of [
+		[{ op: "goto", userId: 0 }, "invalid player"],
+		[{ op: "bring", userId: 1.5 }, "invalid player"],
+		[{ op: "move", userId: 5, toUserId: "x" }, "invalid player"],
+	]) {
+		res = t.tool(t.admin, raw);
+		verify(`${J(raw)}: refused (${why})`, !res.ok && res.error === why, res.error);
+	}
+});
+
 // ================================================================ 9: clear
 
 section("9) clear bodies & blood: the server's acid, and every client told to drop its decals", () => {

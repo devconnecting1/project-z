@@ -227,6 +227,14 @@ O outro lado da mesma proteção (revisão de b0174ed, L-3):
   `game:GetService("DataStoreService"):GetDataStore("ProjectZ_Save_v2_studio"):RemoveAsync("<seu UserId>")`.
   **Nunca** `npm run cloud -- erase`: ele apaga também as chaves **de produção** do jogador.
 
+**Pela CI (sem Studio, sem PC):** o workflow **Publish to Roblox** (`.github/workflows/deploy.yml`) manda o place que a
+CI montou e **reinicia os servidores** na mesma execução (a Assets API `PATCH /assets/v1/assets/{place}` e
+`POST /cloud/v2/universes/{id}:restartServers`: só os servidores de versão antiga caem), o que cumpre a regra acima.
+Actions → Publish to Roblox → Run workflow (`save_only` marcado só salva uma versão; desmarcado vai para os
+jogadores). Já usa os secrets que o repositório tem (`ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID`, `ROBLOX_API_KEY`); o
+recomendado é uma chave só para publicar (`ROBLOX_PUBLISH_API_KEY`) e o ambiente `production` com aprovação. Passo a
+passo e recomendações: `docs/CI.md`. No Creator Hub à mão continua valendo o mesmo.
+
 ### Leaderboard — **depois da F2**
 
 Recorde de dias sobrevividos, via `OrderedDataStore`. Depende do XP e do progresso já serem do servidor
@@ -245,9 +253,12 @@ no mapa, o sobrevivente derrubado que
 
 - [ ] **Violence:** Yes → intensidade **Moderate**. Os zumbis somem ao morrer (seria Mild), mas basta **um**
       momento de consequência realista, e o sobrevivente derrubado rastejando e sangrando imita um ferimento real.
-- [ ] **Blood:** Yes → **Unrealistic** (pixelado: o Roblox chama de irrealista o sangue "pixelated or having a
-      different color or shape") → **não** é "infrequent / fleeting" (a cada golpe, poças que duram um dia de jogo,
-      manchas permanentes no mapa): o nível pesado do sangue irrealista.
+- [ ] **Blood:** **Present** (Yes) → sangue estilizado, nível **Mild** ("Leve"). **Nunca "Not present"**: em
+      2026-12-10 o Roblox tirou a classificação da experiência ("perdeu a classificação por causa da moderação e
+      não pode mais ser jogada") porque a resposta era "Sangue: Não presente" e o moderador decidiu **"Sangue
+      (Leve): the game depicts stylized blood on the combat setting"**. O sangue é de pixel art a cada golpe, poças
+      que duram um dia de jogo e manchas no mapa; a decisão do moderador é o nível a declarar (não o "pesado" que
+      esta lista sugeria antes). Para a ordem das telas no celular, veja a nota logo abaixo da checklist.
 - [ ] **Fear:** Yes → **Mild** (NPCs assustadores, música e batimento cardíaco, tensão das ondas à noite; nada de
       susto repentino nem conteúdo perturbador).
 - [ ] **Crude humor:** No. **Romance:** No. **Alcohol:** No. **Strong language:** No (o chat é filtrado pelo
@@ -259,6 +270,15 @@ no mapa, o sobrevivente derrubado que
 - [ ] Rótulo esperado: **Moderate (13+)** — o mesmo `AGE_RATING_13_PLUS` que a API mostra hoje. Confira também
       o resultado de conformidade regional.
 - [ ] Refaça o questionário quando o conteúdo mudar (ex.: Robux, anúncios, sangue realista).
+
+**Se a experiência perdeu a classificação (aviso "Seu feedback de moderação" / "não pode mais ser jogada"):**
+1. Não clique em "Recorrer de uma decisão": o moderador tem razão (o jogo tem sangue) e um recurso demora mais do que
+   corrigir a resposta.
+2. Creator Hub → Criações → a experiência → **Configure → Maturity & Compliance → Questionário de conteúdo**
+   → fechar o aviso → avançar até a aba **Perguntas** (3) → **Sangue: Presente / Leve** (a checklist acima) →
+   conferir Violência (Moderate), Medo (Mild) e o resto → **Continuar** até o fim e **enviar**.
+3. Esperar a nova classificação (minutos a horas), **Aceitar** as classificações locais se o Roblox pedir, e
+   reabrir a experiência para jogar. Enquanto isso o jogo fica fechado para todos.
 
 ---
 
