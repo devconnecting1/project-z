@@ -1076,6 +1076,8 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"The four boss plazas moved in proportion to the bigger map, in the same four corners and with the same bosses, days and rewards."
 ,,,"The school's roof sign has a darker chalkboard. On the lawn in front of two of the four schools of a town the old, greener board was hard to tell from the grass."
 ,,,Settings and controls
+,,,"Touch controls on a phone were redrawn: smaller (the move stick, the fire pad and the buttons are about a fifth smaller; no button is under the 44 pixel thumb size) and tidier. The Menu and Bag buttons now wear the game's pixel icons, the move stick is a dark disc with a light ring instead of a pale veil over the town, and the fire button is a ring with a red core."
+,,,"New places on a phone: the day clock and the survivors chip moved to the top-left corner, where no thumb reaches, so the top-right corner holds only Menu and Bag with room around them. The thumbs keep the bottom: the move stick on the left, the fire pad on the right, with Reload and Use on the arc above it. Left-handed mode mirrors the thumbs as before. Where the corner is taken (a long banner, a portrait phone) the clock goes back under the row of buttons."
 ,,,New key: M opens and closes the world map (and closes the Bag if it was open).
 ,,,"Two new saved settings, both kept by the server with the rest of your settings: whether the minimap is shown, and the last update whose notes you have read. Saves from before this update load with the minimap on and the notes unread; nothing else in your save changes."
 ,,,What a bigger map means for a night

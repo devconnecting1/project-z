@@ -31,7 +31,11 @@ export type PixelIconKind =
 	| "restart"
 	| "home"
 	| "save"
-	| "close";
+	| "close"
+	| "bag"
+	| "menu"
+	| "reload"
+	| "use";
 
 /** bitmap side (pixels) */
 const N = 9;
@@ -241,6 +245,54 @@ const BITMAPS: Record<PixelIconKind, Array<string>> = {
 		"..#...#..",
 		".#.....#.",
 		".........",
+	],
+	// a satchel: the Bag (the in-run inventory button)
+	bag: [
+		"..#####..",
+		".#.....#.",
+		".#.....#.",
+		"#########",
+		"#.......#",
+		"#.#####.#",
+		"#.......#",
+		"#.......#",
+		"#########",
+	],
+	// three bars: a menu -- never two upright bars, which would promise a pause (UI-06)
+	menu: [
+		".........",
+		"#########",
+		"#########",
+		".........",
+		"#########",
+		"#########",
+		".........",
+		"#########",
+		"#########",
+	],
+	// a magazine and the arrow that seats it: RELOAD
+	reload: [
+		"....#....",
+		"...###...",
+		"..#.#.#..",
+		"....#....",
+		"....#....",
+		".#######.",
+		".#.....#.",
+		".#.....#.",
+		".#######.",
+	],
+	// a hand pressing a plate: USE (the interact button)
+	use: [
+		"....#....",
+		"...###...",
+		"....#....",
+		".#######.",
+		"#.......#",
+		"#.#####.#",
+		"#.#...#.#",
+		"#.#####.#",
+		".#######.",
 	],
 };
 

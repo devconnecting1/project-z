@@ -97,6 +97,9 @@ const SCREENS = [
 	{ name: "1120x630", w: 1120, h: 630, touch: false },
 	{ name: "1920x1080", w: 1920, h: 1080, touch: false },
 	{ name: "touch-1120x630", w: 1120, h: 630, touch: true },
+	{ name: "touch-844x390", w: 844, h: 390, touch: true },
+	{ name: "touch-932x430", w: 932, h: 430, touch: true },
+	{ name: "touch-1180x820", w: 1180, h: 820, touch: true },
 ];
 
 function useDevice(touch) {
@@ -178,6 +181,9 @@ const HUD_SCREENS = [
 	{ name: "owner-1365x567", w: 1365, h: 567, touch: false, zoom: 2 },
 	{ name: "1920x1080", w: 1920, h: 1080, touch: false, zoom: 1 },
 	{ name: "touch-1120x630", w: 1120, h: 630, touch: true, zoom: 1 },
+	{ name: "touch-844x390", w: 844, h: 390, touch: true, zoom: 1 },
+	{ name: "touch-932x430", w: 932, h: 430, touch: true, zoom: 1 },
+	{ name: "touch-1180x820", w: 1180, h: 820, touch: true, zoom: 1 },
 ];
 const USE = (() => {
 	try {

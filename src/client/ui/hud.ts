@@ -13,6 +13,8 @@ import {
 	placeTouchSky,
 } from "./hudConsole";
 import { HudNav } from "./hudNav";
+import { PixelIcon } from "./pixelIcon";
+import type { PixelIconKind } from "./pixelIcon";
 import { QuickDeck, quickViewsOf } from "./hudQuick";
 import { currentScheme } from "./tutorial";
 import type { PlayerSaveData } from "shared/game/save";
@@ -211,44 +213,8 @@ function placeAt(f: Frame, at: PlacedAt, x: number, y: number): void {
 	f.Position = new UDim2(x, 0, y, 0);
 }
 
-type TouchIcon = "use" | "reload" | "bag" | "menu";
-
-/**
- * Icons drawn from plain Frames (no image assets): every colour is an exact theme token, so UI-01 holds and
- * they stay crisp at any scale. `s` is the icon's box in the host's own units (pixels on the touch layer).
- */
-function drawIcon(host: Frame, kind: TouchIcon, s: number, color: Color3, zIndex: number): void {
-	const c = s / 2;
-	const bar = s * 0.13;
-	if (kind === "menu") {
-		// three bars, the menu everybody knows -- NOT the two upright bars of "pause": no menu pauses the
-		// world (DESIGN_RULES UI-06), so the button that opens one must not promise it
-		const w = s * 0.56;
-		const h = s * 0.1;
-		pxRect(host, "Bar1", c, c - s * 0.18, w, h, color, zIndex, 0, RADIUS.sm);
-		pxRect(host, "Bar2", c, c, w, h, color, zIndex, 0, RADIUS.sm);
-		pxRect(host, "Bar3", c, c + s * 0.18, w, h, color, zIndex, 0, RADIUS.sm);
-		return;
-	}
-	if (kind === "bag") {
-		// a satchel: body + the two straps of its handle
-		pxRect(host, "Body", c, c + s * 0.1, s * 0.62, s * 0.46, color, zIndex, 0, RADIUS.sm);
-		pxRect(host, "HandleL", c - s * 0.16, c - s * 0.2, bar * 0.8, s * 0.22, color, zIndex, 20, RADIUS.sm);
-		pxRect(host, "HandleR", c + s * 0.16, c - s * 0.2, bar * 0.8, s * 0.22, color, zIndex, -20, RADIUS.sm);
-		return;
-	}
-	if (kind === "reload") {
-		// a magazine sliding up into the chevron above it
-		pxRect(host, "Mag", c, c + s * 0.2, s * 0.3, s * 0.34, color, zIndex, 0, RADIUS.sm);
-		pxRect(host, "ChevL", c - s * 0.12, c - s * 0.16, bar * 0.9, s * 0.34, color, zIndex, 42, RADIUS.sm);
-		pxRect(host, "ChevR", c + s * 0.12, c - s * 0.16, bar * 0.9, s * 0.34, color, zIndex, -42, RADIUS.sm);
-		return;
-	}
-	// "use": a hand tapping — a ring with a filled dot in it
-	const ring = pxCircle(host, "Ring", c, c, s * 0.34, color, zIndex, 1);
-	addStroke(ring, color, 0, 2);
-	pxCircle(host, "Dot", c, c, s * 0.14, color, zIndex + 1, 0);
-}
+/** the four pixel icons the touch buttons wear (pixelIcon.ts): the kit's, in the kit's own colours (UI-01) */
+type TouchIcon = Extract<PixelIconKind, "use" | "reload" | "bag" | "menu">;
 
 export class Hud {
 	onPause: (() => void) | undefined;
@@ -626,9 +592,9 @@ export class Hud {
 			L.move.homeX,
 			L.move.homeY,
 			L.move.baseR,
-			THEME.foreground,
+			THEME.background,
 			10,
-			TRANSPARENCY.touchIdle,
+			TRANSPARENCY.touchBaseIdle,
 		);
 		addStroke(joyBase, THEME.foreground, TRANSPARENCY.touchStroke, 2);
 		this.joyBase = joyBase;
@@ -644,7 +610,7 @@ export class Hud {
 			L.move.knobR,
 			THEME.foreground,
 			12,
-			TRANSPARENCY.touchKnob,
+			TRANSPARENCY.touchKnobSolid,
 		);
 
 		// ---- aim / fire pad
@@ -755,7 +721,17 @@ export class Hud {
 			transparency: 1,
 			zIndex: b.ZIndex + 6,
 		});
-		drawIcon(host, icon, size, variant === "default" ? THEME.primaryForeground : THEME.secondaryForeground, 1);
+		// a 9 x 9 pixel icon about half the button: a whole number of screen pixels per bitmap pixel (pixelIcon.ts)
+		PixelIcon(
+			host,
+			"Icon",
+			icon,
+			size / 2,
+			size / 2,
+			size * 0.7,
+			variant === "default" ? THEME.primaryForeground : THEME.secondaryForeground,
+			b.ZIndex + 7,
+		);
 		return b;
 	}
 
@@ -1114,7 +1090,9 @@ export class Hud {
 			}
 			if (active !== this.joyActive) {
 				this.joyActive = active;
-				this.joyBase.BackgroundTransparency = active ? TRANSPARENCY.touchActive : TRANSPARENCY.touchIdle;
+				this.joyBase.BackgroundTransparency = active
+					? TRANSPARENCY.touchBaseActive
+					: TRANSPARENCY.touchBaseIdle;
 				if (this.joyDead !== undefined) this.joyDead.Visible = active;
 				if (!active) this.joyKnob.Position = CENTER;
 			}

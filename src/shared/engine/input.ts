@@ -234,19 +234,19 @@ export interface TouchLayout {
  */
 /** Apple HIG / Material floor for a touch target — every button below is at least this wide. */
 export const MIN_TOUCH_PX = 44;
-const STICK_BASE_R = 62;
-const STICK_TRAVEL = 56;
+const STICK_BASE_R = 50;
+const STICK_TRAVEL = 44;
 /** 20% of the travel: enough to absorb thumb tremor, small enough that the survivor never feels lag */
-const STICK_DEAD = 11;
-const STICK_KNOB_R = 26;
-const AIM_PAD_R = 58;
-const AIM_TRAVEL = 52;
+const STICK_DEAD = 9;
+const STICK_KNOB_R = 21;
+const AIM_PAD_R = 46;
+const AIM_TRAVEL = 42;
 /** the aim pad barely has a dead zone: a 6 px flick must already turn the survivor */
 const AIM_DEAD = 6;
-const AIM_KNOB_R = 24;
-const BUTTON_R = 27;
-const BUTTON_GAP = 12;
-const MARGIN = 22;
+const AIM_KNOB_R = 19;
+const BUTTON_R = 22;
+const BUTTON_GAP = 10;
+const MARGIN = 20;
 
 function clamp(v: number, lo: number, hi: number): number {
 	return v < lo ? lo : v > hi ? hi : v;

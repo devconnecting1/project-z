@@ -1242,13 +1242,20 @@ function checkSky(label, L, c, w, h, atHome, chipHome = atHome) {
 		r[0] >= 0 && r[2] <= w && r[1] >= L.inset && r[3] <= h,
 		fmt(r),
 	);
-	const rowR = Math.max(L.pause.x + L.pause.r, L.bag.x + L.bag.r);
-	const rowB = Math.max(L.pause.y + L.pause.r, L.bag.y + L.bag.r);
 	if (atHome) {
+		// the clock's home is the top-left corner (UI-09, 2026-12-10): no thumb control reaches it, and the top-right is left
+		// to the two buttons the thumb presses, Menu and Bag; its top is the row's top. When the banners' room (or the
+		// thumbs) take that corner it falls back to its old place: right under the row, flush with its end
+		const unit = Math.max(L.scale, 0.5);
+		const rowT = L.pause.y - L.pause.r;
+		const rowR = Math.max(L.pause.x + L.pause.r, L.bag.x + L.bag.r);
+		const rowB = Math.max(L.pause.y + L.pause.r, L.bag.y + L.bag.r);
+		const corner = r[0] <= 10 * unit + 1 && r[0] >= 0 && Math.abs(r[1] - rowT) <= 1;
+		const underRow = Math.abs(r[2] - rowR) <= 1 && r[1] >= rowB && r[1] - rowB <= L.pause.r;
 		check(
-			`${label}: logo abaixo da fileira do Menu e do Bag, rente a ponta dela`,
-			Math.abs(r[2] - rowR) <= 1 && r[1] >= rowB && r[1] - rowB <= L.pause.r,
-			`${fmt(r)} / fileira ate x ${Math.round(rowR)}, y ${Math.round(rowB)}`,
+			`${label}: no canto de cima a esquerda, rente a borda, na altura da fileira do Menu e do Bag (ou, sem lugar, logo abaixo dela)`,
+			corner || underRow,
+			`${fmt(r)} / topo da fileira y ${Math.round(rowT)}`,
 		);
 	}
 	check(
@@ -1390,17 +1397,16 @@ function checkChip(label, L, others, sky, atHome) {
 		`${Math.round(r[2] - r[0])} x ${Math.round(r[3] - r[1])} px`,
 	);
 	if (atHome) {
+		// the chip is the clock's neighbour: right beside it, on its inner side, at its height -- or, where that is taken
+		// (the banners' room), its old home: the third button of the row, left of Menu
+		const gap = 8 * Math.max(L.scale, 0.5);
+		const beside = Math.abs(r[0] - (sky[2] + gap)) <= 1 && Math.abs(r[1] - sky[1]) <= 1;
 		const menuL = L.pause.x - L.pause.r;
-		const rowB = Math.max(L.pause.y + L.pause.r, L.bag.y + L.bag.r);
-		// with the sky right under the row the corner is one block: the chip starts where the clock starts
-		const skyUnder = sky[1] >= rowB && sky[1] - rowB <= L.pause.r;
+		const inRow = r[2] <= menuL && menuL - r[2] <= L.pause.r && Math.abs((r[1] + r[3]) / 2 - L.pause.y) <= 1;
 		check(
-			`${label}: o chip e o terceiro botao da fileira, a esquerda do Menu${skyUnder ? ", e comeca onde o relogio comeca" : ""}`,
-			r[2] <= menuL &&
-				menuL - r[2] <= L.pause.r &&
-				Math.abs((r[1] + r[3]) / 2 - L.pause.y) <= 1 &&
-				(!skyUnder || Math.abs(r[0] - sky[0]) <= 1),
-			`${fmt(r)} / Menu a partir de x ${Math.round(menuL)}, relogio a partir de x ${Math.round(sky[0])}`,
+			`${label}: o chip fica ao lado do relogio, a direita dele (ou, sem lugar, e o terceiro botao da fileira, a esquerda do Menu)`,
+			beside || inRow,
+			`${fmt(r)} / relogio ${fmt(sky)}`,
 		);
 	}
 	const c = deep(slot, "Count")?.FindFirstChildOfClass("UITextSizeConstraint");
@@ -1877,10 +1883,17 @@ check("desmontar remove tudo", hudRoot() === undefined);
 
 console.log("\n6) a hotbar com o atlas dos icones: um ImageLabel por ladrilho, nenhum Frame de icone reservado\n");
 {
+	// the touch buttons wear pixel icons made of "Px" Frames too (pixelIcon.ts): they are not item icons, so they are not counted
+	const underTouchButton = d => {
+		for (let p = d.Parent; p !== undefined && p !== null; p = p.Parent) {
+			if (/BtnIcon$/.test(p.Name)) return true;
+		}
+		return false;
+	};
 	const named = name =>
 		hudRoot()
 			.GetDescendants()
-			.filter(d => d.Name === name).length;
+			.filter(d => d.Name === name && !underTouchButton(d)).length;
 	setIconAtlas("");
 	const flatMount = phase("monta a HUD (toque), icones em Frames", () => {
 		hud.mount();

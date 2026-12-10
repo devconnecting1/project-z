@@ -443,9 +443,11 @@ export function placeTouchSky(
 	}
 	const cx = (deck[0] + deck[2]) / 2 - w / 2;
 	const spots: Array<[number, number]> = [
+		// the top-left corner first (UI-09, 2026-12-10): no thumb control reaches it, and it leaves the top-right to the
+		// two buttons the thumb DOES press (Menu, Bag) with room around them, where the clock under them crowded the corner
+		[edge, top],
 		[homeX, homeY],
 		[L.pause.x - L.pause.r - gap - w, top],
-		[edge, top],
 		[cx, deck[3] + gap],
 		[cx, deck[1] - gap - h],
 	];
@@ -515,7 +517,10 @@ export function placeTouchChip(
 	const rightOf = sky[2] + gap;
 	const innerX = innerLeft ? sky[0] : sky[2] - w;
 	const outerX = innerLeft ? sky[2] - w : sky[0];
+	// the clock in the top-left corner: the chip right beside it, on the clock's inner side (towards the centre)
+	const atLeft = sky[0] < L.viewW / 2 && sky[1] <= L.pause.y;
 	const spots: Array<[number, number, number]> = [
+		...(atLeft ? ([[sky[2] + gap, sky[1], w]] as Array<[number, number, number]>) : []),
 		[homeX, L.pause.y - h / 2, homeW],
 		// the same place in the row, pushed up to the bar: with a fixed stick at its largest, its grab zone can reach
 		// up to the row's height on the far side
