@@ -621,6 +621,8 @@ function service(name) {
 		// the local player: its name on the stage, and the town keeper's mark the server sets (MP-26)
 		const player = makeInstance("Player", false);
 		Object.assign(player, { Name: "Tester", DisplayName: "Tester", UserId: 1 });
+		// the tests run as the developer: the Shop, the Wardrobe and the Achievements are open to them (shared/data/features.ts)
+		player.SetAttribute("PZAdmin", true);
 		s.LocalPlayer = player;
 	}
 	services.set(name, s);
