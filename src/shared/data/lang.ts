@@ -928,6 +928,7 @@ export const LANG_TABLE: Array<string> = [
 	"MENU",
 	"RELOAD",
 	"BETA",
+	"MAP",
 	"A new town begins in",
 	"In development",
 	"this is still being built and opens to everyone soon.",

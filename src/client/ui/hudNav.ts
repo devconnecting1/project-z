@@ -61,6 +61,9 @@ const COMPASS_W = 132;
 const COMPASS_H = 44;
 const DIAL = 36;
 const MAP_W = 156;
+/** the MAP plate that stands where the minimap would be while it is hidden: the only way to the world map by touch */
+const MAPBTN_W = 76;
+const MAPBTN_H = 40;
 const MAP_PAD = 6;
 const MAP_SIDE = MAP_W - MAP_PAD * 2;
 const CAPTION_H = 22;
@@ -131,6 +134,8 @@ export class HudNav {
 	camp: Solid | undefined;
 	readonly compass: Frame;
 	readonly map: Frame;
+	/** the MAP plate shown in the minimap's place while the minimap is hidden */
+	private readonly mapPlate: Frame;
 	private readonly tr: (key: string) => string;
 	private readonly needle: Frame;
 	private readonly compassTitle: TextLabel;
@@ -238,6 +243,21 @@ export class HudNav {
 		map.ZIndex = 2;
 		map.Visible = false;
 		this.map = map;
+		// the minimap hidden (Settings, or the world map's switch): a small MAP plate stands in its corner, so the world map
+		// is still one tap away (owner, 2026-12-10: "ao ocultar o minimapa não tem como abrir o mapa nem desocultar")
+		const mapPlate = W.makeAnchored(holder, "MapButton", 0, 0, MAPBTN_W, MAPBTN_H, MARGIN_X, MARGIN_Y, true, k);
+		mapPlate.ZIndex = 2;
+		mapPlate.Visible = false;
+		W.Button(mapPlate, "Open", this.tr("MAP"), {
+			x: 0,
+			y: 0,
+			w: MAPBTN_W,
+			h: MAPBTN_H,
+			variant: "secondary",
+			size: "sm",
+			onClick: () => this.onMap?.(),
+		});
+		this.mapPlate = mapPlate;
 		const mapBody = W.Card(map, "Body", { x: 0, y: 0, w: MAP_W, h: MAP_H, fill: SURFACE.window, pad: MAP_PAD });
 		const mz = mapBody.ZIndex + 1;
 		const well = W.makeFrame(mapBody, "Map", MAP_PAD, MAP_PAD, MAP_SIDE, MAP_SIDE, MAP.sea, {
@@ -343,6 +363,7 @@ export class HudNav {
 			this.mapShown = mapShown;
 			this.compass.Visible = mode === "compass";
 			this.map.Visible = mapShown;
+			this.mapPlate.Visible = !mapShown && mode !== "compass";
 			this.placeCompass();
 			this.nextCamp = 0;
 			this.nextMap = 0;
