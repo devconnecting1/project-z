@@ -1140,6 +1140,87 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 	);
 }
 
+// the title is the LOADING screen (DESIGN_RULES UI-17): it stays until the art, the save and the town are ready
+{
+	const { showLogo } = require(join(SRC, "client/ui/logo.ts"));
+	const timers = [];
+	const savedDelay = task.delay;
+	task.delay = (s, fn) => {
+		timers.push([clock + s, fn]);
+	};
+	const advance = sec => {
+		for (let left = sec; left > 0; left -= 0.05) {
+			clock += 0.05;
+			for (let i = timers.findIndex(x => x[0] <= clock); i >= 0; i = timers.findIndex(x => x[0] <= clock)) {
+				timers.splice(i, 1)[0][1]();
+			}
+		}
+	};
+	const state = { fraction: 0.3, label: "Loading art and sounds", done: false };
+	let opened = 0;
+	const before = alive();
+	showLogo(
+		ctx.uiLayer,
+		() => opened++,
+		() => state,
+	);
+	flush();
+	advance(5);
+	const logo = () => ctx.uiLayer.FindFirstChild("Logo");
+	const fillW = () => deep(logo(), "LoadFill")?.Size.X.Offset ?? -1;
+	const labelOf = () => deep(logo(), "LoadLabel")?.Text;
+	check(
+		"o splash e a tela de carregamento: 5 s depois, sem o jogo pronto, continua la, com a barra no passo e o que falta",
+		opened === 0 &&
+			logo() !== undefined &&
+			fillW() > 0 &&
+			fillW() <= 500 * 0.3 + 1 &&
+			labelOf() === "Loading art and sounds",
+		`aberto ${opened}, barra ${fillW()} de 500, "${labelOf()}"`,
+	);
+	state.fraction = 0.75;
+	state.label = "Building the town";
+	advance(3);
+	check(
+		"...a barra segue o carregamento (so avanca) e o texto diz o passo",
+		opened === 0 && fillW() > 500 * 0.3 && fillW() <= 500 * 0.75 + 1 && labelOf() === "Building the town",
+		`barra ${fillW()}, "${labelOf()}"`,
+	);
+	state.fraction = 1;
+	state.label = "Ready";
+	state.done = true;
+	advance(3);
+	check(
+		"...e so quando tudo carregou ela sai, abre o lobby uma vez e nao deixa nada",
+		opened === 1 && logo() === undefined && alive() === before,
+		`abriu ${opened}x`,
+	);
+	// a step that never finishes cannot lock the game: the cap opens the lobby anyway
+	const stuck = { fraction: 0.4, label: "Loading your save", done: false };
+	let capped = 0;
+	showLogo(
+		ctx.uiLayer,
+		() => capped++,
+		() => stuck,
+	);
+	flush();
+	advance(11);
+	const waiting = capped === 0 && logo() !== undefined;
+	advance(2);
+	check(
+		"um passo que nunca termina nao trava o jogo: depois de 12 s o lobby abre assim mesmo",
+		waiting && capped === 1 && logo() === undefined,
+		`antes do teto ${waiting}, depois ${capped}`,
+	);
+	// without a loading function the splash is what it was: a fixed time
+	let plain = 0;
+	showLogo(ctx.uiLayer, () => plain++);
+	flush();
+	advance(2);
+	check("sem a funcao de carregamento o splash e o de antes: o tempo fixo", plain === 1 && logo() === undefined);
+	task.delay = savedDelay;
+}
+
 // ================================================================ 2. the Survivor screen
 
 console.log("\n2) START abre a tela Survivor: os tres estados, o tutorial, o X e o Home\n");

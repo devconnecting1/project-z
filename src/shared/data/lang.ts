@@ -29,6 +29,10 @@ export type LangType = (typeof LangType)[keyof typeof LangType];
 
 /** every string that may be shown to a player, and therefore may be translated */
 export const LANG_TABLE: Array<string> = [
+	"Loading art and sounds",
+	"Loading your save",
+	"Building the town",
+	"Ready",
 	"Craft",
 	"Item",
 	"Skill",

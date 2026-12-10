@@ -1319,9 +1319,8 @@ pack.onLearned = Bag.learned;
 function begin(): void {
 	if (started) return;
 	started = true;
-	showLogo(ctx.uiLayer, () => {
-		goLobby();
-	});
+	// the title is the loading screen: it stays until the art, the save and the lobby's town are ready (loadGate.ts)
+	showLogo(ctx.uiLayer, () => goLobby(), Boot.loadState);
 }
 
 // audio (src/client/audio/boot.ts): the mixer boots with the client, reads the Settings sliders straight from the
