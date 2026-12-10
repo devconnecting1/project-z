@@ -158,15 +158,26 @@ function isId(v: unknown): v is string {
 	return typeIs(v, "string") && v.size() >= 4 && v.size() <= 24 && v.find("^[%w]+$")[0] !== undefined;
 }
 
-/** a code as typed: upper-cased and only the alphabet's characters, exactly ROOM_CODE_LEN long; else undefined */
+/** the alphabet's letters in lower case, in the same order (a code typed in lower case is the same code; UI-03 forbids changing a text's case) */
+const ROOM_CODE_LOWER = "abcdefghjklmnpqrstuvwxyz23456789";
+
+/** a code as typed: the alphabet's characters in either case, exactly ROOM_CODE_LEN long, in upper case; else undefined */
 export function cleanRoomCode(raw: unknown): string | undefined {
-	if (!typeIs(raw, "string")) return undefined;
-	const up = raw.upper();
-	if (up.size() !== ROOM_CODE_LEN) return undefined;
-	for (let i = 0; i < up.size(); i++) {
-		if (ROOM_CODE_ALPHABET.find(up.sub(i + 1, i + 1), 1, true)[0] === undefined) return undefined;
+	if (!typeIs(raw, "string") || raw.size() !== ROOM_CODE_LEN) {
+		return undefined;
 	}
-	return up;
+	let out = "";
+	for (let i = 1; i <= raw.size(); i++) {
+		const c = raw.sub(i, i);
+		const up = ROOM_CODE_ALPHABET.find(c, 1, true)[0];
+		const lo = ROOM_CODE_LOWER.find(c, 1, true)[0];
+		const at = up ?? lo;
+		if (at === undefined) {
+			return undefined;
+		}
+		out += ROOM_CODE_ALPHABET.sub(at, at);
+	}
+	return out;
 }
 
 /**
