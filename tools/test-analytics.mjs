@@ -2510,6 +2510,12 @@ section("13) every row of this run: within the documented limits, low cardinalit
 		`Best day - ${bucket}`,
 		`Stage - (${A.TRIP_STAGES.join("|")})`,
 		`Result - (${A.TRIP_RESULTS.join("|")})`,
+		// rooms (server/rooms/*, tools/test-rooms.mjs): RoomCreated, RoomJoined, RoomStarted, RoomTripFailed, MatchEnded
+		"Kind - (Public|Friends|Private)",
+		"Wait - (30 s|60 s|90 s|120 s|Longer)",
+		"By - (List|Code)",
+		"Members - (1|2-3|4-6|7\\+)",
+		"Start - (Clock|Start now)",
 	].map(p => new RegExp(`^${p}$`));
 	const values = [];
 	const combos = [];
@@ -2553,7 +2559,12 @@ section("13) every row of this run: within the documented limits, low cardinalit
 		B * B * 2 + // TownOffered: world day x record x visit
 		A.TRIP_STAGES.length * A.TRIP_RESULTS.length * 2 + // TripFailed: stage x result x route
 		2 * B * B + // NewTown step 1: route x world day x life day
-		3 * B * B; // JoinedFromList (MP-26): players x world day x record
+		3 * B * B + // JoinedFromList (MP-26): players x world day x record
+		3 * 5 + // RoomCreated: kind x wait
+		3 * 2 + // RoomJoined: kind x how
+		3 * 4 * 2 + // RoomStarted: kind x members x how
+		A.TRIP_STAGES.length * A.TRIP_RESULTS.length + // RoomTripFailed: stage x result
+		4 * B; // MatchEnded: members x world day
 	check(
 		ceiling < 8000 && distinctOf(combos).length <= ceiling,
 		"unique combinations of the three fields: bounded by the catalogue far below 8,000 (the experience's limit)",
