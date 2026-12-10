@@ -799,7 +799,6 @@ function buildPreview(
 		},
 		{ frame: dot("Aim", THEME.destructive, 1), pick: L => ({ x: L.aim.homeX, y: L.aim.homeY, r: L.aim.baseR }) },
 		{ frame: dot("Use", THEME.primary, 3), pick: L => L.use },
-		{ frame: dot("Reload", THEME.secondary, 3), pick: L => L.reload },
 		{ frame: dot("Bag", THEME.secondary, 3), pick: L => L.bag },
 		{ frame: dot("Menu", THEME.secondary, 3), pick: L => L.pause },
 	];

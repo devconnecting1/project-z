@@ -43,7 +43,6 @@ import {
 	makeLabel,
 	reducedMotion,
 	setBadge,
-	setButtonEnabled,
 	setDesign,
 	setSurfaceTransparency,
 	topInset,
@@ -304,7 +303,6 @@ export class Hud {
 	private aimCentreX = 0;
 	private aimCentreY = 0;
 	private joyDead: Frame | undefined;
-	private reloadBtn: TextButton | undefined;
 	private hintGamepad: boolean | undefined;
 
 	constructor(ctx: GameContext) {
@@ -562,7 +560,6 @@ export class Hud {
 		this.fireBtn = undefined;
 		this.fireHeld = undefined;
 		this.actionBtn = undefined;
-		this.reloadBtn = undefined;
 		this.bagFlash = undefined;
 		if (!this.touch) return;
 
@@ -672,9 +669,8 @@ export class Hud {
 		// each button says what it is, in a word (the owner, 2026-12-10: "remove the icons, put text"): BAG, MENU, RELOAD, USE
 		this.actionBtn = this.touchButton(layer, "UseBtn", L.use, this.tr("USE"), "default", () => this.onAction?.());
 		this.actionBtn.Visible = false;
-		this.reloadBtn = this.touchButton(layer, "ReloadBtn", L.reload, this.tr("RELOAD"), "secondary", () => {
-			this.ctx.input.reloadPressed = true;
-		});
+		// (no RELOAD button on touch: the weapon reloads by itself -- an empty magazine at once, a half-empty one after a
+		// second of rest, a shotgun's tube always -- so the thumb has nothing to press, and one button fewer is room)
 		const bag = this.touchButton(layer, "BagBtn", L.bag, this.tr("BAG"), "secondary", () => this.onBackpack?.());
 		// ITM-07: the light that flashes over the Bag when something goes into it (hidden until then)
 		const size = math.max(L.bag.r * 2, MIN_TOUCH_PX);
@@ -891,7 +887,6 @@ export class Hud {
 		this.aimKnob = undefined;
 		this.aimArrow = undefined;
 		this.aimCursor = undefined;
-		this.reloadBtn = undefined;
 		this.hintBox = undefined;
 		this.hintKey = undefined;
 		this.hintLabel = undefined;
@@ -958,15 +953,6 @@ export class Hud {
 		this.updatePickups(now);
 		this.dawn?.update(now);
 		const hpRatio = state.hpMax > 0 ? state.hp / state.hpMax : 0;
-
-		// a melee weapon has nothing to reload, nor a weapon put away (ITM-06): the touch button says so instead of doing
-		// nothing when pressed
-		if (this.reloadBtn !== undefined) {
-			const canReload = state.magSize > 0 && state.holstered !== true;
-			if ((this.reloadBtn.GetAttribute("Disabled") !== true) !== canReload) {
-				setButtonEnabled(this.reloadBtn, canReload);
-			}
-		}
 
 		// damage vignette: hit flash + a slow pulse when HP is low -- held at its middle under Reduce Motion, as the hit
 		// flash over the menus holds instead of easing (dangerFlash.ts): the danger still shows, it just does not throb

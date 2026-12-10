@@ -253,9 +253,12 @@ no mapa, o sobrevivente derrubado que
 
 - [ ] **Violence:** Yes → intensidade **Moderate**. Os zumbis somem ao morrer (seria Mild), mas basta **um**
       momento de consequência realista, e o sobrevivente derrubado rastejando e sangrando imita um ferimento real.
-- [ ] **Blood:** Yes → **Unrealistic** (pixelado: o Roblox chama de irrealista o sangue "pixelated or having a
-      different color or shape") → **não** é "infrequent / fleeting" (a cada golpe, poças que duram um dia de jogo,
-      manchas permanentes no mapa): o nível pesado do sangue irrealista.
+- [ ] **Blood:** **Present** (Yes) → sangue estilizado, nível **Mild** ("Leve"). **Nunca "Not present"**: em
+      2026-12-10 o Roblox tirou a classificação da experiência ("perdeu a classificação por causa da moderação e
+      não pode mais ser jogada") porque a resposta era "Sangue: Não presente" e o moderador decidiu **"Sangue
+      (Leve): the game depicts stylized blood on the combat setting"**. O sangue é de pixel art a cada golpe, poças
+      que duram um dia de jogo e manchas no mapa; a decisão do moderador é o nível a declarar (não o "pesado" que
+      esta lista sugeria antes). Para a ordem das telas no celular, veja a nota logo abaixo da checklist.
 - [ ] **Fear:** Yes → **Mild** (NPCs assustadores, música e batimento cardíaco, tensão das ondas à noite; nada de
       susto repentino nem conteúdo perturbador).
 - [ ] **Crude humor:** No. **Romance:** No. **Alcohol:** No. **Strong language:** No (o chat é filtrado pelo
@@ -267,6 +270,15 @@ no mapa, o sobrevivente derrubado que
 - [ ] Rótulo esperado: **Moderate (13+)** — o mesmo `AGE_RATING_13_PLUS` que a API mostra hoje. Confira também
       o resultado de conformidade regional.
 - [ ] Refaça o questionário quando o conteúdo mudar (ex.: Robux, anúncios, sangue realista).
+
+**Se a experiência perdeu a classificação (aviso "Seu feedback de moderação" / "não pode mais ser jogada"):**
+1. Não clique em "Recorrer de uma decisão": o moderador tem razão (o jogo tem sangue) e um recurso demora mais do que
+   corrigir a resposta.
+2. Creator Hub → Criações → a experiência → **Configure → Maturity & Compliance → Questionário de conteúdo**
+   → fechar o aviso → avançar até a aba **Perguntas** (3) → **Sangue: Presente / Leve** (a checklist acima) →
+   conferir Violência (Moderate), Medo (Mild) e o resto → **Continuar** até o fim e **enviar**.
+3. Esperar a nova classificação (minutos a horas), **Aceitar** as classificações locais se o Roblox pedir, e
+   reabrir a experiência para jogar. Enquanto isso o jogo fica fechado para todos.
 
 ---
 

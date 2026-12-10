@@ -539,6 +539,14 @@ export class Scoreboard {
 			// in the panel's column, and above its middle: the panel goes under it
 			if (r[0] < x + w && x < r[2] && r[1] < y + h / 2) y = math.max(y, math.ceil(r[3] + PAD * s));
 		}
+		// a piece in its column BELOW its middle (a crowded layout floats the clock down by the console): the panel rides up
+		// above it when the bar leaves room, so it never lies over the clock either
+		for (const r of this.keepClear) {
+			if (r[0] < x + w && x < r[2] && r[1] >= y + h / 2 && r[1] < y + h) {
+				const up = math.floor(r[1] - PAD * s - h);
+				if (up >= inset) y = up;
+			}
+		}
 		y = math.min(y, math.max(inset, math.floor(v.Y - h)));
 		this.frame.Position = UDim2.fromOffset(x, y);
 		this.frame.Size = UDim2.fromOffset(w, h);

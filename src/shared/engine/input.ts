@@ -221,8 +221,6 @@ export interface TouchLayout {
 	aim: TouchStick;
 	/** interact ("USE"), next to the aim thumb */
 	use: TouchButton;
-	/** reload, above the aim pad */
-	reload: TouchButton;
 	/** backpack and pause: the top-right corner, never under the Roblox bar */
 	bag: TouchButton;
 	pause: TouchButton;
@@ -347,8 +345,6 @@ export function computeTouchLayout(prefs: TouchPrefs, viewW: number, viewH: numb
 	const mirrored = prefs.mirror;
 	const moveSideX = (r: number): number => (mirrored ? viewW - marginX - r : marginX + r);
 	const aimSideX = (r: number): number => (mirrored ? marginX + r : viewW - marginX - r);
-	/** +1 when the action side points to the screen centre going right */
-	const aimInward = mirrored ? 1 : -1;
 
 	const move: TouchStick = {
 		homeX: moveSideX(moveBaseR),
@@ -370,14 +366,9 @@ export function computeTouchLayout(prefs: TouchPrefs, viewW: number, viewH: numb
 		grabR: aimPadR * 1.55,
 	};
 
-	// the two in-combat buttons ride on an arc around the aim pad: RELOAD straight up, USE up and inwards,
-	// both one full button clear of the pad so a thumb on the pad never brushes them
-	const reload: TouchButton = { x: aim.homeX, y: math.max(aim.homeY - arc, topY + btnR * 2 + gap), r: btnR };
-	const use: TouchButton = {
-		x: aim.homeX + aimInward * arc * 0.94,
-		y: math.max(aim.homeY - arc * 0.52, topY + btnR * 2 + gap),
-		r: btnR,
-	};
+	// the one in-combat button, USE, rides straight above the aim pad, one full button clear of it so a thumb on the pad
+	// never brushes it (there is no RELOAD button: the weapon reloads by itself, 2026-12-10, the owner's observation)
+	const use: TouchButton = { x: aim.homeX, y: math.max(aim.homeY - arc, topY + btnR * 2 + gap), r: btnR };
 	// backpack + pause live in the top-right corner, clear of both thumbs (the vitals are in the HUD's bottom
 	// console, which client/ui/hudConsole.ts fits between the thumbs from these same numbers)
 	const bag: TouchButton = { x: viewW - marginX - btnR, y: topY, r: btnR };
@@ -396,7 +387,6 @@ export function computeTouchLayout(prefs: TouchPrefs, viewW: number, viewH: numb
 		move,
 		aim,
 		use,
-		reload,
 		bag,
 		pause,
 	};

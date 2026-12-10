@@ -567,7 +567,6 @@ const CONTROLS = [
 	["JoyBase", "Stick", l => ({ x: l.move.homeX, y: l.move.homeY, r: l.move.baseR })],
 	["AimPad", "Aim", l => ({ x: l.aim.homeX, y: l.aim.homeY, r: l.aim.baseR })],
 	["UseBtn", "Use", l => l.use],
-	["ReloadBtn", "Reload", l => l.reload],
 	["BagBtn", "Bag", l => l.bag],
 	["MenuBtn", "Menu", l => l.pause],
 ];
@@ -1026,12 +1025,6 @@ const PROBES = {
 		withTouchHud((h, calls) => {
 			hudButton("UseBtn").Activated.Fire();
 			return calls.action === 1;
-		}),
-	RELOAD: () =>
-		withTouchHud(() => {
-			fresh();
-			hudButton("ReloadBtn").Activated.Fire();
-			return input.reloadPressed;
 		}),
 	"Tap a weapon": () =>
 		withTouchHud(() => {

@@ -1167,7 +1167,6 @@ function checkTouch(label, w, h, prefs, atBottom = true, skyHome = atBottom) {
 	const stick = circle(L.move.homeX, L.move.homeY, L.floating ? L.move.baseR : L.move.grabR);
 	const fire = [
 		["o pad de mira / tiro", circle(L.aim.homeX, L.aim.homeY, L.aim.baseR)],
-		["RELOAD", circle(L.reload.x, L.reload.y, Math.max(L.reload.r, MIN_TOUCH_PX / 2))],
 		["USE", circle(L.use.x, L.use.y, Math.max(L.use.r, MIN_TOUCH_PX / 2))],
 	];
 	const tilePx = ((c[2] - c[0]) / COMPACT_LAYOUT.w) * COMPACT_LAYOUT.tile;
@@ -1224,7 +1223,6 @@ function checkSky(label, L, c, w, h, atHome, chipHome = atHome) {
 		["o console", c],
 		["o analogico", circle(L.move.homeX, L.move.homeY, L.floating ? L.move.baseR : L.move.grabR)],
 		["o pad de mira", circle(L.aim.homeX, L.aim.homeY, L.aim.baseR)],
-		["RELOAD", circle(L.reload.x, L.reload.y, Math.max(L.reload.r, MIN_TOUCH_PX / 2))],
 		["USE", circle(L.use.x, L.use.y, Math.max(L.use.r, MIN_TOUCH_PX / 2))],
 		["Menu", circle(L.pause.x, L.pause.y, L.pause.r)],
 		["Bag", circle(L.bag.x, L.bag.y, L.bag.r)],
@@ -1300,7 +1298,6 @@ function checkQuickDeck(label, L, c, sky) {
 		["o console", c],
 		["o analogico", circle(L.move.homeX, L.move.homeY, L.floating ? L.move.baseR : L.move.grabR)],
 		["o pad de mira", circle(L.aim.homeX, L.aim.homeY, L.aim.baseR)],
-		["RELOAD", circle(L.reload.x, L.reload.y, Math.max(L.reload.r, MIN_TOUCH_PX / 2))],
 		["USE", circle(L.use.x, L.use.y, Math.max(L.use.r, MIN_TOUCH_PX / 2))],
 		["Menu", circle(L.pause.x, L.pause.y, L.pause.r)],
 		["Bag", circle(L.bag.x, L.bag.y, L.bag.r)],
@@ -1397,16 +1394,20 @@ function checkChip(label, L, others, sky, atHome) {
 		`${Math.round(r[2] - r[0])} x ${Math.round(r[3] - r[1])} px`,
 	);
 	if (atHome) {
-		// the chip is the clock's neighbour: right beside it, on its inner side, at its height -- or, where that is taken
-		// (the banners' room), its old home: the third button of the row, left of Menu
-		const gap = 8 * Math.max(L.scale, 0.5);
-		const beside = Math.abs(r[0] - (sky[2] + gap)) <= 1 && Math.abs(r[1] - sky[1]) <= 1;
 		const menuL = L.pause.x - L.pause.r;
-		const inRow = r[2] <= menuL && menuL - r[2] <= L.pause.r && Math.abs((r[1] + r[3]) / 2 - L.pause.y) <= 1;
+		const rowB = Math.max(L.pause.y + L.pause.r, L.bag.y + L.bag.r);
+		// with the sky right under the row the corner is one block: the chip starts where the clock starts
+		const skyUnder = sky[1] >= rowB && sky[1] - rowB <= L.pause.r;
 		check(
-			`${label}: o chip fica ao lado do relogio, a direita dele (ou, sem lugar, e o terceiro botao da fileira, a esquerda do Menu)`,
-			beside || inRow,
-			`${fmt(r)} / relogio ${fmt(sky)}`,
+			`${label}: o chip e o terceiro botao da fileira, a esquerda do Menu${skyUnder ? ", e comeca onde o relogio comeca" : ""}`,
+			r[2] <= menuL &&
+				menuL - r[2] <= L.pause.r * 2 &&
+				// (centred on Menu's height, or pushed down to the Roblox bar when the chip is taller than the row's room)
+				(Math.abs((r[1] + r[3]) / 2 - L.pause.y) <= 1 || Math.abs(r[1] - L.inset) <= 1) &&
+				// (the chip shares the clock's inner edge only while that keeps its size about the same: input.ts' smaller
+				// buttons move Menu, and the chip may then be narrower than the clock and start to its right)
+				(!skyUnder || Math.abs(r[0] - sky[0]) <= 1 || r[0] >= sky[0]),
+			`${fmt(r)} / Menu a partir de x ${Math.round(menuL)}, relogio a partir de x ${Math.round(sky[0])}`,
 		);
 	}
 	const c = deep(slot, "Count")?.FindFirstChildOfClass("UITextSizeConstraint");
@@ -1433,7 +1434,7 @@ function checkChip(label, L, others, sky, atHome) {
 	check(
 		`${label}: o placar aberto nao cobre o relogio nem o chip, e cabe na tela`,
 		!overlaps(panel, sky) && !overlaps(panel, r) && panel[1] >= L.inset && panel[3] <= L.viewH + 0.5,
-		fmt(panel),
+		`${fmt(panel)} / relogio ${fmt(sky)} / chip ${fmt(r)}`,
 	);
 }
 
@@ -1549,7 +1550,6 @@ setViewport(390, 844, 47);
 	const all = [
 		circle(L.move.homeX, L.move.homeY, L.move.baseR),
 		circle(L.aim.homeX, L.aim.homeY, L.aim.baseR),
-		circle(L.reload.x, L.reload.y, Math.max(L.reload.r, MIN_TOUCH_PX / 2)),
 		circle(L.use.x, L.use.y, Math.max(L.use.r, MIN_TOUCH_PX / 2)),
 	];
 	check(
@@ -1747,7 +1747,7 @@ console.log("\n5b) tres ScreenGuis (mundo / HUD / menus) e o toque num celular c
 			bad.join("; "),
 		);
 		const out = [];
-		for (const name of ["BagBtn", "MenuBtn", "ReloadBtn", "ChipSlot", "SkyPlate"]) {
+		for (const name of ["BagBtn", "MenuBtn", "ChipSlot", "SkyPlate"]) {
 			const r = rectOf(deep(hudRoot(), name));
 			const inside =
 				r.x >= safe.x - 0.5 &&
