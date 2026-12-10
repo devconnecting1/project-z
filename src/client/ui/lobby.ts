@@ -8,6 +8,7 @@ import { townNameOf } from "shared/data/townNames";
 import { MAX_PLAYERS } from "shared/net/mpConfig";
 import { TOWN_KEEPER_ATTR } from "shared/net/townNet";
 import { SERVER_KIND_ATTRIBUTE, ServerKind, playSoloFrom, readServerKind } from "shared/match/matchWire";
+import { roomsClient } from "../net/roomsClient";
 import { onWalletChanged } from "../systems/saveClient";
 import { SurvivorPreview } from "../view/cosmeticPreview";
 import { pinFlyover, TownFlyover } from "../view/townFlyover";
@@ -16,6 +17,7 @@ import { Wordmark } from "./logo";
 import { paintPlate } from "./plate";
 import { PixelIcon, PixelIconKind } from "./pixelIcon";
 import { showRecords } from "./records";
+import { armRooms, roomsNote, showRooms } from "./rooms";
 import { askRestartTown, showServers } from "./servers";
 import { RunState, SURVIVOR_WINDOW, SurvivorScreen } from "./survivor";
 import { SURFACE, TEXT, THEME, fontOf, space } from "./theme";
@@ -47,14 +49,18 @@ export type { RunState } from "./survivor";
  *   │ ▶  START                  │   │                                    │
  *   │    Continue this run      │   │   the survivor, outfit and pet     │
  *   └───────────────────────────┘   │                                    │
- *   [🛍 Shop      Packs & costumes]   └────────────────────────────────────┘
- *   [👕 Wardrobe             2 / 9]   ┌ Brackenmere ─ [Restart town] [Servers] ┐
- *   [🏆 Achievements        3 / 18]   │ [☀ Day 7   ] [👤 2 / 6  ] [✝ Day 12]      │
- *   [▮ Records         Best day 12]   │   Afternoon    in town     last fell      │
- *   [? How to play               ]   └──────────────────────────────────────────┘
+ *   [👥 Rooms             In a room]   └────────────────────────────────────┘
+ *   [🛍 Shop      Packs & costumes]   ┌ Brackenmere ─ [Restart town] [Servers] ┐
+ *   [👕 Wardrobe             2 / 9]   │ [☀ Day 7   ] [👤 2 / 6  ] [✝ Day 12]      │
+ *   [🏆 Achievements        3 / 18]   │   Afternoon    in town     last fell      │
+ *   [▮ Records         Best day 12]   └──────────────────────────────────────────┘
+ *   [? How to play               ]
  *   [↻ Updates                NEW]
  *   [⚙ Settings                  ]
  *   [★ Credits                   ]
+ *
+ * Rooms (client/ui/rooms.ts, UI-18) is there only where the server can send the survivor to a match -- the same servers that
+ * offer Play solo -- and the plates under it close ranks when it is not.
  *
  * The Town section is titled with the town's NAME (MP-26: derived from the server's seed, shared/data/townNames.ts;
  * "Town" until the seed is heard). Hosted, its title line carries Servers (the public towns to join, client/ui/servers.ts)
@@ -162,8 +168,8 @@ const NAV_Y = 120;
 const NAV_W = 380;
 const START_H = 92;
 const START_GAP = space(3.5);
-/** eight plates under START (the Updates plate, UI-16): 41 + 4 keeps the column inside the Town section's bottom edge, as seven did at 46 + 6 */
-const ITEM_H = 41;
+/** nine plates under START (the Rooms plate, UI-18): 36 + 4 keeps the column inside the Town section's bottom edge, as eight did at 41 + 4 and seven at 46 + 6 */
+const ITEM_H = 36;
 const ITEM_GAP = 4;
 const ITEMS_Y = NAV_Y + START_H + START_GAP;
 const RIGHT_X = NAV_X + NAV_W + space(8);
@@ -218,6 +224,10 @@ class MenuPage {
 	private readonly status: TextLabel;
 	private readonly statusPlate: Frame;
 	private readonly items: Array<NavItem>;
+	/** the plates under START, in the order of `items` (the first is Rooms) */
+	private readonly plates: Array<TextButton> = [];
+	/** Rooms is on the column now (undefined: not laid out yet) */
+	private roomsOn: boolean | undefined;
 	private readonly name: TextLabel;
 	private readonly level: Frame;
 	private readonly preview: SurvivorPreview;
@@ -294,6 +304,15 @@ class MenuPage {
 
 		// ---- the rest of the menu: iron plates with a pixel icon, a title and, where it says something, a subtitle
 		const items: Array<NavItem> = [
+			// UI-18: a group gathers, a clock runs, everyone travels together; "In a room" while the survivor is in one
+			{
+				key: "Rooms",
+				icon: "people",
+				onClick: (): void => {
+					showRooms(ctx);
+				},
+				sub: () => roomsNote(lang),
+			},
 			{ key: "Shop", icon: "shop", onClick: handlers.onShop, sub: () => tr("Packs & costumes") },
 			{
 				key: "Wardrobe",
@@ -345,6 +364,7 @@ class MenuPage {
 				variant: "secondary",
 				onClick: item.onClick,
 			});
+			this.plates.push(b);
 			const z = b.ZIndex + 1;
 			PixelIcon(b, "Icon", item.icon, 26, ITEM_H / 2, 20, ifg, z);
 			makeLabel(b, "Title", tr(item.key), 48, 0, 160, ITEM_H, TEXT.lg, ifg, {
@@ -359,6 +379,8 @@ class MenuPage {
 				});
 			}
 		}
+
+		this.layoutPlates(false);
 
 		// ---- the stage: the survivor, big, as everyone sees them, with the name and level of their nameplate
 		const stage = Kit.Section(frame, "Stage", { x: RIGHT_X, y: NAV_Y, w: RIGHT_W, h: STAGE_H });
@@ -466,6 +488,23 @@ class MenuPage {
 		).frame;
 	}
 
+	/**
+	 * The plates stand one under the other. Rooms (the first) is there only where the server can send the survivor to a
+	 * match, and the others close ranks when it is not: positions are rewritten, nothing is created (UI-18).
+	 */
+	private layoutPlates(roomsOn: boolean): void {
+		if (this.roomsOn === roomsOn) return;
+		this.roomsOn = roomsOn;
+		let slot = 0;
+		for (let i = 0; i < this.plates.size(); i++) {
+			const plate = this.plates[i];
+			const on = i > 0 || roomsOn;
+			setVisible(plate, on);
+			plate.Position = UDim2.fromScale(NAV_X / 1120, (ITEMS_Y + slot * (ITEM_H + ITEM_GAP)) / 630);
+			if (on) slot++;
+		}
+	}
+
 	private wardrobeCount(): string {
 		let owned = 0;
 		let total = 0;
@@ -568,6 +607,8 @@ class MenuPage {
 		const me = game.GetService("Players").LocalPlayer as Player | undefined;
 		setVisible(this.serversButton, status.hosted);
 		setVisible(this.restartButton, status.hosted && me?.GetAttribute(TOWN_KEEPER_ATTR) === true);
+		// Rooms: where the server can send the survivor to a match (the servers that offer Play solo), never inside one
+		this.layoutPlates(status.hosted && playSoloFrom(serverKind()));
 		const hour = status.hosted ? numberAttr(DAY_TIME_ATTR) : undefined;
 		const day = status.hosted ? numberAttr(WORLD_DAY_ATTR) : this.ctx.save.day;
 		const inTown = status.hosted ? numberAttr(IN_WORLD_ATTR) : undefined;
@@ -708,6 +749,7 @@ export function showLobby(
 			for (const c of conns) c.Disconnect();
 			unsubscribe();
 			unsubscribeRead();
+			unsubscribeRooms();
 			// the flyover is not this screen's: it stays pinned behind the next menu screen, gliding on, until the run
 			// releases it (main.client.ts mountRun)
 			menu.destroy();
@@ -755,6 +797,13 @@ export function showLobby(
 	const unsubscribeRead = onUpdatesRead(() => {
 		if (!closed) menu.writeSubs();
 	});
+
+	// the survivor entered or left a room: the Rooms plate says "In a room" (or stops saying it)
+	const unsubscribeRooms = roomsClient().subscribe(() => {
+		if (!closed) menu.writeSubs();
+	});
+	// the server's Rooms remote is looked for from the lobby on (idempotent); the news of a room is a toast while no window is open
+	armRooms(ctx);
 
 	handle.refresh(status);
 	handle.show(open);
