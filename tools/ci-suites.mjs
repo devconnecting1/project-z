@@ -29,6 +29,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** [name, what it holds, seconds on the CI's runner]; `npm run test:<name>` */
 export const SHARDS = {
 	1: [
+		["mcp", "The project MCP server (docs/MCP.md): the protocol, every tool, the walls around it", 6],
 		["body", "The body is the server's (Leave/Enter, reconnect, Rebirth, New game, daybreak, the world wipe)", 326],
 	],
 	2: [

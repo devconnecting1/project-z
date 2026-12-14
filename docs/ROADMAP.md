@@ -93,7 +93,7 @@ qualquer lugar e poder girar.
 
 **Fila, na ordem:**
 
-1. **Settings** (agente parado; o trabalho está no worktree): valores reais dos sliders de toque (75–125 %), botão **Save settings** com estado, linha **Minimap On/Off**, gráficos (sombras, clima, FPS, tremor de tela). Depois: reflexo imediato no HUD.
+1. ~~**Settings**~~ **feito na 0.2.3**: valores reais dos sliders de toque, botão **Save settings** com estado, linha **Minimap On/Off**, aba **Graphics** (sombras, clima, FPS, tremor de tela), HUD size ao vivo. Falta só o teste no celular.
 2. **Leaderboard global Top 100** (agente parado): três quadros (melhor dia, nível, chefes), perfil do jogador ao tocar, sem opt-out (sempre mostra todos), só para o desenvolvedor; apagar dados (RTBF) também apaga o perfil.
 3. **Espectador no multiplayer**: a tela "You died" com **Spectate** (câmera segue um aliado vivo, setas trocam o alvo), **Leave** e **Rebirth now**; vira barra fina; sozinho já é o cartão simples (feito).
 4. **START abre as salas / a lista de servidores** (hoje abre a Survivor): depois do teste ao vivo das salas com 2–3 contas (roteiro em `docs/ROOMS.md` §11); `MaxPlayers` do place = **32**; medir 8 sobreviventes.
