@@ -167,15 +167,6 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 		if (player.Parent === undefined) return;
 		pcall(() => remote.FireClient(player, notice));
 	};
-	const tellLocal = (id: string, notice: RoomNotice): void => {
-		const room = getRoom(id);
-		if (room === undefined) return;
-		for (const player of Players.GetPlayers()) {
-			const item = verification.get(player);
-			const active = item?.id ?? userRoom(player.UserId);
-			if (active === id && memberIndex(room, player.UserId) >= 0) tell(player, notice);
-		}
-	};
 	const refuse = (player: Player, why: RoomRefusal): void => {
 		tell(player, { k: "refused", why });
 	};
@@ -217,6 +208,15 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 			return;
 		}
 		pcall(() => openStore.SetAsync(room.id, room.id, TTL, room.startsAt));
+	};
+	const tellLocal = (id: string, notice: RoomNotice): void => {
+		const room = getRoom(id);
+		if (room === undefined) return;
+		for (const player of Players.GetPlayers()) {
+			const item = verification.get(player);
+			const active = item?.id ?? userRoom(player.UserId);
+			if (active === id && memberIndex(room, player.UserId) >= 0) tell(player, notice);
+		}
 	};
 	const viewOf = (room: StoredRoom, player: Player): RoomNotice => {
 		const members: Array<RoomMember> = [];
