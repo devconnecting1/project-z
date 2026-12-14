@@ -1381,6 +1381,63 @@ console.log(
 	UIS.MouseEnabled = true;
 	setScreen(1120, 630);
 
+	// ---- multiplayer spectating: the server-approved target replaces the death card without covering the HUD
+	{
+		setScreen(844, 390, 36, 104);
+		const state = { watching: false, name: "Ada", previous: 0, next: 0, leave: 0 };
+		const w = GO.showDaybreakWait(
+			ctx,
+			base,
+			{
+				onRebirth: noop,
+				onNewRun: noop,
+				onHome: noop,
+				onLeave: () => state.leave++,
+				onSpectate: () => (state.watching = true),
+				onSpectatePrevious: () => state.previous++,
+				onSpectateNext: () => state.next++,
+				spectating: () => state.watching,
+				spectatorName: () => state.name,
+			},
+			false,
+			() => 2,
+		);
+		w.setRemaining(197, true);
+		flush();
+		const bar = layer.FindFirstChild("SpectatorBar");
+		check("morte com aliados: Spectate aparece no lugar de New game", shownD("Spectate") && !shownD("NewGame"));
+		check("barra de espectador começa oculta", bar !== undefined && bar.Visible === false);
+		inDeath("Spectate").Activated.Fire();
+		w.setRemaining(196, true);
+		flush();
+		check(
+			"espectador: a barra mostra o alvo e o tempo, e a tela de morte sai da frente",
+			state.watching && bar.Visible && !deathRoot().Visible && bar.FindFirstChild("SpectatorText").Text.includes("Ada") &&
+				bar.FindFirstChild("SpectatorText").Text.includes("Daybreak in"),
+			bar?.FindFirstChild("SpectatorText")?.Text,
+		);
+		state.name = "Mira";
+		w.setRemaining(195, true);
+		flush();
+		check("trocar o alvo atualiza a linha sem recriar a barra", bar.FindFirstChild("SpectatorText").Text.includes("Mira"));
+		bar.FindFirstChild("Previous").Activated.Fire();
+		bar.FindFirstChild("Next").Activated.Fire();
+		bar.FindFirstChild("Leave").Activated.Fire();
+		check("Anterior, próximo e Leave chegam aos handlers", state.previous === 1 && state.next === 1 && state.leave === 1);
+		const br = rectOf(bar);
+		const bounds = [rectOf(bar.FindFirstChild("Previous")), rectOf(bar.FindFirstChild("Next")), rectOf(bar.FindFirstChild("Leave"))];
+		check(
+			"barra e controles cabem no celular",
+			br.x >= 0 && br.y >= 0 && br.x + br.w <= 844 && br.y + br.h <= 390 &&
+				bounds.every(r => r.x >= br.x && r.y >= br.y && r.x + r.w <= br.x + br.w && r.y + r.h <= br.y + br.h),
+			fmt(br),
+		);
+		w.close();
+		flush();
+		check("fechar a espera destrói a barra de espectador", layer.FindFirstChild("SpectatorBar") === undefined);
+		setScreen(1120, 630);
+	}
+
 	// ---- the state on screen is the one the rule says
 	{
 		const s = openCase(CASES[0]);

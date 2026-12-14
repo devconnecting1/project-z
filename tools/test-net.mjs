@@ -204,6 +204,7 @@ Module._extensions[".ts"] = function (m, filename) {
 const codec = require(join(SRC, "shared/net/codec.ts"));
 const P = require(join(SRC, "shared/net/protocol.ts"));
 const CFG = require(join(SRC, "shared/net/mpConfig.ts"));
+const SPECTATE = require(join(SRC, "shared/net/spectatorWire.ts"));
 const legacyNet = require(join(SRC, "shared/net/net.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
 const { ZOMBIES } = require(join(SRC, "shared/data/zombies.ts"));
@@ -498,6 +499,16 @@ test("mpConfig: values match the doc and the game data", () => {
 		legacyNet.REMOTE_SHOP_ACTION,
 	];
 	ok(!names.some(n => legacy.includes(n)), "new remotes must not collide with the ones in net.ts");
+});
+
+test("spectator request: only a valid slot or -1 is accepted", () => {
+	eq("stop spectating", SPECTATE.readSpectatorRequest(-1), -1);
+	for (let slot = 0; slot < CFG.MAX_PLAYERS; slot++) {
+		eq("valid survivor slot " + slot, SPECTATE.readSpectatorRequest(slot), slot);
+	}
+	for (const value of [-2, CFG.MAX_PLAYERS, CFG.MAX_PLAYERS + 1, 0.5, NaN, Infinity, -Infinity, "1", null, undefined, true, {}]) {
+		eq("reject malformed target " + String(value), SPECTATE.readSpectatorRequest(value), undefined);
+	}
 });
 
 // ---------------------------------------------------------------- 3. Input (C→S)
