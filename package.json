@@ -82,12 +82,12 @@
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
 		"@rbxts/compiler-types": "^3.0.0-types.0",
-		"@rbxts/types": "^1.0.953",
-		"eslint": "^10.11.0",
-		"prettier": "3.9.8",
+		"@rbxts/types": "^1.0.965",
+		"eslint": "^10.17.0",
+		"prettier": "3.10.2",
 		"roblox-ts": "^3.0.0",
-		"typescript": "^5.9.3",
-		"typescript-eslint": "^8.70.1"
+		"typescript": "^7.0.2",
+		"typescript-eslint": "^8.75.0"
 	},
 	"engines": {
 		"node": ">=22"
