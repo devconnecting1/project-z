@@ -16,7 +16,7 @@ const RunService = game.GetService("RunService");
 const MemoryStoreService = game.GetService("MemoryStoreService");
 const TeleportService = game.GetService("TeleportService");
 const HttpService = game.GetService("HttpService");
-const RunServiceStudio = game.GetService("RunService").IsStudio();
+const RunServiceStudio = RunService.IsStudio();
 
 const TTL = 300;
 const POLL_S = 1;
@@ -139,11 +139,11 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 		};
 	});
 	const available = storeOk && stores !== undefined && !RunServiceStudio;
-	const roomStore = available ? stores.rooms : undefined;
-	const openStore = available ? stores.open : undefined;
-	const codeStore = available ? stores.codes : undefined;
-	const userStore = available ? stores.users : undefined;
-	const createStore = available ? stores.creates : undefined;
+	const roomStore = available && stores !== undefined ? stores.rooms : undefined;
+	const openStore = available && stores !== undefined ? stores.open : undefined;
+	const codeStore = available && stores !== undefined ? stores.codes : undefined;
+	const userStore = available && stores !== undefined ? stores.users : undefined;
+	const createStore = available && stores !== undefined ? stores.creates : undefined;
 	const localRoomIds = new Set<string>();
 	const sentRooms = new Map<string, number>();
 	const requestAt = new Map<number, number>();
@@ -166,8 +166,8 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 			if (active === id) tell(player, notice);
 		}
 	};
-	const refuse = (player: Player, why: Parameters<typeof readRoomsRequest>[0] extends never ? never : string): void => {
-		tell(player, { k: "refused", why: why as never });
+	const refuse = (player: Player, why: RoomRefusal): void => {
+		tell(player, { k: "refused", why });
 	};
 	const getRoom = (id: string): StoredRoom | undefined => {
 		if (roomStore === undefined) return undefined;
@@ -180,7 +180,7 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 	const updateRoom = (id: string, mutate: (current: StoredRoom) => StoredRoom | undefined): StoredRoom | undefined => {
 		if (roomStore === undefined) return undefined;
 		const [ok, value] = pcall(() => roomStore.UpdateAsync(id, raw => {
-			if (!typeIs(raw, "table")) return nil;
+			if (!typeIs(raw, "table")) return undefined;
 			return mutate(raw as StoredRoom);
 		}, TTL));
 		if (!ok || !typeIs(value, "table")) return undefined;
@@ -389,7 +389,7 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 				updateRoom(id, current => {
 					const next = cloneRoom(current);
 					const at = memberIndex(next, player.UserId);
-					if (at >= 0) next.members.remove(at);
+					if (at >= 0) next.members.splice(at, 1);
 					return next;
 				});
 				clearUser(player.UserId, id);
@@ -414,7 +414,7 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 				kicked = target.userId;
 				const out = cloneRoom(current);
 				out.kicked.push(target.userId);
-				out.members.remove(req.slot - 1);
+				out.members.splice(req.slot - 1, 1);
 				return out;
 			});
 			if (kicked === undefined || next === undefined) return refuse(player, "closed");
@@ -566,8 +566,12 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 		isRoomServer: () => roomServer,
 		end() {
 			if (!roomServer) return;
-			const id = verification.values().next().value?.id;
-			if (id === undefined || id === "") return;
+			let id = "";
+			for (const player of Players.GetPlayers()) {
+				const auth = verification.get(player);
+				if (auth !== undefined && auth.id !== "") { id = auth.id; break; }
+			}
+			if (id === "") return;
 			const room = getRoom(id);
 			if (room !== undefined) {
 				updateRoom(id, current => { const next = cloneRoom(current); next.state = "ended"; return next; });
