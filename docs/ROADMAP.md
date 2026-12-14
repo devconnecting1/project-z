@@ -87,13 +87,21 @@ qualquer lugar e poder girar.
 - **Desfazer:** recolher a peça recém-posta devolve o material inteiro por alguns segundos (erro de clique não
   custa caro); depois, o valor normal.
 
-## 0.5 Fila do dono de 2026-12-10 (na ordem em que chegou; o que já foi feito sai daqui)
+## 0.5 Fila do dono (atualizada em 2026-12-14; o que já foi feito sai daqui)
 
-1. **Salas** (docs/ROOMS.md; agentes de servidor e de cliente em andamento): lobby público de **até 32** jogadores, grupo (sala) de **até 8**; a lista de salas é **global** (salas de todos os servidores do lobby, não só do mesmo); ao largar, **todos os membros nascem no mesmo ponto** da cidade nova.
-2. **Sem a tela de morte no multiplayer — espectador até o amanhecer.** Num servidor com mais alguém de pé (grupo ou público), quem morre **não vê** o cartão "Nobody is left standing": a câmera passa a **seguir outro sobrevivente** (trocar de alvo), a HUD continua (Shop, Menu, Bag), e o jogador **revive de graça no próximo amanhecer** (o "esperar o amanhecer" da MP-21, sem o cartão). Sozinho (ninguém mais de pé), morreu é **a vida única**: a tela de fim de vida de hoje, com o New game. Recomendações a decidir: manter um botão discreto **Rebirth now** (moeda) na barra do espectador; o servidor precisa mandar a cidade em volta do alvo seguido (o interesse do jogador morto vai para ele, como a câmera livre do admin, §10).
-   - **Decisão do dono (2026-12-10), vale por cima do texto acima:** no multiplayer a tela "You died" **existe** (a mesma compacta do solo, UI-19), e traz as opções **Spectate** (a câmera segue outro sobrevivente vivo; setas para trocar de alvo; o HUD, a loja e o menu seguem), **Leave** (sai para o lobby) e, se der para pagar, **Rebirth now**; a linha diz o amanhecer ("You wake at daybreak in 3:17 · 2 survivors still standing"). Depois de Spectate o cartão vira uma barra fina no alto ("Spectating <nome> · ◀ ▶ · Daybreak in 3:17 · Leave"). Sozinho: só Home e New game (já feito, UI-19).
-3. **Resetar os dados de todos os jogadores** (progresso, nível, moedas, itens, conquistas, recordes), mantendo o que é de Robux e as configurações: por **época de reset** no save (`WIPE_EPOCH`): um save de época antiga é substituído por um novo no próximo carregamento. Sem chave do Open Cloud no PC do dono; nada se apaga à mão.
-4. Ícones dos botões da HUD de celular que digam o que cada botão faz (mochila de verdade, recarregar, usar, menu), com antes e depois.
+**Feito e no ar (0.2.0, 0.2.1, 0.2.2):** mapa 2×, mapa-múndi e minimapa (com a plaquinha MAP), janela Updates (só para o jogador), cidades dinâmicas, HUD de toque, painel de admin só na partida (colocar com o dedo), tela inicial como tela de carregamento, reset de dados, tela "You died" sozinho, chat no lobby, "In development" para o público (Loja, Wardrobe, Achievements, títulos, Rooms), **salas** (cliente e servidor, só para o desenvolvedor), trailer com gameplay simulado e o workflow `Trailer`.
+
+**Fila, na ordem:**
+
+1. **Settings** (agente parado; o trabalho está no worktree): valores reais dos sliders de toque (75–125 %), botão **Save settings** com estado, linha **Minimap On/Off**, gráficos (sombras, clima, FPS, tremor de tela). Depois: reflexo imediato no HUD.
+2. **Leaderboard global Top 100** (agente parado): três quadros (melhor dia, nível, chefes), perfil do jogador ao tocar, sem opt-out (sempre mostra todos), só para o desenvolvedor; apagar dados (RTBF) também apaga o perfil.
+3. **Espectador no multiplayer**: a tela "You died" com **Spectate** (câmera segue um aliado vivo, setas trocam o alvo), **Leave** e **Rebirth now**; vira barra fina; sozinho já é o cartão simples (feito).
+4. **START abre as salas / a lista de servidores** (hoje abre a Survivor): depois do teste ao vivo das salas com 2–3 contas (roteiro em `docs/ROOMS.md` §11); `MaxPlayers` do place = **32**; medir 8 sobreviventes.
+5. **O memorial em pixel art** e as 15 correções da auditoria de arte (`docs/ART_AUDIT.md` no worktree do agente): monumento, grove/garden, barricadas e portas, fogueira × braseiro, ícones repetidos, estados das máquinas à noite.
+6. **Sons que faltam** e a **trilha** (`docs/AUDIO_PLAN.md`): título, entardecer, noite, combate em camadas, chefe, amanhecer, morte; máquinas, cofres, zumbis especiais, cachorro/pet, passos por superfície.
+7. **Imagens nas notas de atualização** (a janela Updates com figuras das mudanças, geradas pelas ferramentas de render).
+8. **QA automático semanal** (varredura de telas em vários celulares, sobreposição, input preso) e a **configuração do Creator Hub** por workflow com a chave do GitHub (nome, descrição, MaxPlayers, produtos, passes, emblemas; o questionário de idade só pelo site).
+9. **Do dono, no Creator Hub:** questionário de idade (Blood → Present/Mild) e reenviar; publicar pelo workflow **Publish to Roblox**; chave `ROBLOX_PUBLISH_API_KEY` separada.
 
 ## 1. A partida por servidor (pedido do dono, 2026-09-24)
 
