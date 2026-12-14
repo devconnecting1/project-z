@@ -1,6 +1,6 @@
 # Salas e partidas por sala (pedido do dono, 2026-12-10)
 
-> **Status: implementação inicial em andamento no PR #69 (`fix/mob-07-cleared-square-rubble`); ainda não integrada à `main`.**
+> **Status: implementação em validação no PR #69 (`fix/mob-07-cleared-square-rubble`); ainda não integrada à `main`.**
 > Já existem o contrato de mensagens, coordenador de salas com MemoryStore, ticket validado no servidor reservado, cliente de salas e conexão ao lobby. A CI precisa validar build e testes; o teleporte entre servidores ainda exige ensaio no jogo publicado.
 > Depende do que já existe: servidores públicos, a lista Servers e o Play solo em servidor reservado
 > (`docs/MULTIPLAYER.md` §4.10, §7.4, §7.5; regras MP-25 e MP-26).
@@ -47,8 +47,8 @@ servidor. Vive no **MemoryStore** (dado efêmero, sem RTBF, como a lista Servers
    pública não deve iniciar antes do relógio apenas por estar cheia, a menos que o anfitrião aperte **Start now**.
 3. **No zero** o coordenador faz uma transição atômica `open → starting` no MemoryStore, gera no servidor um GUID
    (`HttpService:GenerateGUID(false)`) e grava esse `ReservedServerId` na sala. Cada servidor que ainda mantém
-   membros da sala recebe um sinal pelo **MessagingService**, mas consulta o MemoryStore antes de agir: notificações
-   são best-effort e nunca são fonte de verdade. Como `TeleportAsync` só move jogadores do servidor que o invoca,
+   membros da sala consulta o MemoryStore a cada segundo (sem depender de sinal do MessagingService): assim, a perda de
+   uma notificação não pode deixar parte do grupo parada no lobby. Como `TeleportAsync` só move jogadores do servidor que o invoca,
    cada servidor de origem teleporta os seus próprios membros usando
    `TeleportOptions.ReservedServerId` e um ticket mínimo `{pz: 1, route: "room", room, trip}`. O GUID, a lista de
    membros autorizados e os dados de coordenação nunca são enviados como autoridade ao cliente. O destino lê o

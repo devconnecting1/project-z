@@ -2022,7 +2022,7 @@ if (MP_PHASE >= 1) {
 		// nor while a join from the Servers list is taking them to another public server
 		mayEnter: player =>
 			(match === undefined || match.admits(player)) && townServices?.list.joining(player) !== true &&
-			(roomsHost === undefined || roomsHost.admits(player)),
+			roomsHost !== undefined && roomsHost.admits(player),
 		// a death, a stand-up or a body banked on the way out wrote `runOver` / `runHp` / `runHunger` (§6.1) — and a
 		// world that ended gave its fallen a new life (MP-22): `resetRun` and a new `runRev` in the live save
 		saveChanged: userId => markDirty(userId),

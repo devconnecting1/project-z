@@ -500,6 +500,8 @@ export class Replicator {
 	private readonly hordeRings = new ActorInterest();
 	private readonly broadcast = new Array<WorldEvent>();
 	private readonly directed = new Map<number, Array<WorldEvent>>();
+	/** O(1) fast path for the common empty directed-delta flush. */
+	private hasDirected = false;
 	/** slots welcomed since the last world flush: that flush's broadcast reaches them before their InitBegin (M3) */
 	private readonly welcomedSince = new Array<number>();
 	/** effects of the tick being flushed: everyone's, then the ones addressed to one survivor */
@@ -640,6 +642,7 @@ export class Replicator {
 			this.directed.set(slot, list);
 		}
 		list.push(event);
+		this.hasDirected = true;
 	}
 
 	/**
@@ -1063,17 +1066,17 @@ export class Replicator {
 		if (this.broadcast.size() > 0) {
 			const res = encodeWorld({ tick, events: this.broadcast });
 			this.stats.droppedEvents += res.dropped;
+			const recipients = this.sim.survivors();
 			for (const packet of res.packets) {
 				this.transport.worldAll(packet);
 				this.stats.worldPackets += 1;
 				this.stats.worldBytes += buffer.len(packet);
-				for (const sp of this.sim.survivors()) {
-					this.addBytes(sp.slot, buffer.len(packet) + REMOTE_OVERHEAD_BYTES);
-				}
+				const accountedBytes = buffer.len(packet) + REMOTE_OVERHEAD_BYTES;
+				for (const sp of recipients) this.addBytes(sp.slot, accountedBytes);
 			}
 			this.broadcast.clear();
 		}
-		if (this.directed.size() === 0) return;
+		if (!this.hasDirected) return;
 		for (const [slot, events] of this.directed) {
 			if (events.size() === 0) continue;
 			const res = encodeWorld({ tick, events });
@@ -1086,6 +1089,7 @@ export class Replicator {
 			}
 		}
 		this.directed.clear();
+		this.hasDirected = false;
 	}
 
 	/**
