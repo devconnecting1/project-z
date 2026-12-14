@@ -42,6 +42,7 @@ import {
 	WORLD_SEED_ATTRIBUTE,
 } from "shared/net/mpConfig";
 import { IntentKind, decodeIntentMessage, decodeTimePing, encodeTimePong, isBackpackIntent } from "shared/net/protocol";
+import { readSpectatorRequest, SPECTATE_NONE } from "shared/net/spectatorWire";
 import { SHOP_FLOOD_CALLS } from "shared/net/shopGuard";
 import { PlayerSaveData } from "shared/game/save";
 import type { SimMetrics } from "shared/admin/protocol";
@@ -55,6 +56,8 @@ import {
 	onInput,
 	onIntent,
 	onTimeSync,
+	onSpectateRequest,
+	sendSpectateState,
 	sendFx,
 	sendSnap,
 	sendTimePong,
@@ -402,6 +405,8 @@ export function startMpHost(options: MpHostOptions): MpHost {
 	sim.clock.reseedWeather(town.seed);
 	const links = new Map<Player, Link>();
 	const bySlot = new Map<number, Player>();
+	/** viewer slot -> living target slot; target positions refresh the Replicator interest centre. */
+	const spectators = new Map<number, number>();
 	const tick0Time = Workspace.GetServerTimeNow();
 
 	const replicator = new Replicator(
@@ -574,9 +579,40 @@ export function startMpHost(options: MpHostOptions): MpHost {
 	 * is freed and the other survivors are told, but the player stays connected with their save and can come back
 	 * through PLAY. A body in a fight stays behind first (`linger`), and is kept when that ends. True: it lingers.
 	 */
+	function clearSpectator(viewerSlot: number, notify = true): void {
+		if (!spectators.delete(viewerSlot)) return;
+		replicator.clearView(viewerSlot);
+		if (!notify) return;
+		const player = bySlot.get(viewerSlot);
+		if (player !== undefined) sendSpectateState(remotes, player, SPECTATE_NONE);
+	}
+
+	/** A slot leaving or dying can no longer be a target for any spectator. */
+	function clearSpectatorReferences(slot: number): void {
+		const clear = new Array<number>();
+		clear.push(slot);
+		for (const [viewer, target] of spectators) if (target === slot) clear.push(viewer);
+		for (const viewer of clear) clearSpectator(viewer);
+	}
+
+	function refreshSpectators(): void {
+		const clear = new Array<number>();
+		for (const [viewerSlot, targetSlot] of spectators) {
+			const viewer = sim.get(viewerSlot);
+			const target = sim.get(targetSlot);
+			if (viewer === undefined || !viewer.state.dead || target === undefined || target.state.dead || target.idle) {
+				clear.push(viewerSlot);
+				continue;
+			}
+			replicator.setView(viewerSlot, target.state.x, target.state.y, sim.tick + SIM_HZ * 2);
+		}
+		for (const viewer of clear) clearSpectator(viewer);
+	}
+
 	function leaveWorld(link: Link): boolean {
 		const slot = link.slot;
 		if (slot === undefined) return false;
+		clearSpectatorReferences(slot);
 		link.slot = undefined;
 		bySlot.delete(slot);
 		const userId = link.player.UserId;
@@ -751,6 +787,7 @@ export function startMpHost(options: MpHostOptions): MpHost {
 
 	/** os.clock() when the last Heartbeat began: how late the next one is, for the input queue's grace */
 	let beatAt = os.clock();
+	let spectateAcc = 0;
 
 	const inputConn = onInput(remotes, (player, payload) => {
 		if (departed(player)) return;
@@ -778,6 +815,37 @@ export function startMpHost(options: MpHostOptions): MpHost {
 	 * player already is costs nothing and is simply ignored. Flipping it buys nothing else either: the body that
 	 * comes back is the body that left (server/sim/life.ts rule 1), dead or alive, where it stood.
 	 */
+	const spectateConn = onSpectateRequest(remotes, (player, payload) => {
+		if (departed(player)) return;
+		const link = linkOf(player);
+		const now = os.clock();
+		const requested = readSpectatorRequest(payload);
+		if (noteMessageOf(link, now, requested === undefined)) return;
+		const viewerSlot = link.slot;
+		if (viewerSlot === undefined) return;
+		const viewer = sim.get(viewerSlot);
+		// A living client cannot choose another interest centre. This is presentation only, never control authority.
+		if (viewer === undefined || !viewer.state.dead) {
+			clearSpectator(viewerSlot);
+			sendSpectateState(remotes, player, SPECTATE_NONE);
+			return;
+		}
+		if (requested === undefined || requested === SPECTATE_NONE) {
+			clearSpectator(viewerSlot, false);
+			sendSpectateState(remotes, player, SPECTATE_NONE);
+			return;
+		}
+		const target = sim.get(requested);
+		if (requested === viewerSlot || target === undefined || target.state.dead || target.idle) {
+			clearSpectator(viewerSlot, false);
+			sendSpectateState(remotes, player, SPECTATE_NONE);
+			return;
+		}
+		spectators.set(viewerSlot, requested);
+		replicator.setView(viewerSlot, target.state.x, target.state.y, sim.tick + SIM_HZ * 2);
+		sendSpectateState(remotes, player, requested);
+	});
+
 	const intentConn = onIntent(remotes, (player, payload) => {
 		if (departed(player)) return;
 		const link = linkOf(player);
@@ -978,6 +1046,11 @@ export function startMpHost(options: MpHostOptions): MpHost {
 		// town's construction, not time the world lived (ServerSimulation.restartWorld, `advance`)
 		const ran = sim.advance(dt);
 		if (ran > 0) sim.sample(((os.clock() - started) * 1000) / ran);
+		spectateAcc += dt;
+		if (spectateAcc >= 0.1) {
+			spectateAcc = 0;
+			refreshSpectators();
+		}
 		// who is being hit right now (the server's hit flash lasts a second after every hit): `keptInDanger`. When it was
 		// hit is read from the flash itself (1 at the hit, down 1 a second), so a window counts from the hit (the guard)
 		for (const [player, link] of links) {
@@ -1176,6 +1249,7 @@ export function startMpHost(options: MpHostOptions): MpHost {
 			inputConn.Disconnect();
 			intentConn.Disconnect();
 			timeConn.Disconnect();
+			spectateConn.Disconnect();
 			addedConn.Disconnect();
 			removingConn.Disconnect();
 			// §7.2 "Servidor desligando": the simulation has stopped, so every body — in the world or kept in the

@@ -256,6 +256,7 @@ export const REMOTE_FX = "Fx";
 export const REMOTE_WORLD = "World";
 export const REMOTE_SELF = "Self";
 export const REMOTE_TIME_SYNC = "TimeSync";
+export const REMOTE_SPECTATE = "Spectate";
 
 export type MpRemoteClass = "RemoteEvent" | "UnreliableRemoteEvent";
 
@@ -278,6 +279,7 @@ export const MP_REMOTES: ReadonlyArray<MpRemoteSpec> = [
 	{ name: REMOTE_WORLD, className: "RemoteEvent", direction: "S2C" },
 	{ name: REMOTE_SELF, className: "RemoteEvent", direction: "S2C" },
 	{ name: REMOTE_TIME_SYNC, className: "UnreliableRemoteEvent", direction: "both" },
+	{ name: REMOTE_SPECTATE, className: "RemoteEvent", direction: "both" },
 ];
 
 /** high nibble of the first byte of every binary packet except Input */

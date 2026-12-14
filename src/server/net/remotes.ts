@@ -28,6 +28,7 @@ import {
 	REMOTE_INPUT,
 	REMOTE_INTENT,
 	REMOTE_SELF,
+	REMOTE_SPECTATE,
 	REMOTE_SNAP,
 	REMOTE_TIME_SYNC,
 	REMOTE_WORLD,
@@ -44,6 +45,7 @@ export interface MpRemotes {
 	world: RemoteEvent;
 	self: RemoteEvent;
 	timeSync: UnreliableRemoteEvent;
+	spectate: RemoteEvent;
 }
 
 type RemoteClassName = "RemoteEvent" | "UnreliableRemoteEvent";
@@ -85,6 +87,7 @@ export function createMpRemotes(): MpRemotes {
 		world: ensureRemote(folder, REMOTE_WORLD, "RemoteEvent"),
 		self: ensureRemote(folder, REMOTE_SELF, "RemoteEvent"),
 		timeSync: ensureRemote(folder, REMOTE_TIME_SYNC, "UnreliableRemoteEvent"),
+		spectate: ensureRemote(folder, REMOTE_SPECTATE, "RemoteEvent"),
 	};
 }
 
@@ -115,6 +118,14 @@ export function onTimeSync(
 	handler: (player: Player, payload: unknown) => void,
 ): RBXScriptConnection {
 	return remotes.timeSync.OnServerEvent.Connect((player, payload) => handler(player, payload));
+}
+
+/** A dead survivor asks to follow a slot; the server validates and echoes the accepted slot (or -1). */
+export function onSpectateRequest(
+	remotes: MpRemotes,
+	handler: (player: Player, payload: unknown) => void,
+): RBXScriptConnection {
+	return remotes.spectate.OnServerEvent.Connect((player, payload) => handler(player, payload));
 }
 
 // ---------------------------------------------------------------- sending (S→C)
@@ -152,4 +163,9 @@ export function sendWorldAll(remotes: MpRemotes, packet: buffer): void {
 
 export function sendSelf(remotes: MpRemotes, player: Player, packet: buffer): void {
 	remotes.self.FireClient(player, packet);
+}
+
+/** Acknowledges the server-selected spectator target; -1 means no target is active. */
+export function sendSpectateState(remotes: MpRemotes, player: Player, slot: number): void {
+	remotes.spectate.FireClient(player, slot);
 }
