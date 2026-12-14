@@ -1,0 +1,43 @@
+name: Temporary formatter report
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  formatter:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Format touched TypeScript files and print the patch
+        shell: bash
+        run: |
+          npx prettier --write \
+            src/client/main.client.ts \
+            src/client/ui/lobby.ts \
+            src/client/ui/rooms.ts \
+            src/server/main.server.ts \
+            src/server/net/replication.ts \
+            src/server/rooms/roomsHost.ts \
+            src/shared/rooms/roomWire.ts
+          echo "::group::Prettier formatting patch"
+          git --no-pager diff --no-ext-diff --unified=2 -- \
+            src/client/main.client.ts \
+            src/client/ui/lobby.ts \
+            src/client/ui/rooms.ts \
+            src/server/main.server.ts \
+            src/server/net/replication.ts \
+            src/server/rooms/roomsHost.ts \
+            src/shared/rooms/roomWire.ts
+          echo "::endgroup::"
