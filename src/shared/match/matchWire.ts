@@ -25,8 +25,8 @@ export const REMOTE_MATCH = "Match";
  *   private  a private (VIP) server: PrivateServerOwnerId is the owner's UserId
  *   studio   a Studio playtest (PrivateServerId "" like a public one, and no TeleportService there)
  */
-export type ServerKind = "public" | "solo" | "private" | "studio";
-export const SERVER_KINDS: ReadonlyArray<ServerKind> = ["public", "solo", "private", "studio"];
+export type ServerKind = "public" | "solo" | "private" | "studio" | "room";
+export const SERVER_KINDS: ReadonlyArray<ServerKind> = ["public", "solo", "private", "studio", "room"];
 
 /** the Workspace attribute the server publishes its kind under, for the lobby (it replicates on its own) */
 export const SERVER_KIND_ATTRIBUTE = "pz_server_kind";

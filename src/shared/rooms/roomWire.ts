@@ -239,3 +239,82 @@ export interface RoomTicket {
 	room: string;
 	trip: string;
 }
+
+
+/** Server-to-client notices. No internal user IDs, job IDs, reserved IDs or access codes cross this boundary. */
+export type RoomNotice =
+	| { k: "list"; rooms: Array<RoomListing> }
+	| { k: "room"; room: RoomView }
+	| { k: "left"; why: RoomLeft }
+	| { k: "go"; s: "going" | "retry" | "failed"; why?: string }
+	| { k: "refused"; why: RoomRefusal };
+
+function isRoomState(v: unknown): v is RoomState {
+	return v === "open" || v === "starting" || v === "started" || v === "ended";
+}
+function isRoomLeft(v: unknown): v is RoomLeft {
+	for (const x of ROOM_LEFTS) if (x === v) return true;
+	return false;
+}
+function isRoomRefusal(v: unknown): v is RoomRefusal {
+	for (const x of ROOM_REFUSALS) if (x === v) return true;
+	return false;
+}
+function readListing(v: unknown): RoomListing | undefined {
+	if (!typeIs(v, "table")) return undefined;
+	const x = v as Record<string, unknown>;
+	if (!isId(x.id) || !typeIs(x.hostName, "string") || !isKind(x.kind)) return undefined;
+	if (!isWholeNumber(x.n) || !isWholeNumber(x.max) || !isWholeNumber(x.left)) return undefined;
+	if (x.n < 1 || x.max < 1 || x.max > ROOM_MAX_SAFE || x.n > x.max || x.left < 0) return undefined;
+	return { id: x.id, hostName: x.hostName, kind: x.kind, n: x.n, max: x.max, left: x.left };
+}
+function readRoomMember(v: unknown): RoomMember | undefined {
+	if (!typeIs(v, "table")) return undefined;
+	const x = v as Record<string, unknown>;
+	if (!isWholeNumber(x.slot) || x.slot < 1 || x.slot > ROOM_MAX_SAFE) return undefined;
+	if (!typeIs(x.name, "string") || !typeIs(x.host, "boolean") || !typeIs(x.you, "boolean")) return undefined;
+	return { slot: x.slot, name: x.name, host: x.host, you: x.you };
+}
+function readRoomView(v: unknown): RoomView | undefined {
+	if (!typeIs(v, "table")) return undefined;
+	const x = v as Record<string, unknown>;
+	if (!isId(x.id) || !typeIs(x.code, "string") || !isKind(x.kind) || !isRoomState(x.state)) return undefined;
+	if (!isWholeNumber(x.max) || x.max < 1 || x.max > ROOM_MAX_SAFE || !isWholeNumber(x.left) || x.left < 0) return undefined;
+	if (!typeIs(x.members, "table") || !typeIs(x.askSolo, "boolean") || !typeIs(x.host, "boolean")) return undefined;
+	const members: Array<RoomMember> = [];
+	for (const raw of x.members as Array<unknown>) {
+		const member = readRoomMember(raw);
+		if (member === undefined || members.size() >= ROOM_MAX_SAFE) return undefined;
+		members.push(member);
+	}
+	if (members.size() === 0 || members.size() > x.max) return undefined;
+	if (x.kind === "public" && x.code !== "") return undefined;
+	if (x.kind !== "public" && x.code !== "" && cleanRoomCode(x.code) === undefined) return undefined;
+	return { id: x.id, code: x.code, kind: x.kind, state: x.state, max: x.max, members, left: x.left, askSolo: x.askSolo, host: x.host };
+}
+
+/** Strictly decode a notice before the UI sees it; malformed server messages are ignored. */
+export function readRoomsNotice(raw: unknown): RoomNotice | undefined {
+	if (!typeIs(raw, "table")) return undefined;
+	const x = raw as Record<string, unknown>;
+	if (x.k === "list" && typeIs(x.rooms, "table")) {
+		const rooms: Array<RoomListing> = [];
+		for (const item of x.rooms as Array<unknown>) {
+			const room = readListing(item);
+			if (room === undefined || rooms.size() >= 40) return undefined;
+			rooms.push(room);
+		}
+		return { k: "list", rooms };
+	}
+	if (x.k === "room") {
+		const room = readRoomView(x.room);
+		return room !== undefined ? { k: "room", room } : undefined;
+	}
+	if (x.k === "left" && isRoomLeft(x.why)) return { k: "left", why: x.why };
+	if (x.k === "go" && (x.s === "going" || x.s === "retry" || x.s === "failed")) {
+		if (x.why !== undefined && (!typeIs(x.why, "string") || x.why.size() > 120)) return undefined;
+		return { k: "go", s: x.s, why: x.why as string | undefined };
+	}
+	if (x.k === "refused" && isRoomRefusal(x.why)) return { k: "refused", why: x.why };
+	return undefined;
+}

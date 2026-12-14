@@ -49,6 +49,8 @@ const MATCHMAKING_S = 1;
 
 /** what server/main.server.ts lends the host */
 export interface MatchHostOptions {
+	/** A verified room ticket overrides the generic reserved-server kind. */
+	kind?: ServerKind;
 	/** a connected player's session: undefined while it does not exist; `loaded` false while the save is read */
 	sessionOf: (player: Player) => { loaded: boolean; status: string; save: PlayerSaveData } | undefined;
 	/** the world's day, or undefined when no world runs (MP_PHASE 0) */
@@ -177,7 +179,7 @@ function teleportPort(): { port: TravelPort; service: TeleportService } | undefi
 }
 
 export function startMatch(options: MatchHostOptions): MatchHost {
-	const kind = readKind();
+	const kind = options.kind ?? readKind();
 	pcall(() => Workspace.SetAttribute(SERVER_KIND_ATTRIBUTE, kind));
 	const remote = matchRemote();
 	const audit = new TripAudit(line => print(line));
@@ -292,6 +294,8 @@ export function startMatch(options: MatchHostOptions): MatchHost {
 	const settleFrom = (player: Player, save: PlayerSaveData): void => {
 		if (kind === "solo") {
 			settleTown(player.UserId, lifeDayOf(save.day), "the first readable load, the trip's player");
+		} else if (kind === "room") {
+			settleTown(player.UserId, 1, "room match starts on day 1");
 		} else if (kind === "private") {
 			if (player.UserId === privateOwner) settleTown(player.UserId, lifeDayOf(save.day), "the owner's life day");
 			else if (!ownerReadPending) settleTown(player.UserId, 1, "a guest first, the owner's save not read");
