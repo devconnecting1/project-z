@@ -241,6 +241,10 @@ jobs:
       - name: World design rules (docs/DESIGN_RULES.md [auto]) + a 20-seed sweep
         run: npm run validate:world -- --sweep 20
 
+      # Regressions reported by the weekly World sweep (MOB-07): keep these rare seeds covered on every PR.
+      - name: Cleared-square regression seeds (MOB-07)
+        run: npm run validate:world -- 1548329705 594768275 1741207167
+
       # UI-01: colours come from design/tweakcn-theme.json through `npm run theme`, never from a hand edit
       - name: Theme pipeline (themeTokens.ts really is the generated file)
         run: |
