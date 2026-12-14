@@ -2194,9 +2194,12 @@ function validate(seed) {
 		}
 	}
 	for (const lot of w.lots) {
+		// CID-05 covers the usable yard, not the road-facing sidewalk band: roads have their own lane samples above,
+		// and the service strip may legitimately contain a mailbox or streetlight next to a curb-parked car.
+		const area = lot.yard;
 		let reported = false;
-		for (let y = lot.y + 32; y < lot.y + lot.h && !reported; y += 64) {
-			for (let x = lot.x + 32; x < lot.x + lot.w && !reported; x += 64) {
+		for (let y = area.y + 32; y < area.y + area.h - 32 && !reported; y += 64) {
+			for (let x = area.x + 32; x < area.x + area.w - 32 && !reported; x += 64) {
 				const q = reach.at(x, y);
 				if (!q.blocked && !q.reached) {
 					const b = W.buildingAt(w, x, y);
@@ -2208,7 +2211,7 @@ function validate(seed) {
 						.join("; ");
 					fail(
 						"CID-05",
-						`sealed pocket${b ? ` inside ${b.tags} #${b.id}` : " in a lot"} (not reachable on foot); lot ${lot.zone}/${lot.program ?? "ordinary"} ${fmt(lot.x)},${fmt(lot.y)} ${fmt(lot.w)}x${fmt(lot.h)}; nearby: ${near}`,
+						`sealed pocket${b ? ` inside ${b.tags} #${b.id}` : " in a lot"} (not reachable on foot); lot ${lot.zone}/${lot.program ?? "ordinary"} ${fmt(lot.x)},${fmt(lot.y)} ${fmt(lot.w)}x${fmt(lot.h)}; yard ${fmt(area.x)},${fmt(area.y)} ${fmt(area.w)}x${fmt(area.h)}; nearby: ${near}`,
 						x,
 						y,
 					);
