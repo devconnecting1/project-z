@@ -320,7 +320,7 @@ textura todo frame — o pior caso do recurso. E "blank texture" num celular ser
 
 ### Veredito: os encaixes já existem; faltam ligar. Quase tudo aqui é **prioridade alta, esforço baixo**
 
-#### 3.1 O viés no nosso p95 de tick — **prioridade alta, esforço baixo**
+#### 3.1 O viés no nosso p95 de tick — **corrigido no PR #69**
 
 `src/server/net/mpHost.ts:396-398`:
 
@@ -508,7 +508,7 @@ o próprio arquivo já usa buffers de módulo (`physics.ts:42`, `:178`) para tud
 #### 4.3 O caminho do snapshot em detalhe (~134 tabelas por rodada, 20 rodadas/s)
 
 `replication.ts:324` (`sim.players()` → array novo, `simulation.ts:159-166`), `:326` (array `interestPoints`),
-`:167` (`interestPoint` ×6), `:186` (**`interestPoint(viewer)` construído uma segunda vez** apesar de já estar
+`:167` (`interestPoint` ×6); corrigido no PR #69: a lista de pontos da rodada também é reutilizada como centro do próprio viewer, exceto quando há câmera livre de admin.
 em `points`), `interest.ts:108` (array `out` ×6), **`interest.ts:117` (closure comparadora nova a cada
 `classify`, ×6)**, `interest.ts:115` (`InterestEntry` ×30), `replication.ts:185` (`others` ×6), `:148-159`
 (`playerBlockOf` ×30), `:107-127` (`selfBlockOf` ×6), `:192-198` (`Snapshot` ×6), **`:196`+`:197`
@@ -861,7 +861,7 @@ ou quente.
 | 2 | `worldToScreenInto(out, …)`: mata ~1.500–3.000 tabelas por frame | `src/shared/engine/camera.ts:88-105` → `src/shared/engine/renderer.ts:160` | baixo |
 | 3 | ~~Linhas de `Stats` no card de debug~~ **feito (2026-09-24, §8.2)** | `src/client/admin/adminClient.ts` `engineLines` | – |
 | 4 | ~~`debug.profilebegin` separando `update` / `render` / `pushHud`~~ **feito (2026-09-24, §8.1)**, com `pz.net`, `pz.mirror`, `pz.world` e `pz.light` dentro | `src/client/main.client.ts`, `src/client/gameLoop.ts` | – |
-| 5 | Corrigir o p95: amostrar por tick, não a média por heartbeat | `src/server/net/mpHost.ts:398` + `src/server/sim/simulation.ts:179-196`, `:227` | baixo |
+| 5 | ~~Corrigir o p95: amostrar por tick, não a média por heartbeat~~ **feito no PR #69** | `src/server/sim/simulation.ts` (`advance`) | baixo |
 | 6 | Ligar `horde.nowMs` no host e publicar as 6 fases como atributos (condicional a `sim.horde !== undefined`) | `src/server/net/mpHost.ts:396-405`; encaixe em `src/server/sim/zombies.ts:96-98`, `:248-255` | trivial |
 | 7 | Colocar `--tick` no `package.json` e asserir o alvo real de §3.2, não só `p95 < 16.7` | `package.json:15`, `tools/test-ai.mjs:1149` | trivial |
 | 7b | Unificar os seis números do LOD: `perception.ts` deve importar de `mpConfig.ts`, ou `mpConfig.ts` deve parar de declará-los (hoje são duplicados e a cópia do `mpConfig` não tem consumidor — C5) | `src/shared/net/mpConfig.ts:51-57` ↔ `src/shared/sim/ai/perception.ts:84-100` | trivial |

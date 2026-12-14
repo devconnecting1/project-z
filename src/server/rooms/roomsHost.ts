@@ -298,7 +298,9 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 		if (room === undefined || room.state !== "open") return refuse(player, "closed");
 		if (room.kind === "private" && !viaCode) return refuse(player, "code");
 		if (room.kind === "friends" && player.UserId !== room.hostId) {
-			const [ok, friend] = pcall(() => (player as unknown as { IsFriendsWithAsync(userId: number): boolean }).IsFriendsWithAsync(room.hostId));
+			const hostUserId = room.hostId;
+			const friendApi = player as unknown as { IsFriendsWithAsync(userId: number): boolean };
+			const [ok, friend] = pcall(() => friendApi.IsFriendsWithAsync(hostUserId));
 			if (!ok || friend !== true) return refuse(player, "friends");
 		}
 		if (!setUser(player.UserId, id)) return refuse(player, "inRoom");
@@ -371,7 +373,9 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 				const room = getRoom(row.key);
 				if (room === undefined || room.state !== "open" || room.kind === "private" || room.members.size() >= room.max) continue;
 				if (room.kind === "friends" && player.UserId !== room.hostId) {
-					const [friendOk, friend] = pcall(() => player.IsFriendsWith(room.hostId));
+					const hostUserId = room.hostId;
+					const friendApi = player as unknown as { IsFriendsWithAsync(userId: number): boolean };
+					const [friendOk, friend] = pcall(() => friendApi.IsFriendsWithAsync(hostUserId));
 					if (!friendOk || friend !== true) continue;
 				}
 				list.push({ id: room.id, hostName: room.hostName, kind: room.kind, n: room.members.size(), max: room.max, left: math.max(0, room.startsAt - os.time()) });
@@ -555,16 +559,21 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 				lastRefresh.set(id, now);
 				const renewed = updateRoom(id, current => cloneRoom(current));
 				if (renewed !== undefined) room = renewed;
-				for (const member of room.members) {
+				const activeRoom = room;
+				const activeRoomId = activeRoom.id;
+				const activeReservedId = activeRoom.reservedId;
+				const activeCode = activeRoom.code;
+				for (const member of activeRoom.members) {
 					if (userStore !== undefined) {
-						pcall(() => userStore.UpdateAsync(tostring(member.userId), old => old === room!.id ? room!.id : old, TTL));
+						const userId = member.userId;
+						pcall(() => userStore.UpdateAsync(tostring(userId), old => old === activeRoomId ? activeRoomId : old, TTL));
 					}
 				}
-				if (room.reservedId !== "" && serverStore !== undefined) {
-					pcall(() => serverStore.SetAsync(room.reservedId, room.id, TTL));
+				if (activeReservedId !== "" && serverStore !== undefined) {
+					pcall(() => serverStore.SetAsync(activeReservedId, activeRoomId, TTL));
 				}
-				if (room.code !== "" && codeStore !== undefined) pcall(() => codeStore.SetAsync(room.code, room.id, TTL));
-				publishIndex(room);
+				if (activeCode !== "" && codeStore !== undefined) pcall(() => codeStore.SetAsync(activeCode, activeRoomId, TTL));
+				publishIndex(activeRoom);
 			}
 			if (room.state === "open" && now >= room.startsAt) {
 				if (room.members.size() === 1) {

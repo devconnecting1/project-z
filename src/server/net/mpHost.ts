@@ -1051,11 +1051,8 @@ export function startMpHost(options: MpHostOptions): MpHost {
 			admitAt = now;
 			for (const player of Players.GetPlayers()) admit(player);
 		}
-		const started = os.clock();
-		// the heartbeat after a world reset runs one tick and forgets the rest of its delta: that was the new
-		// town's construction, not time the world lived (ServerSimulation.restartWorld, `advance`)
-		const ran = sim.advance(dt);
-		if (ran > 0) sim.sample(((os.clock() - started) * 1000) / ran);
+		// advance() measures each fixed simulation tick itself; averaging the whole Heartbeat hides catch-up peaks.
+		sim.advance(dt);
 		spectateAcc += dt;
 		if (spectateAcc >= 0.1) {
 			spectateAcc = 0;

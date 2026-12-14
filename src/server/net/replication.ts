@@ -831,9 +831,9 @@ export class Replicator {
 	}
 
 	/** the point `viewer`'s interest is centred on: its body, or its admin free camera while that is live */
-	viewCenter(viewer: ServerPlayer): Positioned {
+	viewCenter(viewer: ServerPlayer, fallback?: Positioned): Positioned {
 		const v = this.liveView(viewer.slot);
-		return v !== undefined ? { slot: viewer.slot, x: v.x, y: v.y } : interestPoint(viewer);
+		return v !== undefined ? { slot: viewer.slot, x: v.x, y: v.y } : fallback ?? interestPoint(viewer);
 	}
 
 	left(slot: number): void {
@@ -1404,8 +1404,9 @@ export class Replicator {
 		const points = interestPoints(everyone);
 		this.prepareHorde();
 		const now = this.now();
-		for (const viewer of everyone) {
-			const snap = this.snapshotFor(viewer, index, points);
+		for (let viewerIndex = 0; viewerIndex < everyone.size(); viewerIndex++) {
+			const viewer = everyone[viewerIndex];
+			const snap = this.snapshotFor(viewer, index, points, points[viewerIndex]);
 			const res = encodeSnapshot(snap);
 			// the round itself, before what it carried: a body it skips has a gap its client restarts (N1)
 			this.hordeRings.noteRound(viewer.slot, now);
@@ -1491,9 +1492,14 @@ export class Replicator {
 	}
 
 	/** the snapshot one viewer gets this round (§4.2, §4.3) */
-	private snapshotFor(viewer: ServerPlayer, snapIndex: number, points: ReadonlyArray<Positioned>): Snapshot {
+	private snapshotFor(
+		viewer: ServerPlayer,
+		snapIndex: number,
+		points: ReadonlyArray<Positioned>,
+		viewerPoint?: Positioned,
+	): Snapshot {
 		const others = new Array<PlayerSnap>();
-		const entries = classify(this.rings, this.viewCenter(viewer), points);
+		const entries = classify(this.rings, this.viewCenter(viewer, viewerPoint), points);
 		for (const e of entries) {
 			if (!inSnapshot(e, snapIndex)) continue;
 			const sp = this.sim.get(e.slot);

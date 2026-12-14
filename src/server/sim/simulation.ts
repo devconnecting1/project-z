@@ -1101,7 +1101,11 @@ export class ServerSimulation {
 		const owed = this.beat.take(dt);
 		this.stats.droppedTicks = this.beat.droppedTicks;
 		this.stats.lateFrames = this.beat.lateFrames;
-		for (let i = 0; i < owed; i++) this.step();
+		for (let i = 0; i < owed; i++) {
+			const started = this.nowMs !== undefined ? this.nowMs() : undefined;
+			this.step();
+			if (started !== undefined && this.nowMs !== undefined) this.sample(this.nowMs() - started);
+		}
 		this.stats.lastCatchup = owed;
 		return owed;
 	}

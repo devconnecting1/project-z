@@ -58,10 +58,10 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 	let maxPlayers = ROOM_MAX_SAFE;
 	let unsubscribe: (() => void) | undefined;
 	let tickConnection: RBXScriptConnection | undefined;
-	let close = (): void => {};
+	let closeWindow = (): void => {};
 	const win = Kit.Window(body, "Window", {
 		x: rect.x, y: rect.y, w: WIN_W, h: WIN_H, title: "Multiplayer rooms",
-		onClose: () => close(),
+		onClose: () => closeWindow(),
 	});
 	const z = win.frame.ZIndex + 1;
 	const status = makeLabel(win.frame, "Status", "Loading rooms...", PAD, win.contentY, WIN_W - PAD * 2, 28, TEXT.sm, THEME.mutedForeground, {
@@ -181,50 +181,50 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 	const create = (kind: RoomKind): void => {
 		sendRoomsRequest({ k: "create", kind, max: maxPlayers, wait: waitSeconds });
 	};
-	close = (): void => {
+	closeWindow = (): void => {
 		if (closed) return;
 		closed = true;
 		unsubscribe?.();
 		tickConnection?.Disconnect();
 		root.Destroy();
 	};
-	const showRoom = (next: RoomView | undefined): void => {
-		room = next;
-		setVisible(listTitle, next === undefined);
-		for (const row of listButtons) setVisible(row, next === undefined && row.Visible);
-		setVisible(roomTitle, next !== undefined);
-		setVisible(roomDetail, next !== undefined);
-		setVisible(codeLabel, next === undefined);
-		setVisible(codeBox, next === undefined);
-		setVisible(joinCode, next === undefined);
-		setVisible(refresh, next === undefined);
-		setVisible(createPublic, next === undefined);
-		setVisible(createFriends, next === undefined);
-		setVisible(createPrivate, next === undefined);
-		setVisible(timeLabel, next === undefined);
-		for (const button of timeButtons) setVisible(button, next === undefined);
-		setVisible(maxLabel, next === undefined);
-		setVisible(maxDown!, next === undefined);
-		setVisible(maxUp!, next === undefined);
-		setVisible(startNow, next !== undefined && next.host && next.state === "open");
-		setVisible(leave, next !== undefined);
+	const showRoom = (nextRoom: RoomView | undefined): void => {
+		room = nextRoom;
+		setVisible(listTitle, nextRoom === undefined);
+		for (const row of listButtons) setVisible(row, nextRoom === undefined && row.Visible);
+		setVisible(roomTitle, nextRoom !== undefined);
+		setVisible(roomDetail, nextRoom !== undefined);
+		setVisible(codeLabel, nextRoom === undefined);
+		setVisible(codeBox, nextRoom === undefined);
+		setVisible(joinCode, nextRoom === undefined);
+		setVisible(refresh, nextRoom === undefined);
+		setVisible(createPublic, nextRoom === undefined);
+		setVisible(createFriends, nextRoom === undefined);
+		setVisible(createPrivate, nextRoom === undefined);
+		setVisible(timeLabel, nextRoom === undefined);
+		for (const button of timeButtons) setVisible(button, nextRoom === undefined);
+		setVisible(maxLabel, nextRoom === undefined);
+		setVisible(maxDown!, nextRoom === undefined);
+		setVisible(maxUp!, nextRoom === undefined);
+		setVisible(startNow, nextRoom !== undefined && nextRoom.host && nextRoom.state === "open");
+		setVisible(leave, nextRoom !== undefined);
 		for (let i = 0; i < ROOM_MAX_SAFE; i++) {
-			const member = next?.members[i];
+			const member = nextRoom?.members[i];
 			memberLabels[i].Text = member !== undefined ? (member.host ? "Host  •  " : "") + member.name : "";
 			setVisible(memberLabels[i], member !== undefined);
-			setVisible(kickButtons[i], next !== undefined && next.host && next.state === "open" && member !== undefined && !member.host);
+			setVisible(kickButtons[i], nextRoom !== undefined && nextRoom.host && nextRoom.state === "open" && member !== undefined && !member.host);
 		}
-		if (next !== undefined) {
+		if (nextRoom !== undefined) {
 			roomReceivedAt = os.clock();
-			roomLeft = next.left;
-			const kindLabel = next.kind === "public" ? "PUBLIC" : next.kind === "friends" ? "FRIENDS" : "PRIVATE";
-			roomTitle.Text = kindLabel + " ROOM  •  " + tostring(next.members.size()) + " / " + tostring(next.max);
-			roomDetail.Text = (next.code !== "" ? "Invite code: " + next.code + "   •   " : "") +
-				(next.askSolo ? "You are alone. Start now or leave." :
-					next.state === "starting" ? "The group is travelling to its match..." :
-					next.state === "started" ? "Match started. Rejoining is allowed for members." :
-					"Starts in " + tostring(next.left) + " seconds.");
-			setStatus(next.host ? "You are the host." : "You are in this room.");
+			roomLeft = nextRoom.left;
+			const kindLabel = nextRoom.kind === "public" ? "PUBLIC" : nextRoom.kind === "friends" ? "FRIENDS" : "PRIVATE";
+			roomTitle.Text = kindLabel + " ROOM  •  " + tostring(nextRoom.members.size()) + " / " + tostring(nextRoom.max);
+			roomDetail.Text = (nextRoom.code !== "" ? "Invite code: " + nextRoom.code + "   •   " : "") +
+				(nextRoom.askSolo ? "You are alone. Start now or leave." :
+					nextRoom.state === "starting" ? "The group is travelling to its match..." :
+					nextRoom.state === "started" ? "Match started. Rejoining is allowed for members." :
+					"Starts in " + tostring(nextRoom.left) + " seconds.");
+			setStatus(nextRoom.host ? "You are the host." : "You are in this room.");
 		}
 	};
 	const renderList = (): void => {
@@ -270,5 +270,12 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 	showRoom(undefined);
 	sendRoomsRequest({ k: "list" });
 	autoFocus(createPublic);
-	return { close, refresh: () => sendRoomsRequest({ k: "list" }) };
+	return {
+		close() {
+			closeWindow();
+		},
+		refresh() {
+			sendRoomsRequest({ k: "list" });
+		},
+	};
 }
