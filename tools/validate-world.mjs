@@ -2200,9 +2200,15 @@ function validate(seed) {
 				const q = reach.at(x, y);
 				if (!q.blocked && !q.reached) {
 					const b = W.buildingAt(w, x, y);
+					const near = W.querySolids(w, x - 256, y - 256, x + 256, y + 256)
+						.filter(s => W.isBlocking(s))
+						.sort((a, c) => rectDist(a, { x, y, w: 1, h: 1 }) - rectDist(c, { x, y, w: 1, h: 1 }))
+						.slice(0, 12)
+						.map(s => `${s.kind}/${s.tags} #${s.id} @(${fmt(s.x)},${fmt(s.y)}) ${fmt(s.w)}x${fmt(s.h)}`)
+						.join("; ");
 					fail(
 						"CID-05",
-						`sealed pocket${b ? ` inside ${b.tags} #${b.id}` : " in a lot"} (not reachable on foot)`,
+						`sealed pocket${b ? ` inside ${b.tags} #${b.id}` : " in a lot"} (not reachable on foot); lot ${lot.zone}/${lot.program ?? "ordinary"} ${fmt(lot.x)},${fmt(lot.y)} ${fmt(lot.w)}x${fmt(lot.h)}; nearby: ${near}`,
 						x,
 						y,
 					);
