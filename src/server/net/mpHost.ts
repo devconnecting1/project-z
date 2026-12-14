@@ -845,8 +845,12 @@ export function startMpHost(options: MpHostOptions): MpHost {
 			return;
 		}
 		const target = sim.get(requested);
-		const targetStatus =
-			target === undefined ? undefined : { dead: target.state.dead, idle: target.idle };
+		if (target === undefined) {
+			clearSpectator(viewerSlot, false);
+			sendSpectateState(remotes, player, SPECTATE_NONE);
+			return;
+		}
+		const targetStatus = { dead: target.state.dead, idle: target.idle === true };
 		if (!canSpectate(viewerSlot, viewer.state.dead, requested, targetStatus)) {
 			clearSpectator(viewerSlot, false);
 			sendSpectateState(remotes, player, SPECTATE_NONE);
