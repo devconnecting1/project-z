@@ -187,10 +187,12 @@ export function cleanRoomCode(raw: unknown): string | undefined {
  * the client's number as an order.
  */
 function hasOnlyKeys(t: Record<string, unknown>, allowed: ReadonlyArray<string>): boolean {
-	const keys = Object.keys(t);
-	if (keys.size() !== allowed.size()) return false;
-	for (const key of keys) if (!allowed.includes(key)) return false;
-	return true;
+	let count = 0;
+	for (const [key] of pairs(t)) {
+		count += 1;
+		if (!allowed.includes(key as string)) return false;
+	}
+	return count === allowed.size();
 }
 
 export function readRoomsRequest(raw: unknown): RoomsRequest | undefined {

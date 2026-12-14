@@ -13,7 +13,8 @@ import { NET_FOLDER } from "shared/net/net";
 const Players = game.GetService("Players");
 const ReplicatedStorage = game.GetService("ReplicatedStorage");
 const RunService = game.GetService("RunService");
-const RunServiceStudio = RunService.IsStudio();
+const [studioOk, studioValue] = pcall(() => RunService.IsStudio());
+const RunServiceStudio = studioOk ? studioValue : true;
 
 const TTL = 300;
 const POLL_S = 1;
@@ -304,9 +305,9 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 		if (!setUser(player.UserId, id)) return refuse(player, "inRoom");
 		room = updateRoom(id, current => {
 			if (current.state !== "open" || current.members.size() >= current.max || memberIndex(current, player.UserId) >= 0) return undefined;
-			const next = cloneRoom(current);
-			next.members.push({ userId: player.UserId, name: player.DisplayName, jobId: game.JobId, joinedAt: os.time() });
-			return next;
+			const updatedRoom = cloneRoom(current);
+			updatedRoom.members.push({ userId: player.UserId, name: player.DisplayName, jobId: game.JobId, joinedAt: os.time() });
+			return updatedRoom;
 		});
 		if (room === undefined || memberIndex(room, player.UserId) < 0) {
 			clearUser(player.UserId, id);
@@ -319,9 +320,9 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 	};
 	const closeRoom = (room: StoredRoom, why: "closed" | "hostLeft" | "timeout"): void => {
 		updateRoom(room.id, current => {
-			const next = cloneRoom(current);
-			next.state = "ended";
-			return next;
+			const updatedRoom = cloneRoom(current);
+			updatedRoom.state = "ended";
+			return updatedRoom;
 		});
 		publishIndex({ ...room, state: "ended" });
 		if (codeStore !== undefined && room.code !== "") pcall(() => codeStore.RemoveAsync(room.code));
@@ -336,7 +337,7 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 		const http = game.GetService("HttpService");
 		const reserved = http.GenerateGUID(false);
 		const trip = http.GenerateGUID(false);
-		const next = updateRoom(room.id, current => {
+		const updatedRoom = updateRoom(room.id, current => {
 			if (current.state !== "open" || current.hostId !== room.hostId) return undefined;
 			if (!forced && current.startsAt > os.time()) return undefined;
 			const out = cloneRoom(current);
@@ -346,13 +347,13 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 			out.soloAskUntil = 0;
 			return out;
 		});
-		if (next !== undefined && next.state === "starting") {
-			publishIndex(next);
-			if (serverStore !== undefined) pcall(() => serverStore.SetAsync(next.reservedId, next.id, TTL));
-			refreshLocal(next);
-			tellLocal(next.id, { k: "go", s: "going" });
+		if (updatedRoom !== undefined && updatedRoom.state === "starting") {
+			publishIndex(updatedRoom);
+			if (serverStore !== undefined) pcall(() => serverStore.SetAsync(updatedRoom.reservedId, updatedRoom.id, TTL));
+			refreshLocal(updatedRoom);
+			tellLocal(updatedRoom.id, { k: "go", s: "going" });
 		}
-		return next;
+		return updatedRoom;
 	};
 	const handle = (player: Player, raw: unknown): void => {
 		const req = readRoomsRequest(raw);
@@ -397,10 +398,10 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 			else {
 				if (room.state !== "open") return refuse(player, "busy");
 				updateRoom(id, current => {
-					const next = cloneRoom(current);
-					const at = memberIndex(next, player.UserId);
-					if (at >= 0) next.members.remove(at);
-					return next;
+					const updatedRoom = cloneRoom(current);
+					const at = memberIndex(updatedRoom, player.UserId);
+					if (at >= 0) updatedRoom.members.remove(at);
+					return updatedRoom;
 				});
 				clearUser(player.UserId, id);
 				tell(player, { k: "left", why: "closed" });
@@ -412,13 +413,13 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 		if (room.state !== "open") return refuse(player, "busy");
 		if (room.hostId !== player.UserId) return refuse(player, "notHost");
 		if (req.k === "startNow") {
-			const next = startRoom(room, true);
-			if (next === undefined) return refuse(player, "closed");
+			const updatedRoom = startRoom(room, true);
+			if (updatedRoom === undefined) return refuse(player, "closed");
 			return;
 		}
 		if (req.k === "kick") {
 			let kicked: number | undefined;
-			const next = updateRoom(id, current => {
+			const updatedRoom = updateRoom(id, current => {
 				if (current.hostId !== player.UserId || current.state !== "open") return undefined;
 				const target = current.members[req.slot - 1];
 				if (target === undefined || target.userId === current.hostId) return undefined;
@@ -428,10 +429,10 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 				out.members.remove(req.slot - 1);
 				return out;
 			});
-			if (kicked === undefined || next === undefined) return refuse(player, "closed");
+			if (kicked === undefined || updatedRoom === undefined) return refuse(player, "closed");
 			clearUser(kicked, id);
 			for (const target of Players.GetPlayers()) if (target.UserId === kicked) tell(target, { k: "left", why: "kicked" });
-			refreshLocal(next);
+			refreshLocal(updatedRoom);
 		}
 	};
 	connections.push(remote.OnServerEvent.Connect((player, raw) => handle(player, raw)));
@@ -480,10 +481,10 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 			if (current.state !== "starting" && current.state !== "started") return undefined;
 			const at = memberIndex(current, userId);
 			if (at < 0 || current.kicked.includes(userId)) return undefined;
-			const next = cloneRoom(current);
-			next.members[at].arrived = true;
-			if (next.members.every(member => member.arrived === true)) next.state = "started";
-			return next;
+			const updatedRoom = cloneRoom(current);
+			updatedRoom.members[at].arrived = true;
+			if (updatedRoom.members.every(member => member.arrived === true)) updatedRoom.state = "started";
+			return updatedRoom;
 		});
 		if (room !== undefined) refreshLocal(room);
 		return room !== undefined && memberIndex(room, userId) >= 0;
@@ -581,9 +582,9 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 					if (room.soloAskUntil === 0) {
 						room = updateRoom(id, current => {
 							if (current.state !== "open" || current.members.size() !== 1 || current.soloAskUntil !== 0) return undefined;
-							const next = cloneRoom(current);
-							next.soloAskUntil = now + 15;
-							return next;
+							const updatedRoom = cloneRoom(current);
+							updatedRoom.soloAskUntil = now + 15;
+							return updatedRoom;
 						}) ?? room;
 						refreshLocal(room);
 					} else if (now >= room.soloAskUntil) {
@@ -607,8 +608,8 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 	}));
 
 	return {
-		admits,
-		isRoomServer: () => roomServer,
+		admits(player: Player) { return admits(player); },
+		isRoomServer() { return roomServer; },
 		end() {
 			if (!roomServer) return;
 			let id = "";
@@ -619,7 +620,7 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 			if (id === "") return;
 			const room = getRoom(id);
 			if (room !== undefined) {
-				updateRoom(id, current => { const next = cloneRoom(current); next.state = "ended"; return next; });
+				updateRoom(id, current => { const updatedRoom = cloneRoom(current); updatedRoom.state = "ended"; return updatedRoom; });
 				for (const member of room.members) clearUser(member.userId, id);
 				if (serverStore !== undefined && room.reservedId !== "") pcall(() => serverStore.RemoveAsync(room.reservedId));
 				if (codeStore !== undefined && room.code !== "") pcall(() => codeStore.RemoveAsync(room.code));
