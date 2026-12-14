@@ -59,6 +59,8 @@ servidor. Vive no **MemoryStore** (dado efêmero, sem RTBF, como a lista Servers
 
 ## 5. O servidor de partida
 
+A saída do lobby é automática: o cliente reconhece o `serverKind = "room"` publicado pelo servidor e inicia a partida após o carregamento. O servidor só aceita o corpo depois de validar o jogador contra a lista de membros do MemoryStore.
+
 - Reconhece-se `room` pela identidade do servidor reservado e pelo ticket mínimo, mas o ticket sozinho nunca autoriza
   entrada. O servidor compara o `ReservedServerId`, o estado `starting` e o UserId do jogador com o registro da sala
   no MemoryStore; só membros autorizados recebem um corpo. O GUID não é access code e nunca deve ser usado como

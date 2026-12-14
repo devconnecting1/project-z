@@ -8,6 +8,7 @@ import { EQUIPS, EquipSlot } from "shared/data/equips";
 import { langGet } from "shared/data/lang";
 import { USABLES } from "shared/data/usables";
 import { MP_PHASE } from "shared/net/mpConfig";
+import { SERVER_KIND_ATTRIBUTE } from "shared/match/matchWire";
 import { LifeState } from "shared/net/protocol";
 import { ShopActionRequest, ShopActionResult } from "shared/net/net";
 import { daybreakWaitSeconds } from "shared/sim/clock";
@@ -1372,7 +1373,12 @@ function begin(): void {
 	if (started) return;
 	started = true;
 	// the title is the loading screen: it stays until the art, the save and the lobby's town are ready (loadGate.ts)
-	showLogo(ctx.uiLayer, () => goLobby(), Boot.loadState);
+	showLogo(ctx.uiLayer, () => {
+		// A room server is a match destination, not another lobby: only this server kind auto-enters the city.
+		// The server has already verified the member in MemoryStore before it admits the requested body.
+		if (game.GetService("Workspace").GetAttribute(SERVER_KIND_ATTRIBUTE) === "room") mountRun();
+		else goLobby();
+	}, Boot.loadState);
 }
 
 // audio (src/client/audio/boot.ts): the mixer boots with the client, reads the Settings sliders straight from the

@@ -21,6 +21,7 @@ export const REMOTE_MATCH = "Match";
  * The kind of server this is, read ONCE at boot from DataModel.PrivateServerId / PrivateServerOwnerId (the engine
  * reference, "Detecting Server Type"): the kind of a server never changes while it exists (MP-20).
  *   public   matchmaking fills it (PrivateServerId "")
+ *   room     a reserved server created by a pre-game room; verified members enter its day-one match automatically
  *   solo     a reserved server: only a teleport with its access code gets in -- Play solo, the fresh-town offer
  *   private  a private (VIP) server: PrivateServerOwnerId is the owner's UserId
  *   studio   a Studio playtest (PrivateServerId "" like a public one, and no TeleportService there)
