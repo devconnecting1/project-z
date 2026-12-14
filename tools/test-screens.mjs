@@ -796,20 +796,38 @@ function textFits(label) {
 	const win0 = rectOf(winFrame());
 	const sectionsBottom = names =>
 		Math.max(...names.map(n => rectOf(findIn(settingsRoot(), n)).y + rectOf(findIn(settingsRoot(), n)).h));
-	// at 1120 x 630 without a bar a design unit is a pixel: the window's bottom padding is space(5) = 20
-	const bottom = win0.y + win0.h - 20;
+	// at 1120 x 630 without a bar a design unit is a pixel: under the pages come the save plate's gap (8), the plate
+	// (44) and the window's bottom padding (12) -- UI-21
+	const bottom = win0.y + win0.h - (8 + 44 + 12);
 	const generalBand = bottom - sectionsBottom(["Audio", "Interface"]);
 	openTab(1);
-	const touchBand = bottom - sectionsBottom(["Page1"]);
+	const graphicsBand = bottom - sectionsBottom(["Display"]);
+	openTab(2);
+	const touchBand = bottom - sectionsBottom(["Page2"]);
 	check(
-		"a janela nao muda de tamanho entre as abas, e General e Touch enchem a pagina (sem faixa vazia embaixo)",
-		JSON.stringify(rectOf(winFrame())) === JSON.stringify(win0) && generalBand <= 8 && touchBand <= 8,
-		`faixa: General ${px(generalBand)}, Touch ${px(touchBand)} unidades (antes: General 80)`,
+		"a janela nao muda de tamanho entre as abas, e General, Graphics e Touch enchem a pagina (sem faixa vazia embaixo)",
+		JSON.stringify(rectOf(winFrame())) === JSON.stringify(win0) &&
+			generalBand <= 8 &&
+			graphicsBand <= 8 &&
+			touchBand <= 8,
+		`faixa: General ${px(generalBand)}, Graphics ${px(graphicsBand)}, Touch ${px(touchBand)} unidades (antes: General 80)`,
+	);
+	// the plate is under every tab at the same place, and the window still fits the 1120 x 630 design space
+	const plateRect = () => rectOf(findIn(settingsRoot(), "SaveBar"));
+	const plate0 = plateRect();
+	openTab(0);
+	check(
+		"a placa de salvar fica no rodape da janela, fora das abas: no mesmo lugar em toda aba, dentro da janela e do espaco 1120 x 630",
+		JSON.stringify(plateRect()) === JSON.stringify(plate0) &&
+			plate0.y >= bottom &&
+			plate0.y + plate0.h <= win0.y + win0.h &&
+			win0.h <= 630,
+		`placa ${px(plate0.y)}..${px(plate0.y + plate0.h)}, janela ${px(win0.y)}..${px(win0.y + win0.h)}`,
 	);
 
 	// ---- every row that changes something is a form row: label + one muted line, in the label cell
 	const formRows = [];
-	for (const tab of [0, 1]) {
+	for (const tab of [0, 1, 2]) {
 		openTab(tab);
 		for (const d of settingsRoot().GetDescendants()) {
 			if (
@@ -827,7 +845,12 @@ function textFits(label) {
 		"Bgm",
 		"UiSize",
 		"Motion",
+		"Minimap",
 		"Graphics",
+		"Shadows",
+		"WeatherFx",
+		"Shake",
+		"ShowFps",
 		"Defaults",
 		"LeftSize",
 		"LeftPos",
@@ -837,8 +860,8 @@ function textFits(label) {
 		"Mirror",
 	];
 	check(
-		"General e Touch: toda linha e uma linha de formulario (rotulo + descricao), com Defaults no fim de cada aba",
-		wanted.every(n => rowNames.includes(n)) && rowNames.filter(n => n === "Defaults").length === 2,
+		"General, Graphics e Touch: toda linha e uma linha de formulario (rotulo + descricao), com Defaults no fim de cada aba",
+		wanted.every(n => rowNames.includes(n)) && rowNames.filter(n => n === "Defaults").length === 3,
 		rowNames.join(", "),
 	);
 	check(
@@ -857,7 +880,7 @@ function textFits(label) {
 		setScreen(w, h, bar, buttons);
 		const bad = [];
 		let seen = 0;
-		for (let tab = 0; tab < 4; tab++) {
+		for (let tab = 0; tab < 5; tab++) {
 			openTab(tab);
 			for (const d of settingsRoot().GetDescendants()) {
 				// a key's legend is drawn at its size and the KEY grows to fit it (Keycap): nothing there can clip
@@ -870,7 +893,7 @@ function textFits(label) {
 			}
 		}
 		check(
-			`${label}: todo rotulo e descricao cabem, sem cortar (${seen} textos nas 4 abas)`,
+			`${label}: todo rotulo, descricao e a placa de salvar cabem, sem cortar (${seen} textos nas 5 abas)`,
 			bad.length === 0,
 			bad.join("; "),
 		);
@@ -878,7 +901,7 @@ function textFits(label) {
 	setScreen(1365, 567, 58, 160);
 
 	// ---- the Switch: the boolean it stands for, flipped by every input, and nothing built
-	openTab(1);
+	openTab(2);
 	const mirror = settingsRoot()
 		.GetDescendants()
 		.find(d => d.Name === "Mirror" && d.ClassName === "TextButton");
@@ -952,7 +975,7 @@ function textFits(label) {
 	s.mirror = true;
 	s.leftRelative = false;
 	s.soundEffect = 0.2;
-	const touchReset = findIn(findIn(findIn(settingsRoot(), "Page1"), "Defaults"), "Action");
+	const touchReset = findIn(findIn(findIn(settingsRoot(), "Page2"), "Defaults"), "Action");
 	touchReset.Activated.Fire();
 	flush();
 	let pop = layer.FindFirstChild("PopupOverlay");
@@ -990,12 +1013,13 @@ function textFits(label) {
 	flush();
 	const keyText = name => findIn(findIn(settingsRoot(), name), "Legend").Text;
 	check(
-		"Defaults (General): SFX, BGM e HUD size de volta a defaultSettings(), e as teclas mostram 50%",
+		"Defaults (General): SFX, BGM, HUD size e Minimap de volta a defaultSettings(), e as teclas mostram 50% e 100% (o tamanho real da HUD)",
 		s.soundEffect === d0.soundEffect &&
 			s.bgm === d0.bgm &&
 			s.uiSize === d0.uiSize &&
+			s.minimap === d0.minimap &&
 			keyText("SfxValue") === "50%" &&
-			keyText("UiSizeValue") === "50%",
+			keyText("UiSizeValue") === "100%",
 		`${s.soundEffect} / ${s.bgm} / ${s.uiSize}: ${keyText("SfxValue")}`,
 	);
 	check(
@@ -1011,14 +1035,20 @@ function textFits(label) {
 		})(),
 	);
 	check(
-		"sem rodape Save / Cancel e sem estado sujo: a janela aplica ao vivo (UI-07)",
-		!settingsRoot()
-			.GetDescendants()
-			.some(d => d.ClassName === "TextButton" && ["Save", "Cancel", "Apply", "Discard"].includes(d.Text)),
+		"a janela aplica ao vivo (UI-07) e tem UM botao de salvar, o 'Save settings' da placa (UI-21); sem Cancel / Apply / Discard",
+		(() => {
+			const buttons = settingsRoot()
+				.GetDescendants()
+				.filter(d => d.ClassName === "TextButton");
+			return (
+				buttons.some(d => d.Name === "SaveSettings" && d.FindFirstChild("Label")?.Text === "Save settings") &&
+				!buttons.some(d => ["Save", "Cancel", "Apply", "Discard"].includes(d.Text))
+			);
+		})(),
 	);
 
 	// ---- the radio group (Controls): which device's keys, each option with its line
-	openTab(2);
+	openTab(3);
 	const radio = findIn(settingsRoot(), "Schemes");
 	const options = radio.GetChildren().filter(c => c.ClassName === "TextButton");
 	check(
@@ -1179,10 +1209,8 @@ function textFits(label) {
 			/openPause\(\)/.test(fn("settingsOverRun")),
 	);
 	check(
-		"...e um HUD size mudado ali vale ao fechar (a HUD le o tamanho ao montar: e remontada), nao so na proxima partida",
-		/uiSize/.test(fn("settingsOverRun")) &&
-			/hud\.unmount\(\)/.test(fn("settingsOverRun")) &&
-			/hud\.mount\(\)/.test(fn("settingsOverRun")),
+		"...e um HUD size mudado ali vale na hora (a HUD se redesenha sozinha, hud.ts resizeDue; test:settings §3b), e o que ainda nao assentou ao fechar, nao so na proxima partida",
+		/hud\.syncSize\(\)/.test(fn("settingsOverRun")),
 	);
 	const lobbySrc = readFileSync(join(SRC, "client/ui/lobby.ts"), "utf8");
 	check("lobby.ts: fechar o lobby nao tira o voo (so a partida o solta)", !/detachFlyover\(/.test(lobbySrc));

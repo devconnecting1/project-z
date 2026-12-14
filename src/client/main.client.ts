@@ -479,12 +479,12 @@ function openCredits(): void {
  * keeps moving behind its see-through scrim, the survivor stands held, the red flash warns of a hit -- and its X goes
  * back to that menu. It used to leave the world and draw an opaque page (and its X dropped the player in the lobby).
  * No credits row there: that page is text straight on the screen, which a bright street would wash out.
- * The HUD reads its size when it mounts, so a HUD size changed here remounts it on the way out: a setting applies
- * when it is changed, not at the next run.
+ * A setting applies when it is changed, not at the next run: the HUD size is drawn again by the HUD itself a moment
+ * after the slider rests (hud.ts `resizeDue`, UI-21), with the Settings still open over it; a size dragged just before
+ * the window closed has not rested yet, and is drawn on the way out.
  */
 function settingsOverRun(): void {
 	closePause();
-	const hudSize = ctx.save.settings.uiSize;
 	const close = showSettings(
 		ctx,
 		() => {
@@ -496,9 +496,7 @@ function settingsOverRun(): void {
 	);
 	pauseCleanup = () => {
 		close();
-		if (ctx.save.settings.uiSize === hudSize || heartbeat === undefined) return;
-		hud.unmount();
-		hud.mount();
+		hud.syncSize();
 	};
 }
 

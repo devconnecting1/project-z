@@ -225,11 +225,16 @@ export function puddlesOf(world: WorldData): Array<Puddle> {
 	return out;
 }
 
-/** what the drawers need from the frame: the clock (s), Reduce Motion and the Graphics tier */
+/**
+ * what the drawers need from the frame: the clock (s), Reduce Motion, the Graphics tier and the Weather effects switch
+ * (Settings › Graphics, UI-21: `effects: false` = no rain streaks and no puddles; the fog and the lightning are not
+ * decoration -- they change what the horde and the player see -- and stay; absent = on)
+ */
 export interface WeatherFrame {
 	clock: number;
 	reduceMotion: boolean;
 	low: boolean;
+	effects?: boolean;
 }
 
 export class WeatherView {
@@ -308,7 +313,7 @@ export class WeatherView {
 	 */
 	drawPuddles(r: Renderer, cam: Camera, v: ViewRect, world: WorldData, f: WeatherFrame): void {
 		const wet = this.wet;
-		if (wet <= 0.02) return;
+		if (wet <= 0.02 || f.effects === false) return;
 		// placed at the town's load (`prepare`); a town that skipped it is placed here, once
 		this.prepare(world);
 		const puddles = this.puddles;
@@ -403,7 +408,7 @@ export class WeatherView {
 	/** the rain's streaks over the town (Z.rain); none with Reduce Motion, half on the Low tier */
 	drawRain(r: Renderer, cam: Camera, v: ViewRect, f: WeatherFrame): void {
 		const rain = this.rain;
-		if (rain <= 0.02 || f.reduceMotion) return;
+		if (rain <= 0.02 || f.reduceMotion || f.effects === false) return;
 		const storm = this.storm;
 		const W = v.maxX - v.minX;
 		const H = v.maxY - v.minY;

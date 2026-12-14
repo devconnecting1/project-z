@@ -56,6 +56,7 @@ import { onLayoutChange, reducedMotion, setWorldTransparency } from "../ui/skin"
 import { THEME, TRANSPARENCY } from "../ui/theme";
 import { createSun, shadowOffset, updateSun } from "./drawKit";
 import { drawZombie } from "./humanoidView";
+import * as Quality from "./quality";
 import { WorldView } from "./worldView";
 
 const RunService = game.GetService("RunService");
@@ -251,6 +252,8 @@ export class TownFlyover {
 	private conn: RBXScriptConnection | undefined;
 	/** Reduce Motion: the one still frame is on screen (redrawn only when the screen or the hour changes) */
 	private stillDrawn = false;
+	/** the Shadows switch (UI-21) the last frame was drawn with */
+	private shadowsDrawn = true;
 	private destroyed = false;
 
 	/** `seed`: the server's town, or undefined while the client has not heard it (the page colour until then) */
@@ -513,7 +516,8 @@ export class TownFlyover {
 			return;
 		}
 		if (still) {
-			if (this.stillDrawn) return;
+			// the one still frame is drawn again when the Shadows switch (Settings › Graphics, UI-21) changed under it
+			if (this.stillDrawn && this.shadowsDrawn === Quality.shadowsEnabled()) return;
 			this.stillDrawn = true;
 			// the still frame is the landmark itself, square in the middle of the frame
 			this.cam.x = math.clamp(this.lmX, 0, this.world.width);
@@ -644,6 +648,9 @@ export class TownFlyover {
 		const r = this.renderer;
 		this.town.clock = this.clock;
 		if (ahead) this.warmAhead(world, halfW, halfH);
+		// Settings › Graphics › Shadows (UI-21): the town behind the Settings window follows the switch, as a run does
+		this.shadowsDrawn = Quality.shadowsEnabled();
+		r.shadows = this.shadowsDrawn;
 		r.beginFrame();
 		this.town.drawGround(r, cam, v, world);
 		this.town.drawSolids(r, cam, v, world);

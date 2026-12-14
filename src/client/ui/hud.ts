@@ -73,6 +73,8 @@ function classify(msg: string): MessageKind {
 	return "normal";
 }
 
+/** how long a changed HUD size must rest (s) before the mounted HUD is drawn again at it: a slider drags through many */
+export const HUD_SIZE_SETTLE_S = 0.4;
 const FEED_MAX = 4;
 const FEED_TIME = 3.5;
 const FEED_W = 560;
@@ -252,6 +254,9 @@ export class Hud {
 	private mapHandler: (() => void) | undefined;
 	/** the "UI size" setting at mount (80%..120%) */
 	private uiK = 1;
+	/** the size the save asked for when last looked at, and when it began to ask for it (a slider being dragged) */
+	private sizeSeen = 1;
+	private sizeSince = 0;
 	private vignette: Array<Frame> = [];
 	private vignetteT = 1;
 	private flash = 0;
@@ -330,8 +335,9 @@ export class Hud {
 		const mobile = inputDevice() === "touch";
 		this.touch = mobile;
 		// "UI size" setting (0..1, default 0.5): 80% .. 120% of the HUD controls
-		const k = 0.8 + 0.4 * math.clamp(ctx.save.settings.uiSize, 0, 1);
+		const k = this.wantedSize();
 		this.uiK = k;
+		this.sizeSeen = k;
 		const root = new Instance("Frame");
 		root.Name = "HudRoot";
 		root.Size = UDim2.fromScale(1, 1);
@@ -935,9 +941,48 @@ export class Hud {
 		this.nav?.update(world, x, y, save, os.clock());
 	}
 
+	/**
+	 * The HUD size (Settings › General) changed under a mounted HUD -- the slider over the running match -- and has rested
+	 * for HUD_SIZE_SETTLE_S: draw it again at the new size (UI-21). It was read once, at mount: the slider showed nothing
+	 * until the Settings closed. The pieces already on screen -- a banner, the feed -- are gone with the old mount.
+	 */
+	private resizeDue(now: number): boolean {
+		const want = this.wantedSize();
+		if (want === this.uiK) {
+			this.sizeSeen = want;
+			return false;
+		}
+		if (want !== this.sizeSeen) {
+			this.sizeSeen = want;
+			this.sizeSince = now;
+			return false;
+		}
+		return now - this.sizeSince >= HUD_SIZE_SETTLE_S;
+	}
+
+	/** the HUD size the save asks for: 80% .. 120% */
+	private wantedSize(): number {
+		return 0.8 + 0.4 * math.clamp(this.ctx.save.settings.uiSize, 0, 1);
+	}
+
+	/**
+	 * Draws the mounted HUD again at the size the save asks for now, without waiting for it to rest (the Settings closing
+	 * over a run). True when it did; a HUD already at that size, or not mounted, is left alone.
+	 */
+	syncSize(): boolean {
+		if (!this.mounted || this.wantedSize() === this.uiK) return false;
+		this.unmount();
+		this.mount();
+		return true;
+	}
+
 	update(state: HudState): void {
 		if (!this.mounted || this.root === undefined) return;
 		const now = os.clock();
+		if (this.resizeDue(now)) {
+			this.syncSize();
+			return;
+		}
 
 		// the console (the sky, bars, hotbar, weapon) and, on touch, the sky's own plate: both write only what changed,
 		// and create nothing

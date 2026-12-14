@@ -46,6 +46,11 @@
  *  11. GRAPHICS        the Segmented (Auto / High / Low) writes the field and opens on it; High and Low are the tier
  *                      the run draws with (client/view/quality.ts: the light map's strips, the particle budget), Auto
  *                      is the measured one; the game loop reads it every frame (the hysteresis itself: test:light).
+ *  12. UI-21           the save plate (Unsaved changes / Saving... / Saved / Could not save, the button, the autosave, the
+ *                      answers of the server, no Instance), the slider keys that say the REAL value (75%..125%, -100%..
+ *                      +100%) with both halves of a height slider moving the control, the HUD size redrawn on a mounted
+ *                      HUD with the window open, the Minimap row, and the Graphics tab's switches: Shadows, Weather
+ *                      effects, Screen shake, Show FPS -- each to what it changes.
  *
  * Pure Node (>= 18) plus the project's TypeScript.
  */
@@ -54,7 +59,7 @@ import { join } from "node:path";
 import { installUiShims } from "./ui-shim.mjs";
 
 const ui = installUiShims({ seed: 1, viewport: [1120, 630] });
-const { SRC, ROOT, require, flush, service, setViewport, setClock, getClock, makeInstance } = ui;
+const { SRC, ROOT, require, flush, service, setViewport, setClock, getClock, makeInstance, measure } = ui;
 
 // ---------------------------------------------------------------- Sounds that play (the tree only stores props)
 
@@ -85,6 +90,23 @@ const saves = [];
 saveClient.requestSave = reason => {
 	saves.push(reason);
 	return true;
+};
+/**
+ * requestSaveAnswered(reason, done) calls (the plate's reports, UI-21): the answer is the test's to give. `saveOff`: saving
+ * is off, as before the server's save arrived (the real function returns false and calls nothing)
+ */
+const waiting = [];
+let saveOff = false;
+saveClient.requestSaveAnswered = (reason, done) => {
+	if (saveOff) return false;
+	saves.push(reason);
+	waiting.push(done);
+	return true;
+};
+/** the server's answer to every report out */
+const answerSaves = ok => {
+	for (const done of waiting.splice(0)) done(ok);
+	flush();
 };
 const { showSettings } = require(join(SRC, "client/ui/settings.ts"));
 const { Hud } = require(join(SRC, "client/ui/hud.ts"));
@@ -215,22 +237,25 @@ console.log("1) o mapa: todo campo de SettingsData tem linha (ou motivo escrito)
 const ROWS = {
 	Sfx: { tab: 0, field: "soundEffect", effect: "2) mixer: sfx + ui" },
 	Bgm: { tab: 0, field: "bgm", effect: "2) mixer: bgm, a musica da noite" },
-	UiSize: { tab: 0, field: "uiSize", effect: "3) HUD montada 80%..120%" },
-	Motion: { tab: 0, field: undefined, effect: "9) segue o Reduce Motion do Roblox (so leitura)" },
-	Graphics: { tab: 0, field: "graphics", effect: "11) o nivel de qualidade: as tiras da noite e as particulas" },
-	LeftSize: { tab: 1, field: "leftSize", effect: "4) move.baseR" },
-	LeftPos: { tab: 1, field: "leftPos", effect: "4) move.homeY" },
-	RightSize: { tab: 1, field: "rightSize", effect: "4) aim.baseR e os quatro botoes" },
-	RightPos: { tab: 1, field: "rightPos", effect: "4) aim.homeY" },
-	Relative: { tab: 1, field: "leftRelative", effect: "4) analogico flutuante x fixo (bootstrap)" },
-	Mirror: { tab: 1, field: "mirror", effect: "4) canhoto: os lados trocam (bootstrap)" },
+	UiSize: { tab: 0, field: "uiSize", effect: "3) HUD montada 80%..120%; 12) redesenhada ao vivo" },
+	Motion: { tab: 1, field: undefined, effect: "9) segue o Reduce Motion do Roblox (so leitura)" },
+	Minimap: { tab: 0, field: "minimap", effect: "12) o minimapa da HUD aparece e some na hora" },
+	Graphics: { tab: 1, field: "graphics", effect: "11) o nivel de qualidade: as tiras da noite e as particulas" },
+	Shadows: { tab: 1, field: "shadows", effect: "12) o renderer e o voo do menu nao desenham as camadas de sombra" },
+	WeatherFx: { tab: 1, field: "weatherFx", effect: "12) sem faixas de chuva e sem pocas; neblina e raio ficam" },
+	Shake: { tab: 1, field: "screenShake", effect: "12) a camera nao treme (separado do Reduce Motion)" },
+	ShowFps: { tab: 1, field: "showFps", effect: "12) o contador de quadros so existe enquanto ligado" },
+	LeftSize: { tab: 2, field: "leftSize", effect: "4) move.baseR (75%..125%)" },
+	LeftPos: { tab: 2, field: "leftPos", effect: "4) move.homeY (-100%..+100%, as duas metades andam)" },
+	RightSize: { tab: 2, field: "rightSize", effect: "4) aim.baseR e os tres botoes" },
+	RightPos: { tab: 2, field: "rightPos", effect: "4) aim.homeY (-100%..+100%, as duas metades andam)" },
+	Relative: { tab: 2, field: "leftRelative", effect: "4) analogico flutuante x fixo (bootstrap)" },
+	Mirror: { tab: 2, field: "mirror", effect: "4) canhoto: os lados trocam (bootstrap)" },
 };
 /** fields of SettingsData with no row, and why (UI-07: a new field is a save schema change, reviewed) */
 const NO_ROW = {
 	langType:
 		"a troca English / Korean saiu: o Roblox traduz pela conta do jogador; o campo so escolhe um OVERRIDE de lang.ts",
-	minimap:
-		"o interruptor mora no painel lateral do mapa do mundo (UI-15, client/ui/worldMap.ts; test:worldmap), nao na Settings",
 	seenUpdate:
 		"a ultima atualizacao cujas notas o jogador viu (UI-16, client/ui/updates.ts): so a janela de atualizacoes a escreve",
 };
@@ -243,7 +268,7 @@ let closeSettings = showSettings(
 );
 flush();
 const seenRows = [];
-for (const tab of [0, 1]) {
+for (const tab of [0, 1, 2]) {
 	openTab(tab);
 	for (const r of formRows(settingsRoot())) seenRows.push(`${tab}:${r.Name}`);
 }
@@ -491,13 +516,13 @@ function mountedSizes(uiSize) {
 {
 	// the Touch tab's preview draws the compact console at the HUD size of the General tab: visited first, it must not
 	// keep the size it was built with after the slider moved on General
-	openTab(1);
+	openTab(2);
 	const deck = () => findIn(findIn(settingsRoot(), "Preview"), "Console");
 	const deckW = () => deck().Size.X.Scale;
 	const before = deckW();
 	openTab(0);
 	setSlider("UiSize", 1);
-	openTab(1);
+	openTab(2);
 	const L = boot.getTouchLayout();
 	const want = placeTouchConsole(L, COMPACT_LAYOUT, 1.2).w / L.viewW;
 	check(
@@ -511,7 +536,7 @@ function mountedSizes(uiSize) {
 	flush();
 	findIn(layer.FindFirstChild("PopupOverlay"), "PopupBtn1").Activated.Fire();
 	flush();
-	openTab(1);
+	openTab(2);
 	check(
 		"...e o Defaults de General o devolve ao tamanho padrao junto com o HUD size",
 		s.uiSize === 0.5 && near(deckW(), before, 1e-6),
@@ -536,7 +561,7 @@ hud.mount();
 flush();
 closeSettings = showSettings(ctx, () => {}, undefined, true);
 flush();
-openTab(1);
+openTab(2);
 const L = () => boot.getTouchLayout();
 const touchLayer = () => hudRoot()?.FindFirstChild("Touch");
 /** the centre (and radius) of a HUD touch control, in screen px (the layer's design space IS the viewport) */
@@ -712,7 +737,7 @@ closeSettings = showSettings(
 	() => {},
 );
 flush();
-openTab(2);
+openTab(3);
 {
 	const lists = [0, 1, 2].map(i => findIn(findIn(settingsRoot(), "Keys"), `List${i}`));
 	const listed = lists.map(l =>
@@ -751,7 +776,7 @@ flush();
 			() => {},
 		);
 		flush();
-		openTab(2);
+		openTab(3);
 		const lists = [0, 1, 2].map(i => findIn(findIn(settingsRoot(), "Keys"), `List${i}`));
 		const shownAt = lists.findIndex(l => {
 			for (let n = l; n !== undefined && n.IsA("GuiObject"); n = n.Parent) if (!n.Visible) return false;
@@ -1245,6 +1270,10 @@ function scrambled() {
 		mirror: true,
 		langType: 2,
 		graphics: 2,
+		shadows: false,
+		weatherFx: false,
+		showFps: true,
+		screenShake: false,
 		minimap: false,
 		seenUpdate: 9,
 	};
@@ -1257,7 +1286,8 @@ closeSettings = showSettings(
 flush();
 for (const [tab, page, label] of [
 	[0, "Interface", "General"],
-	[1, "Page1", "Touch controls"],
+	[1, "Display", "Graphics"],
+	[2, "Page2", "Touch controls"],
 ]) {
 	openTab(tab);
 	const d = defaultSettings();
@@ -1292,8 +1322,9 @@ for (const [tab, page, label] of [
 	// what the tab shows after the reset is the reset value
 	if (tab === 0) {
 		check(
-			"...e as teclas da aba mostram os valores de volta (50%)",
-			["SfxValue", "BgmValue", "UiSizeValue"].every(n => keyText(findIn(settingsRoot(), n)) === "50%"),
+			"...e as teclas da aba mostram os valores de volta (SFX e BGM 50%, a HUD no tamanho real: 100%)",
+			["SfxValue", "BgmValue"].every(n => keyText(findIn(settingsRoot(), n)) === "50%") &&
+				keyText(findIn(settingsRoot(), "UiSizeValue")) === "100%",
 		);
 	}
 }
@@ -1313,7 +1344,7 @@ console.log("\n7) About: os fatos sao os do codigo\n");
 		() => credits++,
 	);
 	flush();
-	openTab(3);
+	openTab(4);
 	const about = findIn(settingsRoot(), "About");
 	const value = row => findIn(findIn(about, row), "Text", "TextLabel")?.Text;
 	const creditsSrc = readFileSync(join(SRC, "client/ui/credits.ts"), "utf8");
@@ -1408,6 +1439,10 @@ console.log("\n8) persistencia: salvo com o progresso, de volta num reload, sane
 		mirror: true,
 		langType: 1,
 		graphics: 1,
+		shadows: false,
+		weatherFx: false,
+		showFps: true,
+		screenShake: false,
 		minimap: false,
 		seenUpdate: 3,
 	};
@@ -1538,7 +1573,7 @@ console.log("\n9) Reduce motion: segue a configuracao do Roblox, so leitura\n");
 		() => {},
 	);
 	flush();
-	openTab(0);
+	openTab(1);
 	const row = rowOf("Motion");
 	const before = JSON.stringify(ctx.save);
 	const off = keyText(row);
@@ -1717,7 +1752,7 @@ console.log("\n11) Graphics: Auto / High / Low e o nivel com que a partida desen
 		() => {},
 	);
 	flush();
-	openTab(0);
+	openTab(1);
 	const row = rowOf("Graphics");
 	const segs = [0, 1, 2].map(i => findIn(row, `Tab${i}`, "TextButton"));
 	const active = () => segs.findIndex(b => b?.GetAttribute("Variant") === "tabActive");
@@ -1732,15 +1767,15 @@ console.log("\n11) Graphics: Auto / High / Low e o nivel com que a partida desen
 	saves.length = 0;
 	delays.length = 0;
 	const picked = [];
-	for (const i of [1, 0, 2]) {
+	for (const i of [1, 0, 2, 1]) {
 		segs[i].Activated.Fire();
 		flush();
 		picked.push(`${s.graphics}:${active()}`);
 	}
 	advance(1.1);
 	check(
-		"tocar numa chapa escreve o campo (0 Auto, 1 High, 2 Low), acende ela e pede um save",
-		picked.join(",") === "1:1,0:0,2:2" && saves.includes("menu"),
+		"tocar numa chapa escreve o campo (0 Auto, 1 High, 2 Low), acende ela e pede um save (o valor que ficou difere do salvo)",
+		picked.join(",") === "1:1,0:0,2:2,1:1" && saves.includes("menu"),
 		`${picked.join(", ")}; saves ${saves.length}`,
 	);
 	// what each value draws with: the tier is what the run's light map and particles are given (gameLoop below)
@@ -1788,11 +1823,552 @@ console.log("\n11) Graphics: Auto / High / Low e o nivel com que a partida desen
 	flush();
 }
 
+// ================================================================ 12. UI-21: save plate, real values, live switches
+
+console.log(
+	"\n12) UI-21: a placa de salvar, os valores reais dos sliders, o HUD size ao vivo e as chaves de Graphics\n",
+);
+
+ctx.phase = "lobby";
+Object.assign(s, defaultSettings());
+UIS.TouchEnabled = false;
+UIS.MouseEnabled = true;
+setViewport(1120, 630);
+{
+	// ---- the plate: where the settings stand, and the button
+	waiting.length = 0;
+	saves.length = 0;
+	delays.length = 0;
+	closeSettings = showSettings(
+		ctx,
+		() => {},
+		() => {},
+	);
+	flush();
+	openTab(0);
+	const status = () => findIn(settingsRoot(), "Status", "TextLabel").Text;
+	const button = () => findIn(settingsRoot(), "SaveSettings", "TextButton");
+	const off = () => button().GetAttribute("Disabled") === true;
+	check(
+		'a janela abre limpa: "All changes saved", e o botao "Save settings" desligado (nada a salvar)',
+		status() === "All changes saved" && off() && button().FindFirstChild("Label").Text === "Save settings",
+		`"${status()}", desligado ${off()}`,
+	);
+	let r = measure(() => setSlider("Sfx", 0.7));
+	check(
+		'mexer num controle: "Unsaved changes" na hora (antes de qualquer relatorio) e o botao liga',
+		status() === "Unsaved changes" && !off() && waiting.length === 0,
+		`"${status()}", ${waiting.length} relatorios`,
+	);
+	saves.length = 0;
+	r = measure(() => button().Activated.Fire());
+	check(
+		'"Save settings" pede o relatorio NA HORA (sem esperar o segundo do autosave), mostra "Saving..." e desliga',
+		saves.length === 1 && saves[0] === "menu" && status() === "Saving..." && off(),
+		`saves ${saves.join()}, "${status()}"`,
+	);
+	answerSaves(true);
+	check(
+		'o servidor aceitou: "Saved ✓ · just now", o botao desligado; sem Instance criada ou destruida nem no clique',
+		status() === "Saved ✓ · just now" && off() && r.created === 0 && r.destroyed === 0,
+		`"${status()}", ${r.created} criadas`,
+	);
+	advance(1.2);
+	check(
+		"...o autosave que sobrou na fila nao refaz o pedido (nada mudou desde o salvamento)",
+		saves.length === 1 && waiting.length === 0,
+		`${saves.length} pedidos`,
+	);
+	advance(75);
+	check(
+		'o tempo anda: depois de um minuto, "Saved ✓ · 1 min ago"',
+		status() === "Saved ✓ · 1 min ago",
+		`"${status()}"`,
+	);
+	setSlider("Sfx", 0.3);
+	const dirty = status();
+	setSlider("Sfx", 0.7);
+	advance(1.2);
+	check(
+		'voltar o controle ao valor salvo desfaz o "Unsaved changes" (a placa compara com o que o servidor tem, nao conta toques)',
+		dirty === "Unsaved changes" && status().startsWith("Saved ✓"),
+		`"${dirty}" -> "${status()}"`,
+	);
+	// the autosave: one report a second after the last change, and the plate follows it
+	saves.length = 0;
+	setSlider("Bgm", 0.8);
+	advance(1.1);
+	const autoStatus = status();
+	answerSaves(true);
+	check(
+		"o autosave de um segundo (sem apertar nada) pede o relatorio, mostra Saving... e termina em Saved",
+		saves.length >= 1 && autoStatus === "Saving..." && status().startsWith("Saved ✓"),
+		`"${autoStatus}" -> "${status()}", ${saves.length} pedidos`,
+	);
+	// a refusal, and the retry
+	setSlider("Bgm", 0.2);
+	button().Activated.Fire();
+	flush();
+	answerSaves(false);
+	advance(1.2);
+	check(
+		'o servidor recusou: "Could not save. Try again." e o botao continua ligado para tentar de novo',
+		status() === "Could not save. Try again." && !off(),
+		`"${status()}"`,
+	);
+	button().Activated.Fire();
+	flush();
+	answerSaves(true);
+	check("...tentar de novo funciona", status().startsWith("Saved ✓") && off(), `"${status()}"`);
+	advance(1.2);
+	// no answer at all
+	setSlider("Bgm", 0.9);
+	button().Activated.Fire();
+	flush();
+	advance(25);
+	check(
+		'um "Saving..." que o servidor nunca responde vira "Could not save. Try again." (nao fica girando)',
+		status() === "Could not save. Try again.",
+		`"${status()}"`,
+	);
+	answerSaves(true);
+	check(
+		"...e se o servidor responde depois do prazo, a resposta e verdadeira: ele tem o ajuste, a placa vira Saved",
+		status().startsWith("Saved ✓") && off(),
+		`"${status()}"`,
+	);
+	// a change while a report is out: the answer is for what it carried, the rest is still unsaved
+	setSlider("Bgm", 0.4);
+	button().Activated.Fire();
+	flush();
+	setSlider("Bgm", 0.45);
+	answerSaves(true);
+	const afterOut = status();
+	saves.length = 0;
+	advance(1.2);
+	answerSaves(true);
+	check(
+		'mexer com um relatorio no ar: a resposta vale para o que ele levou (o resto segue "Unsaved changes") e o proximo relatorio sai sozinho',
+		afterOut === "Unsaved changes" && saves.length === 1 && status().startsWith("Saved ✓"),
+		`"${afterOut}" -> "${status()}", ${saves.length} pedidos`,
+	);
+	// saving is off (no session yet): a change stays unsaved without alarm, a press says so
+	saveOff = true;
+	setSlider("Bgm", 0.6);
+	advance(1.2);
+	const quiet = status();
+	button().Activated.Fire();
+	flush();
+	const pressed = status();
+	saveOff = false;
+	setSlider("Bgm", 0.5);
+	check(
+		'sem sessao para salvar: o autosave fica quieto ("Unsaved changes"), o botao diz "Could not save. Try again.", e a proxima mudanca limpa o aviso',
+		quiet === "Unsaved changes" && pressed === "Could not save. Try again." && status() === "Unsaved changes",
+		`"${quiet}" / "${pressed}" / "${status()}"`,
+	);
+	// colours and no churn over a long run of changes
+	r = measure(() => {
+		for (let i = 0; i < 40; i++) {
+			setSlider("Sfx", (i % 19) * 0.05);
+			advance(1.1);
+			answerSaves(i % 3 !== 0);
+			button().Activated.Fire();
+			flush();
+			answerSaves(true);
+		}
+	});
+	check(
+		"40 rodadas de mexer / salvar / recusar / tentar de novo: nenhuma Instance criada nem destruida na placa",
+		r.created === 0 && r.destroyed === 0,
+		`${r.created} criadas, ${r.destroyed} destruidas`,
+	);
+	setSlider("Sfx", 0.5);
+	button().Activated.Fire();
+	flush();
+	answerSaves(true);
+	saves.length = 0;
+	closeSettings();
+	flush();
+	check(
+		"fechar a janela ainda pede um relatorio (nada se perde), e a placa sai com ela",
+		saves.includes("menu") && settingsRoot() === undefined,
+		saves.join(),
+	);
+}
+{
+	// ---- the control writes into the save that is CURRENT: the server's save replaces ctx.save while the window is open
+	const old = ctx.save;
+	const next = saveMod.defaultSave();
+	closeSettings = showSettings(
+		ctx,
+		() => {},
+		() => {},
+	);
+	flush();
+	openTab(0);
+	ctx.save = next;
+	setSlider("Sfx", 0.9);
+	const wrote = next.settings.soundEffect === 0.9 && old.settings.soundEffect !== 0.9;
+	ctx.save = old;
+	closeSettings();
+	flush();
+	check(
+		"um save que chega do servidor com a Settings aberta recebe os ajustes seguintes (e nao o save antigo, descartado)",
+		wrote,
+		`novo ${next.settings.soundEffect}, antigo ${old.settings.soundEffect}`,
+	);
+}
+{
+	// ---- the keys say what the slider SETS, and both halves of a height slider move the control
+	const { touchSizePercent, touchHeightPercent } = require(join(SRC, "shared/engine/input.ts"));
+	UIS.TouchEnabled = true;
+	UIS.MouseEnabled = false;
+	setViewport(844, 390, 36, 140);
+	ctx.phase = "playing";
+	closeSettings = showSettings(ctx, () => {}, undefined, true);
+	flush();
+	openTab(2);
+	const key = n => findIn(findIn(settingsRoot(), `${n}Value`), "Legend").Text;
+	const bad = [];
+	for (const [name, v, want] of [
+		["LeftSize", 0, "75%"],
+		["LeftSize", 0.5, "100%"],
+		["LeftSize", 1, "125%"],
+		["RightSize", 0, "75%"],
+		["RightSize", 0.5, "100%"],
+		["RightSize", 1, "125%"],
+		["LeftPos", 0, "-100%"],
+		["LeftPos", 0.5, "0%"],
+		["LeftPos", 1, "+100%"],
+		["RightPos", 0, "-100%"],
+		["RightPos", 0.5, "0%"],
+		["RightPos", 1, "+100%"],
+	]) {
+		setSlider(name, v);
+		if (key(name) !== want) bad.push(`${name} ${v}: "${key(name)}" != "${want}"`);
+	}
+	check(
+		"as teclas dos sliders de toque dizem o que eles fazem: tamanho 75% / 100% / 125%, altura -100% / 0% / +100% (nao onde a alca esta)",
+		bad.length === 0,
+		bad.join("; "),
+	);
+	check(
+		"...e sao os numeros que o layout usa (shared/engine/input.ts touchSizePercent / touchHeightPercent)",
+		touchSizePercent(0) === 75 &&
+			touchSizePercent(1) === 125 &&
+			touchHeightPercent(0) === -100 &&
+			touchHeightPercent(1) === 100,
+	);
+	const L = () => boot.getTouchLayout();
+	const heights = [];
+	for (const [name, pick] of [
+		["LeftPos", l => l.move.homeY + l.move.baseR],
+		["RightPos", l => l.aim.homeY + l.aim.baseR],
+	]) {
+		const at = {};
+		for (const v of [0, 0.5, 1]) {
+			setSlider(name, v);
+			at[v] = pick(L());
+		}
+		heights.push(`${name}: ${px(at[0])} / ${px(at[0.5])} / ${px(at[1])}`);
+		check(
+			`${name}: as DUAS metades do slider movem o controle (0% mais baixo que 50%, 100% mais alto) e o mais baixo ainda fica na tela`,
+			at[0] > at[0.5] + 3 && at[0.5] > at[1] + 3 && at[0] < L().viewH,
+			`fundo do controle em ${px(at[0])} / ${px(at[0.5])} / ${px(at[1])} de ${px(L().viewH)}`,
+		);
+		setSlider(name, 0.5);
+	}
+	closeSettings();
+	flush();
+	UIS.TouchEnabled = false;
+	UIS.MouseEnabled = true;
+	setViewport(1120, 630);
+	ctx.phase = "lobby";
+}
+{
+	// ---- the HUD size reaches a mounted HUD while the window is open over it (the owner's phone), and the minimap row too
+	const { HUD_SIZE_SETTLE_S } = require(join(SRC, "client/ui/hud.ts"));
+	const { createWorld } = require(join(SRC, "shared/game/world.ts"));
+	ctx.phase = "playing";
+	s.uiSize = 0;
+	s.minimap = true;
+	const h = new Hud(ctx);
+	h.mount();
+	flush();
+	const consoleW = () => hudW("Console");
+	const w0 = consoleW();
+	closeSettings = showSettings(ctx, () => {}, undefined, true);
+	flush();
+	openTab(0);
+	setSlider("UiSize", 1);
+	h.update(SCORE_HUD_STATE);
+	const stillOld = near(consoleW(), w0);
+	setClock(getClock() + HUD_SIZE_SETTLE_S * 0.5);
+	h.update(SCORE_HUD_STATE);
+	const stillOld2 = near(consoleW(), w0);
+	setClock(getClock() + HUD_SIZE_SETTLE_S);
+	h.update(SCORE_HUD_STATE);
+	flush();
+	check(
+		"HUD size com a Settings aberta SOBRE a partida: a HUD montada nao muda enquanto o slider anda, e e redesenhada no tamanho novo (x1,5 = 120% / 80%) logo que ele assenta, sem fechar a janela",
+		stillOld && stillOld2 && near(consoleW() / w0, 1.2 / 0.8, 1e-6) && settingsRoot() !== undefined,
+		`x${(consoleW() / w0).toFixed(3)}`,
+	);
+	// dragging on resets the wait: only a size that RESTED is drawn
+	setSlider("UiSize", 0.5);
+	h.update(SCORE_HUD_STATE);
+	setClock(getClock() + HUD_SIZE_SETTLE_S * 0.8);
+	setSlider("UiSize", 0);
+	h.update(SCORE_HUD_STATE);
+	setClock(getClock() + HUD_SIZE_SETTLE_S * 0.8);
+	h.update(SCORE_HUD_STATE);
+	const waiting2 = near(consoleW() / w0, 1.2 / 0.8, 1e-6);
+	setClock(getClock() + HUD_SIZE_SETTLE_S);
+	h.update(SCORE_HUD_STATE);
+	flush();
+	check(
+		"...um slider que ainda anda adia o redesenho (so o tamanho que assentou), e o de 0% volta ao tamanho de antes",
+		waiting2 && near(consoleW(), w0, 1e-6),
+		`x${(consoleW() / w0).toFixed(3)}`,
+	);
+	// closing with a size that has not rested yet: drawn on the way out (client/main.client.ts settingsOverRun)
+	s.uiSize = 1;
+	const synced = h.syncSize();
+	check(
+		"syncSize() (o fechamento da Settings sobre a partida) desenha na hora o que ainda nao assentou; uma HUD ja no tamanho nao e refeita",
+		synced && !h.syncSize() && near(consoleW() / w0, 1.2 / 0.8, 1e-6),
+	);
+	// the minimap row: shown / hidden on the next frame, no reopening
+	openTab(0);
+	const world = createWorld(4000, 4000);
+	const navMap = () =>
+		hudRoot()
+			?.GetDescendants()
+			.find(d => d.Name === "NavMap");
+	h.updateNav(world, 1000, 1000, ctx.save);
+	const shownOn = navMap()?.Visible === true;
+	switchOf("Minimap").Activated.Fire();
+	flush();
+	const off = s.minimap === false;
+	h.updateNav(world, 1000, 1000, ctx.save);
+	const hidden = navMap()?.Visible === false;
+	switchOf("Minimap").Activated.Fire();
+	flush();
+	h.updateNav(world, 1000, 1000, ctx.save);
+	check(
+		"Minimap (General): a linha liga e desliga o minimapa da HUD no quadro seguinte (hudNav le settings.minimap a cada quadro), sem reabrir nada",
+		shownOn && off && hidden && s.minimap === true && navMap()?.Visible === true,
+		`ligado ${shownOn}, desligado ${hidden}, de volta ${navMap()?.Visible}`,
+	);
+	closeSettings();
+	flush();
+	h.unmount();
+	flush();
+	s.uiSize = 0.5;
+	ctx.phase = "lobby";
+}
+{
+	// ---- Graphics tab: each switch does what its row says
+	const Q = require(join(SRC, "client/view/quality.ts"));
+	const { startGraphicsOptions, FPS_WINDOW_S } = require(join(SRC, "client/ui/graphicsOptions.ts"));
+	const { Renderer } = require(join(SRC, "shared/engine/renderer.ts"));
+	const { Camera } = require(join(SRC, "shared/engine/camera.ts"));
+	const { Z } = require(join(SRC, "shared/engine/colors.ts"));
+	const { WeatherView } = require(join(SRC, "client/view/weatherView.ts"));
+	const counter = startGraphicsOptions(ctx);
+	closeSettings = showSettings(
+		ctx,
+		() => {},
+		() => {},
+	);
+	flush();
+	openTab(1);
+	const row = n => rowOf(n);
+	check(
+		"Graphics: Shadows, Weather effects, Screen shake e Show FPS sao Switches de formulario (pela lang.ts), com a legenda On / Off, e abrem nos padroes do save (ligados, ligados, ligados, desligado)",
+		["Shadows", "WeatherFx", "Shake", "ShowFps"].every(n => row(n) !== undefined && switchOf(n) !== undefined) &&
+			["Shadows", "WeatherFx", "Shake"].every(
+				n => switchOf(n).FindFirstChild("Inner").FindFirstChild("Legend").Text === "On",
+			) &&
+			switchOf("ShowFps").FindFirstChild("Inner").FindFirstChild("Legend").Text === "Off",
+	);
+
+	// -- Shadows: the renderer skips the two shadow layers, and the Switch reaches the flag the loops read
+	const cam = new Camera();
+	const rend = new Renderer(makeInstance("Frame", false), "T");
+	const drawLayers = () => {
+		rend.beginFrame();
+		for (const z of [Z.shadow, Z.actorShadow, Z.structure, Z.actorShadow + 1])
+			rend.drawRect(cam, 0, 0, { zIndex: z });
+		const n = rend.drawCount();
+		rend.endFrame();
+		return n;
+	};
+	const withShadows = drawLayers();
+	rend.shadows = false;
+	const without = drawLayers();
+	rend.shadows = true;
+	const back = drawLayers();
+	frame();
+	const startsOn = Q.shadowsEnabled() === true;
+	switchOf("Shadows").Activated.Fire();
+	flush();
+	frame();
+	const flagOff = Q.shadowsEnabled() === false && s.shadows === false;
+	switchOf("Shadows").Activated.Fire();
+	flush();
+	frame();
+	const loopSrc = readFileSync(join(SRC, "client/gameLoop.ts"), "utf8");
+	const flySrc = readFileSync(join(SRC, "client/view/townFlyover.ts"), "utf8");
+	check(
+		"Shadows: o renderer deixa de desenhar as duas camadas de sombra (Z.shadow e Z.actorShadow: 4 -> 2 sprites; o chao do item e as estruturas ficam) e volta; o Switch muda o que a partida e o voo do menu leem a cada quadro",
+		withShadows === 4 &&
+			without === 2 &&
+			back === 4 &&
+			startsOn &&
+			flagOff &&
+			Q.shadowsEnabled() === true &&
+			/renderer\.shadows = Quality\.shadowsEnabled\(\)/.test(loopSrc) &&
+			/r\.shadows = this\.shadowsDrawn/.test(flySrc),
+		`${withShadows} -> ${without} -> ${back}`,
+	);
+
+	// -- Weather effects: no rain streaks and no puddles; the fog and the lightning are not decoration and stay
+	const weather = new WeatherView();
+	weather.step(1, true, false);
+	weather.rain = 1;
+	const view = { minX: -600, minY: -400, maxX: 600, maxY: 400 };
+	const streaks = effects => {
+		const rr = new Renderer(makeInstance("Frame", false), "W");
+		rr.beginFrame();
+		weather.drawRain(rr, cam, view, { clock: 1, reduceMotion: false, low: false, effects });
+		const n = rr.drawCount();
+		rr.endFrame();
+		return n;
+	};
+	const rainOn = streaks(true);
+	const rainOff = streaks(false);
+	const rainDefault = streaks(undefined);
+	const weatherSrc = readFileSync(join(SRC, "client/view/weatherView.ts"), "utf8");
+	const fogBody = weatherSrc.slice(weatherSrc.indexOf("drawFog(parent"), weatherSrc.indexOf("fogLayer()"));
+	check(
+		"Weather effects: sem a chave a chuva nao tem uma faixa (com ela, dezenas; sem o campo, como antes); as pocas tambem saem, a neblina e o raio nao leem a chave, a partida le o campo a cada quadro",
+		rainOn > 10 &&
+			rainOff === 0 &&
+			rainDefault === rainOn &&
+			/wet <= 0\.02 \|\| f\.effects === false/.test(weatherSrc) &&
+			!/effects/.test(fogBody) &&
+			/wf\.effects = getCtx\(\)\.save\.settings\.weatherFx/.test(loopSrc),
+		`${rainOn} faixas, sem a chave ${rainOff}, sem o campo ${rainDefault}`,
+	);
+
+	// -- Screen shake: the camera's own switch, separate from Reduce Motion
+	const shaky = (enabled, reduce) => {
+		const c = new Camera();
+		c.shakeEnabled = enabled;
+		c.reduceMotion = reduce;
+		c.shake(8, 0.3);
+		c.update(0.016);
+		const p = c.worldToScreen(c.x, c.y);
+		return Math.abs(p.x - c.viewW / 2) + Math.abs(p.y - c.viewH / 2) > 0;
+	};
+	const kicked = shaky(true, false);
+	const switchedOff = shaky(false, false);
+	const reduced = shaky(true, true);
+	const mid = new Camera();
+	mid.shake(8, 0.3);
+	mid.update(0.016);
+	mid.shakeEnabled = false;
+	mid.update(0.016);
+	const settled = mid.worldToScreen(mid.x, mid.y);
+	check(
+		"Screen shake: ligada a camera treme; desligada nao (com o Reduce Motion do Roblox desligado: sao chaves separadas); o Reduce Motion continua tirando o tremor; desligar no meio de um tremor assenta na hora; a partida le o campo a cada quadro",
+		kicked &&
+			!switchedOff &&
+			!reduced &&
+			near(settled.x, mid.viewW / 2) &&
+			near(settled.y, mid.viewH / 2) &&
+			/ctx\.cam\.shakeEnabled = ctx\.save\.settings\.screenShake/.test(loopSrc),
+		`ligada ${kicked}, desligada ${switchedOff}, reduce ${reduced}`,
+	);
+
+	// -- Show FPS: no Instance until it is on, a number from the frames, gone when off
+	frame(1 / 60);
+	const before = counter.frame();
+	let r = measure(() => {
+		for (let i = 0; i < 30; i++) frame(1 / 60);
+	});
+	check(
+		"Show FPS desligado: nenhum contador existe (nem uma Instance em 30 quadros)",
+		before === undefined && counter.shown() === undefined && r.created === 0,
+		`${r.created} criadas`,
+	);
+	setViewport(844, 390, 36, 140);
+	flush();
+	switchOf("ShowFps").Activated.Fire();
+	flush();
+	r = measure(() => {
+		for (let i = 0; i < Math.ceil(FPS_WINDOW_S * 60) + 6; i++) frame(1 / 60);
+	});
+	const first = counter.shown();
+	const chip = counter.frame();
+	const inBar =
+		chip !== undefined &&
+		chip.Position.X.Offset >= 140 &&
+		chip.Position.X.Offset + chip.Size.X.Offset <= 844 &&
+		chip.Position.Y.Offset + chip.Size.Y.Offset <= 36;
+	r = measure(() => {
+		for (let i = 0; i < 600; i++) frame(1 / 60);
+	});
+	check(
+		'Show FPS ligado: "60 FPS" depois de meio segundo, no canto direito da barra do Roblox (nao sob os botoes), e 600 quadros depois nenhuma Instance nova',
+		first === "60 FPS" && inBar && r.created === 0,
+		`"${first}", na barra ${inBar}, ${r.created} criadas`,
+	);
+	for (let i = 0; i < 40; i++) frame(1 / 20);
+	const slow = counter.shown();
+	const slowColor = counter
+		.frame()
+		.GetDescendants()
+		.find(d => d.Name === "Text").TextColor3;
+	for (let i = 0; i < 60; i++) frame(1 / 60);
+	const fastColor = counter
+		.frame()
+		.GetDescendants()
+		.find(d => d.Name === "Text").TextColor3;
+	check(
+		'...segue os quadros ("20 FPS" nos lentos, na cor de perigo; volta ao claro com 60)',
+		slow === "20 FPS" && slowColor !== fastColor,
+		`"${slow}"`,
+	);
+	switchOf("ShowFps").Activated.Fire();
+	flush();
+	frame(1 / 60);
+	const gone = counter.shown() === undefined;
+	switchOf("ShowFps").Activated.Fire();
+	flush();
+	r = measure(() => {
+		for (let i = 0; i < 60; i++) frame(1 / 60);
+	});
+	check(
+		"...desligado, some; ligado de novo, volta no primeiro meio segundo sem criar Instance",
+		gone && counter.shown() === "60 FPS" && r.created === 0,
+		`${r.created} criadas`,
+	);
+	switchOf("ShowFps").Activated.Fire();
+	flush();
+	frame(1 / 60);
+	setViewport(1120, 630);
+	closeSettings();
+	flush();
+}
+
 console.log("");
 if (failures > 0) {
 	console.error(`${failures} verificacao(oes) falharam`);
 	process.exit(1);
 }
 console.log(
-	"OK: toda linha da Settings faz o que diz no jogo -- som, HUD, toque, teclas, padroes, fatos, save, Reduce Motion e Graphics",
+	"OK: toda linha da Settings faz o que diz no jogo -- som, HUD, minimapa, toque, teclas, padroes, fatos, save, Reduce Motion, Graphics, sombras, clima, tremor, FPS e a placa de salvar",
 );

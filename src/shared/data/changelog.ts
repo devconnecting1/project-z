@@ -43,6 +43,41 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 	{
+		id: 5,
+		version: "0.2.3",
+		date: "2026-12-15",
+		title: "Settings",
+		summary:
+			"The Settings window does what it says: the touch sliders show real sizes, a Save settings button tells you where your changes stand, there is a new Graphics tab, and a Minimap switch.",
+		sections: [
+			{
+				kind: "new",
+				title: "Settings",
+				items: [
+					"A Save settings button at the bottom of the window, with a line that says where you stand: Unsaved changes, Saving, Saved with the time, or Could not save. Changes are still sent a second after you make them, and again when you close the window.",
+					"A new Graphics tab: Quality (Auto, High or Low), Shadows, Weather effects (rain streaks and puddles; fog and lightning stay), Screen shake and Show FPS, a small frame counter in the top bar. Reduce motion is shown there too.",
+					"A Minimap switch in General, so you can bring the minimap back after hiding it.",
+				],
+			},
+			{
+				kind: "changed",
+				title: "Sliders",
+				items: [
+					"The sliders show what they set. Sizes read 75% to 125%, heights read -100% to +100% with 0% where the control starts, and HUD size reads 80% to 120%.",
+					"HUD size changes the HUD as soon as you let go, even with Settings open over a run, instead of when you closed the window.",
+				],
+			},
+			{
+				kind: "fixed",
+				title: "Fixes",
+				items: [
+					"The touch height sliders did nothing in their lower half. Now they lower the control towards the bottom edge as well as raise it.",
+					"A setting changed while your save was still arriving could be lost. It now goes into the save that arrives.",
+				],
+			},
+		],
+	},
+	{
 		id: 4,
 		version: "0.2.2",
 		date: "2026-12-14",
