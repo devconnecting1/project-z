@@ -775,6 +775,7 @@ Pick an item to try it on in the preview, then buy or wear it."
 ,lobby value: you're the only survivor in this town,,Solo
 ,,,your own town
 ,,,last town fell
+,lobby button: opens the multiplayer room browser,,Rooms
 ,,,Servers
 ,,,Public towns
 ,,,Players

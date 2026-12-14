@@ -839,6 +839,7 @@ export const LANG_TABLE: Array<string> = [
 	"your own town",
 	"last town fell",
 	// MP-26: the lobby's Servers window (client/ui/servers.ts) -- the public towns to join -- and the keeper's Restart town
+	"Rooms",
 	"Servers",
 	"Public towns",
 	"Players",

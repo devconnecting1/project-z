@@ -60,6 +60,7 @@ export const CONTEXT = {
 	Giant: "boss name (a huge zombie), not the adjective",
 	Hedgehog: "boss name (a spiked zombie boss), not the animal",
 
+	Rooms: "lobby button: opens the multiplayer room browser",
 	Price: "label: the coin cost on a shop/wardrobe/rebirth card",
 
 	// weapon item names with another everyday meaning

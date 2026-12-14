@@ -188,7 +188,7 @@ export function cleanRoomCode(raw: unknown): string | undefined {
  */
 function hasOnlyKeys(t: Record<string, unknown>, allowed: ReadonlyArray<string>): boolean {
 	let count = 0;
-	for (const [key] of pairs(t)) {
+	for (const key in t) {
 		count += 1;
 		if (!allowed.includes(key as string)) return false;
 	}
