@@ -1,7 +1,7 @@
 # Salas e partidas por sala (pedido do dono, 2026-12-10)
 
-> **Status: desenho aprovado em 2026-12-10 (as quatro respostas do dono estão em §8); implementação em andamento.**
-> O contrato do fio já está em `src/shared/rooms/roomWire.ts`.
+> **Status: desenho aprovado em 2026-12-10 (as quatro respostas do dono estão em §8); implementação servidor/cliente ainda não está presente na main.**
+> O contrato compartilhado está em `src/shared/rooms/roomWire.ts`; ele não constitui o sistema funcional sozinho. O trabalho ainda precisa incluir MemoryStore, teleporte, lista global, lista de membros autorizados e interface.
 > Depende do que já existe: servidores públicos, a lista Servers e o Play solo em servidor reservado
 > (`docs/MULTIPLAYER.md` §4.10, §7.4, §7.5; regras MP-25 e MP-26).
 
@@ -11,15 +11,14 @@ Um **gerenciador de salas**: o jogador cria uma sala (pública, só de amigos ou
 outro; até **8 jogadores** (com o anfitrião; eram 15 no pedido de 2026-12-10, o dono reduziu para 8 no mesmo dia); uma **contagem regressiva**; no zero, **todos vão juntos para um servidor
 novo, onde a cidade é gerada, só com quem estava na sala**. Quem joga solo já faz isso hoje (Play solo).
 
-**Como se chama:** é um **lobby de pré-jogo (_party_)** com **servidor de partida** separado — o que o Roblox chama de
-_matchmaking com servidores reservados_ (`TeleportService:ReserveServerAsync`). A sala é o grupo; a partida é o servidor.
+**Como se chama:** é um **lobby de pré-jogo (_party_)** com **servidor de partida** separado — um servidor reservado. Para implementações novas, a documentação atual da Roblox recomenda gerar um GUID com `HttpService:GenerateGUID(false)` e defini-lo em `TeleportOptions.ReservedServerId`, em vez do fluxo legado `ReserveServerAsync` + `ReservedServerAccessCode`. A sala é o grupo; a partida é o servidor.
 
 ## 2. A ideia central: dois tipos de servidor, um place
 
 | Servidor                                 | O que faz                                                                                                           | Como nasce                               |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | **Lobby** (público, o de hoje)           | mostra as salas, deixa criar e entrar, guarda o grupo esperando; **não** gera a cidade de ninguém no meio da espera | o Roblox o cria sozinho                  |
-| **Partida** (reservado, `route: "room"`) | gera a cidade (dia 1) e roda a partida só com a sala                                                                | `ReserveServerAsync` no zero da contagem |
+| **Partida** (reservado, `route: "room"`) | gera a cidade (dia 1) e roda a partida só com a sala                                                                | `ReservedServerId` único criado pelo servidor no zero da contagem |
 
 **Recomendação: o MESMO place** (não um segundo). Um place a mais é outra publicação, outro `ROBLOX_PLACE_ID`, outra
 cópia do save e do analytics para manter; e o Play solo já prova que "o mesmo place, outro servidor" funciona. O
@@ -64,13 +63,14 @@ servidor. Vive no **MemoryStore** (dado efêmero, sem RTBF, como a lista Servers
 - **Fim:** quando a cidade cai (MP-22) a sala **acaba**: todos voltam ao lobby (teleporte de volta ao place público) com o
   placar da partida (MP-23); quem quer joga de novo criando outra sala. Sem entrada tardia (a sala já largou) — ver §8.
 
-## 6. Capacidade: 8 é mais do que o servidor foi medido (6)
+## 6. Capacidade: lobby 32, partida inicial 6, teto futuro 8
 
-O desenho de CPU e de rede é de **6 sobreviventes** (`docs/MULTIPLAYER.md` §3.2; `docs/ROADMAP.md` §2 ainda manda medir
-6 espalhados). Com 8: o teto de 150 zumbis dá ~19 por jogador, a banda por cliente sobe (interesse por jogador
-ajuda), o flow field multi-fonte cresce com as fontes. **Recomendação:** `ROOM_MAX = 8` como constante, mas só liberar
-acima de 6 depois de `test:server-sim` / `test:replication` / `test:ai` com 8 sobreviventes (p95 ≤ 6 ms por tick); a sala já abre com 8 (`ROOM_MAX_SAFE` = 8, decisão do dono de 2026-12-10); se a medição mostrar tick estourado, baixe a constante. O **MaxPlayers do place** (Creator Hub →
-Game Settings → Places) tem de ser **8** — só o dono muda; o lobby público também fica com 8.
+O servidor do lobby pode receber até **32 conexões** sem criar 32 corpos de simulação. O motor de cidade continua com
+`MAX_PLAYERS = 6` e seu orçamento foi medido para seis sobreviventes (`docs/MULTIPLAYER.md` §3.2). Uma sala deve
+limitar a partida a seis no lançamento: `ROOM_MAX = 8` é o teto de produto pedido pelo dono, mas
+`ROOM_MAX_SAFE = 6` até `test:server-sim`, `test:replication` e `test:ai` demonstrarem oito participantes dentro
+do p95 ≤ 6 ms por tick e do orçamento de banda. O Creator Dashboard pode configurar o lobby com 32; isso não aumenta
+`MAX_PLAYERS` nem a capacidade da simulação. Não anuncie salas de oito antes de validar oito no servidor real.
 
 ## 7. Segurança e limites (o mesmo rigor do Play solo)
 
