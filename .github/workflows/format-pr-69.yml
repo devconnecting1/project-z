@@ -1,0 +1,52 @@
+name: Format PR branch (temporary)
+
+on:
+  push:
+    branches:
+      - fix/mob-07-cleared-square-rubble
+
+permissions:
+  contents: write
+
+concurrency:
+  group: format-pr-69
+  cancel-in-progress: true
+
+jobs:
+  format:
+    if: ${{ !contains(github.event.head_commit.message, '[format-pass]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: true
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      # Install the lockfile exactly, without running dependency lifecycle scripts.
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Format only the files reported by CI
+        run: |
+          node_modules/.bin/prettier --write \
+            src/client/main.client.ts \
+            src/client/onboarding/gameOver.ts \
+            src/server/net/mpHost.ts
+
+      - name: Commit the formatter output
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- src/client/main.client.ts src/client/onboarding/gameOver.ts src/server/net/mpHost.ts
+          if git diff --cached --quiet; then
+            echo "The files already match Prettier."
+            exit 0
+          fi
+          git commit -m "style: format spectator implementation [format-pass]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
