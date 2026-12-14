@@ -191,12 +191,22 @@ defineMethod(String.prototype, "find", function (pattern, init = 1, plain = fals
 		return at < 0 ? [undefined] : [at + 1, at + String(pattern).length];
 	}
 	const lua = String(pattern)
+		.replace(/\[%w\]/g, "[A-Za-z0-9]")
+		.replace(/\[%a\]/g, "[A-Za-z]")
+		.replace(/\[%d\]/g, "[0-9]")
+		.replace(/\[%s\]/g, "\\s")
 		.replace(/%w/g, "[A-Za-z0-9]")
 		.replace(/%a/g, "[A-Za-z]")
 		.replace(/%d/g, "[0-9]")
 		.replace(/%s/g, "\\s");
 	const match = new RegExp(lua).exec(source.slice(offset));
 	return match === null ? [undefined] : [offset + match.index + 1, offset + match.index + match[0].length];
+});
+defineMethod(String.prototype, "sub", function (start, end) {
+	const source = String(this);
+	const from = Number(start) < 0 ? Math.max(0, source.length + Number(start)) : Math.max(0, Number(start) - 1);
+	const to = end === undefined ? source.length : Number(end) < 0 ? source.length + Number(end) + 1 : Number(end);
+	return source.slice(from, to);
 });
 
 // "shared/x" → SRC/shared/x.ts, transpiled with the project's TypeScript (same loader as validate-world.mjs)

@@ -13,9 +13,6 @@ import { NET_FOLDER } from "shared/net/net";
 const Players = game.GetService("Players");
 const ReplicatedStorage = game.GetService("ReplicatedStorage");
 const RunService = game.GetService("RunService");
-const MemoryStoreService = game.GetService("MemoryStoreService");
-const TeleportService = game.GetService("TeleportService");
-const HttpService = game.GetService("HttpService");
 const RunServiceStudio = RunService.IsStudio();
 
 const TTL = 300;
@@ -79,7 +76,7 @@ export interface RoomsHost {
 }
 
 function roomId(): string {
-	const id = HttpService.GenerateGUID(false);
+	const id = game.GetService("HttpService").GenerateGUID(false);
 	return id.sub(1, 8) + id.sub(10, 17) + id.sub(19, 22);
 }
 function newCode(): string {
@@ -129,6 +126,7 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 
 	const storeNames = ["ProjectZ_Rooms", "ProjectZ_RoomsOpen", "ProjectZ_RoomCodes", "ProjectZ_UserRooms", "ProjectZ_RoomCreates", "ProjectZ_RoomServers"];
 	const [storeOk, stores] = pcall(() => {
+		const MemoryStoreService = game.GetService("MemoryStoreService");
 		const hash = (name: string) => MemoryStoreService.GetHashMap(name) as unknown as HashMapPort;
 		return {
 			rooms: hash(storeNames[0]),
@@ -335,8 +333,9 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 		sentRooms.delete(room.id);
 	};
 	const startRoom = (room: StoredRoom, forced: boolean): StoredRoom | undefined => {
-		const reserved = HttpService.GenerateGUID(false);
-		const trip = HttpService.GenerateGUID(false);
+		const http = game.GetService("HttpService");
+		const reserved = http.GenerateGUID(false);
+		const trip = http.GenerateGUID(false);
 		const next = updateRoom(room.id, current => {
 			if (current.state !== "open" || current.hostId !== room.hostId) return undefined;
 			if (!forced && current.startsAt > os.time()) return undefined;
@@ -530,18 +529,20 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 		const opts = new Instance("TeleportOptions");
 		(opts as unknown as { ReservedServerId: string }).ReservedServerId = room.reservedId;
 		opts.SetTeleportData(ticket);
-		const [ok, err] = pcall(() => TeleportService.TeleportAsync(game.PlaceId, group, opts));
+		const [ok, err] = pcall(() => game.GetService("TeleportService").TeleportAsync(game.PlaceId, group, opts));
 		if (!ok) {
 			sentRooms.delete(room.id);
 			for (const player of group) tell(player, { k: "go", s: "retry", why: tostring(err).sub(1, 100) });
 		}
 	};
-	connections.push(TeleportService.TeleportInitFailed.Connect((player, _result, message) => {
-		const id = userRoom(player.UserId);
-		if (id === undefined) return;
-		sentRooms.delete(id);
-		tell(player, { k: "go", s: "retry", why: tostring(message).sub(1, 100) });
-	}));
+	pcall(() => {
+		connections.push(game.GetService("TeleportService").TeleportInitFailed.Connect((player, _result, message) => {
+			const id = userRoom(player.UserId);
+			if (id === undefined) return;
+			sentRooms.delete(id);
+			tell(player, { k: "go", s: "retry", why: tostring(message).sub(1, 100) });
+		}));
+	});
 
 	connections.push(RunService.Heartbeat.Connect(dt => {
 		if (stopped) return;
@@ -626,7 +627,7 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 				for (const player of Players.GetPlayers()) tell(player, { k: "left", why: "ended" });
 			}
 			const group = Players.GetPlayers();
-			if (group.size() > 0) pcall(() => TeleportService.TeleportAsync(game.PlaceId, group));
+			if (group.size() > 0) pcall(() => game.GetService("TeleportService").TeleportAsync(game.PlaceId, group));
 		},
 		stop() {
 			if (stopped) return;

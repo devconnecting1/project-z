@@ -186,19 +186,28 @@ export function cleanRoomCode(raw: unknown): string | undefined {
  * to be whole numbers; the server then clamps them to what it allows today (ROOM_MAX_SAFE, ROOM_WAITS): it never takes
  * the client's number as an order.
  */
+function hasOnlyKeys(t: Record<string, unknown>, allowed: ReadonlyArray<string>): boolean {
+	const keys = Object.keys(t);
+	if (keys.size() !== allowed.size()) return false;
+	for (const key of keys) if (!allowed.includes(key)) return false;
+	return true;
+}
+
 export function readRoomsRequest(raw: unknown): RoomsRequest | undefined {
 	if (!typeIs(raw, "table")) return undefined;
 	const t = raw as Record<string, unknown>;
-	if (t.k === "list" || t.k === "leave" || t.k === "startNow") return { k: t.k };
-	if (t.k === "create" && isKind(t.kind) && isWholeNumber(t.max) && isWholeNumber(t.wait)) {
+	if (t.k === "list" && hasOnlyKeys(t, ["k"])) return { k: "list" };
+	if (t.k === "leave" && hasOnlyKeys(t, ["k"])) return { k: "leave" };
+	if (t.k === "startNow" && hasOnlyKeys(t, ["k"])) return { k: "startNow" };
+	if (t.k === "create" && hasOnlyKeys(t, ["k", "kind", "max", "wait"]) && isKind(t.kind) && isWholeNumber(t.max) && isWholeNumber(t.wait)) {
 		return { k: "create", kind: t.kind, max: t.max, wait: t.wait };
 	}
-	if (t.k === "join" && isId(t.id)) return { k: "join", id: t.id };
-	if (t.k === "joinCode") {
+	if (t.k === "join" && hasOnlyKeys(t, ["k", "id"]) && isId(t.id)) return { k: "join", id: t.id };
+	if (t.k === "joinCode" && hasOnlyKeys(t, ["k", "code"])) {
 		const code = cleanRoomCode(t.code);
 		if (code !== undefined) return { k: "joinCode", code };
 	}
-	if (t.k === "kick" && isWholeNumber(t.slot) && t.slot >= 1 && t.slot <= ROOM_MAX) {
+	if (t.k === "kick" && hasOnlyKeys(t, ["k", "slot"]) && isWholeNumber(t.slot) && t.slot >= 1 && t.slot <= ROOM_MAX) {
 		return { k: "kick", slot: t.slot };
 	}
 	return undefined;
