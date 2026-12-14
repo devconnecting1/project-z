@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /*
- * The lobby's menu, its Achievements and Updates windows (UI-16: `updates`, `updates-end`, `updates-first`) and the Shop
- * (Packs, Earn coins) as a player sees them, in PNG: the REAL lobby.ts /
+ * The lobby's menu, its Achievements and Updates windows (UI-16: `updates`, `updates-end`, `updates-first`), the Shop
+ * (Packs, Earn coins) and the Settings window (UI-21: `settings-general`, `settings-graphics`, `settings-touch`) as a
+ * player sees them, in PNG: the REAL lobby.ts /
  * shop.ts / widgets.ts / window.ts / plate.ts / skin.ts on the counted fake tree (tools/ui-shim.mjs), with the town
  * flyover behind the menus (client/view/townFlyover.ts), laid out at a screen size (tools/ui-layout.mjs) and painted
  * (tools/ui-raster.mjs) with the real skin textures (design/ui-skin), the town's art and the item-icon atlas
@@ -49,6 +50,7 @@ saveClient.requestSave = () => true;
 const { showLobby } = require(join(SRC, "client/ui/lobby.ts"));
 const { showLogo } = require(join(SRC, "client/ui/logo.ts"));
 const { showShop } = require(join(SRC, "client/ui/shop.ts"));
+const { showSettings } = require(join(SRC, "client/ui/settings.ts"));
 const Fly = require(join(SRC, "client/view/townFlyover.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
 // the Rooms window (UI-18) exists only in the versions that have it: a before / after render of an older checkout skips its screens
@@ -194,8 +196,84 @@ function breakWrappedText(root) {
 	}
 }
 
+const UIS = service("UserInputService");
+
+/**
+ * The Settings window over the lobby, on the tab labelled `label`. `opts.ownerSliders`: the four touch sliders where the
+ * owner's phone screenshots had them (Stick size 5%, Stick height 0%, Aim pad size 0%, Aim pad height 0%).
+ * `opts.onlyWhenTab`: nothing is drawn by a version that has no such tab (the Graphics tab is newer than the
+ * baseline's General row). Returns the closer, or null for no picture.
+ */
+function openSettings(label, opts = {}) {
+	const s = ctx.save.settings;
+	Object.assign(s, {
+		soundEffect: 0.5,
+		bgm: 0.5,
+		uiSize: 0.5,
+		leftSize: 0.5,
+		leftPos: 0.5,
+		rightSize: 0.5,
+		rightPos: 0.5,
+	});
+	if (opts.ownerSliders === true) Object.assign(s, { leftSize: 0.05, leftPos: 0, rightSize: 0, rightPos: 0 });
+	const close = showSettings(
+		ctx,
+		() => {},
+		() => {},
+	);
+	flush();
+	const tabs = ctx.uiLayer
+		.FindFirstChild("Settings")
+		?.GetDescendants()
+		.find(d => d.Name === "Tabs");
+	const tab = tabs
+		?.GetChildren()
+		.find(d => /^Tab\d+$/.test(d.Name) && (d.Text === label || d.FindFirstChild("Label")?.Text === label));
+	const closer = () => {
+		close();
+		flush();
+	};
+	if (tab === undefined) {
+		if (opts.onlyWhenTab === true) {
+			closer();
+			return null;
+		}
+		return closer;
+	}
+	tab.Activated.Fire();
+	flush();
+	// a Switch flipped in the picture (UI-21: the plate says "Unsaved changes"); a version without that row skips it
+	if (opts.toggle !== undefined) {
+		ctx.uiLayer
+			.FindFirstChild("Settings")
+			?.GetDescendants()
+			.find(d => d.Name === opts.toggle && d.ClassName === "TextButton")
+			?.Activated.Fire();
+		flush();
+	}
+	return closer;
+}
+
 /** the screens: how each one is opened over the lobby's town, and how it is closed */
 const SCREENS = [
+	{
+		// Settings (UI-07 / UI-21): General's audio and interface rows
+		name: "settings-general",
+		open: () => openSettings("General", { toggle: "Minimap" }),
+	},
+	{
+		// the Graphics tab (UI-21); a version without it draws nothing
+		name: "settings-graphics",
+		open: () => openSettings("Graphics", { onlyWhenTab: true }),
+	},
+	{
+		// the touch controls on a touch device, the sliders where the owner's screenshots had them
+		name: "settings-touch",
+		touch: true,
+		wrapText: true,
+		wrapRoot: "Settings",
+		open: () => openSettings("Touch controls", { ownerSliders: true }),
+	},
 	{
 		name: "achievements",
 		open: () => {
@@ -502,7 +580,11 @@ for (const rich of RICH ? [false, true] : [false]) {
 			else ownerSave();
 			setViewport(w, h, bar, buttons);
 			ctx.phase = "lobby";
+			// a screen of the touch controls is seen by a player with a touch screen and no mouse
+			UIS.TouchEnabled = sc.touch === true;
+			UIS.MouseEnabled = sc.touch !== true;
 			const close = sc.open();
+			if (close === null) continue;
 			for (let i = 0; i < 3; i++) {
 				frame();
 				layoutGame(ui, ctx, 3);
@@ -528,3 +610,5 @@ for (const rich of RICH ? [false, true] : [false]) {
 		}
 	}
 }
+UIS.TouchEnabled = false;
+UIS.MouseEnabled = true;

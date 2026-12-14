@@ -30,7 +30,9 @@ import {
  * - reports are throttled to the server window, coalesced (latest state wins) and skipped when unchanged
  * - coins are display-only here: wallets from the server replace the local copy
  * - a report is NOT a save: the server alone decides when the DataStore is written (DESIGN_RULES SAV-01: saving is
- *   automatic, there is no Save button), and says so with a `store` push (`onStoreState`, client/ui/saveIndicator.ts)
+ *   automatic, the progress has no Save button), and says so with a `store` push (`onStoreState`,
+ *   client/ui/saveIndicator.ts). The one button there is, Settings' "Save settings" (UI-21), only sends a report at
+ *   once and shows the server's answer to it (`requestSaveAnswered`)
  */
 
 const HttpService = game.GetService("HttpService");
@@ -211,6 +213,7 @@ export function startNet(): void {
 				return;
 			}
 			if (ack.wallet !== undefined) applyServerWallet(ack.wallet);
+			awaitingAnswer = false;
 			if (!ack.ok) {
 				if (ack.reason === "readonly" || ack.reason === "stale") {
 					// the server will not take reports from this session any more
@@ -220,9 +223,14 @@ export function startNet(): void {
 					// outdated: the wallet above carried the current runRev, so a new report will be accepted
 					if (ack.reason === "outdated") scheduleRetry(RETRY_OUTDATED_SEC);
 				}
-			} else if (ack.clamped) {
-				lastSentJson = "";
-				scheduleRetry(RETRY_CLAMPED_SEC);
+				// "outdated" is sent again a second later and those waiting keep waiting for that one
+				if (ack.reason !== "outdated") answerAll(sentAnswers, false);
+			} else {
+				if (ack.clamped) {
+					lastSentJson = "";
+					scheduleRetry(RETRY_CLAMPED_SEC);
+				}
+				answerAll(sentAnswers, true);
 			}
 			for (const fn of ackListeners) task.spawn(fn, ack);
 		});
@@ -247,6 +255,10 @@ export function activate(info: LoadInfo): void {
 	persistEnabled = info.persist;
 	lastSentJson = "";
 	lastSentAt = -math.huge;
+	// a report of the session before this one will never be answered to the one that asked
+	awaitingAnswer = false;
+	answerAll(unsentAnswers, false);
+	answerAll(sentAnswers, false);
 	// deferred: the caller finishes adopting the save (ctx.save = info.save) before listeners run
 	for (const fn of activateListeners) task.defer(fn);
 }
@@ -285,20 +297,55 @@ export function reportJson(save: PlayerSaveData): string {
 	return json;
 }
 
+// ---------------------------------------------------------------- answered reports (Settings, UI-21)
+
+/**
+ * `requestSaveAnswered`'s callers, in two lists: the ones waiting for the next report to LEAVE (it carries what they
+ * changed before they asked) and the ones waiting for the server's answer to the report that is on its way. A report
+ * the server took is an answer of `true`; a refusal (not "outdated": that one is sent again) or a lost session, `false`.
+ */
+type Answer = (ok: boolean) => void;
+const unsentAnswers: Array<Answer> = [];
+const sentAnswers: Array<Answer> = [];
+/** a report is on its way: sent, and the server has not answered yet */
+let awaitingAnswer = false;
+
+function answerAll(list: Array<Answer>, ok: boolean): void {
+	const waiting = [...list];
+	list.clear();
+	for (const fn of waiting) task.spawn(fn, ok);
+}
+
+/** the callers whose state is in the report that is on its way now wait for ITS answer, not for an older one */
+function moveToSent(): void {
+	for (const fn of unsentAnswers) sentAnswers.push(fn);
+	unsentAnswers.clear();
+}
+
 function sendNow(): void {
 	const r = remotes;
 	const token = activeToken;
-	if (!savingEnabled() || r === undefined || token === undefined || getSave === undefined) return;
+	if (!savingEnabled() || r === undefined || token === undefined || getSave === undefined) {
+		answerAll(unsentAnswers, false);
+		return;
+	}
 	const json = reportJson(getSave());
-	// nothing new since the last report: the server already has it
-	if (json === lastSentJson) return;
+	// nothing new since the last report: the server already has it (or is just about to answer it)
+	if (json === lastSentJson) {
+		if (awaitingAnswer) moveToSent();
+		else answerAll(unsentAnswers, true);
+		return;
+	}
 	if (json.size() > MAX_SAVE_PAYLOAD) {
 		warn("[saveClient] save too large to report");
 		print(`[saveClient] the report is ${json.size()} chars (last asked for: ${lastReason})`);
+		answerAll(unsentAnswers, false);
 		return;
 	}
 	lastSentJson = json;
 	lastSentAt = os.clock();
+	awaitingAnswer = true;
+	moveToSent();
 	r.saveRequest.FireServer(token, json);
 }
 
@@ -329,6 +376,21 @@ export function requestSave(reason: SaveReason): boolean {
 			sendNow();
 		});
 	}
+	return true;
+}
+
+/**
+ * `requestSave` that says how it went (Settings › Save settings, DESIGN_RULES UI-21): `done(true)` when the SERVER took
+ * the report that carries the state as of this call -- it holds it and writes it with the next write of the save, which
+ * is on its own schedule (SAV-01: no client picks the moment of a DataStore write; the corner's "Saved" is that write)
+ * --, `done(false)` when it refused it, or when there is nothing to report to. Returns false, calling nothing, when
+ * saving is off (no session yet, a read-only one, no server). The report still waits for the throttle window (10 s), so
+ * the answer can be that long in coming.
+ */
+export function requestSaveAnswered(reason: SaveReason, done: (ok: boolean) => void): boolean {
+	if (!savingEnabled()) return false;
+	unsentAnswers.push(done);
+	requestSave(reason);
 	return true;
 }
 

@@ -4,6 +4,6 @@
  */
 
 /** the game's version (package.json) */
-export const GAME_VERSION = "0.2.2";
+export const GAME_VERSION = "0.2.3";
 /** the commit this build was made from, or "dev" for a local build (typed `string`: the CI's stamp is another literal) */
 export const GAME_BUILD: string = "dev";

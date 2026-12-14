@@ -164,15 +164,15 @@ export class InputState {
  * `client/bootstrap.ts` fills it from `save.settings`.
  */
 export interface TouchPrefs {
-	/** 0..1, size of the move stick (0.5 = 100%) */
+	/** 0..1, size of the move stick: 75% .. 125% (0.5 = 100%) */
 	leftSize: number;
-	/** 0..1, how high the move stick sits (0.5 = default) */
+	/** 0..1, how high the move stick sits: 0 = lowest, 0.5 = where it starts, 1 = highest (both halves move it) */
 	leftPos: number;
 	/** true → the stick appears under the thumb (floating); false → it stays at its home */
 	leftRelative: boolean;
-	/** 0..1, size of the aim/fire pad and of the contextual buttons */
+	/** 0..1, size of the aim/fire pad and of the contextual buttons: 75% .. 125% (0.5 = 100%) */
 	rightSize: number;
-	/** 0..1, how high the aim/fire pad sits */
+	/** 0..1, how high the aim/fire pad sits (as leftPos) */
 	rightPos: number;
 	/** left-handed: the move stick and the aim pad swap sides */
 	mirror: boolean;
@@ -252,6 +252,8 @@ const AIM_KNOB_R = 19;
 const BUTTON_R = 22;
 const BUTTON_GAP = 10;
 const MARGIN = 20;
+/** the lowest a control sinks keeps this share of the bottom margin (the height slider at 0%) */
+const SINK_MARGIN = 0.25;
 
 function clamp(v: number, lo: number, hi: number): number {
 	return v < lo ? lo : v > hi ? hi : v;
@@ -265,6 +267,22 @@ function sizeFactor(v: number): number {
 /** a 0..1 setting as a signed offset: 0 → -1 (lower / outwards), 0.5 → 0, 1 → +1 (higher / inwards) */
 function posFactor(v: number): number {
 	return clamp(v, 0, 1) * 2 - 1;
+}
+
+/**
+ * What a size slider does, in the percent the player reads (Settings › Touch controls, UI-21): 0 -> 75, 0.5 -> 100,
+ * 1 -> 125 -- `sizeFactor` of the layout, as a whole number.
+ */
+export function touchSizePercent(v: number): number {
+	return math.floor(sizeFactor(v) * 100 + 0.5);
+}
+
+/**
+ * What a height slider does, in the percent the player reads: -100 (as low as the control goes) .. 0 (where it starts,
+ * the slider's middle) .. +100 (as high as it goes) -- `posFactor` of the layout, as a whole number.
+ */
+export function touchHeightPercent(v: number): number {
+	return math.floor(posFactor(v) * 100 + 0.5);
 }
 
 /** which of the four shapes this viewport is; the layout leans on it for margins and size */
@@ -339,11 +357,16 @@ export function computeTouchLayout(prefs: TouchPrefs, viewW: number, viewH: numb
 
 	// vertical trim of each side, clamped so a control never leaves the screen or climbs into another one
 	const liftRange = math.min(150 * scale, viewH * 0.22);
+	// how far below its resting spot a control may sink: the margin down to a thin one (the lower half of the height
+	// slider; until UI-21 it was clamped away, so 0% and 50% put the control in the same place)
+	const sinkRange = marginY * (1 - SINK_MARGIN);
 	const lift = (v: number, r: number, ceiling: number): number => {
-		const low = viewH - marginY - r;
+		const rest = viewH - marginY - r;
 		// `ceiling` can be below the bottom stop on a very short screen: the bottom always wins
-		const high = math.min(math.max(inset + marginY + r, ceiling), low);
-		return clamp(low - posFactor(v) * liftRange, high, low);
+		const high = math.min(math.max(inset + marginY + r, ceiling), rest);
+		const f = posFactor(v);
+		// the upper half raises it (clamped under the top), the lower half lowers it towards the edge
+		return f >= 0 ? clamp(rest - f * liftRange, high, rest) : rest - f * sinkRange;
 	};
 	// Raising the aim pad must never push RELOAD into the BAG / PAUSE row (found by the layout sweep below
 	// in Studio): RELOAD rides `arc` above the pad, and needs a full button plus a gap clear of that row.

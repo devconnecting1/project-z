@@ -8,9 +8,13 @@
  *                      "Progress not saved — retrying" while it cannot
  *   packNotice         MON-03: "Delivered: First Night Kit" when the server's wallet says it opened the packs -- into a
  *                      living body, never when a dead survivor's run is built
+ *
+ * and, from the same single import, what the Graphics tab of the Settings keeps running (UI-21: the Shadows switch kept
+ * in client/view/quality.ts, the FPS counter): they are not the server's news, only the boot call that costs no local.
  */
 import { GameContext } from "shared/game/context";
 import { startAchievementNotices } from "./achievementNotice";
+import { startGraphicsOptions } from "./graphicsOptions";
 import { startPackNotices } from "./packNotice";
 import { startSaveIndicator } from "./saveIndicator";
 import { startTitleNotices } from "./titleNotice";
@@ -20,4 +24,5 @@ export function startServerNotices(ctx: GameContext): void {
 	startAchievementNotices(ctx);
 	startSaveIndicator(ctx);
 	startPackNotices(ctx);
+	startGraphicsOptions(ctx);
 }

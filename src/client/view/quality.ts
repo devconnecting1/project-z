@@ -106,6 +106,22 @@ export class QualityGovernor {
 
 const governor = new QualityGovernor();
 
+let shadowsOn = true;
+
+/**
+ * Settings › Graphics › Shadows (DESIGN_RULES UI-21): whether the drop shadows are drawn. One answer for everything that
+ * draws the town -- the run's renderer (client/gameLoop.ts) and the menus' flyover (client/view/townFlyover.ts) -- kept
+ * here by client/ui/graphicsOptions.ts, which reads the save every frame, so a switch in the Settings is on screen at
+ * the next one (on the lobby's town behind the window as in a run).
+ */
+export function setShadows(on: boolean): void {
+	shadowsOn = on;
+}
+
+export function shadowsEnabled(): boolean {
+	return shadowsOn;
+}
+
 /** the tier of a frame drawn with the Graphics setting `setting`: true = Low */
 export function lowDetail(setting: number): boolean {
 	if (setting === GRAPHICS_HIGH) return false;

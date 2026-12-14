@@ -337,22 +337,33 @@ They are a record of what you did: they give no coins and no items. Titles are e
 ,"settings row: background-music volume (night music, ambience)",,BGM
 ,,,"Night music, ambience and the heartbeat."
 ,,,HUD size
-,,,"Console, hints and messages."
+,,,"Console, minimap, hints and messages."
+,,,Minimap
+,,,Shows the town round you.
 ,settings row: stills the moving town for motion sensitivity,,Reduce motion
 ,,,Set in Roblox. Stills town and camera.
 ,,,Graphics
+,settings row: the graphics quality level (Auto / High / Low),,Quality
 ,,,"Low: simpler night, fewer particles."
 ,graphics quality option: switches quality automatically,,Auto
 ,graphics quality option: highest detail,,High
 ,"graphics quality option: simplest, most performant",,Low
+,"settings switch: the dark patches drawn under buildings, cars and characters",,Shadows
+,,,Drop shadows under things.
+,settings switch: the rain streaks and puddles drawn over the town,,Weather effects
+,,,Rain streaks and puddles. Fog stays.
+,settings switch: the camera kick when shooting or being hit,,Screen shake
+,,,The camera kick of shots and blows.
+,settings switch: a small frames-per-second counter on screen,,Show FPS
+,,,A small frame counter in the top bar.
+,"unit shown after a number: frames per second, as in 60 FPS",,FPS
 ,,,Stick size
 ,,,How big the move stick is.
 ,,,Stick height
-,,,How high the move stick sits.
+,,,Raise or lower it. 0% = default.
 ,,,Aim pad size
-,,,Aim pad and the four buttons.
+,,,Aim pad and its three buttons.
 ,,,Aim pad height
-,,,How high the aim pad sits.
 ,,,Floating stick
 ,,,The stick opens under your thumb.
 ,,,Left-handed
@@ -361,10 +372,12 @@ They are a record of what you did: they give no coins and no items. Titles are e
 ,settings toggle value: turned off,,Off
 ,settings toggle value: turned on,,On
 ,settings button: resets this tab back to its defaults,,Defaults
-,,,"SFX, BGM, HUD size to 50%, graphics Auto."
-,,,"SFX, BGM and HUD size go back to 50%, and Graphics to Auto."
+,,,"SFX 50%, BGM 50%, HUD 100%, minimap on."
+,,,"SFX and BGM go back to 50%, HUD size to 100% and the minimap to On."
+,,,"Auto quality, effects on, no counter."
+,,,"Graphics goes back to Auto, Shadows, Weather effects and Screen shake to On, and Show FPS to Off."
 ,,,All six back to how they came.
-,,,"Sizes and heights back to 50%, a floating stick, the aim pad on the right."
+,,,"Sizes back to 100%, heights to 0%, a floating stick, the aim pad on the right."
 ,button: confirm resetting settings back to defaults,,Reset
 ,,,Reset to defaults?
 ,,,Cancel
@@ -399,11 +412,12 @@ They are a record of what you did: they give no coins and no items. Titles are e
 ,,,Version
 ,,,Open credits
 ,,,Your screen
-,,,"General: how loud the sounds and the music are, how big the panels of a run are, and the graphics (Auto goes Low when the game runs slow).
+,,,"General: how loud the sounds and the music are, and how big the panels of a run are.
+Graphics: Auto goes Low when the game runs slow; shadows, rain and puddles, camera shake and a frame counter.
 Touch controls: size, height and side of the phone controls, with a preview of your screen.
 Controls: every key and button the game listens to, on each device.
 About: the game and its credits.
-A change applies at once and is saved with your progress. Defaults puts a tab back as it came."
+A change applies at once and is sent for saving a moment later; Save settings sends it now. Defaults puts a tab back as it came."
 ,your character's name; also a title earned for one night,,Survivor
 ,,,Best day
 ,"stat label: your survivor's XP level, not a floor or a rating",,Level
@@ -448,6 +462,12 @@ or play without saving."
 ,,,Saving is unavailable in this environment
 ,save indicator: the server is writing your progress now,,Saving...
 ,save indicator: your progress was written successfully,,Saved
+,settings button: send the changed settings to be saved now,,Save settings
+,,,All changes saved
+,,,Unsaved changes
+,,,Could not save. Try again.
+,after 'Saved': the settings were saved a moment ago,,just now
+,"after a number: minutes since the settings were saved, as in 2 min ago",,min ago
 ,,,Progress not saved — retrying
 ,,,Progress not saved
 ,,,Could not save
@@ -1123,6 +1143,16 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Behind the scenes
 ,,,NEW
 ,,,Break window
+,,,"The Settings window does what it says: the touch sliders show real sizes, a Save settings button tells you where your changes stand, there is a new Graphics tab, and a Minimap switch."
+,,,"A Save settings button at the bottom of the window, with a line that says where you stand: Unsaved changes, Saving, Saved with the time, or Could not save. Changes are still sent a second after you make them, and again when you close the window."
+,,,"A new Graphics tab: Quality (Auto, High or Low), Shadows, Weather effects (rain streaks and puddles; fog and lightning stay), Screen shake and Show FPS, a small frame counter in the top bar. Reduce motion is shown there too."
+,,,"A Minimap switch in General, so you can bring the minimap back after hiding it."
+,,,Sliders
+,,,"The sliders show what they set. Sizes read 75% to 125%, heights read -100% to +100% with 0% where the control starts, and HUD size reads 80% to 120%."
+,,,"HUD size changes the HUD as soon as you let go, even with Settings open over a run, instead of when you closed the window."
+,,,Fixes
+,,,The touch height sliders did nothing in their lower half. Now they lower the control towards the bottom edge as well as raise it.
+,,,A setting changed while your save was still arriving could be lost. It now goes into the save that arrives.
 ,,,"Rooms arrive: gather a group in the lobby and start together in a new town. They are still being tested, so the lobby shows them as in development. A MAP plate opens the world map when the minimap is hidden."
 ,,,"A new Rooms plate in the lobby. Create a room (public, friends only or private with a code) or join one: a room holds up to 8 survivors, and the lobby of a server up to 32."
 ,,,"The list is global: it shows the public rooms of every server, not only the one you are in."
@@ -1195,7 +1225,6 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"Walking from one side of the town to the other takes about 140 seconds on foot, up from about 100. The bicycle and the motorcycle are worth much more than before."
 ,,,"A group of six is farther apart: two survivors dropped at random in the town are within about 1,500 units of each other roughly 1% of the time (it was 2%). Stay together, or use the map to find each other."
 ,,,"Loot: there are about twice as many buildings to search, and the shops that matter (pharmacies, gun shops, supermarkets) are about twice as many too, so the contest for them is no worse than before."
-,,,Fixes
 ,,,"Some downtown plazas that were meant to be a newsstand square had no newsstand: the game only tried two sides of the plaza and a few positions along them. It now tries all four sides and nine positions on each, so a kiosk plaza always has its kiosk. This is the failure the weekly world check reported on the old map (seed 1860388140)."
 ,,,Two post offices could be built facing each other across the same street (see the distance rule above).
 ,,,"The title screen is now the loading screen. It used to vanish after a second and a half whatever had loaded, and the lobby opened on a town that was still being drawn. Now it stays until the art and sounds, your save and the lobby's town are ready, with a thin bar and a line saying what it is waiting for. It never waits less than a second and a half, and never more than twelve seconds: a slow connection cannot lock you out."
