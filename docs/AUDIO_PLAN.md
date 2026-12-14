@@ -37,7 +37,7 @@ Regras de uso: o dia continua **sem música**; a troca noite → combate → noi
 
 ## 4. Ordem de trabalho
 
-1. `tools/gen-music.mjs`: o gerador das faixas (mesmo estilo do `gen-sfx.mjs`: tudo em código, determinístico, WAV em `design/audio/music/`), com a página `docs/audio/preview.html` tocando cada uma para o dono ouvir antes do envio.
+1. tools/gen-music.mjs (a criar): o gerador das faixas (mesmo estilo do `gen-sfx.mjs`: tudo em código, determinístico, WAV em `design/audio/music/`), com a página `docs/audio/preview.html` tocando cada uma para o dono ouvir antes do envio.
 2. Subir como arquivos (o job `assets` da CI já sobe áudio; ajustar `cloud.mjs upload-audio` para os arquivos de música) e ligar em `sounds.ts` / `music.ts` (`GameMusic` ganha as camadas de combate e chefe; o lobby ganha `musicTitle`).
 3. Os sons que faltam, por grupo (§3), em novos bancos pequenos para não regravar os seis atuais.
 4. `test:audio`: loudness e pico das faixas, loop contínuo (a emenda sem salto), nunca duas faixas em volume cheio juntas, 10 minutos sem Instance nova.

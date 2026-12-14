@@ -1,0 +1,114 @@
+name: Trailer
+
+# The cinematic trailer of an update, and the pictures to post with it, made WITHOUT Roblox and without anybody recording
+# anything (docs/CI.md, "Trailer"):
+#
+#   1. tools/trailer/director.mjs plays the game on the real town of a seed: a survivor runs, shoots, swings, the walkers
+#      chase, take hits, fall and bleed; a camera follows, zooms and shakes; the clock goes from dawn to night to dawn;
+#   2. tools/render-map.mjs --film draws every frame with the game's own renderer, art, lights and weather;
+#   3. tools/trailer/assemble.py grades it, lays the original sound on each shot, writes the title words and the end card,
+#      and cuts the vertical version; and it draws the update's CARDS (the newest entry of the notes) and the key stills.
+#
+# Run it by hand: Actions -> Trailer -> Run workflow. Everything comes out as one artifact (kept 30 days) with
+#   trailer-16x9.mp4 (YouTube), trailer-9x16.mp4 (Shorts, TikTok, Reels), stills/*.png, cards/*.png (what changed, for posts).
+# No secret is used and nothing is published: it only reads the repository.
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "The town's seed (the trailer is the same film for the same seed)"
+        default: "7331"
+        type: string
+      version:
+        description: "The update the cards talk about (empty: the newest of the notes)"
+        default: ""
+        type: string
+      outputs:
+        description: "What to make"
+        type: choice
+        options: [everything, trailer, stills-and-cards]
+        default: everything
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trailer
+  cancel-in-progress: false
+
+jobs:
+  film:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install the picture tools
+        run: |
+          set -euo pipefail
+          python3 -m pip install --user numpy pillow
+          ffmpeg -version | head -n 1
+
+      - name: The director plays the town
+        env:
+          SEED: ${{ inputs.seed }}
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          node tools/trailer/director.mjs --seed "$SEED" --out work
+
+      - name: The game's renderer draws every frame
+        env:
+          SEED: ${{ inputs.seed }}
+        run: |
+          set -euo pipefail
+          node tools/render-map.mjs --seed "$SEED" --film work/film.json --out work/frames --quiet
+
+      - name: The notes and the pixel font
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -n "$VERSION" ]; then
+            node tools/trailer/export-update.mjs --version "$VERSION" > work/update.json
+          else
+            node tools/trailer/export-update.mjs > work/update.json
+          fi
+          node -e "import('./tools/pixel-font.mjs').then(m => require('fs').writeFileSync('work/font.json', JSON.stringify(m.FONT)))"
+          cat work/update.json
+
+      - name: Assemble the film, the stills and the cards
+        env:
+          OUTPUTS: ${{ inputs.outputs }}
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./work/update.json').version")"
+          assemble() {
+            python3 tools/trailer/assemble.py --frames work/frames --events work/events.json --font work/font.json \
+              --logo docs/promo/logo/last-town-logo.png --update work/update.json --version "$version" --out out --only "$1"
+          }
+          case "$OUTPUTS" in
+            trailer) assemble 16x9 ;;
+            stills-and-cards) assemble stills; assemble cards ;;
+            *) assemble all ;;
+          esac
+          ls -la out out/stills out/cards 2>/dev/null || true
+
+      - name: Keep the result
+        uses: actions/upload-artifact@v6
+        with:
+          name: last-town-trailer
+          path: |
+            out/*.mp4
+            out/stills/*.png
+            out/cards/*.png
+          if-no-files-found: error
+          retention-days: 30
