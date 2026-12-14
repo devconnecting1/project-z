@@ -36,19 +36,19 @@ jobs:
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
       # the pull request merged into its base (what main would become) ...
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           path: after
           persist-credentials: false
 
       # ... and the base alone, only for its src/ (the "before")
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           path: before
           persist-credentials: false
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -77,7 +77,7 @@ jobs:
           cat ../previews/report/report.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the report and the pictures
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: previews
           path: previews/report/
@@ -86,7 +86,7 @@ jobs:
 
       # everything drawn, both sides, for a closer look (downloadable from the run page)
       - name: Upload every picture (before and after)
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: previews-all
           path: |

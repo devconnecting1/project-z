@@ -134,20 +134,20 @@ jobs:
           '
 
       # the tools of the commit that run tested; no token left on disk
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         if: steps.cfg.outputs.ready == 'true'
         with:
           ref: ${{ steps.run.outputs.sha }}
           persist-credentials: false
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         if: steps.cfg.outputs.ready == 'true'
         with:
           node-version: 22
 
       - name: Download the place CI built
         if: steps.cfg.outputs.ready == 'true'
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: place
           run-id: ${{ steps.run.outputs.id }}
