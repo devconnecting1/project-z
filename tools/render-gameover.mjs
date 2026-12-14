@@ -17,9 +17,8 @@
  *
  * The cases are the states gameOver.ts has to tell apart (an older checkout ignores what it does not know: the
  * survivors still standing, the record, the cause the server told -- UI-13's lesson): the first death, waiting with an
- * ally up, the last one down (the town falls
- * unless someone pays), a New game waiting for first light, no Rebirth money, and the end of a run with nobody to wake
- * you (offline).
+ * ally up, the last one down (the town falls unless someone pays), a New game waiting for first light, active spectating,
+ * no Rebirth money, and the end of a run with nobody to wake you (offline).
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -108,10 +107,11 @@ function useDevice(touch) {
 
 const noop = () => {};
 /** the handlers main.client.ts passes; `cause`: why the server said this survivor died (UI-13, an older checkout ignores it) */
-const handlers = (newRun = true, cause = undefined) => ({
+const handlers = (newRun = true, cause = undefined, extra = {}) => ({
 	onRebirth: noop,
 	onNewRun: newRun ? noop : undefined,
 	onHome: noop,
+	...extra,
 	cause: cause === undefined ? undefined : () => cause,
 });
 /** shared/data/deathCause.ts DeathKind */
@@ -139,6 +139,13 @@ const CASES = [
 		summary: { days: 3, bestDay: 12, level: 7, kills: 20, bosses: 0, first: false, record: false },
 		wait: { seconds: 102, night: true, standing: 1 },
 		cause: { kind: HUNGER, night: true },
+	},
+	{
+		name: "spectating",
+		save: { money: 60, deathCount: 1, runRev: 4, lifeDeaths: 1, day: 5, bestDay: 5 },
+		summary: { days: 5, bestDay: 5, level: 6, kills: 64, bosses: 0, first: false, record: true },
+		wait: { seconds: 197, night: true, standing: 2 },
+		spectator: { name: "Ada" },
 	},
 	{
 		name: "town-falls",
@@ -180,10 +187,18 @@ function open(c) {
 		return { close, frame: () => {} };
 	}
 	const w = c.wait;
+	const spectator = c.spectator;
 	const handle = GO.showDaybreakWait(
 		ctx,
 		c.summary,
-		handlers(w.newLife !== true, c.cause),
+		handlers(w.newLife !== true, c.cause, spectator === undefined ? {} : {
+			onLeave: noop,
+			onSpectate: noop,
+			onSpectatePrevious: noop,
+			onSpectateNext: noop,
+			spectating: () => true,
+			spectatorName: () => spectator.name,
+		}),
 		w.newLife === true,
 		() => w.standing,
 	);
