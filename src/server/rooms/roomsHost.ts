@@ -260,7 +260,7 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 			if (recent.size() >= CREATE_LIMIT) return undefined;
 			recent.push(now);
 			return recent;
-		}, TTL));
+		}, CREATE_WINDOW_S));
 		return ok && typeIs(value, "table") && (value as Array<number>).size() > 0 && (value as Array<number>)[(value as Array<number>).size() - 1] === now;
 	};
 	const createRoom = (player: Player, kind: RoomKind, askMax: number, askWait: number): void => {
@@ -313,6 +313,7 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 		}
 		let room = getRoom(id);
 		if (room === undefined || room.state !== "open") return refuse(player, "closed");
+		if (room.kicked.includes(player.UserId)) return refuse(player, "kicked");
 		if (room.kind === "private" && !viaCode) return refuse(player, "code");
 		if (room.kind === "friends" && player.UserId !== room.hostId) {
 			const hostUserId = room.hostId;

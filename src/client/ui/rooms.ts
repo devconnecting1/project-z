@@ -58,6 +58,7 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 	let maxPlayers = ROOM_MAX_SAFE;
 	let unsubscribe: (() => void) | undefined;
 	let tickConnection: RBXScriptConnection | undefined;
+	let lastListRequest = os.clock();
 	let closeWindow = (): void => {};
 	const win = Kit.Window(body, "Window", {
 		x: rect.x, y: rect.y, w: WIN_W, h: WIN_H, title: "Multiplayer rooms",
@@ -261,13 +262,19 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 	};
 	unsubscribe = onRoomsNotice(onNotice);
 	tickConnection = game.GetService("RunService").RenderStepped.Connect(() => {
-		if (closed || room === undefined || room.state !== "open") return;
+		if (closed) return;
+		if (room === undefined && os.clock() - lastListRequest >= 8) {
+			lastListRequest = os.clock();
+			sendRoomsRequest({ k: "list" });
+		}
+		if (room === undefined || room.state !== "open") return;
 		const left = math.max(0, math.ceil(roomLeft - (os.clock() - roomReceivedAt)));
 		const line = (room.code !== "" ? "Invite code: " + room.code + "   •   " : "") +
 			(room.askSolo ? "You are alone. Start now or leave." : "Starts in " + tostring(left) + " seconds.");
 		if (roomDetail.Text !== line) roomDetail.Text = line;
 	});
 	showRoom(undefined);
+	lastListRequest = os.clock();
 	sendRoomsRequest({ k: "list" });
 	autoFocus(createPublic);
 	return {
@@ -275,6 +282,7 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 			closeWindow();
 		},
 		refresh() {
+			lastListRequest = os.clock();
 			sendRoomsRequest({ k: "list" });
 		},
 	};
