@@ -1059,7 +1059,12 @@ export class Replicator {
 			for (const slot of this.welcomedSince) {
 				const list = this.directed.get(slot);
 				if (list === undefined) continue;
-				for (const e of this.broadcast) if (worldStateEvent(e)) list.push(e);
+				for (const e of this.broadcast) {
+					if (worldStateEvent(e)) {
+						list.push(e);
+						this.hasDirected = true;
+					}
+				}
 			}
 		}
 		this.welcomedSince.clear();
