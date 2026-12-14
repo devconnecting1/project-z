@@ -13,7 +13,14 @@ import { NET_FOLDER } from "shared/net/net";
 const Players = game.GetService("Players");
 const ReplicatedStorage = game.GetService("ReplicatedStorage");
 const RunService = game.GetService("RunService");
-const [studioOk, studioValue] = pcall(() => RunService.IsStudio());
+if (game.PrivateServerId !== "" && serverStore !== undefined) {
+		const [roomMapOk, roomMapId] = pcall(() => serverStore.GetAsync(game.PrivateServerId));
+		if (roomMapOk && typeIs(roomMapId, "string")) {
+			roomServer = true;
+			localRoomIds.add(roomMapId);
+		}
+	}
+	const [studioOk, studioValue] = pcall(() => RunService.IsStudio());
 const RunServiceStudio = studioOk ? studioValue : true;
 
 const TTL = 300;
@@ -439,37 +446,65 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 
 	const verifyPlayer = (player: Player): void => {
 		const ticket = readTicket(player);
-		if (!roomServer) {
-			if (ticket !== undefined) pcall(() => player.Kick("This ticket is only valid in its reserved room server."));
-			return;
-		}
 		task.spawn(() => {
+			const privateId = game.PrivateServerId;
 			let id = ticket?.room;
-			if (id === undefined && serverStore !== undefined) {
-				const [ok, found] = pcall(() => serverStore.GetAsync(game.PrivateServerId));
-				if (ok && typeIs(found, "string")) id = found;
+			if (privateId !== "" && serverStore !== undefined) {
+				const [mapOk, mapped] = pcall(() => serverStore.GetAsync(privateId));
+				if (mapOk && typeIs(mapped, "string")) id = id ?? mapped;
 			}
+			// A reconnect can land in a different public lobby with no TeleportData. The private user index is the
+			// durable membership pointer; the player still has to be a member in the authoritative room record.
+			if (id === undefined && privateId === "") id = userRoom(player.UserId);
 			if (id === undefined) {
-				verification.set(player, { id: "", valid: false, ready: true });
-				pcall(() => player.Kick("Room authorization is unavailable."));
+				if (ticket !== undefined) pcall(() => player.Kick("This ticket is not valid for this server."));
 				return;
 			}
-			const room = getRoom(id);
-			const allowed = room !== undefined && room.reservedId === game.PrivateServerId &&
-				(ticket === undefined || ticket.trip === room.trip) &&
-				(room.state === "starting" || room.state === "started") && !room.kicked.includes(player.UserId) &&
-				memberIndex(room, player.UserId) >= 0;
-			verification.set(player, { id, valid: allowed, ready: true });
-			if (!allowed) {
-				pcall(() => player.Kick("Room authorization failed."));
-				return;
+			let room = getRoom(id);
+			if (privateId !== "") {
+				const allowed = room !== undefined && room.reservedId === privateId &&
+					(ticket === undefined || ticket.trip === room.trip) &&
+					(room.state === "starting" || room.state === "started") && !room.kicked.includes(player.UserId) &&
+					memberIndex(room, player.UserId) >= 0;
+				if (!allowed) {
+					if (ticket !== undefined || roomServer) pcall(() => player.Kick("Room authorization failed."));
+					return;
+				}
+				roomServer = true;
+			} else {
+				const allowed = room !== undefined &&
+					(room.state === "open" || room.state === "starting" || room.state === "started") &&
+					!room.kicked.includes(player.UserId) && memberIndex(room, player.UserId) >= 0;
+				if (!allowed) {
+					if (ticket !== undefined) pcall(() => player.Kick("Room membership could not be verified."));
+					else clearUser(player.UserId, id);
+					return;
+				}
+				// Rebind this member to the lobby they rejoined from. If the room already started, teleportLocal
+				// sends only this player back to the same reserved server; it does not reopen late admission.
+				room = updateRoom(id, current => {
+					const at = memberIndex(current, player.UserId);
+					if (at < 0 || current.kicked.includes(player.UserId) ||
+						(current.state !== "open" && current.state !== "starting" && current.state !== "started")) return undefined;
+					const updatedRoom = cloneRoom(current);
+					updatedRoom.members[at].jobId = game.JobId;
+					updatedRoom.members[at].name = player.DisplayName;
+					return updatedRoom;
+				});
+				if (room === undefined) {
+					clearUser(player.UserId, id);
+					return;
+				}
 			}
+			verification.set(player, { id, valid: true, ready: true });
 			localRoomIds.add(id);
 			if (room !== undefined) refreshLocal(room);
 		});
 	};
 	connections.push(Players.PlayerAdded.Connect(verifyPlayer));
 	connections.push(Players.PlayerRemoving.Connect(player => {
+		const previousRoomId = userRoom(player.UserId);
+		if (previousRoomId !== undefined) sentRooms.delete(previousRoomId);
 		verification.delete(player);
 		requestAt.delete(player.UserId);
 		freshApplied.delete(player.UserId);
@@ -593,7 +628,7 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 					}
 				} else room = startRoom(room, false) ?? room;
 			}
-			if (room.state === "starting") teleportLocal(room);
+			if (room.state === "starting" || room.state === "started") teleportLocal(room);
 			if (!roomServer) {
 				let hasLocalMember = false;
 				for (const player of Players.GetPlayers()) if (userRoom(player.UserId) === id) hasLocalMember = true;
