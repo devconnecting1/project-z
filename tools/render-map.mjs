@@ -1246,7 +1246,10 @@ function drawScene(world, scene, opts) {
 	cam.y = scene.rect.y + scene.rect.h / 2;
 	let actors = { survivor: undefined, zombies: [] };
 	if (opts.actors && !scene.noActors) {
-		if (scene.actors !== undefined) {
+		if (scene.cast !== undefined) {
+			// a film frame (--film, tools/trailer/director.mjs): bodies with their own animation state, and the effects
+			actors = { survivor: scene.cast.survivor, zombies: scene.cast.zombies ?? [], fx: scene.cast.fx ?? [] };
+		} else if (scene.actors !== undefined) {
 			// a saved cast (the interiors set): the same bodies in the before and the after, minus any that would
 			// stand inside a solid of this town (a walker in a window that the older town does not have)
 			const ok = p => pointInSolid(world, p.x, p.y, 12) === undefined;
@@ -1310,16 +1313,42 @@ function drawScene(world, scene, opts) {
 	view.drawGround(renderer, cam, v, world);
 	if (weather !== undefined) weather.drawPuddles(renderer, cam, v, world, wf);
 	view.drawSolids(renderer, cam, v, world);
+	// a film's ground marks (blood pools) lie under every body
+	for (const f of actors.fx ?? []) {
+		if (f.kind !== "blood") continue;
+		renderer.drawCircle(cam, f.x, f.y, f.d, {
+			color: Color3.fromRGB(96, 18, 22),
+			alpha: f.alpha,
+			zIndex: Z.actorShadow - 1,
+		});
+	}
 	for (const z of actors.zombies) {
 		const rad = z.type === 4 ? 17 : 16;
 		const so = shadow(z.x, z.y, 10);
+		const alpha = z.alpha ?? 1;
 		renderer.drawCircle(cam, z.x + so.x, z.y + so.y, rad * 2.1, {
 			color: COLORS.shadow,
-			alpha: 0.3,
+			alpha: 0.3 * alpha,
 			zIndex: Z.actorShadow,
 		});
 		// the game's own call (actorsView): the type's pixel art once its sheet is live, the flat humanoid otherwise
-		HV.drawZombie(renderer, cam, z.x, z.y, z.angle, rad / 18, z.type, 0, 1, 0.8, Z.zombie, 0, false, false, false);
+		HV.drawZombie(
+			renderer,
+			cam,
+			z.x,
+			z.y,
+			z.angle,
+			rad / 18,
+			z.type,
+			z.flash ?? 0,
+			alpha,
+			z.phase ?? 0.8,
+			Z.zombie,
+			0,
+			false,
+			false,
+			false,
+		);
 	}
 	let aim = 0;
 	if (actors.survivor !== undefined) {
@@ -1329,11 +1358,32 @@ function drawScene(world, scene, opts) {
 		const z0 = actors.zombies[0];
 		look.angle = z0 !== undefined ? Math.atan2(z0.y - look.y, z0.x - look.x) : 0;
 		if (opts.aim !== undefined) look.angle = opts.aim;
+		const cs = actors.survivor;
+		if (cs.angle !== undefined) look.angle = cs.angle;
+		if (cs.look !== undefined) Object.assign(look, cs.look);
+		if (cs.weaponId !== undefined) look.weapon = SV.weaponById(cs.weaponId);
 		aim = look.angle;
 		const so = shadow(look.x, look.y, 10);
 		look.shadowX = so.x;
 		look.shadowY = so.y;
-		SV.drawSurvivor(renderer, cam, look, SV.createSwingTrail());
+		SV.drawSurvivor(renderer, cam, look, scene.trail ?? SV.createSwingTrail());
+	}
+	// a film's shots: the tracer, and the muzzle's flash
+	for (const f of actors.fx ?? []) {
+		if (f.kind === "tracer") {
+			renderer.drawSegment(cam, f.x1, f.y1, f.x2, f.y2, {
+				color: Color3.fromRGB(255, 232, 150),
+				alpha: f.alpha,
+				h: 2,
+				zIndex: Z.player + 4,
+			});
+		} else if (f.kind === "muzzle") {
+			renderer.drawCircle(cam, f.x, f.y, f.d, {
+				color: Color3.fromRGB(255, 214, 120),
+				alpha: f.alpha,
+				zIndex: Z.player + 5,
+			});
+		}
 	}
 	if (weather !== undefined) weather.drawRain(renderer, cam, v, wf);
 	renderer.endFrame();
@@ -1452,6 +1502,35 @@ if (args["dump-buildings"] !== undefined) {
 		.map(s => ({ x: s.x, y: s.y, w: s.w, h: s.h, type: s.buildingType }));
 	writeFileSync(resolve(args["dump-buildings"]), `${JSON.stringify(list)}\n`);
 	console.log(`  ${list.length} buildings -> ${args["dump-buildings"]}`);
+	process.exit(0);
+}
+
+if (args.film !== undefined) {
+	// --film <film.json> --from <n> --to <n> --out <dir>: one PNG per frame of a scripted sequence (tools/trailer/director.mjs
+	// writes it from the game's own town): the same drawing code as a still, a frame at a time, so a shard of a long
+	// sequence is a few minutes of one job. A frame is a scene: rect (the camera's window), hour, scale, weather, hand
+	// and gun (the survivor's lights), and `cast` (bodies with their animation state, and the shots' effects)
+	const film = JSON.parse(readFileSync(resolve(args.film), "utf8"));
+	const from = args.from !== undefined ? Number(args.from) : 0;
+	const to = Math.min(args.to !== undefined ? Number(args.to) : film.frames.length, film.frames.length);
+	const outDir = resolve(args.out ?? join(ROOT, "docs", "art", "film"));
+	mkdirSync(outDir, { recursive: true });
+	const trail = SV.createSwingTrail();
+	const t0 = Date.now();
+	for (let i = from; i < to; i++) {
+		const f = film.frames[i];
+		f.trail = trail;
+		const fo = { ...opts, hand: f.hand ?? -1, gun: f.gun ?? -1, scale: f.scale };
+		const drawn = drawScene(world, f, fo);
+		const img = rasterise(
+			{ layer: drawn.renderer.layer, dark: drawn.dark, vw: drawn.vw, vh: drawn.vh },
+			COLORS.bg,
+			localImage,
+		);
+		writeFileSync(join(outDir, `f_${String(i).padStart(5, "0")}.png`), encodePNG(img, true));
+		if ((i - from) % 24 === 0) console.log(`  frame ${i} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+	}
+	console.log(`film: frames ${from}..${to - 1} -> ${outDir}`);
 	process.exit(0);
 }
 

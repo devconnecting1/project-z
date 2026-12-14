@@ -141,3 +141,34 @@ Só usa `gh api` (REST). A sessão corrige, empurra e lê de novo; ela não roda
 | `Publish`: 403 e o nome do escopo            | a chave não tem o escopo para **esta** experiência, ou é de um grupo (Recomendações)          |
 | `Publish`: "not green" / "not main"          | o run escolhido não serve: deixe `run_id` vazio para pegar o último verde da `main`           |
 | nenhum comentário de Previews                | PR de fork, ou nada em `src/design/tools` mudou; confira o run **Previews** na aba Actions    |
+
+## Trailer e imagens da atualização (workflow `Trailer`)
+
+Pedido do dono (2026-12-14): um trailer cinematográfico com **gameplay simulado** (personagens andando pelo mapa, lutando
+contra inimigos, câmera como se alguém jogasse), feito **sem ninguém gravar** e **só no GitHub Actions**, mais as imagens da
+atualização. Não usa segredo nenhum e não publica nada: só lê o repositório.
+
+**Como rodar:** Actions → **Trailer** → Run workflow (`seed` da cidade, `version` da atualização — vazio = a mais nova das notas —,
+e o que fazer: tudo / só o trailer / só stills e cards). Leva ~10 minutos; o resultado é um artefato `last-town-trailer` (30 dias):
+
+- `trailer-16x9.mp4` (1920 × 1080, YouTube) e `trailer-9x16.mp4` (1080 × 1920, Shorts / TikTok / Reels), 24 quadros por segundo, som original;
+- `stills/*.png`: quadros-chave (patrulha, fuga, tiroteio, corpo a corpo, horda na chuva, amanhecer) e o cartão do título;
+- `cards/*.png`: **o que mudou** na atualização (título, versão e as seções das notas, UI-16b) sobre um quadro desfocado, em
+  1920 × 1080, 1080 × 1920 e uma miniatura 1280 × 720.
+
+**Como funciona (tudo em `tools/trailer/` e `tools/render-map.mjs`):**
+
+1. `director.mjs` gera a **cidade de verdade** da semente (o mesmo `generateTown` do servidor) e joga cinco cenas — patrulha ao amanhecer
+   com névoa, fuga e tiroteio de dia, corpo a corpo ao entardecer, a horda à noite sob chuva com lanterna, e a cidade acordando vista
+   de cima —, com uma pequena simulação (o sobrevivente corre, mira, atira, golpeia; os zumbis perseguem, se empurram, recebem tiro,
+   piscam, caem e deixam sangue; câmera com atraso, antecipação, zoom e tremor). Escreve `film.json` (um quadro por entrada) e
+   `events.json` (cada tiro, golpe, acerto e morte com o seu instante).
+2. `render-map.mjs --film` desenha cada quadro com o **renderizador, a arte, as luzes e o clima do próprio jogo** (a mesma máquina das
+   Previews), uns 0,3 s por quadro.
+3. `assemble.py` dá a cor, vinheta e grão, o corte para preto entre cenas, as palavras na fonte pixel do jogo, o cartão final com o logo
+   e **o som sintetizado ali mesmo** (zumbido grave, batimento que acelera, chuva, e cada tiro/golpe/morte no quadro exato de
+   `events.json`; sem licença de música). A versão vertical é o recorte central do quadro.
+
+**Recomendações:** rode depois de cada atualização grande (o trailer muda com a semente; teste outras: 7331 é a padrão); troque o
+áudio por uma trilha sua se quiser (o `trailer-sound.wav` fica junto); as cenas e os textos estão em `director.mjs` e `assemble.py`
+(`WORDS`). Quando as imagens do jogo mudarem (um traje novo, a arte da cidade), o trailer já sai com elas.
