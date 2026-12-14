@@ -168,10 +168,12 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 		pcall(() => remote.FireClient(player, notice));
 	};
 	const tellLocal = (id: string, notice: RoomNotice): void => {
+		const room = getRoom(id);
+		if (room === undefined) return;
 		for (const player of Players.GetPlayers()) {
 			const item = verification.get(player);
 			const active = item?.id ?? userRoom(player.UserId);
-			if (active === id) tell(player, notice);
+			if (active === id && memberIndex(room, player.UserId) >= 0) tell(player, notice);
 		}
 	};
 	const refuse = (player: Player, why: RoomRefusal): void => {
@@ -238,7 +240,15 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 	const refreshLocal = (room: StoredRoom): void => {
 		for (const player of Players.GetPlayers()) {
 			const id = verification.get(player)?.id ?? userRoom(player.UserId);
-			if (id === room.id) tell(player, viewOf(room, player));
+			if (id !== room.id) continue;
+			if (memberIndex(room, player.UserId) < 0 || room.state === "ended") {
+				const why = room.kicked.includes(player.UserId) ? "kicked" : room.state === "ended" ? "ended" : "closed";
+				verification.delete(player);
+				clearUser(player.UserId, room.id);
+				tell(player, { k: "left", why });
+				continue;
+			}
+			tell(player, viewOf(room, player));
 		}
 	};
 	const reserveCreation = (userId: number): boolean => {
@@ -285,6 +295,7 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 			return refuse(player, "unavailable");
 		}
 		localRoomIds.add(id);
+		verification.set(player, { id, valid: true, ready: true });
 		publishIndex(room);
 		tell(player, viewOf(room, player));
 	};
@@ -321,6 +332,7 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 			return refuse(player, room === undefined ? "closed" : "full");
 		}
 		localRoomIds.add(id);
+		verification.set(player, { id, valid: true, ready: true });
 		publishIndex(room);
 		refreshLocal(room);
 		tell(player, viewOf(room, player));
@@ -335,7 +347,11 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 		if (codeStore !== undefined && room.code !== "") pcall(() => codeStore.RemoveAsync(room.code));
 		for (const member of room.members) {
 			clearUser(member.userId, room.id);
-			for (const player of Players.GetPlayers()) if (player.UserId === member.userId) tell(player, { k: "left", why });
+			for (const player of Players.GetPlayers()) {
+				if (player.UserId !== member.userId) continue;
+				verification.delete(player);
+				tell(player, { k: "left", why });
+			}
 		}
 		localRoomIds.delete(room.id);
 		sentRooms.delete(room.id);
@@ -372,6 +388,20 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 		if (!available) return refuse(player, RunServiceStudio ? "studio" : "unavailable");
 		if (req === undefined) return;
 		if (req.k === "list") {
+			const ownId = verification.get(player)?.id ?? userRoom(player.UserId);
+			if (ownId !== undefined) {
+				const ownRoom = getRoom(ownId);
+				if (ownRoom !== undefined && ownRoom.state !== "ended" && memberIndex(ownRoom, player.UserId) >= 0) {
+					verification.set(player, { id: ownId, valid: true, ready: true });
+					localRoomIds.add(ownId);
+					tell(player, viewOf(ownRoom, player));
+				} else {
+					const why = ownRoom?.kicked.includes(player.UserId) ? "kicked" : ownRoom?.state === "ended" ? "ended" : "closed";
+					verification.delete(player);
+					clearUser(player.UserId, ownId);
+					tell(player, { k: "left", why });
+				}
+			}
 			if (openStore === undefined) return refuse(player, "unavailable");
 			const [ok, rows] = pcall(() => openStore.GetRangeAsync(Enum.SortDirection.Ascending, 40));
 			if (!ok) return refuse(player, "unavailable");
@@ -411,6 +441,7 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 					return updatedRoom;
 				});
 				clearUser(player.UserId, id);
+				verification.delete(player);
 				tell(player, { k: "left", why: "closed" });
 				const latest = getRoom(id);
 				if (latest !== undefined) refreshLocal(latest);
