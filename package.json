@@ -22,6 +22,7 @@
 		"check:luau": "node tools/check-luau.mjs",
 		"check:place": "node tools/check-place.mjs",
 		"check:suites": "node tools/ci-suites.mjs --check",
+		"check:docs": "node tools/check-docs.mjs",
 		"test:net": "node tools/test-net.mjs",
 		"test:sim": "node tools/test-sim.mjs",
 		"test:server-sim": "node tools/test-server-sim.mjs",

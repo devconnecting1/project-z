@@ -12,7 +12,7 @@ o limite de uso do Claude: uma sessão empurra a branch, o Actions trabalha, e a
 | ------------------------------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | **CI** (`ci.yml`)                    | PR, push na `main`, Run workflow          | compila, confere o Luau, lint, formato, regras do mundo, arte; as suítes em 4 partes; monta o place |
 | **Previews** (`previews.yml`)        | PR que muda `src/`, `design/` ou `tools/` | desenha a cidade, os menus, a HUD e as telas de morte antes e depois, com o código real do jogo     |
-| **Previews comment**                 | depois do Previews                        | posta (e atualiza) o comentário do PR com as imagens que mudaram                                    |
+| **Previews comment** (`previews-comment.yml`) | depois do Previews                        | posta (e atualiza) o comentário do PR com as imagens que mudaram                                    |
 | **Publish to Roblox** (`deploy.yml`) | CI verde na `main`; ou Run workflow       | manda o place que a CI montou para o Roblox (Open Cloud) e reinicia os servidores                   |
 | **Workflow lint** (`actionlint.yml`) | PR/push que mexe em `.github/workflows/`  | actionlint (e shellcheck) nos workflows: erro de digitação num workflow só apareceria tarde demais  |
 | **World sweep** (`world-sweep.yml`)  | domingo 04:17 UTC; Run workflow           | as regras `[auto]` em 200 cidades novas; se falhar, abre uma issue com as sementes                  |

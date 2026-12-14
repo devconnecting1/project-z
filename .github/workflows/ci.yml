@@ -208,6 +208,11 @@ jobs:
       - name: Every test suite is wired into a shard (tools/ci-suites.mjs --check)
         run: npm run check:suites
 
+      # the documents say what the repository is: one version, every file they name exists, every suite and every
+      # workflow is listed (tools/check-docs.mjs; owner, 2026-12-14)
+      - name: The documents hold (npm run check:docs)
+        run: npm run check:docs
+
       # Settings > About shows the version: src/shared/version.ts is generated from package.json (`npm run stamp`) and
       # committed with GAME_BUILD "dev"; the CI checks that copy, then stamps its own with the commit it builds (never
       # committed back), so the place from Actions says which commit it is (on main that can be the bot commit with
