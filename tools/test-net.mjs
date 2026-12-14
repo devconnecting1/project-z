@@ -206,7 +206,6 @@ const P = require(join(SRC, "shared/net/protocol.ts"));
 const CFG = require(join(SRC, "shared/net/mpConfig.ts"));
 const ROOMS = require(join(SRC, "shared/rooms/roomWire.ts"));
 const SPECTATE = require(join(SRC, "shared/net/spectatorWire.ts"));
-const SPECTATOR_TARGETS = SPECTATE;
 const legacyNet = require(join(SRC, "shared/net/net.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
 const { ZOMBIES } = require(join(SRC, "shared/data/zombies.ts"));
@@ -526,12 +525,12 @@ test("spectator target authorization: only dead viewers can follow a different, 
 	const live = { dead: false, idle: false };
 	const dead = { dead: true, idle: false };
 	const idle = { dead: false, idle: true };
-	check("dead viewer follows a live survivor", SPECTATE.canSpectate(0, true, 1, live));
-	check("living viewer cannot redirect interest", !SPECTATE.canSpectate(0, false, 1, live));
-	check("viewer cannot follow itself", !SPECTATE.canSpectate(1, true, 1, live));
-	check("missing target is rejected", !SPECTATE.canSpectate(0, true, 1, undefined));
-	check("dead target is rejected", !SPECTATE.canSpectate(0, true, 1, dead));
-	check("idle target is rejected", !SPECTATE.canSpectate(0, true, 1, idle));
+	eq("dead viewer follows a live survivor", SPECTATE.canSpectate(0, true, 1, live), true);
+	eq("living viewer cannot redirect interest", SPECTATE.canSpectate(0, false, 1, live), false);
+	eq("viewer cannot follow itself", SPECTATE.canSpectate(1, true, 1, live), false);
+	eq("missing target is rejected", SPECTATE.canSpectate(0, true, 1, undefined), false);
+	eq("dead target is rejected", SPECTATE.canSpectate(0, true, 1, dead), false);
+	eq("idle target is rejected", SPECTATE.canSpectate(0, true, 1, idle), false);
 });
 
 test("spectator cleanup: leaving target invalidates every follower and the slot's own view", () => {
