@@ -8,6 +8,7 @@ import { EQUIPS, EquipSlot } from "shared/data/equips";
 import { langGet } from "shared/data/lang";
 import { USABLES } from "shared/data/usables";
 import { MP_PHASE } from "shared/net/mpConfig";
+import { LifeState } from "shared/net/protocol";
 import { ShopActionRequest, ShopActionResult } from "shared/net/net";
 import { daybreakWaitSeconds } from "shared/sim/clock";
 import type { GamePhase } from "shared/game/context";
@@ -23,11 +24,15 @@ import {
 	netHosted,
 	netLeaveWorld,
 	netOnTown,
+	netOnSpectate,
+	netSpectate,
+	netRoster,
 	netPrewarm,
 	netSelfHp,
 	netTakeBreakNudge,
 	remotePlayers,
 	TownNotice,
+	RosterView,
 } from "./net/netClient";
 import {
 	attachRun,
@@ -124,6 +129,9 @@ let pendingNotice: net.LoadInfo | undefined;
 let admin: AdminHooks | undefined;
 /** MP-21: the "wait for daybreak" screen, while this survivor is dead on a shared server */
 let dawnWait: DaybreakWait | undefined;
+/** server-acknowledged target slot while this survivor spectates a living ally */
+let spectatorSlot = -1;
+const spectatorRoster = new Array<RosterView>();
 /** real seconds of the wait still owed, counted down here exactly as server/net/mpHost.ts counts its own */
 let dawnBudget = 0;
 /** real seconds the wait has been over with no revive from the server (see DAYBREAK_GRACE_S) */
@@ -186,6 +194,32 @@ let reloadMax = 0;
 
 function tr(key: string): string {
 	return langGet(key, ctx.save.settings.langType);
+}
+
+/** Cycle only through reliable roster entries the server currently says are alive. */
+function cycleSpectator(step: number): void {
+	netRoster(spectatorRoster);
+	const targets = new Array<number>();
+	let current = -1;
+	for (const member of spectatorRoster) {
+		if (member.you || member.life === LifeState.Dead) continue;
+		if (member.slot === spectatorSlot) current = targets.size();
+		targets.push(member.slot);
+	}
+	if (targets.size() === 0) {
+		netSpectate(-1);
+		return;
+	}
+	const next = current < 0
+		? (step < 0 ? targets.size() - 1 : 0)
+		: (current + step + targets.size()) % targets.size();
+	netSpectate(targets[next]);
+}
+
+function currentSpectatorName(): string {
+	netRoster(spectatorRoster);
+	for (const member of spectatorRoster) if (member.slot === spectatorSlot) return member.displayName;
+	return tr("Survivor");
 }
 
 // ---------------------------------------------------------------- save / load status
@@ -395,6 +429,9 @@ function closeDawnWait(): void {
 	dawnWait.close();
 	dawnWait = undefined;
 	dawnOverdue = 0;
+	if (spectatorSlot >= 0) netSpectate(-1);
+	spectatorSlot = -1;
+	loop.setSpectatorSlot(-1);
 }
 
 /**
@@ -738,6 +775,7 @@ function openDeath(): void {
 		 */
 		if (!counting) dawnBudget = daybreakWaitSeconds(loop.getRefs().daynight.dayTime);
 		dawnOverdue = 0;
+		const sharedSession = netActive() && netHosted();
 		dawnWait = showDaybreakWait(
 			ctx,
 			summary,
@@ -745,6 +783,12 @@ function openDeath(): void {
 				onRebirth: doRebirth,
 				onNewRun: newLifeWaiting ? undefined : doNewRun,
 				onHome: goLobby,
+				onLeave: sharedSession ? goLobby : undefined,
+				onSpectate: sharedSession ? () => cycleSpectator(1) : undefined,
+				onSpectatePrevious: sharedSession ? () => cycleSpectator(-1) : undefined,
+				onSpectateNext: sharedSession ? () => cycleSpectator(1) : undefined,
+				spectating: () => spectatorSlot >= 0,
+				spectatorName: currentSpectatorName,
 				cause: deathCauseNow,
 			},
 			newLifeWaiting,
@@ -1350,6 +1394,10 @@ admin = startAdmin({
 	},
 });
 net.startNet();
+netOnSpectate(slot => {
+	spectatorSlot = slot;
+	loop.setSpectatorSlot(slot);
+});
 // F3: the systems learn who owns the world, and the wallet's bag has somewhere to go (client/net/backpackSync.ts)
 Bag.start();
 // F1: assina os remotes do host agora, nao no primeiro quadro da partida -- o servidor admite o jogador
