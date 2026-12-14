@@ -78,6 +78,7 @@ import {
 	REMOTE_INPUT,
 	REMOTE_INTENT,
 	REMOTE_SNAP,
+	REMOTE_SPECTATE,
 	REMOTE_TIME_SYNC,
 	REMOTE_WORLD,
 	SnapshotPart,
@@ -95,6 +96,7 @@ import {
 	pongRtt,
 } from "shared/net/protocol";
 import { NET_FOLDER } from "shared/net/net";
+import { readSpectatorRequest } from "shared/net/spectatorWire";
 import { GAME_NAME } from "shared/module";
 import { PlayerState } from "shared/game/player";
 import { PlayerSaveData } from "shared/game/save";
@@ -168,6 +170,7 @@ interface Remotes {
 	fx: UnreliableRemoteEvent;
 	world: RemoteEvent;
 	timeSync: UnreliableRemoteEvent;
+	spectate: RemoteEvent;
 }
 
 /** one zombie death the view still has to play: blood, a corpse and a drop, where the body fell (§4.4) */
@@ -283,6 +286,7 @@ const pendingDeaths = new Map<number, ZombieDeathEvent>();
 const deaths = new Array<ZombieDeathEvent>();
 const released = new Array<number>();
 const pendingAnnounce = new Array<string>();
+const spectateListeners = new Array<(slot: number) => void>();
 const mirrorQueue = new Array<WorldEvent>();
 /** an InitBegin came: the mirror is wiped before the queue (its WorldInit) is laid down */
 let mirrorReset = false;
@@ -411,6 +415,7 @@ function findRemotes(): Remotes | undefined {
 	const fx = folder.FindFirstChild(REMOTE_FX);
 	const world = folder.FindFirstChild(REMOTE_WORLD);
 	const timeSync = folder.FindFirstChild(REMOTE_TIME_SYNC);
+	const spectate = folder.FindFirstChild(REMOTE_SPECTATE);
 	if (
 		input === undefined ||
 		!input.IsA("UnreliableRemoteEvent") ||
@@ -423,11 +428,13 @@ function findRemotes(): Remotes | undefined {
 		world === undefined ||
 		!world.IsA("RemoteEvent") ||
 		timeSync === undefined ||
-		!timeSync.IsA("UnreliableRemoteEvent")
+		!timeSync.IsA("UnreliableRemoteEvent") ||
+		spectate === undefined ||
+		!spectate.IsA("RemoteEvent")
 	) {
 		return undefined;
 	}
-	return { input, intent, snap, fx, world, timeSync };
+	return { input, intent, snap, fx, world, timeSync, spectate };
 }
 
 /** looks the remotes up (they only exist when the server runs the MP host) and wires the handlers up once */
@@ -440,7 +447,17 @@ function connect(): boolean {
 	connections.push(found.snap.OnClientEvent.Connect(payload => onSnap(payload)));
 	connections.push(found.fx.OnClientEvent.Connect(payload => onFx(payload)));
 	connections.push(found.timeSync.OnClientEvent.Connect(payload => onTimeSync(payload)));
+	connections.push(found.spectate.OnClientEvent.Connect(payload => onSpectateState(payload)));
 	return true;
+}
+
+function onSpectateState(payload: unknown): void {
+	const slot = readSpectatorRequest(payload);
+	if (slot === undefined) {
+		malformed += 1;
+		return;
+	}
+	for (const listener of spectateListeners) listener(slot);
 }
 
 function onWorld(payload: unknown): void {
@@ -899,6 +916,18 @@ export interface RosterView {
  * PlayerTally), in slot order, written into `out` (cleared first; its entries are reused, so a scoreboard that
  * reads this every frame allocates nothing once warm). Empty outside a server session.
  */
+/** Register for server-acknowledged spectator target changes. */
+export function netOnSpectate(fn: (slot: number) => void): void {
+	spectateListeners.push(fn);
+}
+
+/** Request a spectator target; the server echoes only a validated slot (or -1). */
+export function netSpectate(slot: number): void {
+	const remote = remotes;
+	if (remote === undefined || readSpectatorRequest(slot) === undefined) return;
+	remote.spectate.FireServer(slot);
+}
+
 export function netRoster(out: Array<RosterView>): Array<RosterView> {
 	let n = 0;
 	for (let slot = 0; slot < MAX_PLAYERS; slot++) {

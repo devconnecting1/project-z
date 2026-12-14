@@ -178,6 +178,8 @@ export class GameLoop {
 	private queryBuf: Array<Solid> = [];
 	/** this frame's standing zombies by position: what a tree's canopy asks (updateCanopy) */
 	private readonly underCanopy = new BodyGrid();
+	/** Slot of the server-validated ally being spectated, or -1 when following the local body. */
+	private spectatorSlot = -1;
 	/** scratch: the price pylon's drawn rect, the one `updateCanopy` fades (no table per sign per frame) */
 	private readonly pylonRect: Rect = { x: 0, y: 0, w: 0, h: 0 };
 	/** player walk cycle (feet) */
@@ -314,6 +316,8 @@ export class GameLoop {
 		}
 		this.netFx.clear();
 		this.wireOpts.localSlot = -1;
+		this.spectatorSlot = -1;
+		getCtx().cam.setDetached(false);
 		this.particles.clear();
 		const spawn = this.findSpawnPoint();
 		this.player = createPlayer(save, spawn.x, spawn.y);
@@ -545,7 +549,11 @@ export class GameLoop {
 		// teleport (a daybreak or Rebirth stand-up, an admin): cut there, not panned across the town
 		const cam = ctx.cam;
 		const zoom = math.max(cam.zoom, 0.01);
-		if (
+		const spectated = this.spectatorSlot >= 0 ? this.shooterAt(this.spectatorSlot) : undefined;
+		if (spectated !== undefined) {
+			cam.setDetached(false);
+			cam.follow(spectated.x, spectated.y, math.min(1, dt * 8));
+		} else if (
 			this.entry.frame(
 				dt,
 				netActive() && netPlaced(),
@@ -1050,6 +1058,12 @@ export class GameLoop {
 	 */
 	setItemTarget(id: number): void {
 		this.groundItems.target = id;
+	}
+
+	/** Follow a server-approved ally slot; -1 returns the camera to the local survivor. */
+	setSpectatorSlot(slot: number): void {
+		this.spectatorSlot = slot;
+		if (slot >= 0) getCtx().cam.setDetached(false);
 	}
 
 	getRefs(): GameRefs {
