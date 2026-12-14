@@ -119,6 +119,11 @@ export const SHARDS = {
 			3,
 		],
 		[
+			"rooms-ui",
+			"The Rooms window and its client (UI-18: the wire's shapes, the clock, the host's buttons, every refusal, no churn, nothing cut)",
+			3,
+		],
+		[
 			"publish",
 			"Publishing the place (Assets API, restart servers, the key, deploy.yml), on the fake Open Cloud",
 			5,

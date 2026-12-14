@@ -500,7 +500,7 @@ check("a janela some inteira", root() === undefined && total() === before, `${to
 	};
 	const lobby = showLobby(ctx, handlers, status, "menu");
 	flush();
-	const plate = find(layer.FindFirstChild("Lobby"), "Nav5");
+	const plate = find(layer.FindFirstChild("Lobby"), "Nav6");
 	const sub = () => plate?.FindFirstChild("Sub")?.Text;
 	check(
 		"a placa Updates do lobby diz NEW e abre a janela",

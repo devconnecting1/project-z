@@ -236,7 +236,7 @@ const SCREENS = [
 		root: "Achievements",
 		control: "Close",
 		open: () => {
-			findIn(layer.FindFirstChild("Lobby"), "Nav2").Activated.Fire();
+			findIn(layer.FindFirstChild("Lobby"), "Nav3").Activated.Fire();
 			flush();
 		},
 		selfClosing: true,
@@ -249,7 +249,7 @@ const SCREENS = [
 		root: "Records",
 		control: "Close",
 		open: () => {
-			findIn(layer.FindFirstChild("Lobby"), "Nav3").Activated.Fire();
+			findIn(layer.FindFirstChild("Lobby"), "Nav4").Activated.Fire();
 			flush();
 		},
 		selfClosing: true,
@@ -1625,7 +1625,7 @@ console.log("\n5) conquistas e recordes: o que a tela mostra e o que da para gan
 	save.deathCount = 2;
 	openLobby();
 	const nav = i => findIn(layer.FindFirstChild("Lobby"), `Nav${i}`);
-	const sub = findIn(nav(2), "Sub")?.Text;
+	const sub = findIn(nav(3), "Sub")?.Text;
 	const done = visible.filter(a => (save.achievements[a.id] ?? 0) >= a.max).length;
 	check(
 		"lobby: 'Achievements' conta as feitas sobre as visiveis (as escondidas fora: CON-03 / CON-04)",
@@ -1634,7 +1634,7 @@ console.log("\n5) conquistas e recordes: o que a tela mostra e o que da para gan
 	);
 	// a pad player opens it: the focus lands on the first row, so the D-pad can walk (and scroll) the list
 	lastInput.type = Enum.UserInputType.Gamepad1;
-	nav(2).Activated.Fire();
+	nav(3).Activated.Fire();
 	flush();
 	const dialog = layer.FindFirstChild("Achievements");
 	const rows = visible.map(a => findIn(dialog, `Ach${a.id}`));
@@ -1722,7 +1722,7 @@ console.log("\n5) conquistas e recordes: o que a tela mostra e o que da para gan
 	lastInput.type = Enum.UserInputType.MouseMovement;
 	findIn(dialog, "Close").Activated.Fire();
 	flush();
-	nav(3).Activated.Fire();
+	nav(4).Activated.Fire();
 	flush();
 	const records = layer.FindFirstChild("Records");
 	// the window's own rows (client/ui/table.ts: a row is "Row<n>", its cells "Clabel" / "Cvalue"), against what
@@ -1745,7 +1745,7 @@ console.log("\n5) conquistas e recordes: o que a tela mostra e o que da para gan
 	);
 	findIn(records, "Close").Activated.Fire();
 	flush();
-	const lobbySub = findIn(nav(3), "Sub")?.Text;
+	const lobbySub = findIn(nav(4), "Sub")?.Text;
 	check("...e a chapa Records diz o mesmo recorde", lobbySub === "Best day 12", lobbySub);
 	closeLobby();
 	save.achievements.fill(0);
@@ -2438,7 +2438,7 @@ function textsIn(root, where) {
 			ctx.save.achievements[12] = 17;
 			const h = showLobby(ctx, lobbyHandlers, lobbyStatus, "menu");
 			flush();
-			findIn(layer.FindFirstChild("Lobby"), "Nav2").Activated.Fire();
+			findIn(layer.FindFirstChild("Lobby"), "Nav3").Activated.Fire();
 			return () => {
 				layer.FindFirstChild("Achievements")?.Destroy();
 				h.close();
