@@ -206,6 +206,7 @@ const P = require(join(SRC, "shared/net/protocol.ts"));
 const CFG = require(join(SRC, "shared/net/mpConfig.ts"));
 const ROOMS = require(join(SRC, "shared/rooms/roomWire.ts"));
 const SPECTATE = require(join(SRC, "shared/net/spectatorWire.ts"));
+const SPECTATOR_TARGETS = SPECTATE;
 const legacyNet = require(join(SRC, "shared/net/net.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
 const { ZOMBIES } = require(join(SRC, "shared/data/zombies.ts"));
@@ -519,6 +520,27 @@ test("spectator request: only a valid slot or -1 is accepted", () => {
 	for (const value of [-2, CFG.MAX_PLAYERS, CFG.MAX_PLAYERS + 1, 0.5, NaN, Infinity, -Infinity, "1", null, undefined, true, {}]) {
 		eq("reject malformed target " + String(value), SPECTATE.readSpectatorRequest(value), undefined);
 	}
+});
+
+test("spectator target authorization: only dead viewers can follow a different, living, active slot", () => {
+	const live = { dead: false, idle: false };
+	const dead = { dead: true, idle: false };
+	const idle = { dead: false, idle: true };
+	check("dead viewer follows a live survivor", SPECTATE.canSpectate(0, true, 1, live));
+	check("living viewer cannot redirect interest", !SPECTATE.canSpectate(0, false, 1, live));
+	check("viewer cannot follow itself", !SPECTATE.canSpectate(1, true, 1, live));
+	check("missing target is rejected", !SPECTATE.canSpectate(0, true, 1, undefined));
+	check("dead target is rejected", !SPECTATE.canSpectate(0, true, 1, dead));
+	check("idle target is rejected", !SPECTATE.canSpectate(0, true, 1, idle));
+});
+
+test("spectator cleanup: leaving target invalidates every follower and the slot's own view", () => {
+	const targets = new Map([[0, 4], [1, 4], [2, 3], [3, 4]]);
+	const affected = SPECTATE.spectatorsAffectedBySlot(targets, 4);
+	eq("affected viewers include the departing slot", affected.includes(4), true);
+	eq("all followers of the departing target are included", affected.includes(0) && affected.includes(1) && affected.includes(3), true);
+	eq("unrelated spectator is not included", affected.includes(2), false);
+	eq("cleanup helper does not mutate before server clears notifications", targets.size, 4);
 });
 
 // ---------------------------------------------------------------- 3. Input (C→S)

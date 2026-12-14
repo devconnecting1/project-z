@@ -43,7 +43,12 @@ import {
 	WORLD_SEED_ATTRIBUTE,
 } from "shared/net/mpConfig";
 import { IntentKind, decodeIntentMessage, decodeTimePing, encodeTimePong, isBackpackIntent } from "shared/net/protocol";
-import { readSpectatorRequest, SPECTATE_NONE } from "shared/net/spectatorWire";
+import {
+	canSpectate,
+	readSpectatorRequest,
+	spectatorsAffectedBySlot,
+	SPECTATE_NONE,
+} from "shared/net/spectatorWire";
 import { SHOP_FLOOD_CALLS } from "shared/net/shopGuard";
 import { PlayerSaveData } from "shared/game/save";
 import type { SimMetrics } from "shared/admin/protocol";
@@ -590,10 +595,7 @@ export function startMpHost(options: MpHostOptions): MpHost {
 
 	/** A slot leaving or dying can no longer be a target for any spectator. */
 	function clearSpectatorReferences(slot: number): void {
-		const clear = new Array<number>();
-		clear.push(slot);
-		for (const [viewer, target] of spectators) if (target === slot) clear.push(viewer);
-		for (const viewer of clear) clearSpectator(viewer);
+		for (const viewer of spectatorsAffectedBySlot(spectators, slot)) clearSpectator(viewer);
 	}
 
 	function refreshSpectators(): void {
@@ -843,7 +845,9 @@ export function startMpHost(options: MpHostOptions): MpHost {
 			return;
 		}
 		const target = sim.get(requested);
-		if (requested === viewerSlot || target === undefined || target.state.dead || target.idle) {
+		const targetStatus =
+			target === undefined ? undefined : { dead: target.state.dead, idle: target.idle };
+		if (!canSpectate(viewerSlot, viewer.state.dead, requested, targetStatus)) {
 			clearSpectator(viewerSlot, false);
 			sendSpectateState(remotes, player, SPECTATE_NONE);
 			return;
