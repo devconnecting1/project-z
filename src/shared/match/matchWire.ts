@@ -24,9 +24,12 @@ export const REMOTE_MATCH = "Match";
  *   solo     a reserved server: only a teleport with its access code gets in -- Play solo, the fresh-town offer
  *   private  a private (VIP) server: PrivateServerOwnerId is the owner's UserId
  *   studio   a Studio playtest (PrivateServerId "" like a public one, and no TeleportService there)
+ *   room     a reserved server a ROOM started (docs/ROOMS.md, server/rooms/roomMatch.ts): never read from DataModel --
+ *            a reserved server boots as `solo` and becomes `room` only once the room's own record in the MemoryStore
+ *            names THIS server (its PrivateServerId), before anybody is let into the town
  */
-export type ServerKind = "public" | "solo" | "private" | "studio";
-export const SERVER_KINDS: ReadonlyArray<ServerKind> = ["public", "solo", "private", "studio"];
+export type ServerKind = "public" | "solo" | "private" | "studio" | "room";
+export const SERVER_KINDS: ReadonlyArray<ServerKind> = ["public", "solo", "private", "studio", "room"];
 
 /** the Workspace attribute the server publishes its kind under, for the lobby (it replicates on its own) */
 export const SERVER_KIND_ATTRIBUTE = "pz_server_kind";
@@ -45,7 +48,8 @@ export function readServerKind(v: unknown): ServerKind | undefined {
 }
 
 /**
- * Play solo is offered from every server but a solo town itself (you are already alone there). In Studio the button
+ * Play solo is offered from every server but a solo town itself (you are already alone there) and a room's match (the
+ * group's town: it ends with the room, docs/ROOMS.md §5). In Studio the button
  * is there too: pressing it explains that Studio cannot teleport (the engine: TeleportService does not run in a
  * playtest), instead of the button silently missing.
  */

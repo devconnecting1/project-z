@@ -34,7 +34,7 @@ import {
 } from "shared/match/matchWire";
 import * as Analytics from "../analytics/events";
 import { MessageGate, OFFER_TTL_S, TownTicket, TripAudit, TripAuditRow, freshTownOffer, readTicket } from "./rules";
-import { TownTravel, TravelPort } from "./travel";
+import { TownTravel, TravelHost, TravelPort } from "./travel";
 import { ATTR_SURVIVORS, ATTR_WORLD_DAY, MatchmakingAttributes } from "./matchmaking";
 
 const Players = game.GetService("Players");
@@ -82,7 +82,24 @@ export interface MatchHostOptions {
 	floodDrop: (player: Player, malformed: boolean) => boolean;
 }
 
+/**
+ * The rooms' part in who goes where (server/rooms/roomsHost.ts plugs it in with `useRooms`, right after the start):
+ * a reserved server's kind once its room is known, and the players a room holds on THIS server.
+ */
+export interface RoomsLink {
+	/**
+	 * On a reserved server: "room" once the room's own record names this server (server/rooms/roomMatch.ts), "solo" once
+	 * that is ruled out, undefined while it is being read -- the town is not settled (nobody enters) meanwhile.
+	 */
+	reservedKind(): "room" | "solo" | undefined;
+	/** this player is in a room on this server (waiting for its clock, or its trip under way): no Play solo, no city */
+	holds(player: Player): boolean;
+	/** a room's trip of this player is under way (one teleport at a time: the Servers list waits for it too) */
+	travelling(player: Player): boolean;
+}
+
 export interface MatchHost {
+	/** the server's kind: read once at boot, except a reserved server, which becomes "room" when its room is verified */
 	kind: ServerKind;
 	/**
 	 * May this player's body be admitted into the city now? Not while a trip of theirs is in flight (review M2: a body
@@ -96,6 +113,16 @@ export interface MatchHost {
 	counters(): { dropped: number; malformed: number; mmSent: number; mmRefused: number };
 	/** the pure trip machine, for the tests */
 	travel: TownTravel;
+	/**
+	 * Why this player may not leave this server now, by the gates every trip shares (Play solo's, MP-25): still loading,
+	 * a body in the city, dead, a kept body in danger, a Servers-list join or a Play solo trip under way -- or undefined.
+	 * A room's own hold is NOT one of them (the rooms ask this about the players they hold).
+	 */
+	gates(player: Player): TripRefusal | undefined;
+	/** banks the body and writes the save now, KEEPING the session lock (it yields): the save before any teleport */
+	prepare(player: Player): void;
+	/** the rooms plug in (once, right after the start): server/rooms/roomsHost.ts */
+	useRooms(link: RoomsLink): void;
 	stop(): void;
 }
 
@@ -177,7 +204,8 @@ function teleportPort(): { port: TravelPort; service: TeleportService } | undefi
 }
 
 export function startMatch(options: MatchHostOptions): MatchHost {
-	const kind = readKind();
+	/** read once at boot; a reserved server becomes "room" when its room is verified (`checkReserved`), and only then */
+	let kind: ServerKind = readKind();
 	pcall(() => Workspace.SetAttribute(SERVER_KIND_ATTRIBUTE, kind));
 	const remote = matchRemote();
 	const audit = new TripAudit(line => print(line));
@@ -193,7 +221,7 @@ export function startMatch(options: MatchHostOptions): MatchHost {
 	 * Why this player may not leave now: the save still loading, a body in the city, a death to answer first (MP-21),
 	 * or a living body this server keeps where a fight is going on (H1: no free escape from the horde).
 	 */
-	const blocker = (player: Player): TripRefusal | undefined => {
+	const baseBlocker = (player: Player): TripRefusal | undefined => {
 		const s = options.sessionOf(player);
 		if (s === undefined || !s.loaded) return "loading";
 		if (options.inWorld(player)) return "inWorld";
@@ -202,8 +230,15 @@ export function startMatch(options: MatchHostOptions): MatchHost {
 		if (options.joining?.(player) === true) return "joining";
 		return undefined;
 	};
+	/** the rooms (server/rooms/roomsHost.ts `useRooms`); undefined until they plug in */
+	let rooms: RoomsLink | undefined;
+	/** the MatchHost this returns (its `kind` follows a reserved server that becomes a room's match) */
+	let published: MatchHost | undefined;
+	/** ...and a player a room holds on this server is not sent anywhere else (one teleport at a time) */
+	const blocker = (player: Player): TripRefusal | undefined =>
+		baseBlocker(player) ?? (rooms?.holds(player) === true ? "busy" : undefined);
 
-	const travel = new TownTravel({
+	const travelHost: TravelHost = {
 		kind,
 		port: tp?.port,
 		clock: () => os.clock(),
@@ -213,6 +248,7 @@ export function startMatch(options: MatchHostOptions): MatchHost {
 		newId: () => HttpService.GenerateGUID(false),
 		blocker,
 		connected: player => player.Parent !== undefined,
+		elsewhere: player => rooms?.travelling(player) === true,
 		prepare: player => options.prepare(player),
 		notify,
 		audit,
@@ -232,7 +268,8 @@ export function startMatch(options: MatchHostOptions): MatchHost {
 				Analytics.tripFailed(player, stage, why, trip.route, trip.attempts);
 			},
 		},
-	});
+	};
+	const travel = new TownTravel(travelHost);
 
 	const conns = new Array<RBXScriptConnection>();
 	if (tp !== undefined) {
@@ -253,6 +290,12 @@ export function startMatch(options: MatchHostOptions): MatchHost {
 	const offeredUsers = new Set<number>();
 	/** the day this town opens on is settled: at once on a public server; on a solo / private one, see `settleFrom` */
 	let townSettled = kind !== "solo" && kind !== "private";
+	/**
+	 * A reserved server is a solo town or a room's match, and only the room's own record can say which
+	 * (server/rooms/roomMatch.ts): until it has answered, nothing is settled and nobody is let in (`admits`). True at
+	 * once on every other kind, and on a reserved server with no rooms plugged in (it stays solo, as before).
+	 */
+	let reservedChecked = kind !== "solo";
 	const [ownerOk, ownerValue] = pcall(() => game.PrivateServerOwnerId);
 	/** a private server's owner (0 elsewhere) */
 	const privateOwner = kind === "private" && ownerOk && typeIs(ownerValue, "number") ? ownerValue : 0;
@@ -311,6 +354,27 @@ export function startMatch(options: MatchHostOptions): MatchHost {
 		});
 	}
 
+	/**
+	 * Rooms (docs/ROOMS.md §5): a reserved server asks the rooms whether a room started it. "room": the kind becomes
+	 * "room" (published for the lobby, Play solo refused there), and the town opens on DAY 1 for the whole group -- never
+	 * on a member's life day (each member starts a new life there: server/rooms/roomMatch.ts). "solo": as before.
+	 * Undefined: still being read, nothing settles and nobody is admitted. True once answered.
+	 */
+	const checkReserved = (): boolean => {
+		if (reservedChecked) return true;
+		const answer = rooms === undefined ? "solo" : rooms.reservedKind();
+		if (answer === undefined) return false;
+		reservedChecked = true;
+		if (answer === "room") {
+			kind = "room";
+			travelHost.kind = "room";
+			if (published !== undefined) published.kind = "room";
+			pcall(() => Workspace.SetAttribute(SERVER_KIND_ATTRIBUTE, "room"));
+			settleTown(0, 1, "a room's match: day 1 for the whole group");
+		}
+		return true;
+	};
+
 	const examine = (player: Player): void => {
 		const s = options.sessionOf(player);
 		if (s === undefined || !s.loaded) return;
@@ -318,12 +382,16 @@ export function startMatch(options: MatchHostOptions): MatchHost {
 		// a read-only load settles nothing and is looked at again once a retry has read the real save (reviews of
 		// f25727a LOW 2 and of 0634b43 LOW 1)
 		if (s.status === "error") return;
+		// a reserved server whose room check is still out: looked at again on the next scan
+		if (!checkReserved()) return;
 		if (!townSettled) {
 			settleFrom(player, s.save);
 			// a private server's guest while the owner's save is still being read: looked at again on the next scan
 			if (!townSettled) return;
 		}
 		examined.add(player);
+		// a room's match: the arrival is the rooms' to log (server/rooms/roomMatch.ts), and nobody is offered anything
+		if (kind === "room") return;
 		if (kind === "solo") {
 			// P0-2: a survivor arriving in a town of their own -- the funnel's last step, for the ticket's own player
 			const [ok, join] = pcall(() => player.GetJoinData());
@@ -432,6 +500,8 @@ export function startMatch(options: MatchHostOptions): MatchHost {
 			mmAcc += dt;
 			if (scanAcc >= SCAN_S) {
 				scanAcc = 0;
+				// a reserved server learns whether a room started it as soon as the rooms know, players or not
+				checkReserved();
 				for (const player of Players.GetPlayers()) {
 					if (examined.has(player)) continue;
 					const [ok, err] = pcall(() => examine(player));
@@ -463,11 +533,21 @@ export function startMatch(options: MatchHostOptions): MatchHost {
 			`${tp === undefined ? " (no TeleportService)" : ""}${mm !== undefined ? ", matchmaking attributes on" : ""}`,
 	);
 
-	return {
+	const host: MatchHost = {
 		kind,
 		travel,
 		admits(player) {
-			return townSettled && !travel.inFlight(player);
+			// (a room's trip in flight is in `inFlight` too: `TravelHost.elsewhere`)
+			return townSettled && !travel.inFlight(player) && rooms?.holds(player) !== true;
+		},
+		gates(player) {
+			return baseBlocker(player) ?? (travel.ownTrip(player) ? "busy" : undefined);
+		},
+		prepare(player) {
+			options.prepare(player);
+		},
+		useRooms(link) {
+			rooms = link;
 		},
 		audit() {
 			return audit.rows;
@@ -485,4 +565,6 @@ export function startMatch(options: MatchHostOptions): MatchHost {
 			conns.clear();
 		},
 	};
+	published = host;
+	return host;
 }

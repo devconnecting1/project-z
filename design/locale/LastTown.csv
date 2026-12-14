@@ -263,6 +263,7 @@ Appeals: contact the developer through the group linked on this experience's pag
 ,,,The rules and how to appeal are on this experience's page
 ,,,Disconnected for sending too many network messages
 ,,,This server is out of date. Rejoin to play.
+,,,This match is for a private group
 ,,,"Admin item: this run no longer earns coins, titles or achievements."
 ,,,Your progress was updated by an administrator
 ,,,Your progress was reset by an administrator
@@ -1122,6 +1123,14 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Behind the scenes
 ,,,NEW
 ,,,Break window
+,,,"Rooms arrive: gather a group in the lobby, see the rooms other players made on any server, and start together in a new town. They are still being tested, so the lobby shows them as in development for now. There is also a MAP plate for the world map when the minimap is hidden."
+,,,"A new Rooms plate in the lobby. Create a room (public, friends only or private with a code) or join one: a room holds up to 8 survivors, and the lobby of a server up to 32."
+,,,"The list is global: it shows the public rooms of every server, not only the one you are in."
+,,,"When the countdown ends, the whole room travels together to a new town on a server of its own, at day 1 with a new life for everyone, and everybody starts at the same spot. Nobody else can join that town while you play, except a survivor of the room who dropped and comes back."
+,,,The world map from the HUD
+,,,"With the minimap hidden, a small MAP plate stands in its corner: tap it to open the world map."
+,,,Known limits and what comes next
+,,,Rooms read In development for now while they are tested. START still opens the Survivor screen; it will open the rooms once they are ready.
 ,,,Playtest Fixes
 ,,,"The first fixes after the owner played the Beta on a phone: touch controls that froze, the world map, a plain death screen when you fall alone, chat in the lobby, and the Shop, Wardrobe, Achievements and titles marked as in development while they are being built."
 ,,,"Opening the Roblox menu or chat while walking no longer leaves the stick stuck: the survivor stops, and the controls work again when you come back."
@@ -1134,7 +1143,6 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,The minimap
 ,,,A pocket park's planted lawn is drawn as grass on the minimap and on the world map. It was drawn as paving.
 ,,,"The Shop, the Wardrobe, the Achievements and the earned titles are still being built, so they read In development for now and open to everyone when they are ready."
-,,,Known limits and what comes next
 ,,,"START still opens the Survivor screen. The server list, where you create a room or join friends and public ones, is the next big piece."
 ,,,The Bigger Town
 ,,,"The town is about twice as big, and it grew in every way a town should: more neighbourhoods, more parks, more schools, hospitals, gas stations and fire stations, a longer Main Street, and districts with names. You can finally see it all on a new map (press M), there is a minimap in the corner of the screen, and this window tells you what every update changed."

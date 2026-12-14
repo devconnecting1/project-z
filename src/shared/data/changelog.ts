@@ -43,6 +43,39 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 	{
+		id: 4,
+		version: "0.2.2",
+		date: "2026-12-14",
+		title: "Rooms",
+		summary:
+			"Rooms arrive: gather a group in the lobby, see the rooms other players made on any server, and start together in a new town. They are still being tested, so the lobby shows them as in development for now. There is also a MAP plate for the world map when the minimap is hidden.",
+		sections: [
+			{
+				kind: "new",
+				title: "Rooms",
+				items: [
+					"A new Rooms plate in the lobby. Create a room (public, friends only or private with a code) or join one: a room holds up to 8 survivors, and the lobby of a server up to 32.",
+					"The list is global: it shows the public rooms of every server, not only the one you are in.",
+					"When the countdown ends, the whole room travels together to a new town on a server of its own, at day 1 with a new life for everyone, and everybody starts at the same spot. Nobody else can join that town while you play, except a survivor of the room who dropped and comes back.",
+				],
+			},
+			{
+				kind: "new",
+				title: "The world map from the HUD",
+				items: [
+					"With the minimap hidden, a small MAP plate stands in its corner: tap it to open the world map.",
+				],
+			},
+			{
+				kind: "known",
+				title: "Known limits and what comes next",
+				items: [
+					"Rooms read In development for now while they are tested. START still opens the Survivor screen; it will open the rooms once they are ready.",
+				],
+			},
+		],
+	},
+	{
 		id: 3,
 		version: "0.2.1",
 		date: "2026-12-10",

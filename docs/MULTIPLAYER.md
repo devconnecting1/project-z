@@ -990,6 +990,49 @@ _Implementado em 2026-09-24_ (P0-1 e P0-2 de `docs/research/DEAD_TOWN_GAP_ANALYS
     - Grupo: ninguém congela o mundo dos outros.
 - Com o mundo rodando, abrir menu só deixa o personagem parado (comandos com input zero). Não há proteção extra: o menu não é esconderijo.
 
+### 7.7 Salas (partida por sala, servidor reservado)
+
+_Servidor implementado em 2026-12-10_ (pedido do dono; desenho e decisões em `docs/ROOMS.md`; regra MP-27). Um grupo se
+junta numa **sala** que vive no MemoryStore (os membros estão em lobbies diferentes), um relógio corre, e no zero todos
+vão juntos para **um** servidor reservado novo, cuja cidade (dia 1) é só deles. APIs conferidas pelas tipagens e pela
+referência: `MemoryStoreHashMap` (`UpdateAsync` re-roda a função num conflito; `nil` cancela), `MemoryStoreSortedMap`,
+`MessagingService` (`PublishAsync` / `SubscribeAsync`, sem garantia de entrega), `TeleportService:ReserveServerAsync`
+(devolve o código **e** o `PrivateServerId` do reservado), `Player:IsFriendsWithAsync`.
+
+| Arquivo                         | O que faz                                                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `shared/rooms/roomWire.ts`      | o contrato do remote `Rooms` (as formas que o cliente pode mandar, as vistas, os limites)                                       |
+| `server/rooms/roomLogic.ts`     | puro: o registro da sala, cada mudança como transformação pura do `UpdateAsync`, as vistas, quem decide no zero, os limites      |
+| `server/rooms/roomStore.ts`     | o MemoryStore por portas: `ProjectZ_Rooms` (`r_`, `c_`, `m_`, `u_`), `ProjectZ_RoomsOpen` (a lista global), a cota             |
+| `server/rooms/roomStart.ts`     | puro: a viagem de cada membro (salvar com a trava mantida → `TeleportAsync` com o código → retentativas e `TeleportInitFailed`) |
+| `server/rooms/roomLobby.ts`     | puro: os pedidos, a lista, o laço que segue cada sala, a reserva do decisor, o barramento e o poll                              |
+| `server/rooms/roomMatch.ts`     | puro: o servidor de partida — reconhecer-se, a lista branca, a vida nova, o nascimento junto, o fim                              |
+| `server/rooms/roomsHost.ts`     | a cola com o Roblox; `server/main.server.ts` só o liga (`startRooms`, uma chamada) e ele se pluga nos hosts de partida e de MP   |
+
+- **O lobby** (público, MaxPlayers 32 = `LOBBY_MAX`): a lista de salas é **global** (todos os lobbies leem o mesmo
+  `ProjectZ_RoomsOpen`; nenhum filtro pelo próprio `JobId`, só place e build); entra-se de qualquer servidor, e a linha de
+  cada membro guarda o `JobId` de quem o tem. Quem está numa sala fica no lobby: não entra na cidade
+  (`MatchHost.admits`) nem pega o Play solo (`busy`), e nenhum teleporte o tira da cidade.
+- **O zero**: o guardião (o servidor do anfitrião; sem ele, o de menor `JobId`) marca `starting` num `UpdateAsync` que
+  confere que é ele, reserva (3 tentativas), grava `m_<psid>` e depois o código no registro (`started`) e publica `go`.
+  Cada servidor lê o código do registro e teleporta os **seus**; um decisor que morre é trocado 30 s depois; uma mensagem
+  perdida é coberta pelo poll (5 s aberta, 2 s depois do zero). Só o anfitrião no zero: "start solo?" por 15 s, depois o
+  Play solo de sempre.
+- **A partida** (`pz_server_kind` = `room`): reconhece-se só pelo registro que nomeia o seu `PrivateServerId` (nunca pelo
+  bilhete); só os membros entram; dia 1; a vida nova de cada membro antes do `LoadAck` (`MpHost.arrivalLife`); o primeiro
+  corpo de cada membro nasce ao lado de **um** ponto (`LifeKeeper.spawnFor`, anéis de 48 u); quando a cidade cai (MP-22),
+  todos voltam a um lobby público.
+- **Lugares**: `ROOM_MAX = ROOM_MAX_SAFE = 8` (decisão do dono), mas a cidade admite `MAX_PLAYERS` = 6 corpos (protocolo):
+  a sala abre com `ROOM_SEATS = min(ROOM_MAX_SAFE, MAX_PLAYERS)` = 6 hoje. **A medição com 8 sobreviventes ainda está
+  pendente** (`test:server-sim` / `test:replication` / `test:ai`, `docs/ROOMS.md` §6); abrir o 7º e o 8º é subir
+  `MAX_PLAYERS` depois dela, e **baixar `ROOM_MAX_SAFE` é o caminho de volta** se o tick estourar.
+- **Segurança**: o cliente só manda as formas de `readRoomsRequest`; toda mensagem conta **primeiro** no flood da conexão
+  (§8.2, malformada como tal), depois num balde por jogador (6, 1/s); 3 salas criadas a cada 10 min por UserId; o código
+  de acesso e o `PrivateServerId` nunca saem dos servidores (nem cliente, nem log, nem analytics); o código da sala só na
+  vista dos membros de uma sala de amigos / privada. Auditoria `[PZ-ROOMS]` (ids e palavras fixas) num anel de 100.
+- **Analytics**: `RoomCreated`, `RoomJoined`, `RoomStarted`, `RoomTripFailed`, `MatchEnded` (`docs/ANALYTICS.md` §5).
+- **Testes**: `npm run test:rooms`. O teleporte de verdade só no jogo publicado (roteiro em `docs/ROOMS.md` §10).
+
 ---
 
 ## 8. Segurança: validação de toda intenção
