@@ -210,9 +210,8 @@ function cycleSpectator(step: number): void {
 		netSpectate(-1);
 		return;
 	}
-	const nextIndex = current < 0
-		? (step < 0 ? targets.size() - 1 : 0)
-		: (current + step + targets.size()) % targets.size();
+	const nextIndex =
+		current < 0 ? (step < 0 ? targets.size() - 1 : 0) : (current + step + targets.size()) % targets.size();
 	netSpectate(targets[nextIndex]);
 }
 

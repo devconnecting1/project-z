@@ -601,7 +601,13 @@ export function startMpHost(options: MpHostOptions): MpHost {
 		for (const [viewerSlot, targetSlot] of spectators) {
 			const viewer = sim.get(viewerSlot);
 			const target = sim.get(targetSlot);
-			if (viewer === undefined || !viewer.state.dead || target === undefined || target.state.dead || target.idle) {
+			if (
+				viewer === undefined ||
+				!viewer.state.dead ||
+				target === undefined ||
+				target.state.dead ||
+				target.idle
+			) {
 				clear.push(viewerSlot);
 				continue;
 			}

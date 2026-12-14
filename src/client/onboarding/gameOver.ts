@@ -690,8 +690,10 @@ function buildDeathScreen(
 		setVisible(root, !alone && !following);
 		setVisible(soloScreen.root, alone);
 		setVisible(spectatorBar, following);
-		if (newGame !== undefined) setVisible(newGame, !waiting || mode !== "dawn" || others === undefined || others <= 0);
-		if (spectateButton !== undefined) setVisible(spectateButton, waiting && mode === "dawn" && (others ?? 0) > 0 && !following);
+		if (newGame !== undefined)
+			setVisible(newGame, !waiting || mode !== "dawn" || others === undefined || others <= 0);
+		if (spectateButton !== undefined)
+			setVisible(spectateButton, waiting && mode === "dawn" && (others ?? 0) > 0 && !following);
 		if (alone) {
 			shownSolo = write(soloTitle, newLife ? tr("New life at first light") : tr("You died"), shownSolo);
 			const left = math.max(0, wipeLeft ?? 0);
@@ -774,13 +776,13 @@ function buildDeathScreen(
 		shownNote = write(note, text, shownNote);
 		if (following) {
 			const name = targetName === "" ? tr("Survivor") : targetName;
-			const clockText = seconds < 0 ? "" : (night ? tr("Daybreak in") : tr("You wake in")) + " " + countdown(seconds);
+			const clockText =
+				seconds < 0 ? "" : (night ? tr("Daybreak in") : tr("You wake in")) + " " + countdown(seconds);
 			const line = tr("Spectating") + " " + name + (clockText === "" ? "" : " · " + clockText);
 			write(spectatorText, line, shownSpectatorText);
 			shownSpectatorText = line;
 		}
 	};
-
 
 	const spectatorRect = centredRect(500, 64);
 	const spectatorBar = makeFrame(ctx.uiLayer, "SpectatorBar", spectatorRect.x, 8, 500, 64, THEME.background, {
@@ -788,18 +790,10 @@ function buildDeathScreen(
 		radius: 6,
 	});
 	paintPlate(spectatorBar, SURFACE.panel, "flat", 4);
-	const spectatorText = makeLabel(
-		spectatorBar,
-		"SpectatorText",
-		"",
-		8,
-		0,
-		284,
-		64,
-		TEXT.sm,
-		THEME.foreground,
-		{ align: "left", zIndex: spectatorBar.ZIndex + 1 },
-	);
+	const spectatorText = makeLabel(spectatorBar, "SpectatorText", "", 8, 0, 284, 64, TEXT.sm, THEME.foreground, {
+		align: "left",
+		zIndex: spectatorBar.ZIndex + 1,
+	});
 	Button(spectatorBar, "Previous", tr("Prev"), {
 		x: 296,
 		y: 6,
