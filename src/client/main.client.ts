@@ -1373,12 +1373,16 @@ function begin(): void {
 	if (started) return;
 	started = true;
 	// the title is the loading screen: it stays until the art, the save and the lobby's town are ready (loadGate.ts)
-	showLogo(ctx.uiLayer, () => {
-		// A room server is a match destination, not another lobby: only this server kind auto-enters the city.
-		// The server has already verified the member in MemoryStore before it admits the requested body.
-		if (game.GetService("Workspace").GetAttribute(SERVER_KIND_ATTRIBUTE) === "room") mountRun();
-		else goLobby();
-	}, Boot.loadState);
+	showLogo(
+		ctx.uiLayer,
+		() => {
+			// A room server is a match destination, not another lobby: only this server kind auto-enters the city.
+			// The server has already verified the member in MemoryStore before it admits the requested body.
+			if (game.GetService("Workspace").GetAttribute(SERVER_KIND_ATTRIBUTE) === "room") mountRun();
+			else goLobby();
+		},
+		Boot.loadState,
+	);
 }
 
 // audio (src/client/audio/boot.ts): the mixer boots with the client, reads the Settings sliders straight from the

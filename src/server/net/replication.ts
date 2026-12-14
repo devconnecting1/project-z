@@ -836,7 +836,7 @@ export class Replicator {
 	/** the point `viewer`'s interest is centred on: its body, or its admin free camera while that is live */
 	viewCenter(viewer: ServerPlayer, fallback?: Positioned): Positioned {
 		const v = this.liveView(viewer.slot);
-		return v !== undefined ? { slot: viewer.slot, x: v.x, y: v.y } : fallback ?? interestPoint(viewer);
+		return v !== undefined ? { slot: viewer.slot, x: v.x, y: v.y } : (fallback ?? interestPoint(viewer));
 	}
 
 	left(slot: number): void {

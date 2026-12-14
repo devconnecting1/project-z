@@ -201,7 +201,13 @@ export function readRoomsRequest(raw: unknown): RoomsRequest | undefined {
 	if (t.k === "list" && hasOnlyKeys(t, ["k"])) return { k: "list" };
 	if (t.k === "leave" && hasOnlyKeys(t, ["k"])) return { k: "leave" };
 	if (t.k === "startNow" && hasOnlyKeys(t, ["k"])) return { k: "startNow" };
-	if (t.k === "create" && hasOnlyKeys(t, ["k", "kind", "max", "wait"]) && isKind(t.kind) && isWholeNumber(t.max) && isWholeNumber(t.wait)) {
+	if (
+		t.k === "create" &&
+		hasOnlyKeys(t, ["k", "kind", "max", "wait"]) &&
+		isKind(t.kind) &&
+		isWholeNumber(t.max) &&
+		isWholeNumber(t.wait)
+	) {
 		return { k: "create", kind: t.kind, max: t.max, wait: t.wait };
 	}
 	if (t.k === "join" && hasOnlyKeys(t, ["k", "id"]) && isId(t.id)) return { k: "join", id: t.id };
@@ -251,7 +257,6 @@ export interface RoomTicket {
 	trip: string;
 }
 
-
 /** Server-to-client notices. No internal user IDs, job IDs, reserved IDs or access codes cross this boundary. */
 export type RoomNotice =
 	| { k: "list"; rooms: Array<RoomListing> }
@@ -290,7 +295,8 @@ function readRoomView(v: unknown): RoomView | undefined {
 	if (!typeIs(v, "table")) return undefined;
 	const x = v as Record<string, unknown>;
 	if (!isId(x.id) || !typeIs(x.code, "string") || !isKind(x.kind) || !isRoomState(x.state)) return undefined;
-	if (!isWholeNumber(x.max) || x.max < 1 || x.max > ROOM_MAX_SAFE || !isWholeNumber(x.left) || x.left < 0) return undefined;
+	if (!isWholeNumber(x.max) || x.max < 1 || x.max > ROOM_MAX_SAFE || !isWholeNumber(x.left) || x.left < 0)
+		return undefined;
 	if (!typeIs(x.members, "table") || !typeIs(x.askSolo, "boolean") || !typeIs(x.host, "boolean")) return undefined;
 	const members: Array<RoomMember> = [];
 	for (const raw of x.members as Array<unknown>) {
@@ -301,7 +307,17 @@ function readRoomView(v: unknown): RoomView | undefined {
 	if (members.size() === 0 || members.size() > x.max) return undefined;
 	if (x.kind === "public" && x.code !== "") return undefined;
 	if (x.kind !== "public" && x.code !== "" && cleanRoomCode(x.code) === undefined) return undefined;
-	return { id: x.id, code: x.code, kind: x.kind, state: x.state, max: x.max, members, left: x.left, askSolo: x.askSolo, host: x.host };
+	return {
+		id: x.id,
+		code: x.code,
+		kind: x.kind,
+		state: x.state,
+		max: x.max,
+		members,
+		left: x.left,
+		askSolo: x.askSolo,
+		host: x.host,
+	};
 }
 
 /** Strictly decode a notice before the UI sees it; malformed server messages are ignored. */

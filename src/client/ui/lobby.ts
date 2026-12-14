@@ -437,7 +437,9 @@ class MenuPage {
 			size: "sm",
 			variant: "default",
 			zIndex: bz,
-			onClick: (): void => { showRooms(ctx); },
+			onClick: (): void => {
+				showRooms(ctx);
+			},
 		});
 		this.serversButton = Button(town.frame, "Servers", tr("Servers"), {
 			x: SERVERS_X,
