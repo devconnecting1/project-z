@@ -246,6 +246,10 @@ jobs:
       - name: World design rules (docs/DESIGN_RULES.md [auto]) + a 20-seed sweep
         run: npm run validate:world -- --sweep 20
 
+      # seeds the weekly World sweep once failed (MOB-07 cleared square, CID-05): every PR keeps them covered (issue #68)
+      - name: World-generation regression seeds (MOB-07, CID-05)
+        run: npm run validate:world -- 1548329705 594768275 1741207167 549823514
+
       # UI-01: colours come from design/tweakcn-theme.json through `npm run theme`, never from a hand edit
       - name: Theme pipeline (themeTokens.ts really is the generated file)
         run: |

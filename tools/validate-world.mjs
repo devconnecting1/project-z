@@ -2195,8 +2195,11 @@ function validate(seed) {
 	}
 	for (const lot of w.lots) {
 		let reported = false;
-		for (let y = lot.y + 32; y < lot.y + lot.h && !reported; y += 64) {
-			for (let x = lot.x + 32; x < lot.x + lot.w && !reported; x += 64) {
+		// the samples keep 32 u from EVERY edge of the lot (they started 32 u in but ran to the far edge itself: a point
+		// in the kerb-side gap between a parked car and a lamp post is not a pocket anyone is sealed in; the weekly sweep
+		// of 2026-12-13, issue #68, seed 549823514)
+		for (let y = lot.y + 32; y < lot.y + lot.h - 32 && !reported; y += 64) {
+			for (let x = lot.x + 32; x < lot.x + lot.w - 32 && !reported; x += 64) {
 				const q = reach.at(x, y);
 				if (!q.blocked && !q.reached) {
 					const b = W.buildingAt(w, x, y);
