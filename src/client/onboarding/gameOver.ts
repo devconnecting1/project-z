@@ -690,10 +690,12 @@ function buildDeathScreen(
 		setVisible(root, !alone && !following);
 		setVisible(soloScreen.root, alone);
 		setVisible(spectatorBar, following);
-		if (newGame !== undefined)
+		if (newGame !== undefined) {
 			setVisible(newGame, !waiting || mode !== "dawn" || others === undefined || others <= 0);
-		if (spectateButton !== undefined)
+		}
+		if (spectateButton !== undefined) {
 			setVisible(spectateButton, waiting && mode === "dawn" && (others ?? 0) > 0 && !following);
+		}
 		if (alone) {
 			shownSolo = write(soloTitle, newLife ? tr("New life at first light") : tr("You died"), shownSolo);
 			const left = math.max(0, wipeLeft ?? 0);
