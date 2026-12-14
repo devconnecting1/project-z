@@ -330,4 +330,27 @@ export const CONTEXT = {
 	// ground items and crafting proximity
 	full: "pickup prompt: you're already carrying the max of this item",
 	smelter: '"Near you" list item: a lit brazier/furnace (for smelting)',
+
+	// the lobby's Rooms window (client/ui/rooms.ts)
+	Rooms: "lobby window: groups of players gather, then travel to a match together",
+	Host: "the player who made the room (table column and role)",
+	Kick: "button: the host removes a player from the room",
+	Public: "kind of room: listed for everybody",
+	Friends: "kind of room: listed only for the host's Roblox friends",
+	Private: "kind of room: not listed, joined only with a code",
+	Type: "table column: the kind of room (public, friends, private)",
+	Role: "table column: host or guest of the room",
+	Starts: "table column: time left before the room's match starts",
+	"Starts in": "the clock before the room's match starts (a time)",
+	"in the lobby": "headcount caption: players waiting in the lobby, before any match",
+	"Everyone starts at the same spot.": "waiting room note: all players appear together at one place in the match",
+	"Starting solo in": "the clock before the host, alone in the room, is sent to play solo",
+	"Start solo": "button: the host, alone in the room, starts the match alone",
+	"Start now": "button: the host starts the match before the clock runs out",
+	"Join code": "button: join a room with the code its host shares",
+	"Room code": "the 6-character code that lets friends join a room",
+	"Create room": "button: make a room of your own",
+	"Close room": "button: leave a room you host, closing it for everyone",
+	"Leave room": "button: go out of the room you are in",
+	"In a room": "lobby plate note: you are in a room right now",
 };

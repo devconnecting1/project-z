@@ -231,7 +231,39 @@ export const EVENT = {
 	RobuxPurchase: "RobuxPurchase",
 	/** a Robux receipt for a costume the player already owned: acknowledged with nothing new (no refund API) */
 	RobuxOwned: "RobuxOwned",
+	/** Rooms (docs/ROOMS.md, server/rooms/*): a room made; value = its seats */
+	RoomCreated: "RoomCreated",
+	/** a player came into a room (from the list or by its code); value = the headcount with them */
+	RoomJoined: "RoomJoined",
+	/** a room's match server was reserved and its members sent (once per room, by the decider); value = the members */
+	RoomStarted: "RoomStarted",
+	/** a member's trip to the room's match (or its reservation) failed with them still here; value = teleports tried */
+	RoomTripFailed: "RoomTripFailed",
+	/** a room's match is over (its town fell, MP-22): once per member there; value = the world day it fell on */
+	MatchEnded: "MatchEnded",
 } as const;
+
+/** a room's kind as its field says it */
+export function roomKindName(kind: string): string {
+	return kind === "friends" ? "Friends" : kind === "private" ? "Private" : "Public";
+}
+
+/** the clock a room was made with: one of the host's choices, or a friends / private room's longer wait */
+export function roomWaitName(wait: number): string {
+	if (wait <= 30) return "30 s";
+	if (wait <= 60) return "60 s";
+	if (wait <= 90) return "90 s";
+	if (wait <= 120) return "120 s";
+	return "Longer";
+}
+
+/** a room's headcount, in four steps (a room holds at most 8: shared/rooms/roomWire.ts ROOM_MAX) */
+export function membersBucket(n: number): string {
+	if (n <= 1) return "1";
+	if (n <= 3) return "2-3";
+	if (n <= 6) return "4-6";
+	return "7+";
+}
 
 /** the Robux purchase's channel, as its field says it: the game's own prompt, or anything else (never expected) */
 export function robuxChannelName(channel: unknown): string {
@@ -1434,6 +1466,59 @@ export class ServerAnalytics {
 		this.funnel(e, TOWN_FUNNEL, id, step, name);
 	}
 
+	/**
+	 * Rooms (server/rooms/*, docs/ROOMS.md). Every field is a closed set: the kind, the wait, how it was found, a
+	 * headcount bucket, how it started, a trip's stage and result, a world-day bucket. Never the room's id, its code, the
+	 * reservation's access code, a UserId or a name.
+	 */
+	roomCreated(player: Player, kind: string, wait: number, max: number): void {
+		const e = this.entries.get(player);
+		if (e === undefined || e.leftAt !== undefined) return;
+		this.custom(e, EVENT.RoomCreated, math.max(1, math.floor(max)), {
+			CustomField01: `Kind - ${roomKindName(kind)}`,
+			CustomField02: `Wait - ${roomWaitName(wait)}`,
+		});
+	}
+
+	roomJoined(player: Player, kind: string, byCode: boolean, n: number): void {
+		const e = this.entries.get(player);
+		if (e === undefined || e.leftAt !== undefined) return;
+		this.custom(e, EVENT.RoomJoined, math.max(1, math.floor(n)), {
+			CustomField01: `Kind - ${roomKindName(kind)}`,
+			CustomField02: byCode ? "By - Code" : "By - List",
+		});
+	}
+
+	roomStarted(player: Player, kind: string, members: number, startNow: boolean): void {
+		const e = this.entries.get(player);
+		if (e === undefined) return;
+		this.custom(e, EVENT.RoomStarted, math.max(1, math.floor(members)), {
+			CustomField01: `Kind - ${roomKindName(kind)}`,
+			CustomField02: `Members - ${membersBucket(members)}`,
+			CustomField03: startNow ? "Start - Start now" : "Start - Clock",
+		});
+	}
+
+	roomTripFailed(player: Player, stage: string, why: string, attempts: number): void {
+		const e = this.entries.get(player);
+		if (e === undefined) return;
+		const where = TRIP_STAGES.includes(stage) ? stage : "Init";
+		const result = TRIP_RESULTS.includes(why) ? why : "teleport";
+		this.custom(e, EVENT.RoomTripFailed, math.max(0, math.floor(attempts)), {
+			CustomField01: `Stage - ${where}`,
+			CustomField02: `Result - ${result}`,
+		});
+	}
+
+	matchEnded(player: Player, members: number, day: number): void {
+		const e = this.entries.get(player);
+		if (e === undefined || e.leftAt !== undefined) return;
+		this.custom(e, EVENT.MatchEnded, math.max(1, math.floor(day)), {
+			CustomField01: `Members - ${membersBucket(members)}`,
+			CustomField02: `World day - ${dayBucket(day)}`,
+		});
+	}
+
 	/** a trip that ended with the player still here: where it stopped and why; the value is the teleports it tried */
 	tripFailed(player: Player, stage: string, why: string, route: string, attempts: number): void {
 		const e = this.entries.get(player);
@@ -1717,6 +1802,31 @@ export function townTrip(
 	save?: PlayerSaveData,
 ): void {
 	guard(c => c.townTrip(player, step, id, route, worldDay, save));
+}
+
+/** server/rooms/roomsHost.ts: a room made (RoomCreated) */
+export function roomCreated(player: Player, kind: string, wait: number, max: number): void {
+	guard(c => c.roomCreated(player, kind, wait, max));
+}
+
+/** server/rooms/roomsHost.ts: a player came into a room (RoomJoined) */
+export function roomJoined(player: Player, kind: string, byCode: boolean, n: number): void {
+	guard(c => c.roomJoined(player, kind, byCode, n));
+}
+
+/** server/rooms/roomsHost.ts: a room's match reserved and its members sent (RoomStarted, once per room) */
+export function roomStarted(player: Player, kind: string, members: number, startNow: boolean): void {
+	guard(c => c.roomStarted(player, kind, members, startNow));
+}
+
+/** server/rooms/roomsHost.ts: a room's trip (or reservation) failed with the player still here (RoomTripFailed) */
+export function roomTripFailed(player: Player, stage: string, why: string, attempts: number): void {
+	guard(c => c.roomTripFailed(player, stage, why, attempts));
+}
+
+/** server/rooms/roomsHost.ts: a room's match is over, for a member there (MatchEnded) */
+export function matchEnded(player: Player, members: number, day: number): void {
+	guard(c => c.matchEnded(player, members, day));
 }
 
 /** server/match/travel.ts: a trip ended with the player still here */

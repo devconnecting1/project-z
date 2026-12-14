@@ -63,6 +63,11 @@ export const SHARDS = {
 			35,
 		],
 		["shop", "The shop end to end (shown = charged, bought = unlocked, the economy model's price bands)", 29],
+		[
+			"rooms",
+			"Rooms (a global list, joins across servers, the race for a seat, the start, the match's whitelist, the gathering)",
+			10,
+		],
 		["clock", "Match clock and night waves (one server clock, lossy client, the original headcount)", 23],
 	],
 	4: [
@@ -116,6 +121,11 @@ export const SHARDS = {
 		[
 			"changelog",
 			"The patch notes and the Updates window (UI-16: entries in order, every string in lang.ts, once per update, no leaks)",
+			3,
+		],
+		[
+			"rooms-ui",
+			"The Rooms window and its client (UI-18: the wire's shapes, the clock, the host's buttons, every refusal, no churn, nothing cut)",
 			3,
 		],
 		[

@@ -1,7 +1,8 @@
 # Salas e partidas por sala (pedido do dono, 2026-12-10)
 
-> **Status: desenho aprovado em 2026-12-10 (as quatro respostas do dono estão em §8); implementação em andamento.**
-> O contrato do fio já está em `src/shared/rooms/roomWire.ts`.
+> **Status: desenho aprovado em 2026-12-10 (as quatro respostas do dono estão em §8); o SERVIDOR está feito**
+> (`src/server/rooms/*`, `npm run test:rooms`; `docs/MULTIPLAYER.md` §7.7, regra MP-27); o cliente (a aba Rooms) em andamento.
+> O contrato do fio já está em `src/shared/rooms/roomWire.ts`. O teleporte de verdade só se testa no jogo publicado (§10).
 > Depende do que já existe: servidores públicos, a lista Servers e o Play solo em servidor reservado
 > (`docs/MULTIPLAYER.md` §4.10, §7.4, §7.5; regras MP-25 e MP-26).
 
@@ -16,10 +17,10 @@ _matchmaking com servidores reservados_ (`TeleportService:ReserveServerAsync`). 
 
 ## 2. A ideia central: dois tipos de servidor, um place
 
-| Servidor                                 | O que faz                                                                                                           | Como nasce                               |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| **Lobby** (público, o de hoje)           | mostra as salas, deixa criar e entrar, guarda o grupo esperando; **não** gera a cidade de ninguém no meio da espera | o Roblox o cria sozinho                  |
-| **Partida** (reservado, `route: "room"`) | gera a cidade (dia 1) e roda a partida só com a sala                                                                | `ReserveServerAsync` no zero da contagem |
+| Servidor                                                          | O que faz                                                                                                                             | Como nasce                               |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| **Lobby** (público, o de hoje; até **32** jogadores, `LOBBY_MAX`) | mostra as salas de TODOS os lobbies, deixa criar e entrar, guarda o grupo esperando; quem está numa sala não entra na cidade do lobby | o Roblox o cria sozinho                  |
+| **Partida** (reservado, `route: "room"`)                          | gera a cidade (dia 1) e roda a partida só com a sala                                                                                  | `ReserveServerAsync` no zero da contagem |
 
 **Recomendação: o MESMO place** (não um segundo). Um place a mais é outra publicação, outro `ROBLOX_PLACE_ID`, outra
 cópia do save e do analytics para manter; e o Play solo já prova que "o mesmo place, outro servidor" funciona. O
@@ -31,13 +32,23 @@ tiver dois modos muito diferentes vale um segundo place.
 Quem cria a sala e quem entra **estão em servidores públicos diferentes**: a sala não pode viver na memória de um
 servidor. Vive no **MemoryStore** (dado efêmero, sem RTBF, como a lista Servers):
 
-- `ProjectZ_Rooms` (`MemoryStoreHashMap`, TTL 5 min, renovado pelo servidor do anfitrião a cada 30 s):
-  `id → {v, kind, host (UserId), hostName, max, members: [{id, name, jobId}], startsAt, state, code?}`. Atualização por
-  `UpdateAsync` (atômica: duas entradas ao mesmo tempo não passam de `max`).
-- `ProjectZ_RoomsOpen` (`MemoryStoreSortedMap`, o índice das salas **públicas abertas**, para a lista, como `ProjectZ_Servers`).
+- `ProjectZ_Rooms` (`MemoryStoreHashMap`, TTL 5 min, renovado a cada 30 s por **cada** servidor que tem membros —
+  cada um renova os seus; o do anfitrião, ou o de menor `JobId` se ele sumiu, é o "guardião" que solta os membros de
+  servidores mortos): `r_<id>` → `{v, id, kind, host (UserId), hostName, place, sv, max, wait, members: [{id, name,
+job (o JobId do servidor que o tem), slot, t}], kicked[], createdAt, startsAt, state, invite, …; access e psid (só
+servidor)}`. Toda mudança é um `UpdateAsync` cuja função é pura (`server/rooms/roomLogic.ts`): o MemoryStore a roda de
+  novo num conflito, e duas entradas ao mesmo tempo nunca passam de `max`. Na mesma estrutura: `c_<código>` → id (a sala
+  de amigos / privada por código), `m_<PrivateServerId>` → id (como o servidor de partida se reconhece, §5) e
+  `u_<UserId>` → id (o caminho de volta de quem caiu da partida, enquanto ela roda).
+- `ProjectZ_RoomsOpen` (`MemoryStoreSortedMap`, o índice das salas **públicas e de amigos abertas**, para a lista, TTL
+  90 s, ordenado por quando largam). **A lista é GLOBAL** (pedido do dono, 2026-12-10): todo lobby lê o mesmo índice e
+  nunca filtra pelo próprio `JobId` — uma sala criada no servidor A aparece e é entrada do servidor B, e no zero o B
+  teleporta o jogador dele (a linha do membro guarda o `job` de cada um). Só filtra o place e o build (`sv`), como a
+  lista Servers.
 - **Código da sala:** 6 caracteres sem I/O/0/1 (`K7MQ2X`), sorteado no servidor; a sala privada só se acha por ele.
-- **Amigos:** a sala "só de amigos" aparece na lista de quem é amigo do anfitrião (`Player:IsFriendsWith`, conferido
-  **no servidor**; nunca confiar no cliente). Convidar na hora: `SocialService:PromptGameInvite` com o id da sala.
+- **Amigos:** a sala "só de amigos" aparece na lista de quem é amigo do anfitrião (`Player:IsFriendsWithAsync`,
+  conferido **no servidor**, guardado 120 s; nunca confiar no cliente); quem tem o código entra também (o código é o
+  convite). Convidar na hora: `SocialService:PromptGameInvite` com o id da sala (cliente; ainda não feito).
 
 ## 4. A contagem regressiva e a largada
 
@@ -53,29 +64,54 @@ servidor. Vive no **MemoryStore** (dado efêmero, sem RTBF, como a lista Servers
 4. **Sala vazia ou só o anfitrião no zero:** o anfitrião escolhe (aviso: "só você está na sala: começar solo?"); sem
    resposta em 15 s, vira Play solo (a rota que já existe).
 5. **Quem falha no teleporte** volta ao lobby com o motivo e **Try again** enquanto a partida existir (o código fica na sala).
+   No fio de hoje o Try again é o **Start now** de um membro cuja viagem falhou (o contrato não tem `retry`); quem caiu da
+   partida e cai noutro lobby recebe a vista da sala `started` e volta com **Join** (`u_<UserId>`).
+6. **Enquanto está numa sala** o jogador fica no lobby: o servidor não o põe na cidade (o `EnterWorld` espera) nem o manda
+   no Play solo (`busy`) — nunca um teleporte no meio da cidade.
 
 ## 5. O servidor de partida
 
-- Reconhece-se `room` (reservado + o bilhete do primeiro que chega + a sala no MemoryStore em `starting` com o mesmo
-  código): **só entra quem é membro da sala** (lista branca lida da sala; os outros são expulsos com a mensagem "This
-  match is for a private group"). O bilhete **não decide nada** (§7.4): quem é membro vem do MemoryStore.
-- **Cidade nova, dia 1** (semente sorteada no servidor; todos os clientes a leem como hoje, MP-26). Capacidade = os
-  membros da sala (até 8). As regras de sempre: MP-21 (Rebirth/amanhecer), MP-22 (todos mortos → cidade nova), UI-06.
+- **Como se reconhece (a escolha do servidor, 2026-12-10).** O destino não consegue ler o código de acesso; mas o
+  `ReserveServerAsync` devolve à origem também o `PrivateServerId` do servidor reservado, que o destino lê em
+  `game.PrivateServerId`. Então o decisor grava, **antes** de qualquer teleporte, `m_<psid>` → id da sala, e o próprio
+  registro guarda o `psid`. O servidor reservado nasce `solo` e, no boot, lê `m_<game.PrivateServerId>` e o registro: só é
+  `room` se o registro está `starting`/`started` **e** nomeia este `PrivateServerId`. O bilhete (TeleportData) não entra
+  nessa conta — passa pelo cliente; um bilhete forjado, ou uma entrada `m_` apontando para a sala de outro servidor, não
+  faz de um Play solo uma partida. Sem MemoryStore (3 tentativas), fica `solo` (o comportamento de antes das salas: só os
+  membros chegam ali, porque o código não sai dos servidores, mas o dia e a vida nova se perdem).
+- **Só entra quem é membro da sala** (lista branca lida da sala; os outros são expulsos com a mensagem "This match is
+  for a private group"). Quem caiu volta (reentrada); ninguém mais.
+- **Cidade nova, dia 1** (semente sorteada no servidor; todos os clientes a leem como hoje, MP-26; o servidor nunca a
+  abre no dia da vida de um membro). **Cada membro entra com uma vida nova** no primeiro carregamento ali (New game:
+  `resetRun`, `runRev` novo; nível, skills, moedas e pacotes ficam), antes do `LoadAck` — o cliente já vê a vida nova.
+  Capacidade = os membros da sala. As regras de sempre: MP-21 (Rebirth/amanhecer), MP-22 (todos mortos → cidade nova), UI-06.
+- **Todos nascem juntos** (pedido do dono, 2026-12-10): o primeiro corpo de cada membro entra ao lado de **um** ponto de
+  nascimento seguro escolhido uma vez para o grupo (`findSpawnPoint`, ≥ 900 u de zumbi, MP-04), em anéis de 48 u (6 por
+  anel: dois corpos nunca se sobrepõem), em vez do nascimento seguro de cada um. Só nos 180 s depois do primeiro; quem volta
+  depois de cair entra pela regra de sempre (perto de um aliado de pé, §7.1).
 - **Fim:** quando a cidade cai (MP-22) a sala **acaba**: todos voltam ao lobby (teleporte de volta ao place público) com o
   placar da partida (MP-23); quem quer joga de novo criando outra sala. Sem entrada tardia (a sala já largou) — ver §8.
 
 ## 6. Capacidade: 8 é mais do que o servidor foi medido (6)
 
+**Lobby: 32 jogadores** (pedido do dono, 2026-12-10: MaxPlayers do place = 32 no Creator Hub, `LOBBY_MAX`). **Atenção:
+a cidade de um servidor admite só `MAX_PLAYERS` = 6 corpos de uma vez** (`shared/net/mpConfig.ts`: slots, máscaras e o
+snapshot do protocolo): num lobby de 32, os outros esperam no lobby. E pela mesma razão **uma sala abre com
+`ROOM_SEATS = min(ROOM_MAX_SAFE, MAX_PLAYERS)` = 6 lugares hoje** (`server/rooms/roomLogic.ts`): um 7º e um 8º membro
+nunca entrariam na cidade da partida. Abrir o 7º e o 8º é subir `MAX_PLAYERS` para 8 (mudança de protocolo e de
+simulação, com a medição abaixo); o `ROOM_SEATS` acompanha sozinho.
+
 O desenho de CPU e de rede é de **6 sobreviventes** (`docs/MULTIPLAYER.md` §3.2; `docs/ROADMAP.md` §2 ainda manda medir
 6 espalhados). Com 8: o teto de 150 zumbis dá ~19 por jogador, a banda por cliente sobe (interesse por jogador
 ajuda), o flow field multi-fonte cresce com as fontes. **Recomendação:** `ROOM_MAX = 8` como constante, mas só liberar
 acima de 6 depois de `test:server-sim` / `test:replication` / `test:ai` com 8 sobreviventes (p95 ≤ 6 ms por tick); a sala já abre com 8 (`ROOM_MAX_SAFE` = 8, decisão do dono de 2026-12-10); se a medição mostrar tick estourado, baixe a constante. O **MaxPlayers do place** (Creator Hub →
-Game Settings → Places) tem de ser **8** — só o dono muda; o lobby público também fica com 8.
+Game Settings → Places) é **32** (o lobby; uma partida de sala nunca recebe mais que os seus membros) — só o dono muda.
 
 ## 7. Segurança e limites (o mesmo rigor do Play solo)
 
 - Remote `Rooms` próprio: só estas formas, nada mais é lido — `create {kind, max, wait}`, `join {id}`, `joinCode {code}`,
-  `leave`, `startNow`, `kick {userId}`, `list`; passa **primeiro** pelo flood do host (§8.2), depois por balde por jogador.
+  `leave`, `startNow`, `kick {slot}` (o lugar que a vista mostra, nunca um UserId), `list`; passa **primeiro** pelo flood
+  do host (§8.2: malformado conta como tal), depois por um balde por jogador (6 de uma vez, 1/s).
 - **Autoridade no servidor:** quem é o anfitrião, quem é amigo, `max`, a hora, quem é membro — nada vem do cliente.
 - **Limites:** 1 sala por jogador (ou está numa, ou cria); 3 salas criadas por jogador a cada 10 min; sala pública:
   nome do anfitrião e contagem apenas (nenhum UserId na lista); o código da reserva nunca sai do servidor.
@@ -89,6 +125,10 @@ Game Settings → Places) tem de ser **8** — só o dono muda; o lobby público
    da vida do dono). **Recomendo: a partida de sala é sempre dia 1 numa cidade nova, e cada membro entra com uma vida
    nova (New game: nível, skills, moedas e pacotes ficam; a vida do mundo público não é tocada)**. É justo (todo mundo
    começa igual) e evita um veterano de dia 30 sozinho no dia 1 colhendo XP.
+   **Feito como New game** (`server/rooms/roomMatch.ts` `arrivalLife`): a vida que o membro trazia **acaba** (o save tem
+   uma vida só). "A vida do mundo público não é tocada" pediria guardar a vida pública à parte no save e devolvê-la na
+   volta — campo novo, versão nova do save, migração e `test:save`: **não feito**, fica para decisão. Até lá a tela de
+   criar / entrar deve dizer que a vida atual acaba.
 2. **Entrada tardia.** Depois da largada, a sala fecha. **Recomendo fechar** (o servidor de partida não aceita ninguém
    fora da lista), com **reentrada** para quem caiu da conexão. Alternativa: a sala aceita entrada até o dia 3 (como o
    "servidor fechado depois do dia 5" do ROADMAP §1).
@@ -110,3 +150,33 @@ Game Settings → Places) tem de ser **8** — só o dono muda; o lobby público
   cortado em seis telas, o relógio que bate com o do servidor) e as imagens do antes/depois.
 - Eu (orquestrador) escrevo o contrato `roomWire.ts` primeiro e revisamos juntos; merge grande: revisão independente de
   correção e de segurança. O teleporte de verdade só se testa no jogo publicado (`docs/MULTIPLAYER.md` §7.4, "Como testar").
+
+## 10. Cliente (feito, `docs/DESIGN_RULES.md` UI-18)
+
+- **Onde:** `client/net/roomsClient.ts` (o remote `Rooms` atrás de uma porta que o teste troca por um servidor falso; lê cada mensagem
+  defensivamente; um pedido no ar por vez; o relógio desce localmente e cada `room` o ressincroniza), `client/ui/rooms.ts` (a janela:
+  lista, formulário, código, sala de espera) e a placa **Rooms** do lobby (a primeira sob o START, só onde o Play solo é oferecido).
+  `npm run test:rooms-ui`. O `main.client.ts` não mudou (o lobby liga o cliente).
+- **A lista é global** (pedido do dono, 2026-12-10): mostra o que o servidor responde a `list` — as salas públicas abertas de **todos** os
+  servidores do lobby —, com o cabeçalho "Rooms from every server"; nada na janela assume que a sala é local. O lobby público comporta
+  `LOBBY_MAX` = 32 (a janela mostra "n / 32 in the lobby"); uma sala comporta `ROOM_MAX` = 8.
+- **A sala de espera** diz onde todos aparecem ("Everyone starts at the same spot.").
+- **Lacunas do fio que a janela contorna sem inventar** (decisão do dono, se quiser fechá-las): não há pedido "Keep waiting" para a
+  pergunta "start solo?" (sem resposta o servidor vai solo em `ROOM_SOLO_ASK_S`; a janela oferece só **Start solo** e **Leave room**) nem
+  "Try again" depois de uma viagem que falhou (a janela mostra o motivo e deixa **Leave room**); com `askSolo` ligado a janela entende
+  `left` como a contagem da pergunta quando maior que zero e, quando zero, conta `ROOM_SOLO_ASK_S` desde que a viu.
+
+## 11. O que só o jogo publicado mostra
+
+O Node roda tudo contra um MemoryStore, um MessagingService e um TeleportService falsos (`npm run test:rooms`). Ao vivo,
+numa experiência de teste com MaxPlayers 32 e 2–3 contas em servidores diferentes:
+
+1. A sala criada num lobby aparece na aba Rooms do outro (a lista é global) e o Join funciona entre servidores.
+2. No zero, um só `ReserveServerAsync` (linha `[PZ-ROOMS] … reserved` só no servidor que decidiu) e todos chegam ao
+   mesmo servidor reservado; no destino, `pz_server_kind` = `room`, a linha `match room` e a cidade no dia 1.
+3. Todos nascem lado a lado (a linha `gathering`); cada um com a vida nova (dia 1) e as moedas de antes.
+4. Um estranho não entra (o Roblox não deixa seguir um amigo para um servidor reservado; se acontecer, o kick com a
+   mensagem). Quem cai e volta pelo Join da sala `started` entra de novo, perto de um aliado.
+5. O `MessagingService` perde mensagens: a sala ainda larga (o poll a cada 2–5 s).
+6. O `TeleportInitFailed` (derrubar a rede no meio) volta como `go failed` e o Try again leva.
+7. Quando todos morrem (MP-22) a sala acaba e todos voltam a um lobby público.

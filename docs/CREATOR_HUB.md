@@ -12,6 +12,7 @@ Last Town:
 | DataStores do jogador | `ProjectZ_Save_v2`, `ProjectZ_Save_v1`, `ProjectZ_Titles` (+ as cópias `_studio`) | `server/save/stores.ts` |
 | DataStores do servidor | `ProjectZ_AdminLog`, `ProjectZ_Worlds`, `ProjectZ_PrivateTowns` (+ `_studio`) | `server/save/stores.ts` |
 | MemoryStore (lista Servers) | `ProjectZ_Servers` | `server/match/serverList.ts` |
+| MemoryStore (salas, MP-27) | `ProjectZ_Rooms`, `ProjectZ_RoomsOpen` | `server/rooms/roomStore.ts` |
 | RTBF e `cloud -- erase` | as mesmas chaves acima; os seis modelos de RTBF desta página | `tools/rtbf.mjs`, `tools/cloud.mjs` |
 | Atributos entre servidor e cliente | `pz_*` (`pz_world_seed`, `pz_world_day`…, `pz_supporter`), `PZAdmin`, `PZTownNet`, `PZAdminNet` | `shared/net/*`, `shared/admin/*`, `shared/data/supporter.ts` |
 | Analytics | nomes e campos dos eventos e funis, a config `pz_welcome_pack` | `server/analytics/events.ts`, `docs/ANALYTICS.md` |
@@ -171,6 +172,14 @@ de exclusão**: com eles, o Roblox apaga sozinho as chaves de quem pediu.
 - [ ] O **MemoryStore** `ProjectZ_Servers` (MP-26, a lista Servers do lobby) não é data store e não tem dado de
       jogador: a chave é o `JobId` do servidor e o valor, semente, dia, lotação e hora; cada entrada expira sozinha em
       90 s. Fica de fora do RTBF (e nada a apagar: some com o servidor).
+- [ ] Os **MemoryStores** das salas (MP-27, `docs/ROOMS.md`): `ProjectZ_RoomsOpen` (a lista: o nome de exibição e o
+      UserId do anfitrião, TTL 90 s) e `ProjectZ_Rooms` (o registro da sala com os UserIds e nomes de exibição dos
+      membros, e `u_<UserId>` → a sala, TTL de 5 a 15 min, renovado só enquanto a sala ou a partida existem). Dado
+      efêmero que expira sozinho em minutos, nunca um data store: fica de fora do RTBF (o pedido diário chega depois que
+      ele já sumiu).
+- [ ] **MaxPlayers do place = 32** (Game Settings → Places; pedido do dono de 2026-12-10, `LOBBY_MAX`): o lobby público
+      recebe até 32; a cidade de um servidor admite 6 corpos de cada vez (`MAX_PLAYERS`), e uma partida de sala só os
+      membros dela.
 - [ ] **Uma chave de Open Cloud só para isto:** crie uma chave com **apenas** as permissões de data store —
       ler, listar, atualizar e apagar **entradas** — para o universo do jogo, restrita ao seu IP, e ponha no `.env`
       como `ROBLOX_ERASE_API_KEY`. É separada da `ROBLOX_API_KEY` do `publish` / `upload-art`: a chave que apaga

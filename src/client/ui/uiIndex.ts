@@ -94,6 +94,8 @@ export type { LobbyHandle, LobbyHandlers, LobbyPage, LobbyStatus, RunState } fro
 export { showShop, actionErrorText } from "./shop";
 export { showSettings } from "./settings";
 export { showCredits } from "./credits";
+export { showRooms } from "./rooms";
+export type { RoomsWindow } from "./rooms";
 export { Hud } from "./hud";
 export type { HudState } from "./hud";
 export { Backpack } from "./backpack";

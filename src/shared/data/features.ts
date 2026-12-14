@@ -4,13 +4,15 @@
  * they would be, and the developer (the admin list, shared/admin/config.ts) sees all of them as they are, to check the
  * work as it goes. Opening one to the public is one word: `true` below, and a line in the update notes.
  */
-export type FeatureId = "shop" | "wardrobe" | "achievements" | "titles";
+export type FeatureId = "shop" | "wardrobe" | "achievements" | "titles" | "rooms";
 
 export const PUBLIC_FEATURES: Record<FeatureId, boolean> = {
 	shop: false,
 	wardrobe: false,
 	achievements: false,
 	titles: false,
+	/** the rooms (UI-18, MP-27): a group gathers in the lobby and travels together; the developer plays them first */
+	rooms: false,
 };
 
 /** is the feature open to this player: to everyone when the table says so, always to an admin */

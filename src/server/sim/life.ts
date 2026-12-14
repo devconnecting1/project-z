@@ -369,6 +369,12 @@ export class LifeKeeper {
 	/** a body stood back up (for the host's log and the tests) */
 	onStandUp?: (sp: ServerPlayer, why: StandReason) => void;
 	/**
+	 * A room's match (server/rooms/roomMatch.ts sets it there and nowhere else): where this survivor's FRESH body enters
+	 * the world -- the spot beside the group's one rally point, so a room arrives together -- or undefined for the usual
+	 * safe spawn (§7.1: near a standing ally, else a street near the centre). Never asked for a kept body (rule 3).
+	 */
+	spawnFor?: (userId: number) => { x: number; y: number } | undefined;
+	/**
 	 * The live, LOADED save of a connected survivor by UserId — the session's (server/net/mpHost.ts) — or undefined
 	 * while it is still loading. Rule 6 counts only survivors whose save is really here: behind a reconnect that is
 	 * still loading there is nothing but the CLOSED session's table (review of f851ad2, B1). Unset (a pure test):
@@ -484,7 +490,7 @@ export class LifeKeeper {
 		}
 		const resumed = state !== undefined;
 		if (state === undefined) {
-			const spawn = findSpawnPoint(sim.world, this.spawnQuery(-1));
+			const spawn = this.spawnFor?.(info.userId) ?? findSpawnPoint(sim.world, this.spawnQuery(-1));
 			state = freshBody(save, spawn.x, spawn.y, rec.fullNext);
 			if (rec.dead) {
 				// a corpse carries no loaded magazine: the rounds stay in the reserve for the body that stands up

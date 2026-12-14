@@ -231,7 +231,8 @@ export interface TripAuditRow {
 	/** the server clock (os.clock) */
 	t: number;
 	userId: number;
-	route: TripRoute | "-";
+	/** a trip's route; "room" for a room's rows (server/rooms/*, prefix [PZ-ROOMS]); "-" when there is none */
+	route: TripRoute | "room" | "-";
 	/** "asked", "refused", "reserved", "sent", "retry", "failed", "left", "offered", "stayed", "arrived", "ticket" */
 	what: string;
 	/** a refusal, a failure, a TeleportResult's name or a ticket's reading */
@@ -248,11 +249,14 @@ export const REFUSAL_WINDOW_S = 60;
 export class TripAudit {
 	readonly rows = new Array<TripAuditRow>();
 	private readonly log: (line: string) => void;
+	/** the server log's tag: [PZ-MATCH] for the trips of server/match/*, [PZ-ROOMS] for the rooms (server/rooms/*) */
+	private readonly prefix: string;
 	/** the counted refusal row of each (player, route, reason), and when its window opened (review 2, LOW 5) */
 	private readonly refusals = new Map<string, { row: TripAuditRow; since: number }>();
 
-	constructor(log: (line: string) => void) {
+	constructor(log: (line: string) => void, prefix = "[PZ-MATCH]") {
 		this.log = log;
+		this.prefix = prefix;
 	}
 
 	private static refusalKey(row: TripAuditRow): string {
@@ -283,7 +287,7 @@ export class TripAudit {
 			}
 		}
 		const detail = row.detail !== "" ? ` ${row.detail}` : "";
-		this.log(`[PZ-MATCH] ${row.userId} ${row.route} ${row.what}${detail}`);
+		this.log(`${this.prefix} ${row.userId} ${row.route} ${row.what}${detail}`);
 	}
 
 	/** how many times `what` happened (a counted row counts for its repeats) */

@@ -361,6 +361,22 @@ check(
 	ratio(THEME.foreground, SURFACE.groove) >= 4.5 && ratio(SURFACE.cellCaption, SURFACE.row) >= 4.5,
 );
 const bullets = itemRows.map(r => r.FindFirstChild("Bullet"));
+// the notes are for the players (owner, 2026-12-10: "muita coisa de GitHub, Workflows e Claude no Update"): nothing about how the game is built or tested
+{
+	const TECH =
+		/github|workflow|claude|\bCI\b|open cloud|pull request|\bnpm\b|\bsuites?\b|shard|dependabot|actionlint|\.rbxl|\.mjs|\.ts\b|admin tools?|developer notes/i;
+	const bad = [];
+	for (const e of CHANGELOG) {
+		const texts = [e.title, e.summary];
+		for (const s of e.sections) texts.push(s.title, ...s.items);
+		for (const x of texts) if (TECH.test(x)) bad.push(`${e.version}: ${x.slice(0, 60)}`);
+	}
+	check(
+		"as notas sao para os jogadores: nada de GitHub, workflows, Claude, CI, testes, ferramentas ou arquivos",
+		bad.length === 0,
+		bad.join(" | "),
+	);
+}
 check(
 	"o marcador de cada item tem a cor do tipo da sua secao",
 	(() => {
@@ -484,7 +500,7 @@ check("a janela some inteira", root() === undefined && total() === before, `${to
 	};
 	const lobby = showLobby(ctx, handlers, status, "menu");
 	flush();
-	const plate = find(layer.FindFirstChild("Lobby"), "Nav5");
+	const plate = find(layer.FindFirstChild("Lobby"), "Nav6");
 	const sub = () => plate?.FindFirstChild("Sub")?.Text;
 	check(
 		"a placa Updates do lobby diz NEW e abre a janela",
