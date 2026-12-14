@@ -65,6 +65,7 @@ import { TownServices, startTownServices } from "./match/townServices";
 import * as Analytics from "./analytics/events";
 import { grantWelcomePack } from "./config/experiments";
 import { MatchHost, readKind, startMatch } from "./match/matchHost";
+import { RoomsHost, startRoomsHost } from "./rooms/roomsHost";
 import { soloWorldLog } from "./match/soloWorldLog";
 
 /*
@@ -306,6 +307,8 @@ let adminPatchSerial = 0;
 let mpHost: MpHost | undefined;
 /** where a survivor plays (server/match/matchHost.ts, §7.4): started after the host, read lazily by its closures */
 let match: MatchHost | undefined;
+/** distributed multiplayer rooms (server/rooms/roomsHost.ts); undefined before MP_PHASE 1 */
+let roomsHost: RoomsHost | undefined;
 /** the wardrobe's costumes for Robux (server/save/robux.ts); undefined where there is no MarketplaceService */
 let robux: RobuxShop | undefined;
 
@@ -1622,6 +1625,7 @@ game.BindToClose(reason => {
 	// §7.2 "Servidor desligando": stop the simulation and bank every body into its save before the writes below
 	// capture them (a second BindToClose would race this one, so the host is stopped here, first). Guarded (F5): a
 	// simulation that cannot stop must not keep a single save from being written
+	guarded("stopping rooms", () => roomsHost?.stop());
 	guarded("stopping the simulation", () => mpHost?.stop());
 	const all: Array<Session> = [];
 	for (const [, s] of sessions) all.push(s);
@@ -2017,7 +2021,8 @@ if (MP_PHASE >= 1) {
 		// at the admission: the save stays visible to rule 6 and the kept body meanwhile (second review, LOW 2). MP-26:
 		// nor while a join from the Servers list is taking them to another public server
 		mayEnter: player =>
-			(match === undefined || match.admits(player)) && townServices?.list.joining(player) !== true,
+			(match === undefined || match.admits(player)) && townServices?.list.joining(player) !== true &&
+			(roomsHost === undefined || roomsHost.admits(player)),
 		// a death, a stand-up or a body banked on the way out wrote `runOver` / `runHp` / `runHunger` (§6.1) — and a
 		// world that ended gave its fallen a new life (MP-22): `resetRun` and a new `runRev` in the live save
 		saveChanged: userId => markDirty(userId),
@@ -2028,7 +2033,7 @@ if (MP_PHASE >= 1) {
 			// MP-22's worlds go to the shared record; a keeper's restart (MP-26) is this server's business only, kept in
 			// its memory -- it must never push MP-22's records out of the shared list (review of 0b44458, M4)
 			if (report.reason === "restart") worldLog.remember(outcome.ended);
-			else worldLog.record(outcome.ended);
+			else { worldLog.record(outcome.ended); roomsHost?.end(); }
 			// the next session of a private server opens on the NEW town (on its owner's life day, MP-13)
 			keptTown?.note({ seed: outcome.seed, startedAt: outcome.startedAt });
 		},
@@ -2145,6 +2150,31 @@ if (MP_PHASE >= 1) {
 		},
 		noteRemote: (player, malformed) => floodDrop(player, malformed),
 	});
+	roomsHost = startRoomsHost({
+		loaded: player => {
+			const session = sessions.get(player);
+			return session !== undefined && session.loaded && !session.closed && !session.outdated;
+		},
+		inWorld: player => host.playerOf(player) !== undefined || host.wantsWorld(player),
+		inDanger: player => host.keptInDanger(player),
+		prepare: player => {
+			const session = sessions.get(player);
+			if (session === undefined || session.closed || !session.loaded) return;
+			guarded("settling room traveller", () => host.settle(player, session.save), session.key);
+			session.dirty = true;
+			guarded("saving before room teleport", () => flush(session, false), session.key);
+		},
+		freshLife: player => {
+			const session = sessions.get(player);
+			if (session === undefined || session.closed || !session.loaded) return false;
+			resetRun(session.save);
+			session.save.runRev += 1;
+			session.dirty = true;
+			return true;
+		},
+		noteRemote: (player, malformed) => floodDrop(player, malformed),
+		log: line => print("[Last Town] " + line),
+	});
 	// the host is stopped by the BindToClose above, BEFORE the final writes: it banks every body into its save
 }
 
@@ -2158,6 +2188,7 @@ if (MP_PHASE >= 1) {
  * destination's load is waiting for (LOCK_WAIT).
  */
 match = startMatch({
+	kind: roomsHost?.isRoomServer() ? "room" : undefined,
 	sessionOf: player => {
 		const s = sessions.get(player);
 		if (s === undefined || s.closed) return undefined;

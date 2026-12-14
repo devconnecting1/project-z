@@ -116,8 +116,11 @@ export class WeaponFx {
 	}
 
 	/** the blade connected with something on screen: the hit-stop feel, with no damage behind it */
-	predictMeleeContact(refs: GameRefs): void {
+	predictMeleeContact(refs: GameRefs, x?: number, y?: number, away = 0): void {
 		fxShake(refs, refs.player, MELEE_SHAKE, MELEE_SHAKE_TIME);
+		// One small predicted particle burst makes a melee connection visible on this frame. It is cosmetic only:
+		// the server still owns HP, knockback, score and rewards, and its confirmed impact remains authoritative.
+		if (x !== undefined && y !== undefined) fxBlood(refs, x, y, 1, "zombie", away);
 	}
 
 	/**

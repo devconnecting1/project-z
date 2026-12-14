@@ -19,6 +19,7 @@ import { paintPlate } from "./plate";
 import { PixelIcon, PixelIconKind } from "./pixelIcon";
 import { showRecords } from "./records";
 import { askRestartTown, showServers } from "./servers";
+import { showRooms } from "./rooms";
 import { RunState, SURVIVOR_WINDOW, SurvivorScreen } from "./survivor";
 import { SURFACE, TEXT, THEME, fontOf, space } from "./theme";
 import { onUpdatesRead, showUpdates } from "./updates";
@@ -180,9 +181,11 @@ const TOWN_H = Kit.sectionHeight(TOWN_GROOVE_H);
 const TOWN_GROOVE_W = RIGHT_W - INSET * 2;
 /** the Town section's title-line buttons: Servers at the right edge, Restart town left of it (MP-26) */
 const TOWN_BTN_H = 30;
-const SERVERS_W = 120;
-const RESTART_W = 160;
-const SERVERS_X = RIGHT_W - space(5) - SERVERS_W;
+const ROOMS_W = 100;
+const SERVERS_W = 112;
+const RESTART_W = 150;
+const ROOMS_X = RIGHT_W - space(5) - ROOMS_W;
+const SERVERS_X = ROOMS_X - space(2) - SERVERS_W;
 const RESTART_X = SERVERS_X - space(2) - RESTART_W;
 const TOWN_TITLE_W = RESTART_X - space(3) - space(5);
 /** the loading / offline note under the coins: a small panel plate of its own, so the red reads on a fixed colour */
@@ -227,6 +230,7 @@ class MenuPage {
 	private readonly moon: Frame;
 	/** the Town section's title (the town's name) and its two buttons (MP-26) */
 	private readonly townTitle: TextLabel | undefined;
+	readonly roomsButton: TextButton;
 	readonly serversButton: TextButton;
 	readonly restartButton: TextButton;
 	/** the town the title names (the server's seed; undefined while not heard) */
@@ -425,6 +429,16 @@ class MenuPage {
 		this.townTitle = town.title;
 		const bz = town.frame.ZIndex + 1;
 		const btnY = Kit.SECTION_TITLE_MID - TOWN_BTN_H / 2;
+		this.roomsButton = Button(town.frame, "Rooms", tr("Rooms"), {
+			x: ROOMS_X,
+			y: btnY,
+			w: ROOMS_W,
+			h: TOWN_BTN_H,
+			size: "sm",
+			variant: "default",
+			zIndex: bz,
+			onClick: (): void => { showRooms(ctx); },
+		});
 		this.serversButton = Button(town.frame, "Servers", tr("Servers"), {
 			x: SERVERS_X,
 			y: btnY,
@@ -447,6 +461,7 @@ class MenuPage {
 			zIndex: bz,
 			onClick: (): void => askRestartTown(ctx, this.seed),
 		});
+		setVisible(this.roomsButton, false);
 		setVisible(this.serversButton, false);
 		setVisible(this.restartButton, false);
 		const groove = Kit.Groove(town.frame, "Cells", INSET, Kit.SECTION_CONTENT_Y, TOWN_GROOVE_W, TOWN_GROOVE_H);
@@ -583,6 +598,7 @@ class MenuPage {
 		}
 		// the public towns are a hosted thing; Restart town only for its keeper, as the server marked them
 		const me = game.GetService("Players").LocalPlayer as Player | undefined;
+		setVisible(this.roomsButton, status.hosted);
 		setVisible(this.serversButton, status.hosted);
 		setVisible(this.restartButton, status.hosted && me?.GetAttribute(TOWN_KEEPER_ATTR) === true);
 		const hour = status.hosted ? numberAttr(DAY_TIME_ATTR) : undefined;

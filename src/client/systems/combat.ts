@@ -1188,7 +1188,7 @@ export class Combat {
 				s.hitIds.add(z.id);
 				s.hits++;
 				s.delay = HITSTOP;
-				this.fx.predictMeleeContact(refs);
+				this.fx.predictMeleeContact(refs, z.x, z.y, math.atan2(dy, dx));
 				break;
 			}
 		}

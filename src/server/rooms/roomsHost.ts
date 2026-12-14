@@ -479,9 +479,10 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 		const at = memberIndex(room, player.UserId);
 		if (at < 0 || (room.state !== "starting" && room.state !== "started")) return false;
 		if (room.members[at].arrived === true) return true;
-		if (freshApplied.has(player.UserId)) return false;
-		if (!options.loaded(player) || !options.freshLife(player)) return false;
-		freshApplied.add(player.UserId);
+		if (!freshApplied.has(player.UserId)) {
+			if (!options.loaded(player) || !options.freshLife(player)) return false;
+			freshApplied.add(player.UserId);
+		}
 		return markArrived(auth.id, player.UserId);
 	};
 
@@ -557,6 +558,15 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 				} else room = startRoom(room, false) ?? room;
 			}
 			if (room.state === "starting") teleportLocal(room);
+			if (room.state === "started" && !roomServer) {
+				let hasLocalMember = false;
+				for (const player of Players.GetPlayers()) if (userRoom(player.UserId) === id) hasLocalMember = true;
+				if (!hasLocalMember) {
+					localRoomIds.delete(id);
+					lastRefresh.delete(id);
+					continue;
+				}
+			}
 			refreshLocal(room);
 		}
 	}));
