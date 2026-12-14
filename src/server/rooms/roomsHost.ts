@@ -4,7 +4,7 @@
  * room record and teleports only its own members, so a dropped cross-server notification cannot strand a party.
  */
 import {
-	ROOM_CODE_ALPHABET, ROOM_CODE_LEN, ROOM_MAX_SAFE, ROOM_WAIT_LONG_S, 
+	ROOM_CODE_ALPHABET, ROOM_CODE_LEN, ROOM_WAIT_LONG_S, 
 	RoomKind, RoomListing, RoomMember, RoomNotice, RoomRefusal, RoomTicket,
 	clampRoomMax, clampRoomWait, readRoomsRequest, REMOTE_ROOMS,
 } from "shared/rooms/roomWire";
@@ -123,7 +123,9 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 		remote = new Instance("RemoteEvent");
 		remote.Name = REMOTE_ROOMS;
 		remote.Parent = folder;
-	} else remote = found as RemoteEvent;
+	} else {
+		remote = found as RemoteEvent;
+	}
 
 	const storeNames = ["ProjectZ_Rooms", "ProjectZ_RoomsOpen", "ProjectZ_RoomCodes", "ProjectZ_UserRooms", "ProjectZ_RoomCreates", "ProjectZ_RoomServers"];
 	const [storeOk, stores] = pcall(() => {
@@ -658,7 +660,9 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 						closeRoom(room, "timeout");
 						continue;
 					}
-				} else room = startRoom(room, false) ?? room;
+				} else {
+					room = startRoom(room, false) ?? room;
+				}
 			}
 			if (room.state === "starting" || room.state === "started") teleportLocal(room);
 			if (!roomServer) {

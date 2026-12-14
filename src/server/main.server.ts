@@ -2032,8 +2032,12 @@ if (MP_PHASE >= 1) {
 		onWorldWiped: (report, outcome) => {
 			// MP-22's worlds go to the shared record; a keeper's restart (MP-26) is this server's business only, kept in
 			// its memory -- it must never push MP-22's records out of the shared list (review of 0b44458, M4)
-			if (report.reason === "restart") worldLog.remember(outcome.ended);
-			else { worldLog.record(outcome.ended); roomsHost?.end(); }
+			if (report.reason === "restart") {
+				worldLog.remember(outcome.ended);
+			} else {
+				worldLog.record(outcome.ended);
+				roomsHost?.end();
+			}
 			// the next session of a private server opens on the NEW town (on its owner's life day, MP-13)
 			keptTown?.note({ seed: outcome.seed, startedAt: outcome.startedAt });
 		},
