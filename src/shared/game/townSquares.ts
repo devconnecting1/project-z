@@ -881,19 +881,16 @@ function clearedSquare(sq: Sq): void {
 	sq.pattern = true;
 	const side = streetSide(sq) ?? "top";
 	const ax = alongX(side);
-	// the barriers along the sidewalk, at the square's two ends (the middle open: the way in)
-	const a0 = ax ? s.x : s.y;
-	const a1 = ax ? s.x + s.w : s.y + s.h;
-	for (const u of [a0 + 40 + BARRIER_L / 2, a1 - 40 - BARRIER_L / 2]) {
-		stand(sq, "barrier", alongSide(s, side, u, BARRIER_L, BARRIER_D, 16), true, { face: side });
-	}
-	// the skip at the back
 	const back = opposite(side);
+
+	// Put the skip down first, but leave the square's open middle available for its defining rubble.
 	for (const off of [0, -96, 96, -160, 160]) {
 		const r = alongSide(s, back, sideMid(s, back) + off, DUMPSTER_L, DUMPSTER_D, 32);
 		if (stand(sq, "dumpster", r, false, { face: side }) !== undefined) break;
 	}
-	// the rubble, where it fell
+
+	// The rubble is a required part of this program (MOB-07). Try its exhaustive placement search before
+	// the sidewalk barriers narrow the remaining ground; random throws alone can miss every remaining slot.
 	const want = sq.rng.int(2, 4);
 	let got = 0;
 	for (let t = 0; t < 24 && got < want; t++) {
@@ -904,9 +901,19 @@ function clearedSquare(sq: Sq): void {
 		const y = snap8(s.y + 40 + sq.rng.next() * math.max(0, s.h - 80 - h));
 		if (stand(sq, "rubble", { x, y, w, h }, true, { variant: sq.rng.int(0, 2) }) !== undefined) got++;
 	}
-	// a narrow lot the throws missed still has its heap: the one spot the skip and the barriers leave it
+	if (got === 0 && rubbleSomewhere(sq)) got++;
+
+	// The barriers along the sidewalk, at the square's two ends (the middle open: the way in).
+	const a0 = ax ? s.x : s.y;
+	const a1 = ax ? s.x + s.w : s.y + s.h;
+	for (const u of [a0 + 40 + BARRIER_L / 2, a1 - 40 - BARRIER_L / 2]) {
+		stand(sq, "barrier", alongSide(s, side, u, BARRIER_L, BARRIER_D, 16), true, { face: side });
+	}
+
+	// A narrow lot the throws missed still gets an exhaustive fallback after the other required pieces are placed.
 	if (got === 0) rubbleSomewhere(sq);
-	// and one its pieces leave short gets more of its own -- never a planter, a lamp post or a bench (`fill`)
+
+	// One its pieces leave short gets more of its own -- never a planter, a lamp post or a bench (`fill`).
 	const flanks: ReadonlyArray<DoorSide> = ax ? ["left", "right", back] : ["top", "bottom", back];
 	for (let i = 0; i < 2 && sq.pieces < SQUARE_PIECES_MIN; i++) if (!rubbleSomewhere(sq)) break;
 	for (const f of flanks) {
@@ -918,7 +925,7 @@ function clearedSquare(sq: Sq): void {
 			stand(sq, "barrier", alongSide(s, f, u, BARRIER_L, BARRIER_D, 16), true, { face: f });
 		}
 	}
-	// a lot crowded to its edges: the spare barriers stacked wherever one fits
+	// A lot crowded to its edges: the spare barriers stacked wherever one fits.
 	for (let i = 0; i < 4 && sq.pieces < SQUARE_PIECES_MIN; i++) if (!barrierSomewhere(sq)) break;
 }
 
