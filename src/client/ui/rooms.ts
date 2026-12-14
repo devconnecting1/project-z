@@ -144,10 +144,10 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 		memberLabels.push(label);
 		kickButtons.push(kick);
 	}
-	const codeLabel = makeLabel(win.frame, "CodeLabel", "Invite code", PAD, 430, 110, 30, TEXT.sm, THEME.foreground, { align: "left", zIndex: z });
+	const codeLabel = makeLabel(win.frame, "CodeLabel", "Invite code", PAD, 420, 110, 30, TEXT.sm, THEME.foreground, { align: "left", zIndex: z });
 	const codeBox = setDesign(new Instance("TextBox"), 420, 36);
 	codeBox.Name = "RoomCode";
-	codeBox.Position = UDim2.fromScale(PAD / WIN_W, 468 / WIN_H);
+	codeBox.Position = UDim2.fromScale(PAD / WIN_W, 446 / WIN_H);
 	codeBox.Size = UDim2.fromScale(420 / WIN_W, 36 / WIN_H);
 	codeBox.BackgroundColor3 = THEME.background;
 	codeBox.BorderColor3 = THEME.border;
@@ -160,7 +160,7 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 	codeBox.ClearTextOnFocus = false;
 	codeBox.Parent = win.frame;
 	const joinCode = Button(win.frame, "JoinCode", "Join code", {
-		x: 454, y: 468, w: 150, h: 36, size: "sm", variant: "secondary", zIndex: z,
+		x: 454, y: 446, w: 150, h: 36, size: "sm", variant: "secondary", zIndex: z,
 		onClick: () => {
 			if (codeBox.Text.size() !== 6) return setStatus("Enter a 6-character invitation code.", true);
 			sendRoomsRequest({ k: "joinCode", code: codeBox.Text });
@@ -204,8 +204,8 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 		setVisible(timeLabel, next === undefined);
 		for (const button of timeButtons) setVisible(button, next === undefined);
 		setVisible(maxLabel, next === undefined);
-		setVisible(maxDown, next === undefined);
-		setVisible(maxUp, next === undefined);
+		setVisible(maxDown!, next === undefined);
+		setVisible(maxUp!, next === undefined);
 		setVisible(startNow, next !== undefined && next.host && next.state === "open");
 		setVisible(leave, next !== undefined);
 		for (let i = 0; i < ROOM_MAX_SAFE; i++) {
@@ -217,7 +217,8 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 		if (next !== undefined) {
 			roomReceivedAt = os.clock();
 			roomLeft = next.left;
-			roomTitle.Text = next.kind.toUpperCase() + " ROOM  •  " + tostring(next.members.size()) + " / " + tostring(next.max);
+			const kindLabel = next.kind === "public" ? "PUBLIC" : next.kind === "friends" ? "FRIENDS" : "PRIVATE";
+			roomTitle.Text = kindLabel + " ROOM  •  " + tostring(next.members.size()) + " / " + tostring(next.max);
 			roomDetail.Text = (next.code !== "" ? "Invite code: " + next.code + "   •   " : "") +
 				(next.askSolo ? "You are alone. Start now or leave." :
 					next.state === "starting" ? "The group is travelling to its match..." :

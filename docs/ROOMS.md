@@ -1,7 +1,7 @@
 # Salas e partidas por sala (pedido do dono, 2026-12-10)
 
-> **Status: desenho aprovado em 2026-12-10 (as quatro respostas do dono estão em §8); implementação servidor/cliente ainda não está presente na main.**
-> O contrato compartilhado está em `src/shared/rooms/roomWire.ts`; ele não constitui o sistema funcional sozinho. O trabalho ainda precisa incluir MemoryStore, teleporte, lista global, lista de membros autorizados e interface.
+> **Status: implementação inicial em andamento no PR #69 (`fix/mob-07-cleared-square-rubble`); ainda não integrada à `main`.**
+> Já existem o contrato de mensagens, coordenador de salas com MemoryStore, ticket validado no servidor reservado, cliente de salas e conexão ao lobby. A CI precisa validar build e testes; o teleporte entre servidores ainda exige ensaio no jogo publicado.
 > Depende do que já existe: servidores públicos, a lista Servers e o Play solo em servidor reservado
 > (`docs/MULTIPLAYER.md` §4.10, §7.4, §7.5; regras MP-25 e MP-26).
 
@@ -35,7 +35,7 @@ servidor. Vive no **MemoryStore** (dado efêmero, sem RTBF, como a lista Servers
   `UpdateAsync` (atômica: duas entradas ao mesmo tempo não passam de `max`).
 - `ProjectZ_RoomsOpen` (`MemoryStoreSortedMap`, o índice das salas **públicas abertas**, para a lista, como `ProjectZ_Servers`).
 - **Código da sala:** 6 caracteres sem I/O/0/1 (`K7MQ2X`), sorteado no servidor; a sala privada só se acha por ele.
-- **Amigos:** a sala "só de amigos" aparece na lista de quem é amigo do anfitrião (`Player:IsFriendsWith`, conferido
+- **Amigos:** a sala "só de amigos" aparece na lista de quem é amigo do anfitrião (`Player:IsFriendsWithAsync`, conferido
   **no servidor**; nunca confiar no cliente). Convidar na hora: `SocialService:PromptGameInvite` com o id da sala.
 
 ## 4. A contagem regressiva e a largada
@@ -81,7 +81,7 @@ do p95 ≤ 6 ms por tick e do orçamento de banda. O Creator Dashboard pode conf
 ## 7. Segurança e limites (o mesmo rigor do Play solo)
 
 - Remote `Rooms` próprio: só estas formas, nada mais é lido — `create {kind, max, wait}`, `join {id}`, `joinCode {code}`,
-  `leave`, `startNow`, `kick {userId}`, `list`; passa **primeiro** pelo flood do host (§8.2), depois por balde por jogador.
+  `leave`, `startNow`, `kick {slot}`, `list`; passa **primeiro** pelo flood do host (§8.2), depois por balde por jogador.
 - **Autoridade no servidor:** quem é o anfitrião, quem é amigo, `max`, a hora, quem é membro — nada vem do cliente.
 - **Limites:** 1 sala por jogador (ou está numa, ou cria); 3 salas criadas por jogador a cada 10 min; sala pública:
   nome do anfitrião e contagem apenas (nenhum UserId na lista); o código da reserva nunca sai do servidor.

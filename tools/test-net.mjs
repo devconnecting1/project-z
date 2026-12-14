@@ -183,6 +183,21 @@ defineMethod(Array.prototype, "clear", function () {
 defineMethod(String.prototype, "size", function () {
 	return Buffer.byteLength(this.valueOf(), "utf8");
 });
+defineMethod(String.prototype, "find", function (pattern, init = 1, plain = false) {
+	const source = String(this);
+	const offset = Math.max(0, Number(init) - 1);
+	if (plain) {
+		const at = source.indexOf(String(pattern), offset);
+		return at < 0 ? [undefined] : [at + 1, at + String(pattern).length];
+	}
+	const lua = String(pattern)
+		.replace(/%w/g, "[A-Za-z0-9]")
+		.replace(/%a/g, "[A-Za-z]")
+		.replace(/%d/g, "[0-9]")
+		.replace(/%s/g, "\\s");
+	const match = new RegExp(lua).exec(source.slice(offset));
+	return match === null ? [undefined] : [offset + match.index + 1, offset + match.index + match[0].length];
+});
 
 // "shared/x" → SRC/shared/x.ts, transpiled with the project's TypeScript (same loader as validate-world.mjs)
 const resolveFilename = Module._resolveFilename;
@@ -464,6 +479,41 @@ test("rooms: product cap stays 8 while the safe launch cap stays at the measured
 	eq("room request of 6 remains 6", ROOMS.clampRoomMax(6), 6);
 	eq("room request of 1 remains 1", ROOMS.clampRoomMax(1), 1);
 	eq("malicious request above cap is clamped", ROOMS.clampRoomMax(999), 6);
+});
+
+test("rooms: requests and server notices are strictly decoded", () => {
+	eq("lowercase invite code normalizes", ROOMS.cleanRoomCode("k7mq2x"), "K7MQ2X");
+	eq("invalid invite alphabet is rejected", ROOMS.cleanRoomCode("K7M01X"), undefined);
+	eq("invalid request shape is rejected", ROOMS.readRoomsRequest({ k: "create", kind: "public", max: 6, wait: 90, extra: true }), undefined);
+	eq("room request id is bounded and printable", ROOMS.readRoomsRequest({ k: "join", id: "room1234" })?.k, "join");
+	const listing = ROOMS.readRoomsNotice({
+		k: "list",
+		rooms: [{ id: "room1234", hostName: "Host", kind: "public", n: 2, max: 6, left: 90 }],
+	});
+	ok(listing !== undefined && listing.k === "list", "valid public room list is accepted");
+	eq("room listing never exceeds safe capacity", listing?.k === "list" ? listing.rooms[0].max : undefined, 6);
+	eq("malformed room listing is rejected", ROOMS.readRoomsNotice({
+		k: "list", rooms: [{ id: "room1234", hostName: "Host", kind: "public", n: 7, max: 6, left: 90 }],
+	}), undefined);
+	const room = ROOMS.readRoomsNotice({
+		k: "room",
+		room: {
+			id: "room1234", code: "", kind: "public", state: "open", max: 6, left: 90,
+			members: [{ slot: 1, name: "Host", host: true, you: true }],
+			askSolo: false, host: true,
+		},
+	});
+	ok(room !== undefined && room.k === "room" && room.room.members.length === 1, "valid room view is accepted");
+	eq("private code cannot be exposed on a public room", ROOMS.readRoomsNotice({
+		k: "room",
+		room: {
+			id: "room1234", code: "K7MQ2X", kind: "public", state: "open", max: 6, left: 90,
+			members: [{ slot: 1, name: "Host", host: true, you: true }],
+			askSolo: false, host: true,
+		},
+	}), undefined);
+	ok(ROOMS.readRoomsNotice({ k: "refused", why: "notHost" })?.k === "refused", "known refusal is accepted");
+	eq("unknown refusal is rejected", ROOMS.readRoomsNotice({ k: "refused", why: "forged" }), undefined);
 });
 
 test("mpConfig: values match the doc and the game data", () => {
