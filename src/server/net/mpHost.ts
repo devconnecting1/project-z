@@ -43,12 +43,7 @@ import {
 	WORLD_SEED_ATTRIBUTE,
 } from "shared/net/mpConfig";
 import { IntentKind, decodeIntentMessage, decodeTimePing, encodeTimePong, isBackpackIntent } from "shared/net/protocol";
-import {
-	canSpectate,
-	readSpectatorRequest,
-	spectatorsAffectedBySlot,
-	SPECTATE_NONE,
-} from "shared/net/spectatorWire";
+import { canSpectate, readSpectatorRequest, spectatorsAffectedBySlot, SPECTATE_NONE } from "shared/net/spectatorWire";
 import { SHOP_FLOOD_CALLS } from "shared/net/shopGuard";
 import { PlayerSaveData } from "shared/game/save";
 import type { SimMetrics } from "shared/admin/protocol";
