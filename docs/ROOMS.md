@@ -43,23 +43,29 @@ servidor. Vive no **MemoryStore** (dado efêmero, sem RTBF, como a lista Servers
 1. O anfitrião cria a sala: `startsAt = agora + ROOM_WAIT_S` (**recomendo 90 s**; o anfitrião escolhe 30/60/90/120).
    A hora é absoluta (`os.time()` no servidor que a gravou): todo cliente mostra o mesmo relógio.
 2. Enquanto espera: lista dos membros, botão **Start now** (só o anfitrião), **Leave**, **Kick** (só o anfitrião), o
-   relógio. Sala cheia (8) **não** larga antes: espera o relógio, a menos que o anfitrião aperte **Start now**.
-3. **No zero** o servidor do anfitrião (ou, se ele caiu, o de menor `jobId` entre os membros: um só decide) faz, nesta
-   ordem: marca a sala `starting` → `ReserveServerAsync` (o código **nunca vai ao cliente**) → grava o código na sala →
-   publica `RoomGo {id}` no **MessagingService**. Cada servidor que tem membros da sala lê o código e **teleporta os seus
-   jogadores** (`TeleportAsync` com o bilhete `{pz: 1, route: "room", room, trip}`): o Roblox só teleporta quem está no
-   servidor que chama, por isso a largada é distribuída. As retentativas e o `TeleportInitFailed` são os do `travel.ts` de hoje.
+   relógio. A lista e a contagem são globais; a autorização e o número de membros são conferidos no servidor. A sala
+   pública não deve iniciar antes do relógio apenas por estar cheia, a menos que o anfitrião aperte **Start now**.
+3. **No zero** o coordenador faz uma transição atômica `open → starting` no MemoryStore, gera no servidor um GUID
+   (`HttpService:GenerateGUID(false)`) e grava esse `ReservedServerId` na sala. Cada servidor que ainda mantém
+   membros da sala recebe um sinal pelo **MessagingService**, mas consulta o MemoryStore antes de agir: notificações
+   são best-effort e nunca são fonte de verdade. Como `TeleportAsync` só move jogadores do servidor que o invoca,
+   cada servidor de origem teleporta os seus próprios membros usando
+   `TeleportOptions.ReservedServerId` e um ticket mínimo `{pz: 1, route: "room", room, trip}`. O GUID, a lista de
+   membros autorizados e os dados de coordenação nunca são enviados como autoridade ao cliente. O destino lê o
+   registro da sala no MemoryStore antes de aceitar qualquer membro.
 4. **Sala vazia ou só o anfitrião no zero:** o anfitrião escolhe (aviso: "só você está na sala: começar solo?"); sem
    resposta em 15 s, vira Play solo (a rota que já existe).
 5. **Quem falha no teleporte** volta ao lobby com o motivo e **Try again** enquanto a partida existir (o código fica na sala).
 
 ## 5. O servidor de partida
 
-- Reconhece-se `room` (reservado + o bilhete do primeiro que chega + a sala no MemoryStore em `starting` com o mesmo
-  código): **só entra quem é membro da sala** (lista branca lida da sala; os outros são expulsos com a mensagem "This
-  match is for a private group"). O bilhete **não decide nada** (§7.4): quem é membro vem do MemoryStore.
-- **Cidade nova, dia 1** (semente sorteada no servidor; todos os clientes a leem como hoje, MP-26). Capacidade = os
-  membros da sala (até 8). As regras de sempre: MP-21 (Rebirth/amanhecer), MP-22 (todos mortos → cidade nova), UI-06.
+- Reconhece-se `room` pela identidade do servidor reservado e pelo ticket mínimo, mas o ticket sozinho nunca autoriza
+  entrada. O servidor compara o `ReservedServerId`, o estado `starting` e o UserId do jogador com o registro da sala
+  no MemoryStore; só membros autorizados recebem um corpo. O GUID não é access code e nunca deve ser usado como
+  segredo exposto ao cliente.
+- **Cidade nova, dia 1** (semente sorteada no servidor; todos os clientes a leem como hoje, MP-26). Capacidade segura
+  inicial = seis sobreviventes; o teto futuro de produto é oito somente depois dos testes de desempenho da §6.
+  As regras de sempre: MP-21 (Rebirth/amanhecer), MP-22 (todos mortos → cidade nova), UI-06.
 - **Fim:** quando a cidade cai (MP-22) a sala **acaba**: todos voltam ao lobby (teleporte de volta ao place público) com o
   placar da partida (MP-23); quem quer joga de novo criando outra sala. Sem entrada tardia (a sala já largou) — ver §8.
 
@@ -97,7 +103,7 @@ do p95 ≤ 6 ms por tick e do orçamento de banda. O Creator Dashboard pode conf
 4. **Quanto esperar.** **90 s por padrão**, escolha do anfitrião 30–120 s; sala de amigos e privada podem esperar mais
    (até 5 min) porque o anfitrião convida por fora.
 5. **Um segundo place?** **Não** (§2).
-6. **8 já?** **Sim (o dono pediu, 2026-12-10)**: `ROOM_MAX = ROOM_MAX_SAFE = 8`. O servidor foi medido para 6; a medição com 8 (§6) continua pendente, e baixar `ROOM_MAX_SAFE` é o caminho de volta.
+6. **8 já?** O teto de produto pedido é `ROOM_MAX = 8`, mas o lançamento fica em `ROOM_MAX_SAFE = 6`. Só liberar oito depois de `test:server-sim`, `test:replication` e `test:ai` com oito participantes dentro dos orçamentos da §6.
 
 ## 9. Como dividir o trabalho (≤ 2 agentes, depois da sua resposta)
 
