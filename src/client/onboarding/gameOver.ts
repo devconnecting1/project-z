@@ -119,6 +119,12 @@ export interface RunSummaryHandlers {
 	onRebirth?: () => void;
 	onNewRun?: () => void;
 	onHome?: () => void;
+	onLeave?: () => void;
+	onSpectate?: () => void;
+	onSpectatePrevious?: () => void;
+	onSpectateNext?: () => void;
+	spectating?: () => boolean;
+	spectatorName?: () => string;
 	/**
 	 * UI-13 / BEM-08: why this survivor died (shared/data/deathCause.ts), read every frame -- the server's word arrives
 	 * with the death, possibly a frame after the screen opened (client/net/netClient.ts `netDeathNote`). Undefined (or
@@ -452,7 +458,7 @@ function buildDeathScreen(
 	});
 	const onNewRun = handlers.onNewRun;
 	const onRebirth = handlers.onRebirth;
-	const withNew = onNewRun !== undefined;
+	const withNew = onNewRun !== undefined || handlers.onSpectate !== undefined;
 	const home = Button(win, "Home", "", {
 		x: PAD,
 		y: rowY,
@@ -462,10 +468,11 @@ function buildDeathScreen(
 		zIndex: z,
 		onClick: (): void => handlers.onHome?.(),
 	});
-	dress(home, "home", tr("Home"), HOME_W, actionH, "secondary");
+	dress(home, "home", tr(handlers.onLeave !== undefined ? "Leave" : "Home"), HOME_W, actionH, "secondary");
 
 	let confirm: Frame | undefined;
 	let newGame: TextButton | undefined;
+	let spectateButton: TextButton | undefined;
 	let mode: Mode = waiting ? "dawn" : "over";
 	if (onNewRun !== undefined) {
 		newGame = Button(win, "NewGame", "", {
@@ -493,6 +500,18 @@ function buildDeathScreen(
 			},
 		});
 		dress(newGame, "restart", tr("New game"), NEW_W, actionH, "destructive");
+	}
+	if (handlers.onSpectate !== undefined) {
+		spectateButton = Button(win, "Spectate", "", {
+			x: PAD + HOME_W + GAP,
+			y: rowY,
+			w: NEW_W,
+			h: actionH,
+			variant: "default",
+			zIndex: z,
+			onClick: (): void => handlers.onSpectate?.(),
+		});
+		dress(spectateButton, "eye", tr("Spectate"), NEW_W, actionH, "default");
 	}
 
 	const price = rebirthPrice(ctx.save.deathCount);
@@ -568,7 +587,7 @@ function buildDeathScreen(
 		zIndex: soloZ,
 		onClick: (): void => handlers.onHome?.(),
 	});
-	dress(soloHome, "home", tr("Home"), HOME_W, soloBtnH, "secondary");
+	dress(soloHome, "home", tr(handlers.onLeave !== undefined ? "Leave" : "Home"), HOME_W, soloBtnH, "secondary");
 	if (handlers.onNewRun !== undefined) {
 		const again = handlers.onNewRun;
 		const soloNew = Button(soloWin, "NewGame", "", {
@@ -604,6 +623,8 @@ function buildDeathScreen(
 	let lastNight: boolean | undefined;
 	let lastOthers: number | undefined;
 	let lastMoney = -1;
+	let lastSpectating = false;
+	let lastSpectatorName = "";
 
 	const write = (l: TextLabel, text: string, last: string): string => {
 		if (text !== last) l.Text = text;
@@ -628,12 +649,16 @@ function buildDeathScreen(
 		// moon with it), the rest when somebody stands up or falls, night turns to day, or the coins change
 		const tick = mode === "falls" ? math.ceil(wipeLeft ?? 0) : math.ceil(seconds);
 		const money = ctx.save.money;
+		const following = mode === "dawn" && handlers.spectating?.() === true && (others ?? 0) > 0;
+		const targetName = following ? (handlers.spectatorName?.() ?? "") : "";
 		if (
 			mode === shownMode &&
 			tick === lastTick &&
 			night === lastNight &&
 			others === lastOthers &&
-			money === lastMoney
+			money === lastMoney &&
+			following === lastSpectating &&
+			targetName === lastSpectatorName
 		) {
 			return;
 		}
@@ -641,6 +666,8 @@ function buildDeathScreen(
 		lastNight = night;
 		lastOthers = others;
 		lastMoney = money;
+		lastSpectating = following;
+		lastSpectatorName = targetName;
 
 		if (mode !== shownMode) {
 			shownMode = mode;
@@ -660,8 +687,10 @@ function buildDeathScreen(
 		shownTitle = write(titleLabel, title, shownTitle);
 		// alone (the town falls, or nobody will stand this survivor up): the compact card takes the screen
 		const alone = mode === "falls" || mode === "over";
-		setVisible(root, !alone);
+		setVisible(root, !alone && !following);
 		setVisible(soloScreen.root, alone);
+		if (newGame !== undefined) setVisible(newGame, !waiting || mode !== "dawn" || others === undefined || others <= 0);
+		if (spectateButton !== undefined) setVisible(spectateButton, waiting && mode === "dawn" && (others ?? 0) > 0 && !following);
 		if (alone) {
 			shownSolo = write(soloTitle, newLife ? tr("New life at first light") : tr("You died"), shownSolo);
 			const left = math.max(0, wipeLeft ?? 0);
@@ -742,8 +771,63 @@ function buildDeathScreen(
 			text = `${tr("Rebirth wakes you now, at full health, with your backpack.")}\n${wallet}`;
 		}
 		shownNote = write(note, text, shownNote);
+		if (following) {
+			const name = targetName === "" ? tr("Survivor") : targetName;
+			const clockText = seconds < 0 ? "" : (night ? tr("Daybreak in") : tr("You wake in")) + " " + countdown(seconds);
+			const line = tr("Spectating") + " " + name + (clockText === "" ? "" : " · " + clockText);
+			write(spectatorText, line, shownSpectatorText);
+			shownSpectatorText = line;
+		}
 	};
 
+
+	const spectatorRect = centredRect(500, 64);
+	const spectatorBar = makeFrame(ctx.uiLayer, "SpectatorBar", spectatorRect.x, 8, 500, 64, THEME.background, {
+		zIndex: 260,
+		radius: 6,
+	});
+	paintPlate(spectatorBar, SURFACE.panel, "flat", 4);
+	const spectatorText = makeLabel(
+		spectatorBar,
+		"SpectatorText",
+		"",
+		8,
+		0,
+		284,
+		64,
+		TEXT.sm,
+		THEME.foreground,
+		{ align: "left", zIndex: spectatorBar.ZIndex + 1 },
+	);
+	Button(spectatorBar, "Previous", tr("Prev"), {
+		x: 296,
+		y: 6,
+		w: 56,
+		h: 52,
+		variant: "secondary",
+		zIndex: spectatorBar.ZIndex + 1,
+		onClick: (): void => handlers.onSpectatePrevious?.(),
+	});
+	Button(spectatorBar, "Next", tr("Next"), {
+		x: 356,
+		y: 6,
+		w: 56,
+		h: 52,
+		variant: "secondary",
+		zIndex: spectatorBar.ZIndex + 1,
+		onClick: (): void => handlers.onSpectateNext?.(),
+	});
+	Button(spectatorBar, "Leave", tr("Leave"), {
+		x: 416,
+		y: 6,
+		w: 76,
+		h: 52,
+		variant: "secondary",
+		zIndex: spectatorBar.ZIndex + 1,
+		onClick: (): void => (handlers.onLeave ?? handlers.onHome)?.(),
+	});
+	setVisible(spectatorBar, false);
+	let shownSpectatorText = "";
 	refresh(-1, true);
 	// the pad's first stop: the action that works -- Rebirth when it can be paid; else, in a wait, Home (waiting needs no
 	// press); else New game, the only way on
@@ -760,6 +844,7 @@ function buildDeathScreen(
 		close(): void {
 			confirm?.Destroy();
 			confirm = undefined;
+			spectatorBar.Destroy();
 			soloScreen.root.Destroy();
 			root.Destroy();
 		},
