@@ -204,6 +204,7 @@ Module._extensions[".ts"] = function (m, filename) {
 const codec = require(join(SRC, "shared/net/codec.ts"));
 const P = require(join(SRC, "shared/net/protocol.ts"));
 const CFG = require(join(SRC, "shared/net/mpConfig.ts"));
+const ROOMS = require(join(SRC, "shared/rooms/roomWire.ts"));
 const SPECTATE = require(join(SRC, "shared/net/spectatorWire.ts"));
 const legacyNet = require(join(SRC, "shared/net/net.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
@@ -455,6 +456,15 @@ test("codec: strings are cut on a UTF-8 boundary", () => {
 });
 
 // ---------------------------------------------------------------- 2. mpConfig / protocol constants
+
+test("rooms: product cap stays 8 while the safe launch cap stays at the measured 6", () => {
+	eq("room product maximum", ROOMS.ROOM_MAX, 8);
+	eq("room safe maximum", ROOMS.ROOM_MAX_SAFE, CFG.MAX_PLAYERS);
+	eq("room request of 8 is clamped", ROOMS.clampRoomMax(8), 6);
+	eq("room request of 6 remains 6", ROOMS.clampRoomMax(6), 6);
+	eq("room request of 1 remains 1", ROOMS.clampRoomMax(1), 1);
+	eq("malicious request above cap is clamped", ROOMS.clampRoomMax(999), 6);
+});
 
 test("mpConfig: values match the doc and the game data", () => {
 	// Pinned on purpose: the phase decides how much of the game the server owns, so it must never move by
