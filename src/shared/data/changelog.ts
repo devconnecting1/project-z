@@ -48,7 +48,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 		date: "2026-12-14",
 		title: "Rooms",
 		summary:
-			"Rooms arrive: gather a group in the lobby, see the rooms other players made on any server, and start together in a new town. They are still being tested, so the lobby shows them as in development for now. There is also a MAP plate for the world map when the minimap is hidden.",
+			"Rooms arrive: gather a group in the lobby and start together in a new town. They are still being tested, so the lobby shows them as in development. A MAP plate opens the world map when the minimap is hidden.",
 		sections: [
 			{
 				kind: "new",
