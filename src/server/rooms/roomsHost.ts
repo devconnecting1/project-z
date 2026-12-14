@@ -13,14 +13,7 @@ import { NET_FOLDER } from "shared/net/net";
 const Players = game.GetService("Players");
 const ReplicatedStorage = game.GetService("ReplicatedStorage");
 const RunService = game.GetService("RunService");
-if (game.PrivateServerId !== "" && serverStore !== undefined) {
-		const [roomMapOk, roomMapId] = pcall(() => serverStore.GetAsync(game.PrivateServerId));
-		if (roomMapOk && typeIs(roomMapId, "string")) {
-			roomServer = true;
-			localRoomIds.add(roomMapId);
-		}
-	}
-	const [studioOk, studioValue] = pcall(() => RunService.IsStudio());
+const [studioOk, studioValue] = pcall(() => RunService.IsStudio());
 const RunServiceStudio = studioOk ? studioValue : true;
 
 const TTL = 300;
@@ -158,7 +151,14 @@ export function startRoomsHost(options: RoomsHostOptions): RoomsHost {
 	const verification = new Map<Player, { id: string; valid: boolean; ready: boolean }>();
 	const freshApplied = new Set<number>();
 	const connections = new Array<RBXScriptConnection>();
-	let roomServer = game.PrivateServerId !== "" && game.PrivateServerOwnerId === 0;
+	let roomServer = false;
+	if (game.PrivateServerId !== "" && serverStore !== undefined) {
+		const [roomMapOk, roomMapId] = pcall(() => serverStore.GetAsync(game.PrivateServerId));
+		if (roomMapOk && typeIs(roomMapId, "string")) {
+			roomServer = true;
+			localRoomIds.add(roomMapId);
+		}
+	}
 	let stopped = false;
 	let elapsed = 0;
 	let lastRefresh = new Map<string, number>();
