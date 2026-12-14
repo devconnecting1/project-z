@@ -511,7 +511,7 @@ function buildDeathScreen(
 			zIndex: z,
 			onClick: (): void => handlers.onSpectate?.(),
 		});
-		dress(spectateButton, "eye", tr("Spectate"), NEW_W, actionH, "default");
+		dress(spectateButton, "people", tr("Spectate"), NEW_W, actionH, "default");
 	}
 
 	const price = rebirthPrice(ctx.save.deathCount);
@@ -689,6 +689,7 @@ function buildDeathScreen(
 		const alone = mode === "falls" || mode === "over";
 		setVisible(root, !alone && !following);
 		setVisible(soloScreen.root, alone);
+		setVisible(spectatorBar, following);
 		if (newGame !== undefined) setVisible(newGame, !waiting || mode !== "dawn" || others === undefined || others <= 0);
 		if (spectateButton !== undefined) setVisible(spectateButton, waiting && mode === "dawn" && (others ?? 0) > 0 && !following);
 		if (alone) {

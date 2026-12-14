@@ -483,6 +483,11 @@ export const LANG_TABLE: Array<string> = [
 	// "Menu" and "Backpack" are already listed (the settings' Controls tab). No "Save": saving is automatic (SAV-01)
 	"Back to game",
 	"Home",
+	"Leave",
+	"Spectate",
+	"Spectating",
+	"Prev",
+	"Next",
 	"Game over",
 	// the death screen's epitaph (client/onboarding/gameOver.ts `epitaph`), one of four: the first is the first death's
 	"A new record. The town remembers.",
