@@ -356,7 +356,7 @@ function closeMap(): void {
 	}
 }
 
-/** M or a click on the minimap: the world map opens over the run, or closes (UI-15; nothing pauses, UI-06) */
+/** M or a tap on the minimap: the full-screen world map opens over the run, or closes (UI-15; nothing pauses, UI-06) */
 function toggleMap(): void {
 	if (ctx.phase !== "playing" || pauseCleanup !== undefined || pack.isOpen()) return;
 	if (mapCleanup !== undefined) {
@@ -715,6 +715,8 @@ function deathCauseNow(): DeathNote | undefined {
 function openDeath(): void {
 	deathShown = true;
 	pack.close();
+	// the full-screen map (UI-15) covers every screen but the red flash: it gives way to the death screen
+	closeMap();
 	closePause();
 	// a wait already on screen is being opened again for the new life a New game chose: the same night
 	const counting = dawnWait !== undefined;
@@ -878,9 +880,10 @@ function mountRun(enterWorld = true): void {
 	ctx.input.beginFrame();
 	heartbeat = RunService.Heartbeat.Connect(dt => {
 		const input = ctx.input;
+		// B closes the full-screen map (UI-15) and stops there: one press, one screen, never the Bag opening in its place
 		if (input.backpackPressed) {
-			closeMap();
-			toggleBackpack();
+			if (mapCleanup !== undefined) closeMap();
+			else toggleBackpack();
 		}
 		if (input.mapPressed) toggleMap();
 		// the pad's Back / Select: the match scoreboard (MP-23; Q held and the HUD's chip are the HUD's own). While it is

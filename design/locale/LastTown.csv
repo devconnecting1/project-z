@@ -1108,7 +1108,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Cracking vault
 ,,,Vault: needs
 ,,,Map
-,,,Legend
+,map button and panel title: the key to the map's chips and markers,,Legend
 ,,,Hospital
 ,,,School
 ,,,Bank
@@ -1122,6 +1122,9 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Minimap: on
 ,,,Minimap: off
 ,,,North is up
+,full-screen map button: move the view back onto your survivor,,Center
+,,,Drag to look around
+,,,Pinch or scroll to zoom
 ,,,Maple Heights
 ,,,Oak Park
 ,,,Riverside

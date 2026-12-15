@@ -1121,6 +1121,53 @@ check(
 	`GAP_S = ${gap} s -> ${(1 / gap).toFixed(2)} flashes/s no pior caso`,
 );
 
+/*
+ * UI-15: the full-screen map is the one screen over a run that COVERS the street on purpose (the owner's GTA map): opaque,
+ * `MAP.sea` behind everything, the HUD switched off round it. So the scrim rule above (overWorld) is not its rule; its own
+ * are: the red flash still sits above it (the survivor is held, not paused, UI-06), every colour comes from the theme or
+ * the map's palette, and what it writes over the town -- the districts' names, the title -- stands on a dark pill that
+ * holds `foreground` at 4,5:1 over the brightest ground the map has (white), exactly the UI-10 scrim's arithmetic.
+ */
+{
+	const files = ["worldMap.ts", "mapStage.ts", "mapControls.ts", "mapGestures.ts", "mapCamera.ts"];
+	const sources = new Map(files.map(f => [f, codeAt(join(UI, f))]));
+	const literal = files.filter(f => /Color3\.(fromRGB|new|fromHex)|new Color3/.test(sources.get(f)));
+	check(
+		"UI-15: o mapa de tela cheia pinta so com tokens do tema e a paleta do mapa (nenhuma cor literal), sem texto com contorno",
+		literal.length === 0 && !/UIStroke|TextStroke/.test(files.map(f => sources.get(f)).join("\n")),
+		literal.join(", "),
+	);
+	const mapZ = +(sources.get("worldMap.ts").match(/makeScreen\([^;]*?zIndex:\s*(\d+)/)?.[1] ?? NaN);
+	check(
+		"UI-15: o mapa de tela cheia cobre a partida (opaco, no tom do mar) e o flash de dano fica acima dele",
+		/color:\s*MAP\.sea/.test(sources.get("worldMap.ts")) &&
+			/transparency:\s*0\b/.test(sources.get("worldMap.ts")) &&
+			Number.isFinite(mapZ) &&
+			Number.isFinite(flashZ) &&
+			flashZ > mapZ,
+		`FLASH_Z ${flashZ} > mapa ${mapZ}`,
+	);
+	const pill = +(
+		sources.get("mapStage.ts").match(/THEME\.background,\s*\{[^}]*?transparency:\s*([\d.]+)/s)?.[1] ?? NaN
+	);
+	const title = +(
+		sources.get("mapControls.ts").match(/THEME\.background,\s*\{[^}]*?transparency:\s*([\d.]+)/s)?.[1] ?? NaN
+	);
+	for (const [what, t] of [
+		["a pastilha do nome do bairro (mapStage.ts)", pill],
+		["a pastilha do titulo Map (mapControls.ts)", title],
+	]) {
+		const bg = role("THEME.background");
+		const composite = bg.map(c => Math.round(c * (1 - t) + 255 * t));
+		const r = contrast(role("THEME.foreground"), composite);
+		check(
+			`UI-15: ${what} segura o foreground a 4,5:1 sobre o chao mais claro do mapa (branco)`,
+			Number.isFinite(t) && r >= MIN_TEXT,
+			`transparencia ${t} -> pior caso ${hex(composite)}, ${r.toFixed(2)}:1`,
+		);
+	}
+}
+
 console.log("");
 if (failures > 0) {
 	console.error(

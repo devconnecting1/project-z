@@ -46,7 +46,9 @@
  *     a toast or the hit flash turn it on; and on a phone with a notch (both sides, or one) the move stick and the aim
  *     pad are hit exactly where they are drawn -- a finger's Position is measured from the core UI safe area, as the
  *     engine reports it --, the buttons stay in the safe area under the bar, and the aim cursor turns around the
- *     survivor at the middle of the WHOLE screen.
+ *     survivor at the middle of the WHOLE screen; and the full-screen map (UI-15) covers all of it: the HUD's ScreenGui
+ *     and the world's are not drawn while it is up (the touch controls with them), a finger on the map never takes the
+ *     stick or the aim pad, and closing it gives them back.
  *  5c. the player's device is UserInputService.PreferredInput, one answer (client/ui/device.ts): a hybrid device with its
  *     mouse in use gets the desktop HUD AND the mouse aim; switching to the touch screen rebuilds the HUD with the
  *     thumbs' controls and turns the aim to touch; a pad names X in the hint and opens Controls on Gamepad; back to the
@@ -1772,6 +1774,56 @@ console.log("\n5b) tres ScreenGuis (mundo / HUD / menus) e o toque num celular c
 			`${label}: a mira de toque gira em volta do sobrevivente (o centro da tela inteira)`,
 			cursor.Visible && near(ox, w / 2) && near(oy, h / 2),
 			`${ox.toFixed(1)}, ${oy.toFixed(1)} / ${w / 2}, ${h / 2}`,
+		);
+	}
+	// the full-screen map (UI-15) covers the HUD and its touch controls: nothing of them is drawn or touched while it is up
+	{
+		const { showWorldMap } = require(join(SRC, "client/ui/worldMap.ts"));
+		const { generateTown } = require(join(SRC, "shared/game/world.ts"));
+		const town = generateTown(7331);
+		setViewport(844, 390, 36, 104);
+		input.aimMode = "touch";
+		input.joystickActive = false;
+		input.aimStickActive = false;
+		hud.update(state());
+		layoutGame(ui, ctx);
+		hudG.Enabled = true;
+		world.Enabled = true;
+		const stop = showWorldMap(ctx, town, { player: () => [8000, 9000], allies: () => [], camp: () => undefined });
+		flush();
+		const nodes = ctx.hudLayer.GetDescendants().length;
+		check(
+			"o mapa de tela cheia cobre a HUD e os controles de toque: a ScreenGui da HUD (e a do mundo) nao sao desenhadas enquanto ele esta de pe",
+			hudG.Enabled === false && world.Enabled === false && uiG.Enabled !== false && nodes > 50,
+			`HUD ${hudG.Enabled}, mundo ${world.Enabled}, ${nodes} Instances da HUD continuam la, sem desenhar`,
+		);
+		// a finger on the map: the surface sinks it (the engine says gameProcessed), so the stick and the aim pad never start
+		const surface = ctx.uiLayer.GetDescendants().find(d => d.Name === "Surface");
+		const on = {
+			UserInputType: Enum.UserInputType.Touch,
+			KeyCode: Enum.KeyCode.Unknown,
+			Position: new Vector3(200, 200, 0),
+		};
+		surface.InputBegan.Fire(on);
+		uis.InputBegan.Fire(on, true);
+		const onRight = {
+			UserInputType: Enum.UserInputType.Touch,
+			KeyCode: Enum.KeyCode.Unknown,
+			Position: new Vector3(700, 200, 0),
+		};
+		surface.InputBegan.Fire(onRight);
+		uis.InputBegan.Fire(onRight, true);
+		check(
+			"um dedo no mapa nao pega o analogico nem o pad de mira (o mapa sorve o toque)",
+			input.joystickActive === false && input.aimStickActive === false,
+		);
+		uis.InputEnded.Fire(on, false);
+		uis.InputEnded.Fire(onRight, false);
+		stop();
+		flush();
+		check(
+			"fechar o mapa devolve a HUD e o mundo: os controles de toque voltam ao dedo",
+			hudG.Enabled === true && world.Enabled === true && ctx.uiLayer.FindFirstChild("WorldMap") === undefined,
 		);
 	}
 	setViewport(1120, 630, TOP_BAR);
