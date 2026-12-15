@@ -1,94 +1,95 @@
-# A ilha (projeto)
+# A ilha (projeto, v2)
 
-Pedido do dono (2026-12-15): o mapa é um retângulo; "consegue fazer em forma de ilha, com florestas, campos e o que faça
-sentido numa cidade real?". O dono aprovou "o que for melhor e fizer sentido". Este documento é o projeto; a
-implementação é o item "A ilha" de `docs/ROADMAP.md` §0.5, em fatias. As imagens de costa estão em `docs/art/island/`
-(`island.jpg`, `peninsula.jpg`, `archipelago.jpg`: esboços, não arte final).
+Pedido do dono (2026-12-15): o mapa é um retângulo; "consegue fazer em forma de ilha?". Correção do dono no mesmo dia,
+com a referência de um mapa de cidade de jogo de mundo aberto (terra cinza, prédios azul-acinzentados, água azul-turquesa):
+**a ilha é cinzenta, sem coloração verde fora da cidade, e a cidade não pode ser literalmente um retângulo: ela tem que
+preencher a ilha, com a base da ilha cobrindo o resto.** Este documento é o projeto; a implementação é o item "A ilha" de
+`docs/ROADMAP.md` §0.5, em fatias. Esboços (não arte final): `docs/art/island/` (`island.jpg` é a escolhida).
 
 ## 1. Por que hoje é um retângulo
 
-`shared/game/world.ts` gera uma **grade de 15 × 12 quarteirões** (30.080 × 24.320 u) cercada por uma faixa de floresta densa
-e uma cerca (`border(...)`, ~linha 3588). Isso manteve a cidade igual em servidor e cliente (MP-26: a semente é a cidade),
-fácil de validar (as regras `[auto]` do `validate:world` valem para toda a grade) e barata (poucos sólidos). Não existe
-terreno fora da grade: a borda é um muro de mata.
+`shared/game/world.ts` gera uma **grade de 15 × 12 quarteirões** (30.080 × 24.320 u) cercada por uma faixa de floresta e uma
+cerca (`border(...)`, ~linha 3588). Foi o jeito de manter a cidade igual em servidor e cliente (MP-26: a semente é a cidade),
+fácil de validar (as regras `[auto]` do `validate:world` valem para toda a grade) e barata. Não existe terreno fora da grade.
 
-## 2. A escolha: **A — uma ilha, costa irregular**
+## 2. A ideia certa: **a máscara da ilha vem primeiro; a cidade é o que cabe nela**
 
-| Opção | Prós | Contras |
-| ----- | ---- | ------- |
-| **A. Uma ilha** (recomendada) | a mais legível no mapa-múndi; uma costa só para gerar e colidir; o horizonte é o mar; combina com o "Last Town" (a última cidade) | a floresta e os campos ficam todos no anel |
-| B. Península com baía | uma baía de porto natural, estrada para "fora" | duas bordas diferentes (terra e água) e uma saída que o jogo não tem |
-| C. Ilha principal + ilhotas | a base de um chefe numa ilhota | pontes/barcos para chegar: escopo grande, e as ilhotas só servem com travessia |
+Em vez de pôr um retângulo numa ilha (a primeira versão deste projeto, descartada), o gerador:
 
-**Decisão:** A, com **uma ilhota** ao largo na fase B (o acampamento do Senhor da Guerra, `docs/ENEMIES.md` §4, se o dono
-preferir fora da cidade) e **sem travessia de água**: o mar é intransponível (parede invisível na linha d'água, desenho de
-água com ondas).
+1. gera a **forma da ilha** da semente (contorno por ruído de 3–4 oitavas, uma ou duas enseadas, um cabo, uma baía de
+   porto): a **máscara** (sim/não por célula de 32 u);
+2. gera a **grade de ruas maior** (ex.: 19 × 15 quarteirões, 285) e **mantém só os quarteirões cujos cantos estão na
+   máscara** (~230–250): a silhueta da cidade **é** a silhueta da ilha; a contagem de quarteirões, prédios e lojas fica
+   na faixa de hoje (as regras de CID, de contagem e de distância continuam valendo por quarteirão: o que muda é onde a
+   grade termina);
+3. **os quarteirões da costa são cortados** pela linha d'água (lotes recortados pela máscara; prédios que não cabem não
+   nascem; um **cais** ou **muro de arrimo** de 1–2 células na borda) e **as ruas terminam na água**: em um **cais**, uma
+   **rampa**, ou continuam numa **ponte** sobre uma enseada;
+4. o que sobra da máscara fora dos quarteirões é a **base da ilha**: terra **cinza** (concreto, cascalho, rocha), uma
+   faixa de **praia/costa** clara e **o mar**, sem manchas de mato nem campo (ver §3);
+5. a **água** é parede (a linha d'água é um retângulo em degraus na `SolidGrid`; `moveActor` para ali); ninguém nada.
 
-## 3. Regras de ouro (para não quebrar o resto)
+Isso mantém o grosso das regras (por quarteirão) e quebra o resto de propósito: a borda deixa de ser uma cerca reta e as
+regras que supõem **o retângulo inteiro** (distâncias de borda, `campus` perto dos arredores, âncoras dos chefes nos quatro
+cantos, o voo do lobby) passam a ler a máscara.
 
-1. **A cidade continua a grade 15 × 12, igual.** Nada do que `validate:world` checa na cidade muda; o anel é **novo** e
-   tem regras novas, só dele.
-2. **Determinismo MP-26:** o anel nasce da **mesma semente**, sem relógio, sorteio nem ordem de `Map` fora dela, e
-   `test:seed` passa a cobrir o anel (servidor = cliente, em fatias = inteiro).
-3. **Colisão barata:** a costa é um conjunto de **retângulos em degraus** (a mesma `SolidGrid`); a água não é um mundo
-   físico, é a linha onde `moveActor` para. Meta: ≤ 600 sólidos novos por cidade.
-4. **Nada de pathfinding novo para zumbi no anel:** os zumbis nascem na cidade (anel de spawn MP-09) e o campo de fluxo
-   cobre só o que o gerador marca como transitável; o anel é transitável para o sobrevivente, mas o fluxo da horda
-   continua na cidade (a mata e o campo ao redor são onde se foge, se caça e se coleta, sem horda permanente).
-5. **Toda cidade existente muda** (aceitável na Beta, como no 2×): a semente passa a produzir o anel. Os golden de
-   `world-art` e do `render-map` são regravados de propósito.
+## 3. Paleta e chão: cinza, sem verde fora da cidade
 
-## 4. O que o anel tem (fase A)
+- **Chão da base da ilha:** concreto/asfalto/cascalho/rocha em cinzas (tokens novos em `shared/engine/mapColors.ts` e nas
+  cores do mundo, derivados de `COLORS`: UI-15; contraste LEG-03 conferido). **Verde só onde há algo plantado na cidade:**
+  parques, quintais e canteiros (como hoje), nunca a base da ilha.
+- **Costa:** faixa de areia clara de 1–2 células, depois a água turquesa com ondas (decoração discreta, sem custo de
+  colisão extra).
+- **Arvoredo:** o que a bíblia já tem (árvores de rua, parque, quintal); **não** há floresta de borda nem campos. A
+  vegetação extra fica para uma decisão futura do dono (hoje não).
+- **Mapa-múndi e minimapa (fase I4):** a **paleta de referência**: terra cinza-clara, prédios azul-acinzentados (com a
+  sombra curta que o mapa já tem), parques verde-suave, **água turquesa**, rodovias brancas; a legenda ganha **Water** e o
+  nome da ilha/do mar aparece só no mapa-múndi. Isto **substitui** a paleta verde-escura atual (UI-15).
 
-Largura do anel: **6 a 9 quarteirões de terra** em volta da grade (a ilha cresce de 30.080 × 24.320 u para ~48.000 ×
-40.000 u; o jogo não fica mais difícil de atravessar porque a horda segue o sobrevivente).
+## 4. O que a ilha tem (além do que a cidade já tem)
 
-- **Costa:** contorno por ruído da semente (3 a 4 oitavas), suavizado em degraus de 32 u; **praia** de 2 a 3 células
-  (chão de areia, sem prédios), depois o mar. Duas ou três **enseadas**.
-- **Floresta:** manchas grandes (árvores do `trees.ts`, mais densas que as do parque), com **clareiras** (acampamentos
-  abandonados, caça: loot de campo, fase B).
-- **Campos e fazendas:** 2 a 4 **fazendas** (celeiro, casa de fazenda, cerca, trator/ceifeira como prop, fardos), lotes de
-  plantação (faixas de cor), uma estrada de terra ligando cada fazenda à cidade.
-- **Água interior:** um **lago** (e/ou um **rio** que desce ao mar) com **pontes** nas estradas; água = parede.
-- **Orla/porto** (um lado da costa): cais de madeira, 2 a 4 barcos encalhados (prop), galpão de pesca, faróis.
-- **Estrada de acesso:** as duas avenidas e 2 a 3 estradas principais saem da cidade e **cruzam o anel** até uma ponte/
-  portão ou até a orla; **rodovia** como as que o mapa-múndi já desenha.
-- **Marcos de campo:** torre d'água, antena, uma casa isolada, o galpão do cervo... cada um no máximo 1 por ilha, para o
-  mapa-múndi nomear.
+- **Orla/porto** (um lado da costa, o lado de um bairro industrial): cais de madeira e concreto, 2–4 barcos encalhados
+  (prop), guindaste, contêineres, galpões e estacionamento grande; é o "Downtown do porto".
+- **Enseada/baía interna** (opcional, pela semente) com **ponte**: dá o desenho das ruas "em ilha dentro da ilha" que o
+  mapa de referência mostra.
+- **Rodovia** de borda (anel curto) quando a costa é longa.
+- **Ilhota** ao largo (fase I3): o acampamento do Senhor da Guerra (`docs/ENEMIES.md` §4) com cais e **uma ponte levadiça
+  quebrada**: chega-se por uma ponte reta de concreto (sem água transponível).
+- **Marcos:** farol, torre d'água, ponte; no máximo 1 de cada, para o mapa-múndi nomear.
 
-## 5. Zonas de cidade real (fase B)
+Sem fazendas, campos nem floresta (decisão acima): "tem que fazer sentido como cidade real **portuária e cinzenta**".
 
-A cidade deixa de ser "uniforme": a semente atribui **zonas** aos 9 bairros nomeados (UI-15) com uma **vocação**:
-residencial (casas, parques), comercial (o centro: Downtown), **industrial** (perto do porto: armazéns, oficinas,
-estacionamento grande), **institucional** (escola, hospital, prefeitura) e **verde** (parques, campo de esporte). Isso só
-muda **a proporção** de prédios por bairro (os mínimos de CID ficam: uma cidade sempre tem remédio, comida, ferramenta,
-a lei e duas lojas de armas); entra nas regras de `townProfile.ts`. A ilhota (§2) fica para a fase B.
+## 5. Regras de ouro (para não quebrar o resto)
 
-## 6. Mapas e lobby (fase C)
+1. **Determinismo MP-26:** a máscara e o corte nascem da **mesma semente**, sem relógio, sorteio nem ordem de `Map` fora dela;
+   `test:seed` cobre a máscara (servidor = cliente, em fatias = inteiro).
+2. **Colisão barata:** a costa é um conjunto de retângulos em degraus (a mesma `SolidGrid`); meta ≤ 800 sólidos novos.
+3. **Nada de pathfinding novo para zumbi:** o campo de fluxo é o da cidade e para na água; os zumbis nascem no anel de
+   spawn da cidade (MP-09).
+4. **Toda cidade existente muda** (aceitável na Beta, como no 2×): os golden de `world-art` e do `render-map` são regravados
+   de propósito, uma vez por fatia.
+5. **Regras novas antes da primeira fatia:** o `validate:world` ganha as regras da ilha (a costa fecha, toda rua termina em
+   cais/ponte/rampa, nenhum prédio dentro da água, nenhum quarteirão inalcançável, um porto por ilha, mínimo de lojas
+   continua) e o `world-sweep` as roda em 120 cidades.
 
-- `mapModel.ts` ganha `water`, `beach`, `forest`, `field`, `lake`, `farm` (formas simples; as cores vêm de `mapColors.ts`
-  derivadas de `COLORS`: UI-15); o mapa-múndi em tela cheia mostra a ilha inteira (o zoom 1× já cabe), o minimapa mostra
-  praia, água e mata ao redor.
-- O voo do lobby (`townFlyover.ts`) passa a incluir a costa (o primeiro plano é a cidade; a costa só aparece nos cantos).
-- Nomes de lugar: o **mar** e a **ilha** ganham um nome da semente (como os bairros) só no mapa-múndi.
-
-## 7. Custo, riscos e ordem
+## 6. Custo, riscos e ordem
 
 | Fatia | O que entra | Tamanho | Agente |
 | ----- | ----------- | ------- | ------ |
-| I1 | o anel: costa, praia, mar, parede d'água, floresta e clareiras, estrada de acesso; `test:seed`, `validate:world` (regras novas ANE-xx), `world-art` regravados | L | Opus (gerador, MP-26) |
-| I2 | fazendas, campos, lago/rio com pontes, orla/porto, marcos | L | Sonnet, Opus revê a colisão |
-| I3 | zonas de cidade (§5) e a ilhota | M | Sonnet |
-| I4 | mapa-múndi, minimapa e voo do lobby com a ilha | M | Sonnet |
+| I0 | as regras `[auto]` da ilha no `validate:world` (falham na cidade de hoje: entram desligadas) e o desenho da máscara em `tools/render-map.mjs` | S | Sonnet |
+| I1 | a máscara, o corte dos quarteirões, a água como parede, o chão cinza e a costa; ruas que terminam na água (cais/rampa); `test:seed`, `world-art` regravados | XL | Opus (gerador, MP-26) |
+| I2 | o porto, a enseada com ponte, a rodovia de borda, marcos | L | Sonnet, Opus revê a colisão |
+| I3 | a ilhota e a ponte do acampamento (depende da F7 dos inimigos) | M | Opus |
+| I4 | a paleta de referência no mapa-múndi, minimapa e voo do lobby; a legenda com a água | M | Sonnet |
 
-Riscos: (1) o **gerador** é um arquivo de 3.900 linhas e a F3/F4/F6 dos inimigos (`docs/ENEMIES.md`) também mexem nele
-(poleiros, ninhos, teias na semente): **a I1 entra depois da F1 e antes das fatias que escrevem no gerador**, ou as duas
-equipes mergeiam em sequência (nunca em paralelo no mesmo arquivo); (2) **banda e memória**: o anel aumenta o mundo ~2,5×
-em área, e o interesse de rede e o `WorldView` só olham o que está perto (não muda a banda), mas o mundo guardado no
-servidor e no cliente cresce (medir `GameGui inst`, memória e o tempo de geração em fatias do lobby: `test:cache`);
-(3) o **limite de 200 locais por chunk do Luau**: tudo em módulos novos (`worldRing.ts`, `worldFarms.ts`...); (4) **todo
-mundo muda** (regravar golden de propósito, uma vez por fatia); (5) o `validate:world` e o `world-sweep` precisam de
-regras para o anel antes de a I1 ser mergeada (senão não há como saber se uma costa ficou boa).
+Riscos: (1) o **gerador** é um arquivo de 3.900 linhas e as fatias F3/F4/F6 dos inimigos também escrevem nele (poleiros,
+ninhos, teias): **a I1 entra antes delas, ou em sequência, nunca em paralelo no mesmo arquivo**; (2) **o limite de 200
+locais por chunk do Luau**: tudo em módulos novos (`worldIsland.ts`, `worldCoast.ts`...); (3) **regras que supõem o
+retângulo** (âncoras de chefe, campus, `townProfile`, spawn de gasolina em avenida): cada uma lê a máscara; a I1 lista e
+corrige todas, com `test:world` e `test:seed`; (4) **a água quase sem custo, a máscara não**: o mundo em memória cresce
+pouco (a grade maior só mantém ~85 % dos quarteirões); medir geração em fatias do lobby (`test:cache`); (5) **toda cidade
+muda**; (6) o **mapa** precisa de mais de uma cor de terra para não ser uma mancha: sombra curta dos prédios, rodovias
+claras e o contraste com a água.
 
-**O que NÃO fazer:** água transponível, barcos jogáveis, zumbis permanentes na mata (o anel é cenário e caça, não segunda
-cidade), anel com prédios (as fazendas são lotes pequenos e fixos, não bairros), mudar a grade da cidade.
+**O que NÃO fazer:** água transponível, barcos jogáveis, zumbis permanentes fora da cidade, floresta e campos (decisão do
+dono), mudar o tamanho de quarteirão, rua ou prédio, uma costa que deixe lojas essenciais sem acesso.
