@@ -34,7 +34,7 @@
  */
 import { EQUIP_NAV, EquipNav } from "shared/data/equips";
 import { MAP } from "shared/engine/mapColors";
-import { DOWNTOWN_NAME, MapDistrict, buildMapModel, buildingLift, isCivicType } from "shared/game/mapModel";
+import { buildingLift, isCivicType } from "shared/game/mapModel";
 import { TOWN } from "shared/engine/constants";
 import type { PlayerSaveData } from "shared/game/save";
 import { querySolids, Solid, WorldData } from "shared/game/world";
@@ -66,7 +66,10 @@ const MAPBTN_W = 76;
 const MAPBTN_H = 40;
 const MAP_PAD = 6;
 const MAP_SIDE = MAP_W - MAP_PAD * 2;
-const CAPTION_H = 22;
+/** the card closes under the map with a pad like the other sides: the minimap carries no place names (owner, 2026-12-15) */
+const CAPTION_H = MAP_PAD;
+/** the GPS's camp line is a strip across the bottom of the map itself */
+const CAMP_STRIP_H = 16;
 const MAP_H = MAP_PAD + MAP_SIDE + CAPTION_H;
 /** the pools of the map: enough for the densest downtown window (measured: 40 buildings, 9 roads) */
 const MAX_ROADS = 16;
@@ -142,6 +145,7 @@ export class HudNav {
 	private readonly compassValue: TextLabel;
 	private readonly well: Frame;
 	private readonly caption: TextLabel;
+	private readonly campStrip: Frame;
 	private readonly roads: Array<Frame> = [];
 	private readonly blocks: Array<Frame> = [];
 	private readonly shadows: Array<Frame> = [];
@@ -155,9 +159,6 @@ export class HudNav {
 	private compassHolder: Frame | undefined;
 	/** the minimap is showing (the setting, or the GPS in hand) */
 	private mapShown = false;
-	/** the world the districts below were built for (a new town is a new object) */
-	private modelOf: WorldData | undefined;
-	private districts: Array<MapDistrict> = [];
 	/** a click on the map: the world map (main.client.ts) */
 	onMap: (() => void) | undefined;
 	private readonly allies: Array<Frame> = [];
@@ -307,20 +308,35 @@ export class HudNav {
 		open.AutoButtonColor = false;
 		open.Activated.Connect(() => this.onMap?.());
 		open.Parent = well;
+		// the GPS's line (the camp and how far): a strip across the bottom of the map, only while there is a GPS in hand
+		this.campStrip = W.makeFrame(
+			well,
+			"CampStrip",
+			0,
+			MAP_SIDE - CAMP_STRIP_H,
+			MAP_SIDE,
+			CAMP_STRIP_H,
+			SURFACE.window,
+			{
+				zIndex: mz + 11,
+			},
+		);
+		this.campStrip.BackgroundTransparency = 0.1;
+		this.campStrip.Visible = false;
 		this.caption = W.makeLabel(
-			mapBody,
+			this.campStrip,
 			"Caption",
 			"",
-			MAP_PAD,
-			MAP_PAD + MAP_SIDE + 3,
-			MAP_SIDE,
-			16,
+			4,
+			0,
+			MAP_SIDE - 8,
+			CAMP_STRIP_H,
 			TEXT.xs,
 			THEME.foreground,
 			{
 				font: "caption",
 				align: "left",
-				zIndex: mz,
+				zIndex: mz + 12,
 			},
 		);
 	}
@@ -391,12 +407,14 @@ export class HudNav {
 		if (!mapShown) return;
 		if (now < this.nextMap) return;
 		this.nextMap = now + MAP_EVERY;
-		// under the map: the camp and its distance with the GPS; otherwise the district the survivor stands in (the atlas's
-		// names, mapModel.ts) -- a name, not coordinates (the original's GPS printed "X : 312, Y : 88")
-		if (mode === "map") {
+		// across the map's foot: the camp and its distance, with the GPS only. No place names on the minimap (owner,
+		// 2026-12-15): the districts are written on the world map (M), where there is room for them
+		const gps = mode === "map";
+		if (this.campStrip.Visible !== gps) {
+			this.campStrip.Visible = gps;
+		}
+		if (gps) {
 			this.setText(this.caption, camp !== undefined ? `${this.tr("Camp")} · ${away}` : this.tr("No camp yet"));
-		} else {
-			this.setText(this.caption, this.tr(this.districtAt(world, x, y)));
 		}
 		this.drawMap(world, x, y, mode === "map" ? camp : undefined, mode === "map");
 	}
@@ -406,24 +424,6 @@ export class HudNav {
 		this.mapShown = false;
 		this.compass.Visible = false;
 		this.map.Visible = false;
-	}
-
-	/** the district whose centre is nearest (mapModel.ts: Downtown and the eight round it), the model built once a world */
-	private districtAt(world: WorldData, x: number, y: number): string {
-		if (this.modelOf !== world) {
-			this.modelOf = world;
-			this.districts = buildMapModel(world).districts;
-		}
-		let best = DOWNTOWN_NAME;
-		let bestD = math.huge;
-		for (const d of this.districts) {
-			const dd = (d.x - x) * (d.x - x) + (d.y - y) * (d.y - y);
-			if (dd < bestD) {
-				bestD = dd;
-				best = d.name;
-			}
-		}
-		return best;
 	}
 
 	/**

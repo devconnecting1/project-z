@@ -266,12 +266,18 @@ let clicked = 0;
 nav.onMap = () => clicked++;
 nav.update(world, px, py, s, 10);
 flush();
-const caption = () => nav.map.FindFirstChild("Body")?.FindFirstChild("Caption")?.Text;
+// the GPS's camp line: a strip across the map's foot; the minimap itself carries no place names (owner, 2026-12-15)
+const strip = () => nav.map.GetDescendants().find(d => d.Name === "CampStrip");
+const caption = () => strip()?.FindFirstChild("Caption")?.Text;
 check(
 	"setting ligado e nada na mao: a placa do mapa aparece, sem a bussola",
 	nav.map.Visible === true && nav.compass.Visible === false,
 );
-check("sob o mapa, o bairro onde o sobrevivente esta (o centro)", caption() === MM.DOWNTOWN_NAME, String(caption()));
+check(
+	"o minimapa nao escreve nome de bairro: sem GPS nao ha legenda nenhuma",
+	strip()?.Visible === false &&
+		nav.map.GetDescendants().every(d => !d.IsA("TextLabel") || d.Text === "" || d.Text === "N"),
+);
 check("sem gadget: nem acampamento nem aliados no minimapa", nav.camp === undefined);
 const well2 = nav.map.GetDescendants().find(d => d.Name === "Map");
 check(
@@ -281,9 +287,9 @@ check(
 nav.update(world, px + 4000, py + 4000, s, 11);
 flush();
 check(
-	"andando para outro bairro a legenda troca de nome",
-	caption() !== undefined && caption() !== MM.DOWNTOWN_NAME,
-	String(caption()),
+	"andando para outro bairro continua sem nome na legenda",
+	strip()?.Visible === false &&
+		nav.map.GetDescendants().every(d => !d.IsA("TextLabel") || d.Text === "" || d.Text === "N"),
 );
 s.settings.minimap = false;
 nav.update(world, px, py, s, 12);
@@ -294,7 +300,7 @@ nav.update(world, px, py, s, 13);
 flush();
 check(
 	"com o GPS na mao o mapa aparece mesmo com o setting desligado, e diz o acampamento",
-	nav.map.Visible === true && (caption() ?? "").length > 0,
+	nav.map.Visible === true && strip()?.Visible === true && (caption() ?? "").length > 0,
 	String(caption()),
 );
 s.equipHand = compassId;
