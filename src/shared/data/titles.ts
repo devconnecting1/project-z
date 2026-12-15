@@ -93,24 +93,32 @@ export const TitleStat = {
 	Builds: 5,
 	/** items crafted */
 	Crafts: 6,
+	/**
+	 * bit (type - 6) of every non-zombie kind beaten with the killing blow (dog, crow, rats, raider, spider: 6..10,
+	 * docs/ENEMIES.md §2.6) -- never a zombie's kind (INI-04)
+	 */
+	CreatureKinds: 7,
 } as const;
 export type TitleStat = (typeof TitleStat)[keyof typeof TitleStat];
 
 /** how many numbers `titleStats` holds */
-export const TITLE_STAT_COUNT = 7;
+export const TITLE_STAT_COUNT = 8;
 /** the zombie kinds (ZombieType 1..5) and the boss kinds (1..4) a set of bits can hold */
 export const ZOMBIE_KIND_COUNT = 5;
 export const BOSS_KIND_COUNT = 4;
+/** the non-zombie kinds (types 6..10, shared/data/creatures.ts CREATURE_KIND_COUNT) */
+export const CREATURE_KINDS = 5;
 
 /** a stat that is a set of bits (the rest are counts) */
 export function titleStatIsBits(stat: number): boolean {
-	return stat === TitleStat.ZombieKinds || stat === TitleStat.BossKinds;
+	return stat === TitleStat.ZombieKinds || stat === TitleStat.BossKinds || stat === TitleStat.CreatureKinds;
 }
 
 /** the largest value a stat may hold: a count up to `countMax`, a set of bits up to all of its bits */
 export function titleStatMax(stat: number, countMax: number): number {
 	if (stat === TitleStat.ZombieKinds) return 2 ** ZOMBIE_KIND_COUNT - 1;
 	if (stat === TitleStat.BossKinds) return 2 ** BOSS_KIND_COUNT - 1;
+	if (stat === TitleStat.CreatureKinds) return 2 ** CREATURE_KINDS - 1;
 	return countMax;
 }
 

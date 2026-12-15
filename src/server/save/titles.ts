@@ -9,6 +9,9 @@
  *                       Tracker, Sharpshooter. An assist never gets here (it is XP, MP-15, not a zombie you put down).
  *   creditMachineTitles a zombie a machine this survivor built (or a drone they fly) brought down: Sentry.
  *   creditBossTitles    a boss this survivor took part in bringing down (MP-15): Boss Hunter, Apex Hunter.
+ *   creditCreatureBeaten a non-zombie this survivor beat (server/sim/progress.ts `creditCreature`): its kind among
+ *                       `TitleStat.CreatureKinds` -- and nothing of a zombie's (INI-04; the title that reads it, Warden,
+ *                       comes with the kinds themselves: docs/ENEMIES.md §2.6, F8).
  *   creditLifeNight     one midnight the server credited to this life (server/sim/simulation.ts `creditMidnight`, a run
  *                       that pays): Week One, Seasoned, Old Guard, Centurion, Unbroken.
  *   creditNightLived    a whole night lived (server/sim/simulation.ts `creditDawn`, at 06:00), with what the server saw
@@ -61,6 +64,7 @@ import {
 	withBit,
 } from "shared/data/titles";
 import { WeaponKind } from "shared/data/kinds";
+import { creatureKindBit } from "shared/data/creatures";
 import { PlayerSaveData, SAVE_LIMITS, ownsTitle } from "shared/game/save";
 import { ShopActionReason } from "shared/net/net";
 import { Weather } from "shared/sim/weather";
@@ -148,6 +152,19 @@ export function creditBossTitles(save: PlayerSaveData, bossType: number): Unlock
 	let out = grantInto(save, TitleId.BossHunter, NONE);
 	if (bitCount(kinds, BOSS_KIND_COUNT) >= BOSS_KIND_COUNT) out = grantInto(save, TitleId.ApexHunter, out);
 	return out;
+}
+
+/**
+ * A non-zombie this survivor beat with the killing blow, by its type 6..10 (docs/ENEMIES.md §2.6): its kind's bit in
+ * `TitleStat.CreatureKinds`. Never `zombieKills`, never a zombie's kind nor a zombie's title (INI-04). Unlocks nothing
+ * yet: the title of the five kinds (Warden) opens with them (F8), so a kind beaten today already counts for it.
+ */
+export function creditCreatureBeaten(save: PlayerSaveData, creatureType: number): Unlocks {
+	if (!typeIs(creatureType, "number") || creatureType % 1 !== 0) return NONE;
+	const bit = creatureKindBit(creatureType);
+	if (bit < 0) return NONE;
+	save.titleStats[TitleStat.CreatureKinds] = withBit(save.titleStats[TitleStat.CreatureKinds] ?? 0, bit);
+	return NONE;
 }
 
 /**

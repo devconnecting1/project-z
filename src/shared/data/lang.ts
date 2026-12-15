@@ -627,6 +627,8 @@ export const LANG_TABLE: Array<string> = [
 	"Starved.",
 	"Poisoned.",
 	"Killed by a boss.",
+	"Taken down by a creature.",
+	"Taken down by a raider.",
 	"You fell.",
 	"Tip:",
 	"Waves come at 19:00, 22:00 and 01:00. Get behind a door.",
@@ -642,6 +644,9 @@ export const LANG_TABLE: Array<string> = [
 	"Poison stops healing. Poison immunity halves it.",
 	"A boss is a group fight: all who help share the kill.",
 	"Heal before a boss: a First aid kit restores 50 health.",
+	"A closed door keeps animals out.",
+	"Hurt badly enough, an animal runs off.",
+	"Hurt badly enough, a raider gives up and runs.",
 	// the dawn card (client/ui/dawnCard.ts, DESIGN_RULES BEM-04): the night in numbers ("12 zombies", "1 item found"),
 	// what the server saved, and -- once, after a long session -- a break
 	"Night survived",

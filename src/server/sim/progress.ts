@@ -23,7 +23,10 @@ import { ECONOMY } from "shared/data/shop";
 import { isFiniteNumber } from "shared/net/codec";
 import { MP_PHASE } from "shared/net/mpConfig";
 import { creditBossAchievement, creditKillAchievements, creditTurretKill } from "../save/achievements";
-import { Unlocks, creditBossTitles, creditMachineTitles, creditZombieKill } from "../save/titles";
+import { Unlocks, creditBossTitles, creditCreatureBeaten, creditMachineTitles, creditZombieKill } from "../save/titles";
+import { creditStat } from "../save/stats";
+import { PlayStat } from "shared/data/stats";
+import { CreatureType } from "shared/data/creatures";
 import * as Analytics from "../analytics/events";
 
 // ---------------------------------------------------------------- constants (§3.6)
@@ -472,6 +475,40 @@ export class Progress {
 		return out;
 	}
 
+	/**
+	 * A non-zombie (types 6..10: the dog, the crow, the rats, the raider, the spider) surrendered -- or, the spider,
+	 * died -- the instant its hp reached 0 (docs/ENEMIES.md §2.2, §2.6). The XP is paid as a zombie's is (MP-15: the
+	 * killer in full, every assist inside ASSIST_WINDOW_S its share), and NOTHING ELSE of a zombie's moves: not the
+	 * session's kills (the match board, MP-23), not `zombieKills` nor Horde Breaker, Exterminator, Zombie Bane or
+	 * Tracker, not the night's tally (BestNight), not WeaponKills (INI-04). The killer's own credit is `creditCreature`.
+	 * A machine's surrender pays its survivor the XP only, as for a zombie.
+	 */
+	creatureBeaten(
+		zombieId: number,
+		exp: number,
+		killerSlot: number,
+		now: number,
+		creatureType: number,
+		byMachine = false,
+	): Array<ExpAward> {
+		const l = this.zombies.get(zombieId);
+		this.zombies.delete(zombieId);
+		const out = new Array<ExpAward>();
+		const base = isFiniteNumber(exp) && exp > 0 ? exp : 0;
+		if (killerSlot >= 0) {
+			out.push(this.pay(killerSlot, base, true));
+			if (!byMachine) this.creditCreature(killerSlot, creatureType);
+		}
+		if (l !== undefined) {
+			for (const c of l.by) {
+				if (c.slot === killerSlot || now - c.at > ASSIST_WINDOW_S) continue;
+				out.push(this.pay(c.slot, base * ASSIST_SHARE, false));
+				this.bump(c.slot).assists += 1;
+			}
+		}
+		return out;
+	}
+
 	/** the body left the world without dying (despawn, admin clear): forget it without paying anything */
 	forgetZombie(zombieId: number): void {
 		this.zombies.delete(zombieId);
@@ -595,6 +632,20 @@ export class Progress {
 		this.killCredited?.(slot, zombieType, weaponKind);
 		// counted for the session's WeaponKills, sent on leaving (docs/ANALYTICS.md: never an event per kill)
 		Analytics.kill(save, weaponKind);
+	}
+
+	/**
+	 * INI-04: a non-zombie THIS survivor beat (the killing blow): its own lines of the statistics (CreaturesBeaten, and
+	 * RaidersRouted for a raider), its kind among the ones beaten (TitleStat.CreatureKinds), and the session's count for
+	 * the aggregated analytics event -- never a zombie's counter. Not in an assisted run (§9.3), as a zombie's.
+	 */
+	private creditCreature(slot: number, creatureType: number): void {
+		const save = this.saveOf(slot);
+		if (save === undefined || !this.paysRewards(slot)) return;
+		creditStat(save, PlayStat.CreaturesBeaten, 1);
+		if (creatureType === CreatureType.Raider) creditStat(save, PlayStat.RaidersRouted, 1);
+		this.announce(slot, creditCreatureBeaten(save, creatureType));
+		Analytics.creatureBeaten(save, creatureType);
 	}
 
 	/**

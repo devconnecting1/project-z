@@ -34,6 +34,9 @@
  *   NewLives         lives begun after the first one (a New game, the end of a world, a room's start)
  *   BestNight        the most zombies put down in one night lived whole (the biggest horde faced)
  *   LastSeen         the time the server last closed this survivor's session (the last visit)
+ *   CreaturesBeaten  non-zombies this survivor beat with the killing blow -- a dog, a crow, a rat swarm or a raider put
+ *                    to flight, a spider brought down (docs/ENEMIES.md §2.6; never a zombie, INI-04)
+ *   RaidersRouted    of those, the raiders who gave up (ENEMIES §3.4)
  */
 import type { UsableDef } from "./usables";
 
@@ -51,11 +54,13 @@ export const PlayStat = {
 	NewLives: 10,
 	BestNight: 11,
 	LastSeen: 12,
+	CreaturesBeaten: 13,
+	RaidersRouted: 14,
 } as const;
 export type PlayStat = (typeof PlayStat)[keyof typeof PlayStat];
 
 /** how many numbers `stats` holds */
-export const STAT_COUNT = 13;
+export const STAT_COUNT = 15;
 
 export type StatKind = "count" | "best" | "stamp";
 
@@ -97,6 +102,9 @@ export const STATS: ReadonlyArray<StatDef> = [
 	{ id: PlayStat.NewLives, key: "newLives", kind: "count", perMinute: 6 },
 	{ id: PlayStat.BestNight, key: "bestNight", kind: "best", perMinute: 0 },
 	{ id: PlayStat.LastSeen, key: "lastSeen", kind: "stamp", perMinute: 0 },
+	// a pack, a flock and a pair in one minute is about the most a fight can beat (ENEMIES §6.5)
+	{ id: PlayStat.CreaturesBeaten, key: "creaturesBeaten", kind: "count", perMinute: 60 },
+	{ id: PlayStat.RaidersRouted, key: "raidersRouted", kind: "count", perMinute: 30 },
 ];
 
 /** the largest value stat `i` holds in the save (anything past it is read back clamped) */

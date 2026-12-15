@@ -40,6 +40,7 @@
  */
 import { GAME_NAME } from "shared/module";
 import { DeathBody, DeathBoss, DeathKind, deathKindOf } from "shared/data/deathCause";
+import { CREATURES, isCreature } from "shared/data/creatures";
 import { BREAK_NUDGE_LEFT_S, isDawnAt } from "shared/data/wellbeing";
 import { COSTUMES, SHOP_PACKS, rebirthPrice } from "shared/data/shop";
 import { TITLES, TitleId } from "shared/data/titles";
@@ -205,6 +206,11 @@ export const EVENT = {
 	SessionEnded: "SessionEnded",
 	/** a session's killing blows with one kind of weapon (one per kind used, on leaving) */
 	WeaponKills: "WeaponKills",
+	/**
+	 * a session's non-zombies beaten of one kind -- dogs, crows, rat swarms, raiders, spiders (docs/ENEMIES.md §2.6) --
+	 * one per kind, on leaving; never one per surrender, never counted as a kill
+	 */
+	CreaturesBeaten: "CreaturesBeaten",
 	/**
 	 * BEM-07's guard on the tail (docs/ANALYTICS.md §15): a session's length in minutes, bucketed -- the dashboards give
 	 * a custom value's mean, min and max but no percentile, so the share of sessions past 2 h / 3 h is read by `Length`
@@ -408,11 +414,21 @@ export function weaponName(kind: number): string {
 export type { DeathBody, DeathBoss } from "shared/data/deathCause";
 
 /** the dashboard's word for each cause (shared/data/deathCause.ts DeathKind, by value) */
-const CAUSE_NAMES = ["Cause - Unknown", "Cause - Horde", "Cause - Hunger", "Cause - Poison", "Cause - Boss"];
+const CAUSE_NAMES = [
+	"Cause - Unknown",
+	"Cause - Horde",
+	"Cause - Hunger",
+	"Cause - Poison",
+	"Cause - Boss",
+	// the non-zombies (docs/ENEMIES.md §6.1): an animal or the spider, and a raider
+	"Cause - Creature",
+	"Cause - Raider",
+];
 
 /**
  * Why a survivor died, from what the server holds at that instant (the damage itself carries no source): starving,
- * poisoned, a living boss within a needle's reach, or else the horde. Low cardinality by construction: four values.
+ * poisoned, a living boss within a needle's reach, a non-zombie's blow (an animal, a raider), or else the horde. Low
+ * cardinality by construction: seven values.
  * The rule is shared/data/deathCause.ts `deathKindOf`, the same one the dead survivor's death screen is told (UI-13).
  */
 export function causeOfDeath(body: DeathBody | undefined, bosses: ReadonlyArray<DeathBoss> | undefined): string {
@@ -485,6 +501,8 @@ interface Entry {
 	used: number;
 	/** killing blows of this session by weapon kind (`weaponName`), counted per kill, sent once on leaving */
 	weaponKills: Map<number, number>;
+	/** non-zombies beaten this session, by kind (type 6..10), counted per surrender, sent once on leaving */
+	creatures: Map<number, number>;
 	/** clock() when the player left, or undefined */
 	leftAt?: number;
 	summarized: boolean;
@@ -808,6 +826,7 @@ export class ServerAnalytics {
 			smelted: old?.smelted ?? 0,
 			used: old?.used ?? 0,
 			weaponKills: old?.weaponKills ?? new Map<number, number>(),
+			creatures: old?.creatures ?? new Map<number, number>(),
 			summarized: false,
 			fresh: fresh || (old !== undefined && old.fresh),
 			loadedAt: old?.loadedAt ?? this.clock(),
@@ -916,6 +935,11 @@ export class ServerAnalytics {
 		for (let kind = -1; kind <= WEAPON_KIND_NAMES.size(); kind++) {
 			const n = e.weaponKills.get(kind) ?? 0;
 			if (n > 0) this.custom(e, EVENT.WeaponKills, n, { CustomField01: `Weapon - ${weaponName(kind)}` });
+		}
+		// the same for the non-zombies: one per kind beaten, in the kinds' order (ENEMIES §2.6)
+		for (const def of CREATURES) {
+			const n = e.creatures.get(def.id) ?? 0;
+			if (n > 0) this.custom(e, EVENT.CreaturesBeaten, n, { CustomField01: `Kind - ${def.kindName}` });
 		}
 		if (e.crafted > 0) this.custom(e, EVENT.Crafted, e.crafted, { CustomField01: "Kind - Crafted" });
 		if (e.cooked > 0) this.custom(e, EVENT.Crafted, e.cooked, { CustomField01: "Kind - Cooked" });
@@ -1249,6 +1273,16 @@ export class ServerAnalytics {
 		if (e === undefined) return;
 		const kind = weaponKind === MACHINE_KILL || WEAPON_KIND_NAMES[weaponKind - 1] !== undefined ? weaponKind : -1;
 		e.weaponKills.set(kind, (e.weaponKills.get(kind) ?? 0) + 1);
+	}
+
+	/**
+	 * A non-zombie this survivor beat (server/sim/progress.ts `creditCreature`, past the assisted-run gate). Counted
+	 * only -- the session's CreaturesBeaten go out on leaving (rule 2), one per kind.
+	 */
+	creatureBeaten(save: PlayerSaveData, creatureType: number): void {
+		const e = this.entryOfSave(save);
+		if (e === undefined || !isCreature(creatureType)) return;
+		e.creatures.set(creatureType, (e.creatures.get(creatureType) ?? 0) + 1);
 	}
 
 	/**
@@ -1738,6 +1772,11 @@ export function death(
 /** server/sim/progress.ts `creditKill` / `creditMachineKill`: counted, never an event of its own */
 export function kill(save: PlayerSaveData, weaponKind: number): void {
 	guard(c => c.kill(save, weaponKind));
+}
+
+/** server/sim/progress.ts `creditCreature`: a non-zombie beaten, counted, never an event of its own */
+export function creatureBeaten(save: PlayerSaveData, creatureType: number): void {
+	guard(c => c.creatureBeaten(save, creatureType));
 }
 
 /** server/main.server.ts `handleAction`, `viewShop`: the client opened the shop (0) or the wardrobe (1) */

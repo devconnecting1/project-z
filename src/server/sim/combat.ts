@@ -56,6 +56,8 @@
 import * as Cfg from "shared/net/mpConfig";
 import * as Ent from "shared/game/entities";
 import * as Net from "shared/net/protocol";
+import { creatureDef, isCreature } from "shared/data/creatures";
+import { debrisMaterialId } from "shared/net/fxWire";
 import * as Phys from "shared/game/physics";
 import * as Ply from "shared/game/player";
 import * as Wp from "shared/data/weapons";
@@ -1405,13 +1407,15 @@ export class ServerCombat {
 		this.progress?.noteZombieDamage(z.id, sp.slot, dealt, this.nowS);
 		if (this.hooks.hitZombie !== undefined) this.hooks.hitZombie(z, damage, dir, knock, stun);
 		else this.defaultReaction(z, dir, knock, stun);
-		this.emitBlood(z.x, z.y, dir, 3, Net.BloodKind.Horde);
+		this.emitHit(z, dir);
 		if (z.hp <= 0) {
 			// the credit says what did it too (CON-04): the zombie's kind, and the kind of the weapon -- the one that
 			// launched the projectile, or the one the server says is in hand
 			const kind = weaponKind ?? Wp.WEAPONS[st.weaponId]?.kind ?? -1;
 			// an admin's spawn pays nobody (§10): no XP, no kill credit, no achievement
 			if (z.unpaid === true) this.progress?.forgetZombie(z.id);
+			// a non-zombie is never a zombie you put down (INI-04): its own credit, on its surrender
+			else if (isCreature(z.type)) this.progress?.creatureBeaten(z.id, z.exp, sp.slot, this.nowS, z.type);
 			else this.progress?.zombieKilled(z.id, z.exp, sp.slot, this.nowS, z.type, kind);
 			this.history.forget(z.id);
 			this.hooks.zombieKilled?.(z, sp.slot);
@@ -1488,10 +1492,12 @@ export class ServerCombat {
 		if (creditSlot >= 0) this.progress?.noteZombieDamage(z.id, creditSlot, dealt, this.nowS);
 		if (this.hooks.hitZombie !== undefined) this.hooks.hitZombie(z, damage, dir, knock, stun);
 		else this.defaultReaction(z, dir, knock, stun);
-		this.emitBlood(z.x, z.y, dir, 3, Net.BloodKind.Horde);
+		this.emitHit(z, dir);
 		if (z.hp <= 0) {
-			if (z.unpaid === true) this.progress?.forgetZombie(z.id);
-			else this.progress?.zombieKilled(z.id, z.exp, creditSlot, this.nowS, z.type, -1, true);
+			const prog = this.progress;
+			if (z.unpaid === true) prog?.forgetZombie(z.id);
+			else if (isCreature(z.type)) prog?.creatureBeaten(z.id, z.exp, creditSlot, this.nowS, z.type, true);
+			else prog?.zombieKilled(z.id, z.exp, creditSlot, this.nowS, z.type, -1, true);
 			this.history.forget(z.id);
 			this.hooks.zombieKilled?.(z, creditSlot);
 		}
@@ -1530,6 +1536,26 @@ export class ServerCombat {
 			z.reactionDir = dir;
 		}
 		if (stun > 0) z.stunned = math.max(z.stunned, stun);
+	}
+
+	/**
+	 * What a hit on a body on the zombie path throws: the horde's blood -- or, on a real animal or a person, a tuft of
+	 * fur, feathers or a scrap of cloth instead (docs/ENEMIES.md §2.2, INI-02: they never bleed on screen)
+	 */
+	private emitHit(z: Ent.ZombieState, dir: number): void {
+		const material = creatureDef(z.type)?.hitDebris;
+		if (material === undefined) {
+			this.emitBlood(z.x, z.y, dir, 3, Net.BloodKind.Horde);
+			return;
+		}
+		this.hooks.fx?.({
+			t: Net.FxType.Debris,
+			x: z.x,
+			y: z.y,
+			angle: 0,
+			material: debrisMaterialId(material),
+			count: 3,
+		});
 	}
 
 	/** `angle`: the way it was thrown (attacker -> target); undefined, all round (protocol.ts BLOOD_UNDIRECTED) */

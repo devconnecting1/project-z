@@ -33,6 +33,10 @@ export const HurtBy = {
 	Poison: 3,
 	/** a usable that hurts: rotten meat (`itemUseEffect`) */
 	Item: 4,
+	/** a bite of a non-zombie animal: the dog, the crow, the rats, the spider (shared/sim/ai/creatureBrain.ts) */
+	Creature: 5,
+	/** a raider's blow (shared/sim/ai/creatureBrain.ts) */
+	Raider: 6,
 } as const;
 export type HurtBy = (typeof HurtBy)[keyof typeof HurtBy];
 
@@ -46,9 +50,12 @@ export const DeathKind = {
 	Hunger: 2,
 	Poison: 3,
 	Boss: 4,
+	/** an animal or the spider (docs/ENEMIES.md §6.1: cabe nos 3 bits do Announce Died) */
+	Creature: 5,
+	Raider: 6,
 } as const;
 export type DeathKind = (typeof DeathKind)[keyof typeof DeathKind];
-export const DEATH_KIND_MAX = 4;
+export const DEATH_KIND_MAX = 6;
 
 /**
  * `Announce{Died}.arg`: the kind in bits 0-2 (1..DEATH_KIND_MAX: the server always knows the body it killed), bit 3 set
@@ -91,6 +98,7 @@ export function deathKindOf(body: DeathBody | undefined, bosses: ReadonlyArray<D
 	if (by === HurtBy.Hunger) return DeathKind.Hunger;
 	if (by === HurtBy.Poison) return DeathKind.Poison;
 	if (by === HurtBy.Item) return DeathKind.Unknown;
+	// a living boss near the body is still what killed it (ENEMIES §6.1); otherwise who landed the last blow
 	if (bosses !== undefined) {
 		for (const b of bosses) {
 			const dx = b.x - body.x;
@@ -98,6 +106,8 @@ export function deathKindOf(body: DeathBody | undefined, bosses: ReadonlyArray<D
 			if (b.hp > 0 && dx * dx + dy * dy <= BOSS_REACH * BOSS_REACH) return DeathKind.Boss;
 		}
 	}
+	if (by === HurtBy.Creature) return DeathKind.Creature;
+	if (by === HurtBy.Raider) return DeathKind.Raider;
 	return DeathKind.Horde;
 }
 
@@ -124,6 +134,8 @@ export function deathCauseLine(note: DeathNote): string {
 	if (note.kind === DeathKind.Hunger) return "Starved.";
 	if (note.kind === DeathKind.Poison) return "Poisoned.";
 	if (note.kind === DeathKind.Boss) return "Killed by a boss.";
+	if (note.kind === DeathKind.Creature) return "Taken down by a creature.";
+	if (note.kind === DeathKind.Raider) return "Taken down by a raider.";
 	return "You fell.";
 }
 
@@ -168,6 +180,16 @@ const TIPS_BOSS: ReadonlyArray<string> = [
 	// shared/data/usables.ts: a First aid kit restores 50 health
 	"Heal before a boss: a First aid kit restores 50 health.",
 ];
+const TIPS_CREATURE: ReadonlyArray<string> = [
+	// shared/sim/ai/creatureBrain.ts: no non-zombie opens a door or harms a construction (ENEMIES §3.1)
+	"A closed door keeps animals out.",
+	// INI-02: at 0 hp an animal surrenders and runs off
+	"Hurt badly enough, an animal runs off.",
+];
+const TIPS_RAIDER: ReadonlyArray<string> = [
+	// INI-02: at 0 hp a raider surrenders and runs off
+	"Hurt badly enough, a raider gives up and runs.",
+];
 const TIPS_ANY: ReadonlyArray<string> = [TIPS_NIGHT[0]];
 
 /** every tip of a cause (the screen sizes its line for the longest of all: `ALL_DEATH_TIPS`) */
@@ -176,13 +198,15 @@ export function deathTipsOf(note: DeathNote): ReadonlyArray<string> {
 	if (note.kind === DeathKind.Hunger) return TIPS_HUNGER;
 	if (note.kind === DeathKind.Poison) return TIPS_POISON;
 	if (note.kind === DeathKind.Boss) return TIPS_BOSS;
+	if (note.kind === DeathKind.Creature) return TIPS_CREATURE;
+	if (note.kind === DeathKind.Raider) return TIPS_RAIDER;
 	return TIPS_ANY;
 }
 
 /** every tip the screen can show, each once (lang.ts must list them all: test:nav) */
 export const ALL_DEATH_TIPS: ReadonlyArray<string> = ((): Array<string> => {
 	const out = new Array<string>();
-	for (const list of [TIPS_NIGHT, TIPS_DAY, TIPS_HUNGER, TIPS_POISON, TIPS_BOSS]) {
+	for (const list of [TIPS_NIGHT, TIPS_DAY, TIPS_HUNGER, TIPS_POISON, TIPS_BOSS, TIPS_CREATURE, TIPS_RAIDER]) {
 		for (const t of list) if (!out.includes(t)) out.push(t);
 	}
 	return out;
@@ -195,6 +219,8 @@ export const ALL_DEATH_CAUSES: ReadonlyArray<string> = [
 	"Starved.",
 	"Poisoned.",
 	"Killed by a boss.",
+	"Taken down by a creature.",
+	"Taken down by a raider.",
 	"You fell.",
 ];
 
