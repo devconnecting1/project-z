@@ -14,6 +14,7 @@ import { SPEED_SCALE } from "shared/sim/types";
 // the compiler cannot see: it is a Luau LOAD-time limit, so the build stays green and the client fails to boot
 // instead. Keep them qualified, and count the top-level locals (npm run check:registers) before adding one.
 import * as Alert from "shared/sim/ai/alert";
+import * as Creature from "shared/sim/ai/creatureBrain";
 import * as Ctx from "shared/sim/ai/context";
 import * as Flank from "shared/sim/ai/flank";
 import * as Mind from "shared/sim/ai/memory";
@@ -999,7 +1000,8 @@ function updateCrowd(refs: Ctx.AiRefs): void {
 	}
 	refs.ai.crowd.begin(cx / n, cy / n);
 	for (const z of refs.zombies) {
-		if (z.aware === Mind.Aware.Chasing && z.hp > 0) refs.ai.crowd.add(z.x, z.y);
+		// the horde's lanes only: a dog never queues at a door (types 6..10, ENEMIES §2.1)
+		if (z.aware === Mind.Aware.Chasing && z.hp > 0 && z.type < 6) refs.ai.crowd.add(z.x, z.y);
 	}
 }
 
@@ -1813,8 +1815,26 @@ function updateMind(
 	return action;
 }
 
+/**
+ * What this brain lends the non-zombies' (shared/sim/ai/creatureBrain.ts, docs/ENEMIES.md §2.1): this tick's
+ * separation, the tick's shared rays and the one alpha rule. One table for the module, built once.
+ */
+const creatureKit: Creature.BrainKit = {
+	sepX,
+	sepY,
+	takeRay: () => {
+		if (losBudget <= 0) return false;
+		losBudget--;
+		return true;
+	},
+	updateAlpha: (refs, z, dt) => updateAlpha(refs, z, dt),
+};
+
 /** returns true when the zombie must be removed */
 function updateOne(refs: Ctx.AiRefs, z: ZombieState, idx: number, dt: number): boolean {
+	// types 6..10 are not zombies (the dog, the crow, the rats, the raider, the spider): their own brain, before anything
+	// of a zombie's -- nothing of theirs lives in this file (ENEMIES §2.1, §12)
+	if (z.type >= 6) return Creature.updateCreature(refs, z, idx, dt, creatureKit);
 	const world = refs.world;
 	// §3.3: the survivor the field routes this cell to — the nearest one along a REAL path, which behind a
 	// wall is not the nearest one in a straight line. Everyone down: it keeps milling around the bodies.
@@ -2162,8 +2182,9 @@ export function updateZombies(refs: Ctx.AiRefs, dt: number): void {
 	for (let i = n - 1; i >= 0; i--) {
 		if (!goneAt[i]) continue;
 		const z = zs[i];
-		// everything removed HERE died (the population recycles the living ones, and says so itself)
-		if (refs.onZombieGone !== undefined) refs.onZombieGone(z, true);
+		// everything removed HERE died (the population recycles the living ones, and says so itself) -- except a
+		// non-zombie that surrendered and slipped away unseen: that one leaves in silence (ENEMIES §2.2, INI-02)
+		if (refs.onZombieGone !== undefined) refs.onZombieGone(z, z.routed !== true);
 		zs.remove(i);
 	}
 }

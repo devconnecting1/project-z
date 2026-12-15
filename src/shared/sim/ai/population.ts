@@ -2,9 +2,10 @@ import { DESIGN } from "shared/engine/constants";
 import { chance, choose, rndInt } from "shared/engine/rng";
 import { randomRingPoint, removeGroundItemAt, spawnGroundItem, WorldData } from "shared/game/world";
 import { circleBlocked } from "shared/game/physics";
-import { createBoss, createZombie, ZombieState, ZombieType } from "shared/game/entities";
+import { createBoss, createCreature, createZombie, ZombieState, ZombieType } from "shared/game/entities";
 import { BUILDING_SPAWNS, getDayPopulation } from "shared/data/spawns";
-import { MAX_BOSSES, MAX_ZOMBIES } from "shared/net/mpConfig";
+import { CREATURES, creatureOutAt, isCreature } from "shared/data/creatures";
+import { CREATURE_CAP, MAX_BOSSES, MAX_ZOMBIES } from "shared/net/mpConfig";
 import * as Ctx from "shared/sim/ai/context";
 import * as Dir from "shared/sim/ai/director";
 import { seedHunt, spawnAlpha, takeKills } from "shared/sim/ai/zombieBrain";
@@ -25,6 +26,12 @@ import { inAnyVault } from "shared/sim/vault";
  *
  * MP-09 is enforced here and only here: MAX_ZOMBIES (150) alive on the whole server, and nothing ever appears
  * within MP09_SAFE_RADIUS of ANY survivor — not just the one whose ring it was drawn around.
+ *
+ * The five non-zombies (docs/ENEMIES.md §2.4, INI-01) live under the same ceiling: the 150 count every hostile, at most
+ * CREATURE_CAP (24) of them non-zombies, and at night a wave walker that does not fit takes the place of the farthest
+ * non-zombie nobody is fighting nor seeing (`makeRoomForWave`). Their natural channel (`spawnCreatures`) is the
+ * SERVER's word (`AiRefs.creatures`, ENEMIES §2.9): off, none is ever born by itself. They never count against a
+ * cluster's walkers or specials: a pack of dogs does not thin the town's horde out.
  */
 
 const SPECIAL_TYPES: Array<number> = [2, 3, 4, 5];
@@ -36,6 +43,8 @@ const AMBIENT_BATCH = 3;
 export const MP09_SAFE_RADIUS = 720;
 /** MP-09: hard ceiling of what one server simulates (§3.5) */
 export const MP09_ZOMBIE_CAP = MAX_ZOMBIES;
+/** the non-zombies' channel looks once in this many seconds per cluster (one body a look: ENEMIES §2.4) */
+const CREATURE_SPAWN_TIME = 6;
 /** the director is sampled at 4 Hz: counting the horde around the survivors every frame is pointless */
 const DIRECTOR_TICK = 0.25;
 /** however hot the director runs, the ambient quota never drops under this (the town is never empty) */
@@ -54,8 +63,8 @@ const BOSS_SCALE_RANGE = 1500;
  * 720–1080 px ring; ours, at a player's native resolution, shows the near half of it. The server does not know each
  * client's screen, so this is the common one: a wider one still sees the ring, and the fade-in covers it.
  */
-export const SPAWN_VIEW_HALF_W = 1000;
-export const SPAWN_VIEW_HALF_H = 580;
+export const SPAWN_VIEW_HALF_W = Ctx.VIEW_HALF_W;
+export const SPAWN_VIEW_HALF_H = Ctx.VIEW_HALF_H;
 /** how far past that screen's edge a spawn is pushed out along its own direction */
 const SPAWN_VIEW_PUSH = 8;
 
@@ -98,6 +107,8 @@ interface Cluster {
 	scale: number;
 	walkers: number;
 	specials: number;
+	/** non-zombies claimed by this cluster, by kind (index type - 6) */
+	creatures: Array<number>;
 }
 
 /** what a cluster carries between rebuilds (timers must not restart every second) */
@@ -114,6 +125,8 @@ interface ClusterState {
 	lastHp: number;
 	/** round-robin cursor over the members: consecutive spawns ring different survivors */
 	rr: number;
+	/** the non-zombies' channel (ENEMIES §2.4): seconds until it looks again */
+	creatureTimer: number;
 }
 
 function newState(): ClusterState {
@@ -128,6 +141,7 @@ function newState(): ClusterState {
 		pendingKills: 0,
 		lastHp: -1,
 		rr: 0,
+		creatureTimer: 0,
 	};
 }
 
@@ -332,7 +346,14 @@ export class Population {
 			if (idx === undefined) {
 				idx = this.clusters.size();
 				byRoot.set(root, idx);
-				this.clusters.push({ key: i, members: [], scale: 1, walkers: 0, specials: 0 });
+				this.clusters.push({
+					key: i,
+					members: [],
+					scale: 1,
+					walkers: 0,
+					specials: 0,
+					creatures: [0, 0, 0, 0, 0],
+				});
 			}
 			this.clusters[idx].members.push(i);
 		}
@@ -354,7 +375,8 @@ export class Population {
 			if (dx * dx + dy * dy > claim2) continue;
 			const ci = clusterOfPlayer[pi];
 			if (ci < 0) continue;
-			if (z.special) this.clusters[ci].specials += 1;
+			if (isCreature(z.type)) this.clusters[ci].creatures[z.type - 6] += 1;
+			else if (z.special) this.clusters[ci].specials += 1;
 			else this.clusters[ci].walkers += 1;
 		}
 	}
@@ -370,8 +392,9 @@ export class Population {
 	}
 
 	private spawnZombie(refs: Ctx.AiRefs, c: Cluster, st: ClusterState, zType: ZombieType, wave: boolean): boolean {
-		// MP-09: hard ceiling on what one server simulates
-		if (refs.zombies.size() >= MP09_ZOMBIE_CAP) return false;
+		// MP-09: hard ceiling on what one server simulates -- every hostile counts (INI-01); a wave walker takes a
+		// non-zombie's place rather than wait (the night is the horde's)
+		if (refs.zombies.size() >= MP09_ZOMBIE_CAP && !(wave && this.makeRoomForWave(refs))) return false;
 		const p = this.ringPlayer(refs, c, st);
 		// a NEW body fades in wherever the ring puts it, as the original's did: pushing spawns off the screen too would
 		// move the whole horde out to the screen's edge and slow every night down (tools/test-waves.mjs 5: three in reach
@@ -517,6 +540,72 @@ export class Population {
 			if (math.abs(x - p.x) <= range && math.abs(y - p.y) <= range) return true;
 		}
 		return false;
+	}
+
+	// ------------------------------------------------------------ the non-zombies (docs/ENEMIES.md §2.4, §2.9)
+
+	/**
+	 * INI-01: the night is the horde's. At the ceiling, a wave walker takes the place of the non-zombie farthest from
+	 * every survivor that is not fighting (not chasing, not surrendered) and that nobody sees -- it leaves in silence,
+	 * the same `recycle` as ever. None that qualifies: the walker waits, as it always did at the ceiling.
+	 */
+	private makeRoomForWave(refs: Ctx.AiRefs): boolean {
+		let best = -1;
+		let bestD = -1;
+		for (let i = 0; i < refs.zombies.size(); i++) {
+			const z = refs.zombies[i];
+			// (aware 3 = chasing, shared/sim/ai/memory.ts: a body in a fight is not evicted)
+			if (!isCreature(z.type) || z.hp <= 0 || z.aware === 3) continue;
+			if (Ctx.onSomeScreen(refs, z.x, z.y)) continue;
+			const pi = Ctx.nearestPlayerIndex(refs, z.x, z.y);
+			const p = pi >= 0 ? refs.players[pi] : undefined;
+			const d = p !== undefined ? Ctx.actorDist(p.x, p.y, z.x, z.y) : math.huge;
+			if (d > bestD) {
+				bestD = d;
+				best = i;
+			}
+		}
+		if (best < 0) return false;
+		this.recycle(refs, best);
+		return true;
+	}
+
+	/** non-zombies alive on the server (all of them, an admin's too: CREATURE_CAP is the server's) and of one kind */
+	private creatureCount(refs: Ctx.AiRefs, kind: number): number {
+		let n = 0;
+		for (const z of refs.zombies) if (kind < 0 ? isCreature(z.type) : z.type === kind) n += 1;
+		return n;
+	}
+
+	/**
+	 * The natural channel of the non-zombies (ENEMIES §2.4, §3.6), behind the server's word (`refs.creatures`). Each
+	 * kind in its hours, from its first day, one body at a time on the population's ring (MP-09: never in anyone's
+	 * face), up to its group per cluster, its ceiling per server and CREATURE_CAP in all -- and never at the ceiling
+	 * the horde needs. The kinds whose place is the town's (a perch, a nest, an infested building) wait for their
+	 * slice to put those places in the seed (F3, F4, F6): the ring is the place only of those that wander in.
+	 */
+	private spawnCreatures(refs: Ctx.AiRefs, c: Cluster, st: ClusterState, dt: number): void {
+		st.creatureTimer -= dt;
+		if (st.creatureTimer > 0) return;
+		st.creatureTimer = CREATURE_SPAWN_TIME;
+		if (refs.zombies.size() >= MP09_ZOMBIE_CAP) return;
+		if (this.creatureCount(refs, -1) >= CREATURE_CAP) return;
+		const clock = refs.clock;
+		const hour = math.floor(clock.dayTime);
+		for (const def of CREATURES) {
+			if (def.place !== "ring" || clock.day < def.fromDay || !creatureOutAt(def, hour)) continue;
+			if (c.creatures[def.id - 6] >= def.group) continue;
+			if (this.creatureCount(refs, def.id) >= def.perServer) continue;
+			const p = this.ringPlayer(refs, c, st);
+			const pos = this.ringOpen(refs, p.x, p.y, DESIGN.ZOMBIE_SPAWN_MIN, DESIGN.ZOMBIE_SPAWN_MAX, true, true);
+			if (pos === undefined) return;
+			const z = createCreature(def.id as ZombieType, pos.x, pos.y, clock.day, false);
+			z.alpha = spawnAlpha(refs, pos.x, pos.y);
+			refs.zombies.push(z);
+			c.creatures[def.id - 6] += 1;
+			// one body a look: the channel never floods a street
+			return;
+		}
 	}
 
 	/** a zombie nobody can see any more leaves in silence: the replication has to know it is gone (§4.4) */
@@ -680,6 +769,7 @@ export class Population {
 				st.specialWaveTimer = 0;
 				this.spawnSpecialWave(refs, c, st);
 			}
+			if (refs.creatures === true) this.spawnCreatures(refs, c, st, dt);
 		}
 		this.cleanup(refs);
 		this.spawnBoss(refs);

@@ -117,6 +117,12 @@ export interface SimulationOptions {
 	 * without moving the phase switch, exactly as `zombies` does for the horde.
 	 */
 	interactive?: boolean;
+	/**
+	 * The natural spawn of the five non-zombies (docs/ENEMIES.md §2.9): the SERVER's word, never a player's.
+	 * server/net/mpHost.ts says yes where the feature is open to everyone (`PUBLIC_FEATURES.creatures`) or on a
+	 * developer's server (Studio); defaults to no. An admin's spawn works either way.
+	 */
+	creatures?: boolean;
 }
 
 /** everything built around one town (`ServerSimulation.buildAround`), before it becomes the simulation's */
@@ -391,6 +397,8 @@ export class ServerSimulation {
 	private costTicks = 0;
 	/** what the boot decided this server owns; a world that ends is rebuilt with the very same answers (MP-22) */
 	private readonly ownsHorde: boolean;
+	/** ENEMIES §2.9: may the non-zombies be born by themselves in this server's towns (SimulationOptions.creatures) */
+	private readonly naturalCreatures: boolean;
 	private readonly ownsInteractive: boolean;
 	/** the survivor whose weapon machine is running this instant (the `chop` hook spills toward them) */
 	private swinger?: ServerPlayer;
@@ -429,6 +437,7 @@ export class ServerSimulation {
 		};
 		this.ownsInteractive = options.interactive ?? MP_PHASE >= WORLD_SERVER_PHASE;
 		this.ownsHorde = options.zombies ?? MP_PHASE >= 2;
+		this.naturalCreatures = options.creatures === true;
 		this.backpack = new ServerBackpack({
 			craft: () => this.craft,
 			placing: slot => this.build?.placing(slot) === true,
@@ -710,6 +719,8 @@ export class ServerSimulation {
 		if (!this.ownsHorde) return out;
 		const horde = new ZombieWorld(world, this.clock);
 		out.horde = horde;
+		// ENEMIES §2.9: the non-zombies are born by themselves only where the server said so
+		horde.refs.creatures = this.naturalCreatures;
 		const progress = new Progress({
 			saveOf: slot => this.bySlot.get(slot)?.save,
 			paysRewards: slot => this.paysSlot(slot),

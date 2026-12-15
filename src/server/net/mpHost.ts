@@ -27,6 +27,7 @@
  */
 import { GAME_NAME } from "shared/module";
 import { TITLES } from "shared/data/titles";
+import { PUBLIC_FEATURES } from "shared/data/features";
 import { townNameOf } from "shared/data/townNames";
 import { floodKickMessage, langTypeOfLocale } from "shared/data/rules";
 import {
@@ -418,7 +419,9 @@ export function startMpHost(options: MpHostOptions): MpHost {
 	>();
 	const remotes = createMpRemotes();
 	// day 1; a solo or private town moves to its owner's life day before anybody enters (MP-13, `startTownOn`)
-	const sim = new ServerSimulation({ world });
+	// the five non-zombies are born by themselves only where the feature is open to everyone or on a developer's server
+	// (Studio): until then only the developer sees them (docs/ENEMIES.md §2.9, F8 opens them)
+	const sim = new ServerSimulation({ world, creatures: PUBLIC_FEATURES.creatures || RunService.IsStudio() });
 	// the town's skies are the town's (LUZ-05): the day's weather is rolled from its seed, like its streets
 	sim.clock.reseedWeather(town.seed);
 	const links = new Map<Player, Link>();

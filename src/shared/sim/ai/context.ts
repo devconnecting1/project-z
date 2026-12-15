@@ -223,6 +223,12 @@ export interface AiRefs {
 	sounds?: Array<SoundRing>;
 	explosions?: Array<Explosion>;
 	/**
+	 * The natural spawn of the five non-zombies (docs/ENEMIES.md §2.9): on only where the SERVER says so -- the feature
+	 * opened to the public (`PUBLIC_FEATURES.creatures`) or a developer's server (server/net/mpHost.ts). Undefined or
+	 * false: none is ever born by itself (an admin's spawn still works anywhere, to test).
+	 */
+	creatures?: boolean;
+	/**
 	 * Lights that MOVE, lit at night like a lamp: a lamp drone escorting a survivor (server/sim/power.ts `lights`,
 	 * ELE-05). A lamp on the ground is a solid and is found by the structure sweep; this is what is not a solid.
 	 */
@@ -296,6 +302,21 @@ export function trackOf(refs: AiRefs, p: PlayerState): PlayerTrack {
 		refs.ai.tracks.set(p, t);
 	}
 	return t;
+}
+
+/**
+ * Half of the screen a survivor is assumed to see (shared/sim/ai/population.ts SPAWN_VIEW_HALF_*: a 1920 x 1080 view at
+ * zoom 1, plus a big body's width). The server does not know each client's screen, so this is the common one.
+ */
+export const VIEW_HALF_W = 1000;
+export const VIEW_HALF_H = 580;
+
+/** is (x, y) on the screen of any survivor in the world (the dead too: they are looking as well)? */
+export function onSomeScreen(refs: AiRefs, x: number, y: number): boolean {
+	for (const p of refs.players) {
+		if (math.abs(p.x - x) <= VIEW_HALF_W && math.abs(p.y - y) <= VIEW_HALF_H) return true;
+	}
+	return false;
 }
 
 /** senses against nobody: what an index outside the roster answers */

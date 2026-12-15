@@ -14,7 +14,8 @@
  * it opens it shows the life so far. Its Collection section only lists what is open on its own (a number of the Shop, the
  * Wardrobe, the Achievements or the titles is not shown while that feature is closed).
  */
-export type FeatureId = "shop" | "wardrobe" | "achievements" | "titles" | "rooms" | "leaderboard" | "stats";
+export type FeatureId =
+	"shop" | "wardrobe" | "achievements" | "titles" | "rooms" | "leaderboard" | "stats" | "creatures";
 
 export const PUBLIC_FEATURES: Record<FeatureId, boolean> = {
 	shop: false,
@@ -26,6 +27,13 @@ export const PUBLIC_FEATURES: Record<FeatureId, boolean> = {
 	leaderboard: false,
 	/** the Statistics window (UI-23): the numbers the server counts of a survivor's life; the developer reads them first */
 	stats: false,
+	/**
+	 * The five non-zombies of docs/ENEMIES.md (the dog, the crow, the rats, the raider, the spider). Unlike the windows
+	 * above, a body in the world is seen by EVERYONE, so this is the SERVER's switch, not a player's: the natural spawn
+	 * is on only where this says true or on a developer's server (Studio, server/net/mpHost.ts); an admin's spawn works
+	 * anywhere, to test. Opening it is the last slice (F8): this word, a line in the update notes, the questionnaire.
+	 */
+	creatures: false,
 };
 
 /** is the feature open to this player: to everyone when the table says so, always to an admin */

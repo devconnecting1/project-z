@@ -30,6 +30,8 @@ export interface AlertUnit {
 	aware?: number;
 	/** seconds until this zombie may shout again */
 	alertCd?: number;
+	/** its type on the zombie path: 6..10 are the non-zombies (docs/ENEMIES.md), who never answer a groan */
+	type?: number;
 }
 
 /** how far a shout carries (~7.6 m: a scream down a street, not across the city) */
@@ -67,7 +69,7 @@ export function hearers(
 	const r2 = radius * radius;
 	for (let i = 0; i < units.size(); i++) {
 		const u = units[i];
-		if (u.id === shouterId || u.hp <= 0 || u.aware === CHASING) continue;
+		if (u.id === shouterId || u.hp <= 0 || u.aware === CHASING || (u.type ?? 0) >= 6) continue;
 		const dx = u.x - x;
 		const dy = u.y - y;
 		const d2 = dx * dx + dy * dy;
