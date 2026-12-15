@@ -79,6 +79,7 @@
 		"test:changelog": "node tools/test-changelog.mjs",
 		"test:rooms-ui": "node tools/test-rooms-ui.mjs",
 		"test:leaderboard": "node tools/test-leaderboard.mjs",
+		"test:stats": "node tools/test-stats.mjs",
 		"lint": "eslint \"src/**/*.ts\" --max-warnings 0",
 		"format": "prettier --write \"src/**/*.ts\"",
 		"format:check": "prettier --check \"src/**/*.ts\""

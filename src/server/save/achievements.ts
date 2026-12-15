@@ -47,8 +47,10 @@
 import { ACHIEVEMENTS, AchievementId, achievementOn } from "shared/data/achievements";
 import { ETC_ITEMS } from "shared/data/etcItems";
 import { ItemKind, WeaponKind } from "shared/data/kinds";
+import { PlayStat } from "shared/data/stats";
 import { PlayerSaveData, SAVE_LIMITS } from "shared/game/save";
 import type { CraftHeat } from "shared/sim/craftRule";
+import { creditStat } from "./stats";
 
 /** ZombieType of the plain Walker; every other kind is a "special" zombie (Special zombie slayer) */
 const WALKER = 1;
@@ -202,9 +204,10 @@ export function creditTurretKill(save: PlayerSaveData): void {
 
 /**
  * `count` of an item the SERVER put into this survivor's backpack (a pickup, a search, a Thief's find): wood is Woods
- * collector's.
+ * collector's, and every one is an item looted for the Statistics window (UI-23, server/save/stats.ts).
  */
 export function creditTaken(save: PlayerSaveData, kind: number, id: number, count: number): void {
+	creditStat(save, PlayStat.ItemsLooted, count);
 	if (kind === ItemKind.Etc && id === WOOD && WOOD >= 0) addAchievement(save, AchievementId.WoodsCollector, count);
 }
 

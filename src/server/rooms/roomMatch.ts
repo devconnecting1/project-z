@@ -25,11 +25,12 @@
  * told ("left", "ended"), the record ends, and RETURN_S later each is sent back to the public game (TeleportAsync to
  * this place, no reservation) after the save is written with its lock kept. One new room needs a new Create.
  */
-import { PlayerSaveData, SAVE_LIMITS, resetRun } from "shared/game/save";
+import { PlayerSaveData, SAVE_LIMITS } from "shared/game/save";
 import { PLAYER_RADIUS } from "shared/game/physics";
 import type { WorldData } from "shared/game/world";
 import { TripAudit } from "../match/rules";
 import { SPAWN_RELAXED_ZOMBIE, findSpawnPoint, spawnPointOk } from "../sim/players";
+import { startLife } from "../save/stats";
 import { RoomRecord, RoomsNotice, endChange, readRoomTicket } from "./roomLogic";
 import type { RoomStore } from "./roomStore";
 
@@ -186,7 +187,7 @@ export class RoomMatch {
 		while (this.answer === undefined && h.clock() - t0 < ARRIVAL_WAIT_S) h.wait(0.25);
 		if (this.answer !== "room" || !this.members.has(player.UserId) || this.granted.has(player.UserId)) return false;
 		this.granted.add(player.UserId);
-		resetRun(save);
+		startLife(save);
 		save.runRev = math.min(save.runRev + 1, SAVE_LIMITS.COUNTER_MAX);
 		h.audit.add({ t: h.clock(), userId: player.UserId, route: "room", what: "new life", detail: this.room!.id });
 		return true;

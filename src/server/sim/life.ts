@@ -40,6 +40,7 @@
  */
 import { deathKindOf, deathWireOf } from "shared/data/deathCause";
 import { rebirthPrice } from "shared/data/shop";
+import { PlayStat } from "shared/data/stats";
 import { WEAPONS, WeaponDef, usesMagazine } from "shared/data/weapons";
 import { PLAYER_RADIUS, circleBlocked } from "shared/game/physics";
 import {
@@ -50,8 +51,9 @@ import {
 	weaponReserve,
 	weaponSpendAmmo,
 } from "shared/game/player";
-import { PlayerSaveData, SAVE_LIMITS, ownsWeapon, resetRun } from "shared/game/save";
+import { PlayerSaveData, SAVE_LIMITS, ownsWeapon } from "shared/game/save";
 import { countLifeDeath } from "../save/achievements";
+import { creditStat, startLife } from "../save/stats";
 import type { ShopActionReason } from "shared/net/net";
 import { LifeState } from "shared/net/protocol";
 import { DAY_BREAK_HOUR, daybreakWaitSeconds, isNightAt } from "shared/sim/clock";
@@ -617,6 +619,8 @@ export class LifeKeeper {
 		if (serverOwnsLife()) {
 			// EVERY death of this life, whatever answers it (CON-04: Never die; `deathCount` only counts paid Rebirths)
 			countLifeDeath(sp.save);
+			// UI-23: and the lifetime count of them, for the Statistics window
+			creditStat(sp.save, PlayStat.Deaths, 1);
 			writeRunBody(sp.save, sp.state);
 			this.onSaveChanged?.(sp.userId);
 		}
@@ -943,7 +947,8 @@ export class LifeKeeper {
 		// as `newLife`: whatever the old run still had on the cursor is not the new life's (review R1)
 		if (rec.slot !== undefined) this.sim.build?.drop(rec.slot);
 		if (serverOwnsLife()) {
-			resetRun(save);
+			// UI-23: a new life, counted
+			startLife(save);
 			save.runRev = math.min(save.runRev + 1, SAVE_LIMITS.COUNTER_MAX);
 		}
 		rec.save = save;

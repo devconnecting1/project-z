@@ -8,7 +8,6 @@ import {
 	enforceSaveInvariants,
 	packPetOwned,
 	PlayerSaveData,
-	resetRun,
 	robuxPaid,
 	SAVE_LIMITS,
 	sanitizeClientReport,
@@ -16,6 +15,7 @@ import {
 	walletOf,
 } from "shared/game/save";
 import { needsWipe, wipedSave } from "./save/wipe";
+import { stampVisit, startLife } from "./save/stats";
 import { ECONOMY, REBIRTH_FREE_ATTR, rebirthCharge, SHOP_PACKS } from "shared/data/shop";
 import { breakNudgeEarned } from "shared/data/wellbeing";
 import {
@@ -690,6 +690,10 @@ function writeSession(s: Session, release: boolean, delays: Array<number>, refre
 	// events go out if it lands (server/save/robux.ts `unloggedOf`; review of dbbb73c, L4)
 	const shop = robux;
 	const robuxPending = shop !== undefined ? shop.unloggedOf(s.player) : [];
+	// UI-23: the session is closing, so this write is the survivor's last visit: the next load reads when. Only the final
+	// write carries it (an autosave stamped would write an unchanged save at every scan: SAV-01), and it is made before
+	// the encode below
+	if (release) stampVisit(s.save, os.time());
 	const json = HttpService.JSONEncode(s.save);
 	const c = s.cadence;
 	if (json.size() > MAX_STORED_LENGTH) {
@@ -1467,7 +1471,8 @@ function handleAction(player: Player, raw: unknown): ShopActionResult {
 			}
 		} else {
 			price = 0;
-			resetRun(save);
+			// UI-23: a new life, counted
+			startLife(save);
 			save.runRev += 1;
 			s.assistedRunRev = undefined;
 			const renewed =
@@ -1741,7 +1746,7 @@ function bagFor(player: Player, save: PlayerSaveData): BagNow | undefined {
  * So do the packs the server opened (server/sim/backpack.ts `deliverPacks`): the client says "Delivered" when this
  * wallet raises `packsOpened` (client/ui/packNotice.ts), even when the bag did not move (every item already at its cap).
  */
-function walletSignature(save: PlayerSaveData): string {
+function walletSignature(save: PlayerSaveData, inWorld: boolean): string {
 	let titles = "";
 	for (const v of save.titles) titles += v > 0 ? "1" : "0";
 	// with the life's deaths (CON-04), which the achievements' Never die and the wardrobe's Unbroken read (LOW1)
@@ -1751,7 +1756,10 @@ function walletSignature(save: PlayerSaveData): string {
 	const stats = save.titleStats.join(",");
 	// the costumes too: a Robux receipt grants one outside any ShopAction, and this push is how the wardrobe hears of it
 	const costumes = save.costumes.join(",");
-	return `${save.money}|${save.level}|${save.exp}|${save.bestDay}|${save.bossKills}|${save.day}|${save.lifeNights}|${save.zombieKills}|${titles}|${achievements}|${packs}|${stats}|${costumes}`;
+	// UI-23: the statistics move every second in the world, and only the lobby's window reads them: they ride the push the
+	// moment the survivor is NOT in the world any more (the signature changes once, on the way out) -- never a push a second
+	const played = inWorld ? "" : save.stats.join(",");
+	return `${save.money}|${save.level}|${save.exp}|${save.bestDay}|${save.bossKills}|${save.day}|${save.lifeNights}|${save.zombieKills}|${titles}|${achievements}|${packs}|${stats}|${costumes}|${played}`;
 }
 
 function pushWallets(): void {
@@ -1767,7 +1775,7 @@ function pushWallets(): void {
 		// L8). A look only (`daybreakDuePeek`); the charge is decided again when the Rebirth is asked
 		const free = mpHost !== undefined && mpHost.lives.daybreakDuePeek(player.UserId) ? true : undefined;
 		if (player.GetAttribute(REBIRTH_FREE_ATTR) !== free) player.SetAttribute(REBIRTH_FREE_ATTR, free);
-		const sig = walletSignature(s.save);
+		const sig = walletSignature(s.save, mpHost?.playerOf(player) !== undefined);
 		const last = pushedWallet.get(player);
 		pushedWallet.set(player, sig);
 		const bag = bagFor(player, s.save);

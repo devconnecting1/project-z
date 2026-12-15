@@ -20,6 +20,7 @@ import { paintPlate } from "./plate";
 import { PixelIcon, PixelIconKind } from "./pixelIcon";
 import { showLeaderboard } from "./leaderboard";
 import { showRecords } from "./records";
+import { showStatistics } from "./statistics";
 import { armRooms, roomsNote, showRooms } from "./rooms";
 import { askRestartTown, showServers } from "./servers";
 import { RunState, SURVIVOR_WINDOW, SurvivorScreen } from "./survivor";
@@ -57,6 +58,7 @@ export type { RunState } from "./survivor";
  *   [👕 Wardrobe             2 / 9]   │ [☀ Day 7   ] [👤 2 / 6  ] [✝ Day 12]      │
  *   [🏆 Achievements        3 / 18]   │   Afternoon    in town     last fell      │
  *   [▮ Records         Best day 12]   └──────────────────────────────────────────┘
+ *   [▮ Statistics                ]
  *   [▮ Leaderboard               ]
  *   [? How to play               ]
  *   [↻ Updates                NEW]
@@ -173,11 +175,12 @@ const NAV_W = 380;
 const START_H = 92;
 const START_GAP = space(3.5);
 /**
- * ten plates under START (the Rooms plate, UI-18, and the Leaderboard plate, MON-08): 32 + 4 keeps the column inside the
- * Town section's bottom edge, as nine did at 36 + 4, eight at 41 + 4 and seven at 46 + 6
+ * eleven plates under START (the Rooms plate, UI-18, the Leaderboard plate, MON-08, and the Statistics plate, UI-23): 29 + 3
+ * keeps the column inside the Town section's bottom edge, as ten did at 32 + 4, nine at 36 + 4, eight at 41 + 4 and seven
+ * at 46 + 6
  */
-const ITEM_H = 32;
-const ITEM_GAP = 4;
+const ITEM_H = 29;
+const ITEM_GAP = 3;
 const ITEMS_Y = NAV_Y + START_H + START_GAP;
 const RIGHT_X = NAV_X + NAV_W + space(8);
 const RIGHT_W = 1120 - MARGIN - RIGHT_X;
@@ -362,6 +365,14 @@ class MenuPage {
 					showRecords(ctx);
 				},
 				sub: () => `${tr("Best day")} ${ctx.save.bestDay}`,
+			},
+			{
+				// UI-23: the numbers the server counts of a life -- the developer's only while it is being built
+				key: "Statistics",
+				onClick: (): void => {
+					if (featureGate(ctx, "stats", tr("Statistics"))) showStatistics(ctx);
+				},
+				sub: () => (featureOpen("stats") ? "" : tr("In development")),
 			},
 			{
 				// MON-08: the global boards -- the developer's only while it is being built (shared/data/features.ts)
