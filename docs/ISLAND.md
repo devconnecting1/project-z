@@ -74,13 +74,13 @@ Sem fazendas, campos nem floresta (decisão acima): "tem que fazer sentido como 
 
 ## 6. Custo, riscos e ordem
 
-| Fatia | O que entra | Tamanho | Agente |
-| ----- | ----------- | ------- | ------ |
-| I0 | as regras `[auto]` da ilha no `validate:world` (falham na cidade de hoje: entram desligadas) e o desenho da máscara em `tools/render-map.mjs` | S | Sonnet |
-| I1 | a máscara, o corte dos quarteirões, a água como parede, o chão cinza e a costa; ruas que terminam na água (cais/rampa); `test:seed`, `world-art` regravados | XL | Opus (gerador, MP-26) |
-| I2 | o porto, a enseada com ponte, a rodovia de borda, marcos | L | Sonnet, Opus revê a colisão |
-| I3 | a ilhota e a ponte do acampamento (depende da F7 dos inimigos) | M | Opus |
-| I4 | a paleta de referência no mapa-múndi, minimapa e voo do lobby; a legenda com a água | M | Sonnet |
+| Fatia | O que entra                                                                                                                                                 | Tamanho | Agente                      |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------------------------- |
+| I0    | as regras `[auto]` da ilha no `validate:world` (falham na cidade de hoje: entram desligadas) e o desenho da máscara em `tools/render-map.mjs`               | S       | Sonnet                      |
+| I1    | a máscara, o corte dos quarteirões, a água como parede, o chão cinza e a costa; ruas que terminam na água (cais/rampa); `test:seed`, `world-art` regravados | XL      | Opus (gerador, MP-26)       |
+| I2    | o porto, a enseada com ponte, a rodovia de borda, marcos                                                                                                    | L       | Sonnet, Opus revê a colisão |
+| I3    | a ilhota e a ponte do acampamento (depende da F7 dos inimigos)                                                                                              | M       | Opus                        |
+| I4    | a paleta de referência no mapa-múndi, minimapa e voo do lobby; a legenda com a água                                                                         | M       | Sonnet                      |
 
 Riscos: (1) o **gerador** é um arquivo de 3.900 linhas e as fatias F3/F4/F6 dos inimigos também escrevem nele (poleiros,
 ninhos, teias): **a I1 entra antes delas, ou em sequência, nunca em paralelo no mesmo arquivo**; (2) **o limite de 200
