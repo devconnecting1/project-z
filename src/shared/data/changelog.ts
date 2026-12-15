@@ -96,7 +96,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				items: [
 					"When you fall and someone is still standing, the death screen is short and clear: Leave, Spectate, and Rebirth now when you have the coins. The line under You died tells when you wake at daybreak and how many survivors are still standing.",
 					"Spectate follows a survivor who is still standing: the camera goes to them and you see what they see, nothing more. The bar at the top says who it is and how long until daybreak. Switch who you watch with its arrows, or with the left and right keys, and leave when you like.",
-					"If the survivor you watch falls or leaves, the bar moves you to the next one. When nobody is left, the town falls as before. The menu and the shop stay open to you while you watch, and the town goes on behind them.",
+					"While you watch, your own health, hotbar and touch controls are hidden (they showed a fallen survivor's numbers over someone else's view), and the bar is slim: about the height of the top buttons on any screen. If the survivor you watch falls or leaves, the bar moves you to the next one. When nobody is left, the town falls as before. The menu and the shop stay open to you while you watch, and the town goes on behind them.",
 				],
 			},
 			{
