@@ -2407,7 +2407,7 @@ function textsIn(root, where) {
 		},
 		"Lobby",
 	);
-	for (let tab = 0; tab < 4; tab++) {
+	for (let tab = 0; tab < 5; tab++) {
 		visit(
 			`Settings aba ${tab}`,
 			() => {

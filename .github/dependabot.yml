@@ -8,6 +8,10 @@ updates:
     schedule:
       interval: monthly
     open-pull-requests-limit: 2
+    # roblox-ts compiles with TypeScript 5.x: a major jump of TypeScript breaks the build (the monthly PR of 2026-12 tried 7.0)
+    ignore:
+      - dependency-name: "typescript"
+        update-types: ["version-update:semver-major"]
     groups:
       npm:
         patterns: ["*"]

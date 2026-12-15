@@ -1,4 +1,5 @@
 import { Camera } from "./camera";
+import { Z } from "./colors";
 
 export interface SpriteOpts {
 	/** size in world units (scaled by camera zoom) */
@@ -435,6 +436,15 @@ export class Renderer {
 	alphaScale = 1;
 
 	/**
+	 * Settings › Graphics › Shadows (DESIGN_RULES UI-21): while false, nothing is drawn on the two shadow layers
+	 * (`Z.shadow`, the buildings', cars' and trees' on the ground, and `Z.actorShadow`, the bodies' and items'). The
+	 * sprites already drawn are hidden by the frame's `endFrame` like any a frame stopped drawing, and a dry pass still
+	 * counts the layers (the pool is warmed for them), so switching shadows back on creates no Instance. Whoever flips
+	 * it does it between frames.
+	 */
+	shadows = true;
+
+	/**
 	 * Draw a rect sprite centred (by default) at a world position. Axis-aligned rects are snapped
 	 * to whole pixels edge-by-edge so adjacent tiles/walls never leave seams.
 	 */
@@ -443,7 +453,9 @@ export class Renderer {
 			this.tally(opts);
 			return this.layer;
 		}
-		const sp = this.next(opts.zIndex ?? 1);
+		const layerZ = opts.zIndex ?? 1;
+		if (!this.shadows && (layerZ === Z.shadow || layerZ === Z.actorShadow)) return this.layer;
+		const sp = this.next(layerZ);
 		const fade = this.alphaScale;
 		let ww = opts.w ?? 32;
 		let wh = opts.h ?? 32;

@@ -2,7 +2,7 @@
 	"name": "last-town",
 	"description": "Last Town: Zombie Survival -- a top-down co-op zombie survival game for Roblox, drawn in pixel art and written in roblox-ts",
 	"private": true,
-	"version": "0.2.2",
+	"version": "0.2.3",
 	"scripts": {
 		"build": "rbxtsc",
 		"watch": "rbxtsc -w",
@@ -23,6 +23,8 @@
 		"check:place": "node tools/check-place.mjs",
 		"check:suites": "node tools/ci-suites.mjs --check",
 		"check:docs": "node tools/check-docs.mjs",
+		"mcp": "node tools/mcp/server.mjs",
+		"test:mcp": "node tools/test-mcp.mjs",
 		"test:net": "node tools/test-net.mjs",
 		"test:sim": "node tools/test-sim.mjs",
 		"test:server-sim": "node tools/test-server-sim.mjs",

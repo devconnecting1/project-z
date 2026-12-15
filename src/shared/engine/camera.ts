@@ -44,6 +44,12 @@ export class Camera {
 	 * shot's line and sound, the blow's blood and hitstop, the bite's flashes), docs/DESIGN_RULES.md BEM-08.
 	 */
 	reduceMotion = false;
+	/**
+	 * Settings › Graphics › Screen shake (DESIGN_RULES UI-21): false = the camera never shakes, as with `reduceMotion`
+	 * but its own switch -- the player can have the shake off and the rest of the motion on, or the other way round
+	 * (Reduce Motion is Roblox's, and takes more away than the camera).
+	 */
+	shakeEnabled = true;
 
 	/**
 	 * Where the LAST `project()` landed, in viewport px. Read it immediately after the call and never keep it:
@@ -92,7 +98,7 @@ export class Camera {
 	}
 
 	shake(magnitude: number, duration: number): void {
-		if (this.reduceMotion) return;
+		if (this.reduceMotion || !this.shakeEnabled) return;
 		if (magnitude > this.shakeMag) {
 			this.shakeMag = magnitude;
 		}
@@ -100,8 +106,9 @@ export class Camera {
 	}
 
 	update(dt: number): void {
-		// Reduce Motion turned on in the middle of a kick: the view settles at once instead of finishing it
-		if (this.reduceMotion && (this.shakeT > 0 || this.shakeX !== 0 || this.shakeY !== 0)) {
+		// Reduce Motion (or the Screen shake switch) turned on / off in the middle of a kick: the view settles at once
+		// instead of finishing it
+		if ((this.reduceMotion || !this.shakeEnabled) && (this.shakeT > 0 || this.shakeX !== 0 || this.shakeY !== 0)) {
 			this.shakeT = 0;
 			this.shakeMag = 0;
 			this.shakeX = 0;

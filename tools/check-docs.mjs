@@ -6,6 +6,7 @@
  *   1. one version: package.json, src/shared/version.ts and the newest entry of the notes agree;
  *   2. every file a main document names exists (a `src/..`, `tools/..`, `docs/..`, `design/..` or `.github/..` path in
  *      backticks) -- a renamed or removed file cannot stay named;
+ *   2b. a rule id of DESIGN_RULES.md is defined once;
  *   3. every `test:*` script is named in CLAUDE.md (the list of suites a session reads first);
  *   4. every workflow is named in docs/CI.md.
  * It prints what is wrong, one line each, and exits 1; nothing else is judged here (the meaning of a rule is a person's).
@@ -29,7 +30,15 @@ if (notes !== pkg.version)
 	problems.push(`version: package.json ${pkg.version} but the newest entry of the notes is ${notes}`);
 
 // ---- 2. the files the main documents name
-const DOCS = ["CLAUDE.md", "docs/CI.md", "docs/ROADMAP.md", "docs/ROOMS.md", "docs/AUDIO_PLAN.md", "docs/BRIEFING.md"];
+const DOCS = [
+	"CLAUDE.md",
+	"docs/CI.md",
+	"docs/ROADMAP.md",
+	"docs/ROOMS.md",
+	"docs/AUDIO_PLAN.md",
+	"docs/BRIEFING.md",
+	"docs/MCP.md",
+];
 const PATH = /`((?:src|tools|docs|design|\.github)\/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+)`/g;
 for (const doc of DOCS) {
 	if (!existsSync(join(ROOT, doc))) {
@@ -43,6 +52,20 @@ for (const doc of DOCS) {
 		seen.add(p);
 		if (!existsSync(join(ROOT, p))) problems.push(`${doc}: names ${p}, which does not exist`);
 	}
+}
+
+// ---- 2b. a rule id is defined once (two rules with one id contradict each other the day somebody cites it)
+{
+	const defs = new Map();
+	read("docs/DESIGN_RULES.md")
+		.split("\n")
+		.forEach((l, i) => {
+			const m = /^- \*\*([A-Za-z]{2,5}-\d{1,3}[a-z]?) /.exec(l);
+			if (m !== null) defs.set(m[1], [...(defs.get(m[1]) ?? []), i + 1]);
+		});
+	for (const [id, at] of defs)
+		if (at.length > 1)
+			problems.push(`docs/DESIGN_RULES.md: ${id} is defined ${at.length} times (lines ${at.join(", ")})`);
 }
 
 // ---- 3. every suite is named where a session looks first

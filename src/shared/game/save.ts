@@ -130,6 +130,14 @@ export interface SettingsData {
 	langType: number;
 	/** Settings › Graphics: 0 Auto (by the frame time), 1 High, 2 Low (client/view/quality.ts) */
 	graphics: number;
+	/** Settings › Graphics (UI-21): the drop shadows under buildings, cars, trees, items and bodies (on by default) */
+	shadows: boolean;
+	/** Settings › Graphics (UI-21): the rain's streaks and the puddles; the fog and the lightning are the game's and stay */
+	weatherFx: boolean;
+	/** Settings › Graphics (UI-21): a small frames-per-second counter in the corner (off by default) */
+	showFps: boolean;
+	/** Settings › Graphics (UI-21): the camera kicks of shots and blows -- separate from Reduce motion (on by default) */
+	screenShake: boolean;
 	/** the HUD's minimap (client/ui/hudNav.ts, DESIGN_RULES UI-15): on by default, switched in the world map's side panel */
 	minimap: boolean;
 	/**
@@ -152,6 +160,10 @@ const SETTINGS_KEYS: ReadonlyArray<keyof SettingsData> = [
 	"mirror",
 	"langType",
 	"graphics",
+	"shadows",
+	"weatherFx",
+	"showFps",
+	"screenShake",
 	"minimap",
 	"seenUpdate",
 ];
@@ -187,6 +199,10 @@ export function defaultSettings(): SettingsData {
 		mirror: false,
 		langType: 0,
 		graphics: 0,
+		shadows: true,
+		weatherFx: true,
+		showFps: false,
+		screenShake: true,
 		minimap: true,
 		seenUpdate: 0,
 	};
@@ -982,6 +998,10 @@ function readSettings(v: unknown, fb: SettingsData): SettingsData {
 		mirror: readBool(r.mirror, fb.mirror),
 		langType: readInt(r.langType, fb.langType, 0, 3),
 		graphics: readInt(r.graphics, fb.graphics, 0, 2),
+		shadows: readBool(r.shadows, fb.shadows),
+		weatherFx: readBool(r.weatherFx, fb.weatherFx),
+		showFps: readBool(r.showFps, fb.showFps),
+		screenShake: readBool(r.screenShake, fb.screenShake),
 		minimap: readBool(r.minimap, fb.minimap),
 		seenUpdate: readInt(r.seenUpdate, fb.seenUpdate, 0, 100000),
 	};

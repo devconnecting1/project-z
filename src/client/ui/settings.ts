@@ -1,17 +1,18 @@
 import { GameContext } from "shared/game/context";
 import { langGet } from "shared/data/lang";
-import { defaultSettings } from "shared/game/save";
-import { TouchButton, TouchLayout } from "shared/engine/input";
+import { SettingsData, defaultSettings } from "shared/game/save";
+import { TouchButton, TouchLayout, touchHeightPercent, touchSizePercent } from "shared/engine/input";
 import { MAX_PLAYERS } from "shared/net/mpConfig";
 import { DEVELOPER, GAME_NAME, INSPIRED_BY } from "shared/module";
 import { GAME_BUILD, GAME_VERSION } from "shared/version";
 import { previewBgm, previewSfx } from "../audio";
 import { getTouchLayout, refreshTouchLayout } from "../bootstrap";
-import { requestSave } from "../systems/saveClient";
+import { requestSave, requestSaveAnswered } from "../systems/saveClient";
 import { GRAPHICS_OPTIONS } from "../view/quality";
 import { COMPACT_LAYOUT, placeTouchConsole } from "./hudConsole";
+import { PixelIcon } from "./pixelIcon";
 import { popup } from "./popup";
-import { RADIUS, SURFACE, TEXT, THEME, TRANSPARENCY, space } from "./theme";
+import { GAME, RADIUS, SURFACE, TEXT, THEME, TRANSPARENCY, space } from "./theme";
 import { SCHEMES, currentScheme } from "./tutorial";
 import {
 	Button,
@@ -31,6 +32,7 @@ import {
 	nl,
 	onLayoutChange,
 	reducedMotion,
+	setButtonEnabled,
 	setVisible,
 	tabWidth,
 } from "./widgets";
@@ -44,7 +46,6 @@ import {
 	Section,
 	Groove,
 	SettingAction,
-	SettingNote,
 	SettingRow,
 	SettingRowHandle,
 	SettingRowOpts,
@@ -61,17 +62,23 @@ import {
 
 /*
  * Settings: the reference's modal window (DESIGN_RULES UI-07) -- header with the big centred title, "?" and the red
- * X; a tab bar; the tabs' sections of rows "label cell | value cell".
+ * X; a tab bar; the tabs' sections of rows "label cell | value cell"; under them the save plate (UI-21).
  *
  * Every row that CHANGES something is a form row (window.ts, the structure of a web form's horizontal item drawn in
  * our plates): its label, a muted one-line description of what it really does, and the control in the value cell --
- * a slider, a Switch for a boolean (floating stick, left-handed), a key for a read-only value. A tab with settings of
+ * a slider (with the REAL value it sets: 75% .. 125% for a size, -100% .. +100% for a height, 80% .. 120% for the HUD),
+ * a Switch for a boolean (shadows, floating stick, left-handed), a key for a read-only value. A tab with settings of
  * its own ends in a "Defaults" action row, which asks before putting that tab's fields back to defaultSettings().
  * Controls picks the device whose keys it lists with a stacked radio group (the schemes differ in a way one word does
  * not say); About keeps the plain rows (facts, not settings).
  *
- * Deliberately NOT here (UI-07's form exceptions): a Save / Cancel footer and a "dirty" state -- a change applies at
- * once and is saved with the progress, as in a game; and text inputs, dropdowns, date pickers, multi-selects.
+ * Saving (UI-21): a change applies at once -- on screen and in the game -- and is reported to the server a second
+ * later; the plate under the tabs says where it stands ("Unsaved changes", "Saving...", "Saved ✓ · just now", "Could
+ * not save. Try again.") and its "Save settings" sends the report now. Closing the window reports again. "Saved" is the
+ * SERVER's answer: it took the report and writes it with the next write of the save (SAV-01).
+ *
+ * Deliberately NOT here (UI-07's form exceptions): a Cancel -- a change has already happened; and text inputs,
+ * dropdowns, date pickers, multi-selects.
  *
  * What is NOT here any more: the English / Korean switch. Roblox translates the game by the player's own account
  * (src/shared/data/lang.ts only keeps overrides), so that switch changed nothing a player could see.
@@ -100,10 +107,10 @@ const DEVICE_W = 320;
 const KEYS_LABEL_W = 280;
 /**
  * the key rows: a key (28) with a hair of room, so the longest scheme fits without scrolling -- ten rows each since the
- * quick plates (ITM-08): 10 x 34 + 9 grooves + the list's padding = 392 of the page's 408 (the Graphics row made the
- * page 50 taller, 2026-09-24; nine rows left 54 empty, ten leave 16, an eleventh would need 34 more and scroll)
+ * quick plates (ITM-08): 10 x 30 + 9 grooves + the list's padding = 352 of the page's 362 (the save plate of UI-21 took
+ * the window's last 44 units, so the page came down from 476 to 430 and the rows from 34 to 30)
  */
-const KEY_ROW_H = 34;
+const KEY_ROW_H = 30;
 /** the device's note under the radio group: three lines of TEXT.sm, down to a phone */
 const DEVICE_NOTE_H = 72;
 /** a slider row: the slider, then its value as a key at the right of the cell */
@@ -118,20 +125,36 @@ function formRows(n: number): Array<number> {
 	return out;
 }
 
-/** General: Audio (SFX, BGM) and Interface (HUD size, Reduce motion, Graphics, Defaults) */
+/** General: Audio (SFX, BGM) and Interface (HUD size, Minimap, Defaults) */
 const AUDIO_LIST_H = settingsListHeight(formRows(2));
-const INTERFACE_LIST_H = settingsListHeight(formRows(4));
+const INTERFACE_LIST_H = settingsListHeight(formRows(3));
 const GENERAL_H = sectionHeight(AUDIO_LIST_H) + SECTION_GAP + sectionHeight(INTERFACE_LIST_H);
-/** Touch controls: six settings, Defaults and the note under them (when the controls show), beside the preview */
-const TOUCH_NOTE_H = 40;
-const TOUCH_H = sectionHeight(settingsListHeight([...formRows(7), TOUCH_NOTE_H]));
+/**
+ * Graphics (UI-21): ONE section -- Quality (the Auto / High / Low row), Shadows, Weather effects, Screen shake, Reduce
+ * motion (Roblox's, a key), Show FPS and Defaults. Reduce motion moved here from General: it is the same family as the
+ * shake and the rain, and General had no room left for the Minimap row
+ */
+const GRAPHICS_LIST_H = settingsListHeight(formRows(7));
+const GRAPHICS_H = sectionHeight(GRAPHICS_LIST_H);
+/** Touch controls: six settings and Defaults beside the preview, which carries the note about when they show */
+const TOUCH_H = sectionHeight(settingsListHeight(formRows(7)));
 /**
  * The window is ONE fixed size for every tab (UI-07: it does not jump when a tab changes), that of the TALLEST page
- * -- General (with its Graphics row) and Touch controls (with its note) are within a few units of each other, so
- * neither leaves a band of empty window under its sections; Controls fills it with its key list, and About is a
- * short list of facts.
+ * -- General (426), Graphics and Touch controls (430) are within a few units of each other, so none leaves a band of
+ * empty window under its sections; Controls fills it with its key list, and About is a short list of facts. The window
+ * must stay inside the menus' 1120 x 630 design space, save plate included (tools/test-screens.mjs).
  */
-const PAGE_H = math.max(GENERAL_H, TOUCH_H);
+const PAGE_H = math.max(GENERAL_H, GRAPHICS_H, TOUCH_H);
+/** the save plate under the pages (UI-21): a dark bed across the window, the status at its left, the button at its right */
+const FOOTER_GAP = space(2);
+const FOOTER_H = 44;
+const SAVE_BTN_W = 190;
+const SAVE_BTN_H = 34;
+const SAVE_ICON = 18;
+/** a "Saving..." the server never answers is a failure after this long (s) */
+const SAVE_ANSWER_TIMEOUT_S = 20;
+/** how often "Saved ✓ · 2 min ago" is rewritten (s) */
+const SAVED_TICK_S = 15;
 
 /**
  * Does a device's key list of `rows` rows (tutorial.ts SCHEMES) fit the Controls page without scrolling? A key list
@@ -144,7 +167,7 @@ export function keyListFits(rows: number): boolean {
 }
 /** where the pages start: under the header and the tab bar */
 const SECTION_Y = cardHeaderHeight(TEXT.xl3) + space(1) + TAB_H + space(4);
-const WIN_H = SECTION_Y + PAGE_H + space(5);
+const WIN_H = SECTION_Y + PAGE_H + FOOTER_GAP + FOOTER_H + space(3);
 
 type Tr = (key: string) => string;
 
@@ -152,13 +175,65 @@ function pct(v: number): string {
 	return `${math.floor(v * 100 + 0.5)}%`;
 }
 
+/** the HUD size slider as the size it sets: 80% .. 120% of the HUD (hud.ts, 0.5 = 100%) */
+function hudPct(v: number): string {
+	return `${math.floor((0.8 + 0.4 * math.clamp(v, 0, 1)) * 100 + 0.5)}%`;
+}
+
+/** a touch size slider as the size it sets: 75% .. 125% (shared/engine/input.ts computeTouchLayout) */
+function sizePct(v: number): string {
+	return `${touchSizePercent(v)}%`;
+}
+
+/** a touch height slider as the lift it sets: -100% (lowest) .. 0% (where it starts) .. +100% (highest) */
+function heightPct(v: number): string {
+	const n = touchHeightPercent(v);
+	return n > 0 ? `+${n}%` : `${n}%`;
+}
+
+/** where the save plate stands (UI-21) */
+type SaveState = "clean" | "dirty" | "saving" | "saved" | "failed";
+
+/** its words (lang.ts keys), and the icon's and the text's colours (theme tokens, on the dark bed: 4,5:1 and 3:1) */
+const SAVE_LOOK: Record<SaveState, [string, Color3, Color3]> = {
+	clean: ["All changes saved", THEME.mutedForeground, THEME.mutedForeground],
+	dirty: ["Unsaved changes", GAME.warning, THEME.foreground],
+	saving: ["Saving...", THEME.mutedForeground, THEME.foreground],
+	saved: ["Saved", GAME.success, THEME.foreground],
+	failed: ["Could not save. Try again.", THEME.destructive, THEME.destructive],
+};
+
+/** the settings this window owns, as one string: "unsaved" is "different from what the server last took" */
+function snapshotOf(s: SettingsData): string {
+	return [
+		s.soundEffect,
+		s.bgm,
+		s.uiSize,
+		s.minimap,
+		s.leftSize,
+		s.leftPos,
+		s.leftRelative,
+		s.rightSize,
+		s.rightPos,
+		s.mirror,
+		s.graphics,
+		s.shadows,
+		s.weatherFx,
+		s.showFps,
+		s.screenShake,
+	]
+		.map(v => tostring(v))
+		.join("|");
+}
+
 /** what the "?" of the window explains: what each tab is for, one line each ("#" = new line, see nl) */
 const HELP_TEXT = [
-	"General: how loud the sounds and the music are, how big the panels of a run are, and the graphics (Auto goes Low when the game runs slow).",
+	"General: how loud the sounds and the music are, and how big the panels of a run are.",
+	"Graphics: Auto goes Low when the game runs slow; shadows, rain and puddles, camera shake and a frame counter.",
 	"Touch controls: size, height and side of the phone controls, with a preview of your screen.",
 	"Controls: every key and button the game listens to, on each device.",
 	"About: the game and its credits.",
-	"A change applies at once and is saved with your progress. Defaults puts a tab back as it came.",
+	"A change applies at once and is sent for saving a moment later; Save settings sends it now. Defaults puts a tab back as it came.",
 ].join("#");
 
 /** the one line under each device of Controls (SCHEMES order): what sets it apart, from its own rows */
@@ -182,7 +257,11 @@ export function showSettings(
 		zIndex: 250,
 		content: centredRect(WIN_W, WIN_H),
 	});
-	const s = ctx.save.settings;
+	/*
+	 * The settings of the save that is current NOW: the server's save replaces ctx.save when it arrives (applyLoad),
+	 * which can be while this window is open -- a control must write into the one the game and the next report read
+	 */
+	const cur = (): SettingsData => ctx.save.settings;
 	/** every slider and switch of the screen (their input listeners go when it closes) */
 	const handles: Array<SliderHandle> = [];
 	const switches: Array<SwitchHandle> = [];
@@ -190,20 +269,130 @@ export function showSettings(
 	let refreshPreview: (() => void) | undefined;
 	/** each tab's controls re-read the save (a "Defaults" reset) */
 	const generalRefreshers: Array<() => void> = [];
+	const graphicsRefreshers: Array<() => void> = [];
 	const touchRefreshers: Array<() => void> = [];
+	let closed = false;
 
 	/*
-	 * Persistence: a settings change is a save like any other, but a slider fires on every pixel of the drag.
-	 * The write is therefore coalesced into one request a second at most; leaving the screen saves again, so
-	 * nothing can be lost by closing the game right after a change.
+	 * Persistence (UI-21): a settings change is a save like any other, but a slider fires on every pixel of the drag.
+	 * The report is therefore coalesced into one request a second at most (the client's own throttle holds it to one
+	 * per 10 s, saveClient.ts); leaving the screen reports again, so nothing can be lost by closing the game right after a
+	 * change; and the plate under the tabs says where it stands, with a "Save settings" that reports now. The state is
+	 * not stored, it is read: what the window owns differs from what the server last took (`savedSnap`), a report is out
+	 * (`inFlight`), the last one failed (`failed`), or one was taken (`savedAt`).
 	 */
 	let saveQueued = false;
+	let savedSnap = snapshotOf(cur());
+	let savedAt = 0;
+	let inFlight = false;
+	let failed = false;
+	/** an answer is for the report it was asked for: a timed-out or older one is ignored */
+	let askNo = 0;
+	let tickQueued = false;
+	/** what the plate shows now, so a frame that changes nothing writes nothing */
+	let plateButtonOn: boolean | undefined;
+	let plateIconColor: Color3 | undefined;
+	let plateTextColor: Color3 | undefined;
+	let plateText = "";
+	let plateLabel: TextLabel | undefined;
+	let plateIcon: PixelIcon | undefined;
+	let plateButton: TextButton | undefined;
+
+	const isDirty = (): boolean => snapshotOf(cur()) !== savedSnap;
+	/** "just now", then "1 min ago", "2 min ago"... since the server took the report */
+	const savedAge = (): string => {
+		const age = os.clock() - savedAt;
+		return age < 60 ? tr("just now") : `${math.floor(age / 60)} ${tr("min ago")}`;
+	};
+	/** the plate, from the state above: writes only what changed, creates nothing */
+	const refreshPlate = (): void => {
+		if (plateLabel === undefined || plateIcon === undefined || plateButton === undefined) return;
+		const state: SaveState = failed
+			? "failed"
+			: inFlight
+				? "saving"
+				: isDirty()
+					? "dirty"
+					: savedAt > 0
+						? "saved"
+						: "clean";
+		const [key, iconColor, textColor] = SAVE_LOOK[state];
+		const text = state === "saved" ? `${tr(key)} ✓ · ${savedAge()}` : tr(key);
+		if (text !== plateText) {
+			plateText = text;
+			plateLabel.Text = text;
+		}
+		if (iconColor !== plateIconColor) {
+			plateIconColor = iconColor;
+			plateIcon.setColor(iconColor);
+		}
+		if (textColor !== plateTextColor) {
+			plateTextColor = textColor;
+			plateLabel.TextColor3 = textColor;
+		}
+		// the button asks for a report only when there is one to make
+		const canSave = state === "dirty" || state === "failed";
+		if (canSave !== plateButtonOn) {
+			plateButtonOn = canSave;
+			setButtonEnabled(plateButton, canSave);
+		}
+		if (state === "saved" && !tickQueued) {
+			tickQueued = true;
+			task.delay(SAVED_TICK_S, () => {
+				tickQueued = false;
+				if (!closed) refreshPlate();
+			});
+		}
+	};
+
+	/** sends the report now (the button) or a second after the last change (`manual` false: a failure stays quiet) */
+	const commit = (manual: boolean): void => {
+		// after a failure only the player tries again (the button, or another change): no loop of retries from here
+		if (inFlight || closed || (!manual && failed) || (!isDirty() && !failed)) return;
+		const sent = snapshotOf(cur());
+		const mine = ++askNo;
+		failed = false;
+		inFlight = true;
+		const asked = requestSaveAnswered("menu", (ok: boolean): void => {
+			if (mine !== askNo || closed) return;
+			inFlight = false;
+			if (ok) {
+				// (an answer after the timeout is still the truth: the server HAS the settings)
+				failed = false;
+				savedSnap = sent;
+				savedAt = os.clock();
+			} else {
+				failed = true;
+			}
+			refreshPlate();
+			// changed while it was out: the next report carries it
+			if (ok && isDirty()) persist();
+		});
+		if (!asked) {
+			// saving is off (no session yet, a read-only one): the change stays unsaved, and a press says so
+			inFlight = false;
+			failed = manual;
+			refreshPlate();
+			return;
+		}
+		refreshPlate();
+		task.delay(SAVE_ANSWER_TIMEOUT_S, () => {
+			if (mine !== askNo || !inFlight || closed) return;
+			inFlight = false;
+			failed = true;
+			refreshPlate();
+		});
+	};
+
+	/** every control calls this after it wrote the save: the plate follows at once, the report a second later */
 	const persist = (): void => {
+		failed = false;
+		refreshPlate();
 		if (saveQueued) return;
 		saveQueued = true;
 		task.delay(1, () => {
 			saveQueued = false;
-			requestSave("menu");
+			commit(false);
 		});
 	};
 
@@ -244,9 +433,11 @@ export function showSettings(
 		get: () => number,
 		set: (v: number) => void,
 		refreshers: Array<() => void>,
+		/** the key's text for a slider at `v` (0..1): the REAL value it sets (UI-21), the position by default */
+		show: (v: number) => string = pct,
 	): void => {
 		const cell = row.value;
-		const key = ValueKey(cell, `${name}Value`, pct(get()), {
+		const key = ValueKey(cell, `${name}Value`, show(get()), {
 			x: valueW - space(4),
 			anchorX: 1,
 			minW: VALUE_KEY_W,
@@ -260,14 +451,14 @@ export function showSettings(
 			get,
 			set: (v: number): void => {
 				set(v);
-				setValueKey(key, pct(v));
+				setValueKey(key, show(v));
 			},
 			zIndex: cell.ZIndex + 1,
 		});
 		handles.push(handle);
 		refreshers.push(() => {
 			handle.refresh();
-			setValueKey(key, pct(get()));
+			setValueKey(key, show(get()));
 		});
 	};
 
@@ -357,9 +548,9 @@ export function showSettings(
 			SettingRow(list, "Sfx", 0, tr("SFX"), form("Gunshots, hits, footsteps, menu clicks.")),
 			"Sfx",
 			valueW,
-			() => s.soundEffect,
+			() => cur().soundEffect,
 			v => {
-				s.soundEffect = v;
+				cur().soundEffect = v;
 				previewSound(previewSfx);
 				persist();
 			},
@@ -371,9 +562,9 @@ export function showSettings(
 			SettingRow(list, "Bgm", 1, tr("BGM"), form("Night music, ambience and the heartbeat.")),
 			"Bgm",
 			valueW,
-			() => s.bgm,
+			() => cur().bgm,
 			v => {
-				s.bgm = v;
+				cur().bgm = v;
 				previewSound(previewBgm);
 				persist();
 			},
@@ -388,70 +579,159 @@ export function showSettings(
 			title: tr("Interface"),
 		});
 		const uiList = SettingsList(ui.frame, "List", LIST_X, listY, LIST_W, INTERFACE_LIST_H);
-		// hud.ts (the console -- the day clock and the scoreboard's chip are in it --, the E hint, the messages) and
-		// the first run's coach read it when a run mounts
+		// hud.ts (the console -- the day clock and the scoreboard's chip are in it --, the minimap, the E hint, the
+		// messages) and the first run's coach read it: a mounted HUD is drawn again at the new size once the slider rests
+		// (hud.ts `resizeDue`, UI-21). The key says the size it sets, 80% .. 120%, not where the slider is
 		sliderRow(
-			SettingRow(uiList, "UiSize", 0, tr("HUD size"), form("Console, hints and messages.")),
+			SettingRow(uiList, "UiSize", 0, tr("HUD size"), form("Console, minimap, hints and messages.")),
 			"UiSize",
 			valueW,
-			() => s.uiSize,
+			() => cur().uiSize,
 			v => {
-				s.uiSize = v;
+				cur().uiSize = v;
 				// the Touch tab's preview draws the compact console at this size: a page built earlier follows it
 				refreshPreview?.();
 				persist();
 			},
 			generalRefreshers,
+			hudPct,
 		);
-		// Reduce Motion is the player's Roblox setting, and the game honours it (skin.ts): the town behind the menus
-		// stands still, the fades cut, and in a run the camera never shakes nor a struck tree or car (BEM-08). Shown as a
-		// key -- information, never a control -- that follows it live
-		const motion = SettingRow(
+		// the HUD's minimap (hudNav.ts reads `settings.minimap` on every frame, so it shows or hides at once, over a run).
+		// The world map's side panel has the same switch, but on a phone that window opens by tapping the minimap -- one
+		// that is hidden could never be shown again from there (owner, 2026-12-10)
+		switchRow(
+			SettingRow(uiList, "Minimap", 1, tr("Minimap"), form("Shows the town round you.")),
+			"Minimap",
+			() => cur().minimap,
+			v => {
+				cur().minimap = v;
+				persist();
+			},
+			generalRefreshers,
+		);
+		defaultsRow(
 			uiList,
-			"Motion",
-			1,
-			tr("Reduce motion"),
-			form("Set in Roblox. Stills town and camera."),
+			2,
+			GENERAL_LABEL_W,
+			"SFX 50%, BGM 50%, HUD 100%, minimap on.",
+			"SFX and BGM go back to 50%, HUD size to 100% and the minimap to On.",
+			(): void => {
+				const d = defaultSettings();
+				const c = cur();
+				c.soundEffect = d.soundEffect;
+				c.bgm = d.bgm;
+				c.uiSize = d.uiSize;
+				c.minimap = d.minimap;
+				for (const fn of generalRefreshers) fn();
+				refreshPreview?.();
+				persist();
+			},
 		);
-		const motionKey = ValueKey(motion.value, "Value", "", { x: SETTING_CONTROL_X, anchorX: 0, minW: VALUE_KEY_W });
-		onLayoutChange(motionKey, () => setValueKey(motionKey, tr(reducedMotion() ? "On" : "Off")));
+		return page;
+	};
+
+	const buildGraphics = (index: number): Frame => {
+		const page = pageFrame(index);
+		const form = (description: string): SettingRowOpts => ({
+			labelW: GENERAL_LABEL_W,
+			description: tr(description),
+		});
+		// the section's frame keeps the name "Display"; its title is the tab's
+		const display = Section(page, "Display", {
+			x: 0,
+			y: 0,
+			w: SECTION_W,
+			h: sectionHeight(GRAPHICS_LIST_H),
+			title: tr("Graphics"),
+		});
+		const list = SettingsList(display.frame, "List", LIST_X, listY, LIST_W, GRAPHICS_LIST_H);
 		// the client's quality tier (client/view/quality.ts): Auto follows this device's frame time, High and Low are
 		// fixed; Low draws a coarser night light and half the blood and debris (never what reads the game, LEG-03)
-		const graphics = SettingRow(
-			uiList,
-			"Graphics",
-			2,
-			tr("Graphics"),
-			form("Low: simpler night, fewer particles."),
-		);
-		const graphicsSeg: TabsHandle = Segmented(graphics.value, "Graphics", {
+		const quality = SettingRow(list, "Graphics", 0, tr("Quality"), form("Low: simpler night, fewer particles."));
+		const graphicsSeg: TabsHandle = Segmented(quality.value, "Graphics", {
 			x: SETTING_CONTROL_X,
 			y: (ROW_H - SWITCH_H) / 2,
 			w: GRAPHICS_SEG_W * GRAPHICS_OPTIONS.size() + 6,
 			h: SWITCH_H,
 			items: GRAPHICS_OPTIONS.map(o => tr(o)),
-			value: s.graphics,
-			zIndex: graphics.value.ZIndex + 1,
+			value: cur().graphics,
+			zIndex: quality.value.ZIndex + 1,
 			onChange: (i: number): void => {
-				s.graphics = i;
+				cur().graphics = i;
 				persist();
 			},
 		});
-		generalRefreshers.push(() => graphicsSeg.setActive(s.graphics));
+		graphicsRefreshers.push(() => graphicsSeg.setActive(cur().graphics));
+		// each switch is read where it is used, every frame (so it is on screen at once, over a run or on the lobby's
+		// town): the Shadows by client/view/quality.ts -> the renderer and the flyover, Weather effects and Screen shake
+		// by client/gameLoop.ts, Show FPS by client/ui/graphicsOptions.ts
+		switchRow(
+			SettingRow(list, "Shadows", 1, tr("Shadows"), form("Drop shadows under things.")),
+			"Shadows",
+			() => cur().shadows,
+			v => {
+				cur().shadows = v;
+				persist();
+			},
+			graphicsRefreshers,
+		);
+		switchRow(
+			SettingRow(list, "WeatherFx", 2, tr("Weather effects"), form("Rain streaks and puddles. Fog stays.")),
+			"WeatherFx",
+			() => cur().weatherFx,
+			v => {
+				cur().weatherFx = v;
+				persist();
+			},
+			graphicsRefreshers,
+		);
+		switchRow(
+			SettingRow(list, "Shake", 3, tr("Screen shake"), form("The camera kick of shots and blows.")),
+			"Shake",
+			() => cur().screenShake,
+			v => {
+				cur().screenShake = v;
+				persist();
+			},
+			graphicsRefreshers,
+		);
+		// Reduce Motion is the player's Roblox setting, and the game honours it (skin.ts): the town behind the menus
+		// stands still, the fades cut, and in a run the camera never shakes nor a struck tree or car (BEM-08). Shown as a
+		// key -- information, never a control -- that follows it live
+		const motion = SettingRow(
+			list,
+			"Motion",
+			4,
+			tr("Reduce motion"),
+			form("Set in Roblox. Stills town and camera."),
+		);
+		const motionKey = ValueKey(motion.value, "Value", "", { x: SETTING_CONTROL_X, anchorX: 0, minW: VALUE_KEY_W });
+		onLayoutChange(motionKey, () => setValueKey(motionKey, tr(reducedMotion() ? "On" : "Off")));
+		switchRow(
+			SettingRow(list, "ShowFps", 5, tr("Show FPS"), form("A small frame counter in the top bar.")),
+			"ShowFps",
+			() => cur().showFps,
+			v => {
+				cur().showFps = v;
+				persist();
+			},
+			graphicsRefreshers,
+		);
 		defaultsRow(
-			uiList,
-			3,
+			list,
+			6,
 			GENERAL_LABEL_W,
-			"SFX, BGM, HUD size to 50%, graphics Auto.",
-			"SFX, BGM and HUD size go back to 50%, and Graphics to Auto.",
+			"Auto quality, effects on, no counter.",
+			"Graphics goes back to Auto, Shadows, Weather effects and Screen shake to On, and Show FPS to Off.",
 			(): void => {
 				const d = defaultSettings();
-				s.soundEffect = d.soundEffect;
-				s.bgm = d.bgm;
-				s.uiSize = d.uiSize;
-				s.graphics = d.graphics;
-				for (const fn of generalRefreshers) fn();
-				refreshPreview?.();
+				const c = cur();
+				c.graphics = d.graphics;
+				c.shadows = d.shadows;
+				c.weatherFx = d.weatherFx;
+				c.screenShake = d.screenShake;
+				c.showFps = d.showFps;
+				for (const fn of graphicsRefreshers) fn();
 				persist();
 			},
 		);
@@ -476,6 +756,7 @@ export function showSettings(
 			description: string,
 			get: () => number,
 			set: (v: number) => void,
+			show: (v: number) => string,
 		): void =>
 			sliderRow(
 				SettingRow(list, name, order, tr(label), form(description)),
@@ -487,55 +768,61 @@ export function showSettings(
 					applyTouch();
 				},
 				touchRefreshers,
+				show,
 			);
-		// shared/engine/input.ts computeTouchLayout: sizes 75%..125%, heights along the side's lift range
+		// shared/engine/input.ts computeTouchLayout: sizes 75%..125%, heights -100%..+100% along the side's range: the key
+		// says the number the layout uses (touchSizePercent / touchHeightPercent), not where the slider's handle is
 		slider(
 			"LeftSize",
 			0,
 			"Stick size",
 			"How big the move stick is.",
-			() => s.leftSize,
+			() => cur().leftSize,
 			v => {
-				s.leftSize = v;
+				cur().leftSize = v;
 			},
+			sizePct,
 		);
 		slider(
 			"LeftPos",
 			1,
 			"Stick height",
-			"How high the move stick sits.",
-			() => s.leftPos,
+			"Raise or lower it. 0% = default.",
+			() => cur().leftPos,
 			v => {
-				s.leftPos = v;
+				cur().leftPos = v;
 			},
+			heightPct,
 		);
-		// the aim pad's size also sizes USE and RELOAD beside it and BAG and MENU in the corner
+		// the aim pad's size also sizes USE beside it and BAG and MENU in the corner
 		slider(
 			"RightSize",
 			2,
 			"Aim pad size",
-			"Aim pad and the four buttons.",
-			() => s.rightSize,
+			"Aim pad and its three buttons.",
+			() => cur().rightSize,
 			v => {
-				s.rightSize = v;
+				cur().rightSize = v;
 			},
+			sizePct,
 		);
 		slider(
 			"RightPos",
 			3,
 			"Aim pad height",
-			"How high the aim pad sits.",
-			() => s.rightPos,
+			"Raise or lower it. 0% = default.",
+			() => cur().rightPos,
 			v => {
-				s.rightPos = v;
+				cur().rightPos = v;
 			},
+			heightPct,
 		);
 		switchRow(
 			SettingRow(list, "Relative", 4, tr("Floating stick"), form("The stick opens under your thumb.")),
 			"Relative",
-			() => s.leftRelative,
+			() => cur().leftRelative,
 			v => {
-				s.leftRelative = v;
+				cur().leftRelative = v;
 				applyTouch();
 			},
 			touchRefreshers,
@@ -543,9 +830,9 @@ export function showSettings(
 		switchRow(
 			SettingRow(list, "Mirror", 5, tr("Left-handed"), form("Swaps the stick and the aim pad.")),
 			"Mirror",
-			() => s.mirror,
+			() => cur().mirror,
 			v => {
-				s.mirror = v;
+				cur().mirror = v;
 				applyTouch();
 			},
 			touchRefreshers,
@@ -555,29 +842,32 @@ export function showSettings(
 			6,
 			TOUCH_LABEL_W,
 			"All six back to how they came.",
-			"Sizes and heights back to 50%, a floating stick, the aim pad on the right.",
+			"Sizes back to 100%, heights to 0%, a floating stick, the aim pad on the right.",
 			(): void => {
 				const d = defaultSettings();
-				s.leftSize = d.leftSize;
-				s.leftPos = d.leftPos;
-				s.leftRelative = d.leftRelative;
-				s.rightSize = d.rightSize;
-				s.rightPos = d.rightPos;
-				s.mirror = d.mirror;
+				const c = cur();
+				c.leftSize = d.leftSize;
+				c.leftPos = d.leftPos;
+				c.leftRelative = d.leftRelative;
+				c.rightSize = d.rightSize;
+				c.rightPos = d.rightPos;
+				c.mirror = d.mirror;
 				for (const fn of touchRefreshers) fn();
 				applyTouch();
 			},
 		);
-		// when these controls are there at all (client/ui/device.ts PreferredInput), and what the preview is
-		SettingNote(
-			list,
-			"Note",
-			7,
-			tr("They show when you play by touch. The preview is this screen, with the controls where they will sit."),
-			TOUCH_NOTE_H,
-		);
 		const previewX = LIST_X + TOUCH_LIST_W + space(4);
-		refreshPreview = buildPreview(ctx, tr, page, previewX, listY, SECTION_W - previewX - LIST_X, fullListH);
+		// when these controls are there at all (client/ui/device.ts PreferredInput), and what the preview is: under it
+		refreshPreview = buildPreview(
+			ctx,
+			tr,
+			page,
+			previewX,
+			listY,
+			SECTION_W - previewX - LIST_X,
+			fullListH,
+			tr("They show when you play by touch. The preview is this screen, with the controls where they will sit."),
+		);
 		return page;
 	};
 
@@ -696,6 +986,7 @@ export function showSettings(
 
 	const PAGES: Array<[string, (index: number) => Frame]> = [
 		["General", buildGeneral],
+		["Graphics", buildGraphics],
 		["Touch controls", buildTouch],
 		["Controls", buildControls],
 		["About", buildAbout],
@@ -721,13 +1012,56 @@ export function showSettings(
 		onChange: showPage,
 	});
 	showPage(0);
+
+	// ---- the save plate (UI-21): fixed under every tab, so no page has to know about saving
+	const bed = Groove(panel, "SaveBar", PAD, SECTION_Y + PAGE_H + FOOTER_GAP, SECTION_W, FOOTER_H);
+	plateIcon = PixelIcon(
+		bed,
+		"Icon",
+		"save",
+		space(4) + SAVE_ICON / 2,
+		FOOTER_H / 2,
+		SAVE_ICON,
+		THEME.mutedForeground,
+		bed.ZIndex + 1,
+	);
+	const statusX = space(4) + SAVE_ICON + space(3);
+	plateLabel = makeLabel(
+		bed,
+		"Status",
+		tr(SAVE_LOOK.clean[0]),
+		statusX,
+		0,
+		SECTION_W - statusX - SAVE_BTN_W - space(5),
+		FOOTER_H,
+		TEXT.base,
+		THEME.mutedForeground,
+		{ align: "left", zIndex: bed.ZIndex + 1 },
+	);
+	plateButton = Button(bed, "SaveSettings", tr("Save settings"), {
+		x: SECTION_W - SAVE_BTN_W - space(2),
+		y: (FOOTER_H - SAVE_BTN_H) / 2,
+		w: SAVE_BTN_W,
+		h: SAVE_BTN_H,
+		size: "sm",
+		variant: "default",
+		zIndex: bed.ZIndex + 1,
+		onClick: (): void => commit(true),
+	});
+	setButtonEnabled(plateButton, false);
+	plateText = tr(SAVE_LOOK.clean[0]);
+	plateIconColor = THEME.mutedForeground;
+	plateTextColor = THEME.mutedForeground;
+	plateButtonOn = false;
 	autoFocus(tabs.triggers[0]);
 
 	return (): void => {
+		closed = true;
 		for (const h of handles) h.disconnect();
 		handles.clear();
 		for (const sw of switches) sw.disconnect();
 		switches.clear();
+		// whatever is still unreported goes out with the window closing: the answer is nobody's to read
 		requestSave("menu");
 		root.Destroy();
 	};
@@ -759,12 +1093,15 @@ function buildPreview(
 	y: number,
 	boxW: number,
 	boxH: number,
+	note: string,
 ): () => void {
 	const captionH = 20;
+	/** the note under the caption (3-4 lines of TEXT.xs down to a phone) */
+	const noteH = 62;
 	// the controls' own screen: the device safe area the HUD draws in (the whole screen when there is no cut-out)
 	const own = getTouchLayout();
 	const aspect = math.max(own.viewH, 1) / math.max(own.viewW, 1);
-	const h = math.min(boxW * aspect, boxH - captionH - space(1));
+	const h = math.min(boxW * aspect, boxH - captionH - space(1) - noteH - space(2));
 	const w = h / aspect;
 	const px = x + (boxW - w) / 2;
 	const screen = makeSurface(parent, "Preview", px, y, w, h, "well", { clips: true, zIndex: parent.ZIndex + 1 });
@@ -780,6 +1117,11 @@ function buildPreview(
 		THEME.foreground,
 		{ zIndex: parent.ZIndex + 1 },
 	);
+	makeLabel(parent, "PreviewNote", note, x, y + h + captionH + space(3), boxW, noteH, TEXT.xs, THEME.foreground, {
+		align: "left",
+		valign: "top",
+		zIndex: parent.ZIndex + 1,
+	});
 
 	const dot = (name: string, color: Color3, zIndex: number): Frame =>
 		makeFrame(screen, name, 0, 0, 1, 1, color, {

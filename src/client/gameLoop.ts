@@ -536,6 +536,8 @@ export class GameLoop {
 		// BEM-08: with Reduce Motion the camera never shakes (the kick's cues that do not move stay: the shot's line and
 		// sound, the blow's blood, the bite's flashes); read every frame, so the setting follows live
 		ctx.cam.reduceMotion = reducedMotion();
+		// ...and with Settings › Graphics › Screen shake off (UI-21, its own switch: the rest of the motion stays)
+		ctx.cam.shakeEnabled = ctx.save.settings.screenShake;
 		// shake before cam.update, particles before particles.update: same frame as before F0
 		this.playFx(ctx);
 		this.particles.update(dt);
@@ -812,6 +814,8 @@ export class GameLoop {
 		// BEM-08: a struck tree, car, bin, construction or machine holds still with Reduce Motion (its flinch still counts)
 		town.reduceMotion = reducedMotion();
 		this.machines.reduceMotion = town.reduceMotion;
+		// Settings › Graphics › Shadows (UI-21): the two shadow layers are drawn or skipped, as the player left the switch
+		renderer.shadows = Quality.shadowsEnabled();
 		town.drawGround(renderer, cam, view, this.world);
 		// the weather of the frame (LUZ-05): the rain eases in and out, the streets fill and dry
 		const dn = this.daynight;
@@ -820,6 +824,8 @@ export class GameLoop {
 		wf.clock = this.clock;
 		wf.reduceMotion = reducedMotion();
 		wf.low = Quality.lowDetail(getCtx().save.settings.graphics);
+		// Settings › Graphics › Weather effects (UI-21): the rain's streaks and the puddles; the fog and the lightning stay
+		wf.effects = getCtx().save.settings.weatherFx;
 		weather.step(this.lastDt, dn.isRaining, dn.weather === Weather.Storm);
 		weather.drawPuddles(renderer, cam, view, this.world, wf);
 		this.drawDecals(renderer, cam, view);
