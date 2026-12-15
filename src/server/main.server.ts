@@ -15,7 +15,8 @@ import {
 	walletOf,
 } from "shared/game/save";
 import { needsWipe, wipedSave } from "./save/wipe";
-import { stampVisit, startLife } from "./save/stats";
+import { PlayStat } from "shared/data/stats";
+import { creditStat, stampVisit, startLife } from "./save/stats";
 import { ECONOMY, REBIRTH_FREE_ATTR, rebirthCharge, SHOP_PACKS } from "shared/data/shop";
 import { breakNudgeEarned } from "shared/data/wellbeing";
 import {
@@ -1471,8 +1472,8 @@ function handleAction(player: Player, raw: unknown): ShopActionResult {
 			}
 		} else {
 			price = 0;
-			// UI-23: a new life, counted
-			startLife(save);
+			// UI-23: the run starts over here; the life is COUNTED only once the new life stands (below)
+			startLife(save, false);
 			save.runRev += 1;
 			s.assistedRunRev = undefined;
 			const renewed =
@@ -1485,7 +1486,10 @@ function handleAction(player: Player, raw: unknown): ShopActionResult {
 					},
 					s.key,
 				) === true;
-			if (!renewed) {
+			if (renewed) {
+				// a failed one is asked again with the new runRev: never counted twice
+				creditStat(save, PlayStat.NewLives, 1);
+			} else {
 				// the new life stands, and so does the death (F5): resetRun cleared what newLife writes back. A save
 				// saying "alive" under a body the keeper holds dead is the free revive rule 5 forbids (a crash would
 				// hand it out on the next join)
@@ -1786,7 +1790,8 @@ function pushWallets(): void {
 		const walletMoved = last !== undefined && last !== sig;
 		const bagMoved = bag !== undefined && lastBag !== undefined && lastBag !== bag.sig;
 		if (!walletMoved && !bagMoved && !(s.income.coins > 0)) continue;
-		const wallet = walletOf(s.save);
+		// the statistics ride only the push that finds the survivor out of the world (their window is the lobby's)
+		const wallet = walletOf(s.save, mpHost?.playerOf(player) === undefined);
 		// the bag only rides when IT moved: an XP tick in a firefight must not resend 150 numbers (§4.8)
 		if (bag !== undefined && bagMoved) wallet.bag = bagOf(s.save, bag.place, bag.ack, bag.seq, bag.holster);
 		// MON-06: what the simulation paid since the last push (a midnight, a boss), told once

@@ -1400,7 +1400,8 @@ export class ServerCombat {
 		z.hp -= damage;
 		st.stats.hitsZombie += 1;
 		st.stats.damageDealt += dealt;
-		this.hooks.stat?.(sp.slot, PlayStat.DamageDealt, dealt);
+		// an admin-spawned (unpaid) target pays nothing, in the statistics either
+		if (z.unpaid !== true) this.hooks.stat?.(sp.slot, PlayStat.DamageDealt, dealt);
 		this.progress?.noteZombieDamage(z.id, sp.slot, dealt, this.nowS);
 		if (this.hooks.hitZombie !== undefined) this.hooks.hitZombie(z, damage, dir, knock, stun);
 		else this.defaultReaction(z, dir, knock, stun);
@@ -1424,7 +1425,7 @@ export class ServerCombat {
 		b.hitFlash = 1;
 		st.stats.hitsBoss += 1;
 		st.stats.damageDealt += dealt;
-		this.hooks.stat?.(sp.slot, PlayStat.DamageDealt, dealt);
+		if (b.unpaid !== true) this.hooks.stat?.(sp.slot, PlayStat.DamageDealt, dealt);
 		this.progress?.noteBossDamage(b.id, sp.slot, dealt, this.nowS);
 		this.hooks.hitBoss?.(b, damage, x, y);
 		this.emitBlood(x, y, math.atan2(y - sp.state.y, x - sp.state.x), 3, Net.BloodKind.Horde);

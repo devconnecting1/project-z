@@ -222,32 +222,38 @@ section(
 		mine.stats[PS.LastSeen] = 1000;
 		mine.stats[PS.ShotsFired] = 5;
 		mine.stats[PS.ShotsHit] = 2;
-		const wallet = SAVE.walletOf({
-			...fresh(),
-			stats: (() => {
-				const s = fresh().stats;
-				s[PS.Distance] = 30;
-				s[PS.BestNight] = 9;
-				s[PS.LastSeen] = 5000;
-				s[PS.ShotsFired] = 6;
-				s[PS.ShotsHit] = 4;
-				return s;
-			})(),
-		});
+		const wallet = SAVE.walletOf(
+			{
+				...fresh(),
+				stats: (() => {
+					const s = fresh().stats;
+					s[PS.Distance] = 30;
+					s[PS.BestNight] = 9;
+					s[PS.LastSeen] = 5000;
+					s[PS.ShotsFired] = 6;
+					s[PS.ShotsHit] = 4;
+					return s;
+				})(),
+			},
+			true,
+		);
 		SAVE.applyWallet(mine, JSON.parse(JSON.stringify(wallet)));
 		check(
 			"a carteira SO SOBE: distancia e 'melhor' crescem, a hora da ultima visita fica a do carregamento",
 			mine.stats[PS.Distance] === 30 && mine.stats[PS.BestNight] === 9 && mine.stats[PS.LastSeen] === 1000,
 			JSON.stringify(mine.stats),
 		);
-		const behind = SAVE.walletOf({ ...fresh(), stats: fresh().stats });
+		const behind = SAVE.walletOf({ ...fresh(), stats: fresh().stats }, true);
 		SAVE.applyWallet(mine, JSON.parse(JSON.stringify(behind)));
 		check("uma carteira atrasada nao tira nada", mine.stats[PS.Distance] === 30 && mine.stats[PS.ShotsHit] === 4);
 		check("e a precisao do cliente nunca passa de 100%", mine.stats[PS.ShotsHit] <= mine.stats[PS.ShotsFired]);
 		const noStats = fresh();
 		noStats.stats[PS.Deaths] = 2;
 		const w2 = SAVE.walletOf(fresh());
-		delete w2.stats;
+		check(
+			"a carteira so leva as estatisticas quando pedido (um empurrao em jogo nao as reenvia)",
+			w2.stats === undefined,
+		);
 		SAVE.applyWallet(noStats, JSON.parse(JSON.stringify(w2)));
 		eq(noStats.stats[PS.Deaths], 2, "uma carteira de um servidor antigo (sem `stats`) nao muda nada");
 		// a new life keeps them (a lifetime diary)
@@ -667,7 +673,8 @@ section("4) pelos caminhos do servidor: o tick, o combate, a mochila, o saque, a
 		"a morte conta no servidor (life.ts), e toda vida nova passa por startLife: nenhum resetRun no servidor",
 		/creditStat\(sp\.save, PlayStat\.Deaths, 1\)/.test(life_) &&
 			/startLife\(save\)/.test(life_) &&
-			/startLife\(save\)/.test(main_) &&
+			/startLife\(save(, false)?\)/.test(main_) &&
+			/creditStat\(save, PlayStat\.NewLives, 1\)/.test(main_) &&
 			/startLife\(save\)/.test(read("server/rooms/roomMatch.ts")),
 	);
 	const strays = [];

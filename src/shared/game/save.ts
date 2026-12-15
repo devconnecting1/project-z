@@ -938,7 +938,7 @@ export function packPetOwned(save: PlayerSaveData, packId: number): boolean {
 	return false;
 }
 
-export function walletOf(save: PlayerSaveData): Wallet {
+export function walletOf(save: PlayerSaveData, withStats = false): Wallet {
 	return {
 		money: save.money,
 		deathCount: save.deathCount,
@@ -953,7 +953,9 @@ export function walletOf(save: PlayerSaveData): Wallet {
 		lifeNights: save.lifeNights,
 		achievements: copyArray(save.achievements),
 		titleStats: copyArray(save.titleStats),
-		stats: copyArray(save.stats),
+		// UI-23: the statistics move every second in the world and only the lobby window reads them: they ride a wallet only
+		// when asked (the push that leaves the world; the LoadAck carries the whole save) -- an XP tick must not resend them
+		stats: withStats ? copyArray(save.stats) : undefined,
 		lifeDeaths: save.lifeDeaths,
 		day: save.day,
 		level: save.level,

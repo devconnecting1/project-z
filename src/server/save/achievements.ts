@@ -135,6 +135,7 @@ export function stripClientAchievements(prev: PlayerSaveData, upd: PlayerSaveDat
 			claimDiffers(prev.achievements, raw.achievements) ||
 			claimDiffers(prev.titles, raw.titles) ||
 			claimDiffers(prev.titleStats, raw.titleStats) ||
+			claimDiffers(prev.stats, raw.stats) ||
 			(raw.lifeDeaths !== undefined && raw.lifeDeaths !== prev.lifeDeaths);
 	}
 	// and whatever reached `upd` anyway (the sanitizer copies these from `prev`: only a regression there leaves a trace)
@@ -143,11 +144,14 @@ export function stripClientAchievements(prev: PlayerSaveData, upd: PlayerSaveDat
 		claimDiffers(prev.achievements, upd.achievements) ||
 		claimDiffers(prev.titles, upd.titles) ||
 		claimDiffers(prev.titleStats, upd.titleStats) ||
+		claimDiffers(prev.stats, upd.stats) ||
 		upd.lifeDeaths !== prev.lifeDeaths;
 	upd.achievements = [...prev.achievements];
 	upd.titles = [...prev.titles];
 	// v7 (MON-05): the counters titles are earned by are the server's as much as the titles are
 	upd.titleStats = [...prev.titleStats];
+	// UI-23: the statistics are the server's counters too
+	upd.stats = [...prev.stats];
 	upd.lifeDeaths = prev.lifeDeaths;
 	return tried;
 }

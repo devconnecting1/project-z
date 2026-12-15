@@ -134,7 +134,8 @@ export function statsOf(save: PlayerSaveData): Array<number> {
  * A new life begins (a New game, the end of a world, a room's start): the run starts over (`resetRun`: day 1, the starter
  * kit) and the statistics count one more life. The statistics themselves are lifetime: a new life never takes one back.
  */
-export function startLife(save: PlayerSaveData): void {
+export function startLife(save: PlayerSaveData, count = true): void {
 	resetRun(save);
-	creditStat(save, PlayStat.NewLives, 1);
+	// `count` false: the caller counts the life itself once it stands (a New game whose new life failed is asked again)
+	if (count) creditStat(save, PlayStat.NewLives, 1);
 }
