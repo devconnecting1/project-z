@@ -1,4 +1,4 @@
-# A ilha (projeto, v2)
+# A ilha (projeto, v3)
 
 Pedido do dono (2026-12-15): o mapa é um retângulo; "consegue fazer em forma de ilha?". Correção do dono no mesmo dia,
 com a referência de um mapa de cidade de jogo de mundo aberto (terra cinza, prédios azul-acinzentados, água azul-turquesa):
@@ -12,26 +12,40 @@ preencher a ilha, com a base da ilha cobrindo o resto.** Este documento é o pro
 cerca (`border(...)`, ~linha 3588). Foi o jeito de manter a cidade igual em servidor e cliente (MP-26: a semente é a cidade),
 fácil de validar (as regras `[auto]` do `validate:world` valem para toda a grade) e barata. Não existe terreno fora da grade.
 
-## 2. A ideia certa: **a máscara da ilha vem primeiro; a cidade é o que cabe nela**
+## 2. A ideia certa: **a máscara da ilha vem primeiro, e a malha de ruas é orgânica, não uma grade**
 
-Em vez de pôr um retângulo numa ilha (a primeira versão deste projeto, descartada), o gerador:
+Correção do dono (2026-12-15, 2ª): "esses quadrados da cidade são feios, não refletem uma cidade real". Uma grade 15 × 12 de
+quarteirões iguais é a marca mais artificial do mapa. O gerador novo, dentro da máscara da ilha:
 
-1. gera a **forma da ilha** da semente (contorno por ruído de 3–4 oitavas, uma ou duas enseadas, um cabo, uma baía de
-   porto): a **máscara** (sim/não por célula de 32 u);
-2. gera a **grade de ruas maior** (ex.: 19 × 15 quarteirões, 285) e **mantém só os quarteirões cujos cantos estão na
-   máscara** (~230–250): a silhueta da cidade **é** a silhueta da ilha; a contagem de quarteirões, prédios e lojas fica
-   na faixa de hoje (as regras de CID, de contagem e de distância continuam valendo por quarteirão: o que muda é onde a
-   grade termina);
-3. **os quarteirões da costa são cortados** pela linha d'água (lotes recortados pela máscara; prédios que não cabem não
-   nascem; um **cais** ou **muro de arrimo** de 1–2 células na borda) e **as ruas terminam na água**: em um **cais**, uma
-   **rampa**, ou continuam numa **ponte** sobre uma enseada;
-4. o que sobra da máscara fora dos quarteirões é a **base da ilha**: terra **cinza** (concreto, cascalho, rocha), uma
-   faixa de **praia/costa** clara e **o mar**, sem manchas de mato nem campo (ver §3);
-5. a **água** é parede (a linha d'água é um retângulo em degraus na `SolidGrid`; `moveActor` para ali); ninguém nada.
+1. gera a **forma da ilha** da semente (contorno por ruído de 3–4 oitavas, enseadas, um cabo, a baía do porto);
+2. gera a **malha de ruas por subdivisão** (BSP com sorteio da semente), **não uma grade**: quarteirões **de tamanhos
+   muito diferentes** (pequenos e densos no centro, grandes na periferia e no porto), ruas que **terminam em T ou em beco**,
+   quarteirões que se fundem em **superquadras** (um parque, um pátio, uma escola), praças e rotatórias; o que cai fora da
+   máscara não nasce (esboço: `docs/art/island/island.jpg`, ~80 quarteirões de vários tamanhos no lugar de 180 iguais);
+3. corta **avenidas diagonais e curvas** por cima (2–3 por ilha, mais um anel que acompanha a costa), **desenhadas como chão**
+   (a pista é decoração e piso; **os prédios continuam retângulos alinhados aos eixos**, ver §2.1);
+4. **os quarteirões da costa são cortados** pela linha d'água (lotes recortados, cais ou muro de arrimo de 1–2 células,
+   **orla** com calçadão) e **as ruas terminam em cais, rampa ou ponte**;
+5. o que sobra da máscara fora dos quarteirões é a **base da ilha**: terra **cinza**, uma faixa de praia clara e o mar (§3);
+6. a **água é parede**: a linha d'água é um conjunto de retângulos em degraus na `SolidGrid`.
 
-Isso mantém o grosso das regras (por quarteirão) e quebra o resto de propósito: a borda deixa de ser uma cerca reta e as
-regras que supõem **o retângulo inteiro** (distâncias de borda, `campus` perto dos arredores, âncoras dos chefes nos quatro
-cantos, o voo do lobby) passam a ler a máscara.
+### 2.1 O limite que não dá para fingir: colisão alinhada aos eixos
+
+A física do jogo (`moveActor`, `SolidGrid`, as paredes de prédio, o campo de fluxo da horda e a linha de visão) trabalha com
+**retângulos alinhados aos eixos**. Por isso:
+
+- **Ruas curvas e diagonais** podem existir como **piso e desenho** (e o mapa-múndi as mostra), porque rua não colide;
+- **prédios diagonais ou redondos não**: cada prédio segue sendo um retângulo (ou um L/T/U de retângulos). A sensação de
+  "cidade real" vem da **variedade** de tamanhos de quarteirão e de lote, das ruas que não se cruzam em cruz, das avenidas
+  que cortam, da orla e do porto, dos parques e das superquadras, não de ângulos;
+- **polígonos de colisão** (prédios em ângulo, ruas realmente curvas com meio-fio) seriam um projeto de motor à parte
+  (a física, a luz, a visão, o fluxo e o `validate:world` mudam): **fica fora** deste projeto; só se o dono pedir depois.
+
+Isso muda bastante as regras que supõem uma grade (os "9 bairros" por posição da grade, o "avenida × avenida", o
+`townProfile`, a contagem por quarteirão, as âncoras dos chefes nos quatro cantos): a I1 reescreve o **layout**
+(`townLots.ts`, `townProfile.ts`, o início de `world.ts`) mantendo o que o `validate:world` garante **por lote e por
+prédio** (alcance, janelas, esconderijos, loja essencial a uma distância caminhável) e trocando o que era "por posição na
+grade" por "por distância e por bairro" (os bairros viram regiões de Voronoi com nome, ainda 9).
 
 ## 3. Paleta e chão: cinza, sem verde fora da cidade
 
@@ -74,13 +88,17 @@ Sem fazendas, campos nem floresta (decisão acima): "tem que fazer sentido como 
 
 ## 6. Custo, riscos e ordem
 
-| Fatia | O que entra                                                                                                                                                 | Tamanho | Agente                      |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | --------------------------- |
-| I0    | as regras `[auto]` da ilha no `validate:world` (falham na cidade de hoje: entram desligadas) e o desenho da máscara em `tools/render-map.mjs`               | S       | Sonnet                      |
-| I1    | a máscara, o corte dos quarteirões, a água como parede, o chão cinza e a costa; ruas que terminam na água (cais/rampa); `test:seed`, `world-art` regravados | XL      | Opus (gerador, MP-26)       |
-| I2    | o porto, a enseada com ponte, a rodovia de borda, marcos                                                                                                    | L       | Sonnet, Opus revê a colisão |
-| I3    | a ilhota e a ponte do acampamento (depende da F7 dos inimigos)                                                                                              | M       | Opus                        |
-| I4    | a paleta de referência no mapa-múndi, minimapa e voo do lobby; a legenda com a água                                                                         | M       | Sonnet                      |
+| Fatia | O que entra                                                                                                                                                                                                                   | Tamanho                                                                            | Agente                      |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------- |
+| I0    | as regras `[auto]` da ilha e da malha orgânica no `validate:world` (desligadas até a I1) e o desenho da máscara e da malha em `tools/render-map.mjs`                                                                          | S                                                                                  | Sonnet                      |
+| I1    | a máscara da ilha, a **malha de ruas orgânica** (BSP, bairros de Voronoi, superquadras, avenidas diagonais como piso), o corte da costa, a água como parede e o chão cinza; `test:seed`, `test:world`, `world-art` regravados | XXL (dividir em I1a máscara + costa sobre a grade de hoje, e I1b a malha orgânica) | Opus (gerador, MP-26)       |
+| I2    | o porto, a enseada com ponte, o anel de costa, praças e rotatórias, marcos                                                                                                                                                    | L                                                                                  | Sonnet, Opus revê a colisão |
+| I3    | a ilhota e a ponte do acampamento (depende da F7 dos inimigos)                                                                                                                                                                | M                                                                                  | Opus                        |
+| I4    | a paleta de referência no mapa-múndi, minimapa e voo do lobby; a legenda com a água; as avenidas curvas no mapa                                                                                                               | M                                                                                  | Sonnet                      |
+
+**I1a primeiro** (um ganho visível e seguro): a máscara e a costa cortando a grade de hoje, o chão cinza, a água como parede.
+**I1b** troca a grade pela malha orgânica, a parte mais cara e mais arriscada (reescreve o layout que as regras `[auto]`
+conhecem): só entra com as regras novas da I0 verdes em 120 cidades do `world-sweep`.
 
 Riscos: (1) o **gerador** é um arquivo de 3.900 linhas e as fatias F3/F4/F6 dos inimigos também escrevem nele (poleiros,
 ninhos, teias): **a I1 entra antes delas, ou em sequência, nunca em paralelo no mesmo arquivo**; (2) **o limite de 200
@@ -91,5 +109,5 @@ pouco (a grade maior só mantém ~85 % dos quarteirões); medir geração em fat
 muda**; (6) o **mapa** precisa de mais de uma cor de terra para não ser uma mancha: sombra curta dos prédios, rodovias
 claras e o contraste com a água.
 
-**O que NÃO fazer:** água transponível, barcos jogáveis, zumbis permanentes fora da cidade, floresta e campos (decisão do
+**O que NÃO fazer:** prédios ou paredes em ângulo (colisão por polígono: projeto à parte), água transponível, barcos jogáveis, zumbis permanentes fora da cidade, floresta e campos (decisão do
 dono), mudar o tamanho de quarteirão, rua ou prédio, uma costa que deixe lojas essenciais sem acesso.
