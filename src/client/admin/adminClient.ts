@@ -6,6 +6,7 @@ import type { GameLoop } from "../gameLoop";
 import { InputDevice, inputDevice, onInputDeviceChanged } from "../ui/device";
 import { TEXT, THEME, space } from "../ui/theme";
 import { Button, Card, ToastKind, makeAnchored, makeLabel, showToast } from "../ui/widgets";
+import { safeOrigin, safeSize } from "../ui/device";
 import { qualityReadout } from "../view/quality";
 import { adminRequest, adminRequestAsync, logLocal, onAdminEvent, startAdminNet } from "./net";
 import { AdminPanel } from "./panel";
@@ -203,6 +204,17 @@ function enableAdmin(deps: AdminDeps): AdminMode {
 
 	// the ADMIN button: a discreet plate at the bottom-left, a thumb-sized one at the top-left on a touch screen (the
 	// left half of a phone is the movement stick's; the top-left corner under the Roblox bar is the least in its way)
+	// the screen as this client sees it, for a black band at a phone's edge (owner, 2026-12-15): the camera's viewport, what
+	// the world's ScreenGui really covers, and the device safe area. A world narrower than the screen shows here
+	const viewReadout = (): string => {
+		const cam = game.GetService("Workspace").CurrentCamera;
+		const v = cam !== undefined ? cam.ViewportSize : new Vector2(0, 0);
+		const g = ctx.playerGui.FindFirstChild("GameGui");
+		const a = g !== undefined && g.IsA("ScreenGui") ? g.AbsoluteSize : new Vector2(0, 0);
+		const o = safeOrigin();
+		const z = safeSize();
+		return `view         cam ${math.floor(v.X)}x${math.floor(v.Y)} gui ${math.floor(a.X)}x${math.floor(a.Y)} safe ${math.floor(z.X)}x${math.floor(z.Y)}@${math.floor(o.X)},${math.floor(o.Y)}`;
+	};
 	let badgeBox: Frame | undefined;
 	const buildBadge = (device: InputDevice): void => {
 		badgeBox?.Destroy();
@@ -368,6 +380,7 @@ function enableAdmin(deps: AdminDeps): AdminMode {
 						`sprites      ${s.sprites}`,
 						`GameGui inst ${s.guiInstances}`,
 						`zoom         ${string.format("%.2f", world.zoom())}${world.freeCam() ? " (free)" : ""}`,
+						viewReadout(),
 						`graphics     ${qualityReadout(ctx.save.settings.graphics)}`,
 						light === undefined
 							? "night        -"

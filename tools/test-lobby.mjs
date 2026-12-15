@@ -1174,7 +1174,8 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 	flush();
 	advance(5);
 	const logo = () => ctx.uiLayer.FindFirstChild("Logo");
-	const fillW = () => deep(logo(), "LoadFill")?.Size.X.Offset ?? -1;
+	// the bar is sized in the screen's design space (a share of its 1120 width): never in pixels, which ran past the track on a phone
+	const fillW = () => Math.round((deep(logo(), "LoadFill")?.Size.X.Scale ?? -1) * 1120);
 	const labelOf = () => deep(logo(), "LoadLabel")?.Text;
 	check(
 		"o splash e a tela de carregamento: 5 s depois, sem o jogo pronto, continua la, com a barra no passo e o que falta",
@@ -1195,6 +1196,12 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 	);
 	state.fraction = 1;
 	state.label = "Ready";
+	state.done = false;
+	advance(1);
+	check(
+		"a barra cheia nunca passa da sua pista (no celular passava: 703 px numa pista de 485)",
+		(deep(logo(), "LoadFill")?.Size.X.Scale ?? 9) <= (deep(logo(), "LoadTrack")?.Size.X.Scale ?? 0) + 1e-6,
+	);
 	state.done = true;
 	advance(3);
 	check(

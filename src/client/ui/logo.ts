@@ -1,7 +1,7 @@
 import { artId, artSize, onWorldArtChange } from "../view/worldArt";
 import { motionTween, onLayoutChange, uiScale } from "./skin";
 import { GAME, TEXT, THEME, hex } from "./theme";
-import { fadeText, makeFrame, makeLabel, makeScreen } from "./widgets";
+import { designOf, fadeText, makeFrame, makeLabel, makeScreen } from "./widgets";
 
 /*
  * The game's name, LAST TOWN (DESIGN_RULES UI-10): the lobby's title and the splash draw the same one.
@@ -234,6 +234,7 @@ export function showLogo(layer: Instance, onDone: () => void, loading?: () => Sp
 	}
 
 	// the loading bar: a track and its fill (tokens of the theme: UI-01), and the line that says what is loading
+	const [dw, dh] = designOf(body);
 	const track = makeFrame(body, "LoadTrack", 310, 430, 500, 8, THEME.secondary);
 	const fill = makeFrame(body, "LoadFill", 310, 430, 0, 8, THEME.primary);
 	const what = makeLabel(
@@ -260,7 +261,9 @@ export function showLogo(layer: Instance, onDone: () => void, loading?: () => Sp
 		const s = loading();
 		// the bar only ever moves forward, a step at a time (a smooth catch-up, never a jump back)
 		shown = math.max(shown, math.min(s.fraction, shown + 0.08));
-		fill.Size = UDim2.fromOffset(math.floor(500 * shown), 8);
+		// the screen's own space: the track is 500 design units wide, so the fill is a share of the design width (a pixel
+		// size here ran past the track on a phone, where a design unit is not a pixel: the owner's screenshot, 2026-12-15)
+		fill.Size = UDim2.fromScale(math.floor(500 * shown) / dw, 8 / dh);
 		if (what.Text !== s.label) what.Text = s.label;
 		if ((s.done && waited >= SPLASH_MIN_S && shown >= 0.999) || waited >= SPLASH_CAP_S) {
 			finished = true;

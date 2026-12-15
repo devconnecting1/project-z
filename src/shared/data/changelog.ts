@@ -176,6 +176,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"The title screen is now the loading screen: it stays until the art and sounds, your save and the lobby's town are ready, with a thin bar and a line saying what it waits for, never less than a second and a half and never more than twelve seconds. A second, white copy of the name LAST TOWN no longer shows through the red letters.",
 					"A downtown plaza meant to be a newsstand square always has its kiosk now. Two post offices can no longer face each other across a street, and a town always has a fire station.",
 					"A pocket park's planted lawn is drawn as grass on the minimap and the world map, not as paving.",
+					"The loading bar on the title screen no longer runs past its track on a phone.",
 					"District names are written on the world map only, never on the minimap, and a name no longer hides under the letter chips of the bank or the town hall.",
 					"The touch height sliders did nothing in their lower half; they now lower the control as well as raise it. A setting changed while your save was still arriving could be lost; it now goes into the save that arrives.",
 					"The school's roof sign has a darker chalkboard, easy to tell from the lawn in front of it.",
