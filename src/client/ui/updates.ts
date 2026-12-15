@@ -4,9 +4,9 @@
  * what the chosen one added, changed, fixed and removed on the right, and what changed behind the scenes at its end.
  *
  *   ┌────────────────────────────── Updates ────────────────────────────── X ┐
- *   │ ┌ v0.2.0        [NEW] ┐ ┌ The Bigger Town ───────────────────────────┐ │
- *   │ │ The Bigger Town     │ │ [Version 0.2.0] [2026-12-09]                │ │
- *   │ │ 2026-12-09          │ │ The town is about twice as big...           │ │
+ *   │ ┌ v0.1.0        [NEW] ┐ ┌ Beta 0.1.0 ────────────────────────────────┐ │
+ *   │ │ Beta 0.1.0          │ │ [Version 0.1.0] [2026-12-15]                │ │
+ *   │ │ 2026-12-15          │ │ The first Beta of Last Town...              │ │
  *   │ ├─────────────────────┤ │ [New] A town twice the size                 │ │
  *   │ │ v0.1.0              │ │  • The map is 30,080 x 24,320 units ...     │ │
  *   │ │ Last Town           │ │  • ...                                      │ │

@@ -89,19 +89,20 @@ qualquer lugar e poder girar.
 
 ## 0.5 Fila do dono (atualizada em 2026-12-14; o que já foi feito sai daqui)
 
-**Feito e no ar (0.2.0, 0.2.1, 0.2.2):** mapa 2×, mapa-múndi e minimapa (com a plaquinha MAP), janela Updates (só para o jogador), cidades dinâmicas, HUD de toque, painel de admin só na partida (colocar com o dedo), tela inicial como tela de carregamento, reset de dados, tela "You died" sozinho, chat no lobby, "In development" para o público (Loja, Wardrobe, Achievements, títulos, Rooms), **salas** (cliente e servidor, só para o desenvolvedor), trailer com gameplay simulado e o workflow `Trailer`.
+**Feito e no ar (na Beta 0.1.0):** mapa 2×, mapa-múndi e minimapa (com a plaquinha MAP), janela Updates (só para o jogador), cidades dinâmicas, HUD de toque, painel de admin só na partida (colocar com o dedo), tela inicial como tela de carregamento, reset de dados, tela "You died" sozinho, chat no lobby, "In development" para o público (Loja, Wardrobe, Achievements, títulos, Rooms), **salas** (cliente e servidor, só para o desenvolvedor), trailer com gameplay simulado e o workflow `Trailer`.
 
 **Fila, na ordem:**
 
-1. ~~**Settings**~~ **feito na 0.2.3**: valores reais dos sliders de toque, botão **Save settings** com estado, linha **Minimap On/Off**, aba **Graphics** (sombras, clima, FPS, tremor de tela), HUD size ao vivo. Falta só o teste no celular.
+1. ~~**Settings**~~ **feito na Beta 0.1.0**: valores reais dos sliders de toque, botão **Save settings** com estado, linha **Minimap On/Off**, aba **Graphics** (sombras, clima, FPS, tremor de tela), HUD size ao vivo. Falta só o teste no celular.
 2. **Leaderboard global Top 100** (agente parado): três quadros (melhor dia, nível, chefes), perfil do jogador ao tocar, sem opt-out (sempre mostra todos), só para o desenvolvedor; apagar dados (RTBF) também apaga o perfil.
 3. **Espectador no multiplayer**: a tela "You died" com **Spectate** (câmera segue um aliado vivo, setas trocam o alvo), **Leave** e **Rebirth now**; vira barra fina; sozinho já é o cartão simples (feito).
 4. **START abre as salas / a lista de servidores** (hoje abre a Survivor): depois do teste ao vivo das salas com 2–3 contas (roteiro em `docs/ROOMS.md` §11); `MaxPlayers` do place = **32**; medir 8 sobreviventes.
-5. **O memorial em pixel art** e as 15 correções da auditoria de arte (`docs/ART_AUDIT.md` no worktree do agente): monumento, grove/garden, barricadas e portas, fogueira × braseiro, ícones repetidos, estados das máquinas à noite.
-6. **Sons que faltam** e a **trilha** (`docs/AUDIO_PLAN.md`): título, entardecer, noite, combate em camadas, chefe, amanhecer, morte; máquinas, cofres, zumbis especiais, cachorro/pet, passos por superfície.
-7. **Imagens nas notas de atualização** (a janela Updates com figuras das mudanças, geradas pelas ferramentas de render).
-8. **QA automático semanal** (varredura de telas em vários celulares, sobreposição, input preso) e a **configuração do Creator Hub** por workflow com a chave do GitHub (nome, descrição, MaxPlayers, produtos, passes, emblemas; o questionário de idade só pelo site).
-9. **Do dono, no Creator Hub:** questionário de idade (Blood → Present/Mild) e reenviar; publicar pelo workflow **Publish to Roblox**; chave `ROBLOX_PUBLISH_API_KEY` separada.
+5. **Statistics (a página de estatísticas da conta)**, vista nas capturas do Dead Town (Account → Statistics): hoje o Records tem 8 linhas. O nosso, no mesmo vocabulário UI-12 (Table, sem recortar): caixa de **busca**, seções com título e linha fina — **Account** (tempo de jogo, última visita, vidas), **Collection** (conquistas x/y, trajes, pets, títulos, lápides), **Journey** (mortes, distância andada, noites sobrevividas, maior onda da horda, dias), **Combat** (zumbis e chefes abatidos, dano causado e recebido, tiros disparados e acertados, precisão, vida restaurada) e **Loot** (itens saqueados, fabricados, construídos, remédios usados). O que o Dead Town faz mal e não copiamos: rótulos cortados com "…" (o nosso quebra a linha ou encurta o texto), linhas que somem atrás dos botões de baixo (reservar a faixa deles) e estatísticas de masmorras, Pixelfest, honra, valentia e trocas, que o nosso jogo não tem. Os números novos (distância, dano, tiros, itens) são contados no servidor e guardados no save com teto por minuto (como `zombieKills`); a página só lê. Entra na Beta 0.1.0 ao ser feita.
+6. **O memorial em pixel art** e as 15 correções da auditoria de arte (`docs/ART_AUDIT.md` no worktree do agente): monumento, grove/garden, barricadas e portas, fogueira × braseiro, ícones repetidos, estados das máquinas à noite.
+7. **Sons que faltam** e a **trilha** (`docs/AUDIO_PLAN.md`): título, entardecer, noite, combate em camadas, chefe, amanhecer, morte; máquinas, cofres, zumbis especiais, cachorro/pet, passos por superfície.
+8. **Imagens nas notas de atualização** (a janela Updates com figuras das mudanças, geradas pelas ferramentas de render).
+9. **QA automático semanal** (varredura de telas em vários celulares, sobreposição, input preso) e a **configuração do Creator Hub** por workflow com a chave do GitHub (nome, descrição, MaxPlayers, produtos, passes, emblemas; o questionário de idade só pelo site).
+10. **Do dono, no Creator Hub:** questionário de idade (Blood → Present/Mild) e reenviar; publicar pelo workflow **Publish to Roblox**; chave `ROBLOX_PUBLISH_API_KEY` separada.
 
 ## 1. A partida por servidor (pedido do dono, 2026-09-24)
 
