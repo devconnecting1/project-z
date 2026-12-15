@@ -14,6 +14,8 @@
  *         action;
  *   - scrolling, never pages; an EMPTY state that says why the table is empty.
  *   - numbers in the kit's "numeric" role (RobotoMono Bold), right-aligned, so the digits line up.
+ *   - HEADING rows (`heading`): a row that is a section title, not data (the Statistics window, UI-23) -- no plate, a thin
+ *     rule under its text, the text set low so a title has air above it, and never a stop for the pad.
  *
  * Look (all tokens, UI-01; text light and never outlined, UI-04 / UI-05):
  *   - the bed: the kit's Groove (`SURFACE.groove`);
@@ -143,6 +145,12 @@ export interface TableProps<T> {
 	marked?: (item: T) => boolean;
 	/** the row plate: `SURFACE.row` (default) or `SURFACE.well` (denser admin tables) */
 	rowFace?: Color3;
+	/**
+	 * Rows that are SECTION TITLES, not data (UI-23): drawn with no plate (the groove shows through), a thin rule under
+	 * the text (`THEME.border`), the text set low in the row, and neither a stop for the pad nor a target for a click. The
+	 * caller says which items they are and keeps them where they belong; only the first column shows a title.
+	 */
+	heading?: (item: T) => boolean;
 	/** what the empty table says (why it is empty) */
 	empty?: string;
 	/** a cell's text inset from its edges, design units (default space(2); a tight table on a phone wants less) */
@@ -184,6 +192,11 @@ interface CellView {
 	oneAt?: [UDim2, UDim2];
 	/** the layout shown now: true = two lines */
 	twoShown?: boolean;
+	/** a heading's first column: where the title stands (low in the row) and where a data row's label does */
+	headAt?: [UDim2, UDim2];
+	bodyAt?: [UDim2, UDim2];
+	/** the layout shown now: true = the title's */
+	headShown?: boolean;
 	text: string;
 	subText: string;
 	color?: Color3;
@@ -196,6 +209,10 @@ interface RowView {
 	key: string;
 	selected: boolean;
 	marked: boolean;
+	/** this row shows a section title now (`TableProps.heading`) */
+	heading: boolean;
+	/** the thin rule under a title, built only for a table that has headings */
+	rule?: Frame;
 }
 
 interface HeaderView {
@@ -443,6 +460,11 @@ export function Table<T extends defined>(parent: Instance, name: string, props: 
 
 	// ---- the rows (a pool)
 	const paintRow = (r: RowView): void => {
+		if (r.heading) {
+			// a title has no plate: the face and the ring are the groove's own, so the bed shows through
+			paintPlate(r.button, SURFACE.groove, "outline", ROW_UNIT, SURFACE.groove);
+			return;
+		}
 		const gs = r.button.GuiState;
 		const hover = selectable && (gs === Enum.GuiState.Hover || gs === Enum.GuiState.Press);
 		let ring = SURFACE.line;
@@ -525,7 +547,22 @@ export function Table<T extends defined>(parent: Instance, name: string, props: 
 			}
 			cells.push(view);
 		}
-		const r: RowView = { button: b, cells, key: "", selected: false, marked: false };
+		const r: RowView = { button: b, cells, key: "", selected: false, marked: false, heading: false };
+		if (props.heading !== undefined && columns.size() > 0 && columns[0].sub !== true) {
+			// the title stands low in the row, over a thin rule: the room above it is the air between two sections
+			r.rule = makeFrame(b, "Rule", cellPad, rowH - 2, rowW - cellPad * 2, 1, THEME.border, {
+				zIndex: b.ZIndex + 1,
+			});
+			setVisible(r.rule, false);
+			const first = cells[0];
+			const [cx0, cw0] = spans[0];
+			first.bodyAt = [first.label.Position, first.label.Size];
+			first.headAt = [
+				UDim2.fromScale((cx0 + cellPad) / rowW, 0.28),
+				UDim2.fromScale((cw0 - cellPad * 2) / rowW, 0.62),
+			];
+			first.headShown = false;
+		}
 		registerFocus(b, () => paintRow(r));
 		b.GetPropertyChangedSignal("GuiState").Connect(() => paintRow(r));
 		if (selectable) {
@@ -596,6 +633,25 @@ export function Table<T extends defined>(parent: Instance, name: string, props: 
 		}
 	};
 
+	/** a row becomes (or stops being) a section title: its rule, its title's place, and whether the pad and a click reach it */
+	const setHeading = (r: RowView, head: boolean): void => {
+		r.heading = head;
+		if (r.rule !== undefined) setVisible(r.rule, head);
+		const first = r.cells[0];
+		if (first.headAt !== undefined && first.bodyAt !== undefined && first.headShown !== head) {
+			first.headShown = head;
+			const [pos, size] = head ? first.headAt : first.bodyAt;
+			first.label.Position = pos;
+			first.label.Size = size;
+		}
+		if (props.heading !== undefined) {
+			const live = selectable && !head;
+			if (r.button.Selectable !== live) r.button.Selectable = live;
+			if (r.button.Active !== live) r.button.Active = live;
+			if (r.button.Interactable !== live) r.button.Interactable = live;
+		}
+	};
+
 	/** sorts `items` into `shown` and rewrites the rows; creates rows only past the pool's size */
 	const render = (): void => {
 		shown.clear();
@@ -614,10 +670,12 @@ export function Table<T extends defined>(parent: Instance, name: string, props: 
 			setVisible(r.button, true);
 			const sel = key === selectedKey;
 			const marked = props.marked !== undefined && props.marked(item);
-			const repaint = r.key !== key || r.selected !== sel || r.marked !== marked;
+			const head = props.heading !== undefined && props.heading(item);
+			const repaint = r.key !== key || r.selected !== sel || r.marked !== marked || r.heading !== head;
 			r.key = key;
 			r.selected = sel;
 			r.marked = marked;
+			if (r.heading !== head) setHeading(r, head);
 			for (let c = 0; c < columns.size(); c++) writeCell(r.cells[c], columns[c], item);
 			if (repaint) paintRow(r);
 		}

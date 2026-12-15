@@ -1271,6 +1271,37 @@ export const LANG_TABLE: Array<string> = [
 	"1 day ago",
 	"days ago",
 	"This survivor's profile is not available",
+	// the Statistics window (DESIGN_RULES UI-23, client/ui/statistics.ts): the lobby's plate and the window's title, the search
+	// box and its empty answer, the five sections, each row's label (the ones already above -- Achievements, Outfits, Pets,
+	// Titles earned, Nights survived, Best day, Zombies put down, Bosses defeated, Items crafted -- are not repeated), the last
+	// visit of a survivor the server never closed and the footer's note and button
+	"Statistics",
+	"Search",
+	"Nothing matches your search",
+	"Account",
+	"Collection",
+	"Journey",
+	"Combat",
+	"Loot",
+	"Play time",
+	"Last visit",
+	"First visit",
+	"Lives",
+	"Deaths",
+	"Distance walked",
+	"Most zombies in one night",
+	"Highest day",
+	"Damage dealt",
+	"Damage taken",
+	"Shots fired",
+	"Shots hit",
+	"Accuracy",
+	"Health restored",
+	"Items looted",
+	"Constructions built",
+	"Medicines used",
+	"Counted by the server while you play.",
+	"Clear",
 ];
 
 // the patch notes (shared/data/changelog.ts): every title, summary and item is a string of its own

@@ -376,6 +376,26 @@ export const CONTEXT = {
 	"hours ago": 'suffix after a number: "5 hours ago"',
 	"days ago": 'suffix after a number: "3 days ago"',
 	"Name unavailable": "leaderboard row: the survivor's name could not be looked up",
+
+	// the Statistics window (client/ui/statistics.ts, UI-23): the section titles and the rows a translator could read wrong
+	Statistics: "lobby window: the numbers the game counted about your survivor's life",
+	Search: "placeholder of the text box that filters the statistics list",
+	Clear: "button: empty the search box (not the weather, not tidying up)",
+	Account: "statistics section title: play time, last visit, lives",
+	Collection: "statistics section title: outfits, pets, titles and achievements you own",
+	Journey: "statistics section title: distance walked, deaths, nights survived",
+	Combat: "statistics section title: kills, damage, shots",
+	Loot: "statistics section title: items found, crafted and built (a noun)",
+	Lives: "statistics row: how many lives (runs from day 1) you have played, not hit points",
+	Deaths: "statistics row: how many times your survivor has died",
+	Accuracy: "statistics row: share of gun shots that hit a zombie, a percent",
+	"Play time": "statistics row: hours spent playing, shown as H:MM:SS",
+	"Last visit": "statistics row: how long ago you last played before this visit",
+	"First visit": "statistics row value: this survivor has never been in a game before",
+	"Distance walked": "statistics row: how far the survivor has walked on foot, in metres",
+	"Shots hit": "statistics row: gun shots that reached a zombie or a boss",
+	"Health restored": "statistics row: hit points the survivor got back (medicine, healing)",
+
 	// the spectator (MP-28): the death card and the bar the camera on an ally turns it into (client/onboarding/gameOver.ts)
 	Leave: "button: leave this town for the lobby (your body still wakes at daybreak)",
 	Spectate: "button: watch a survivor who is still alive (the camera follows them)",

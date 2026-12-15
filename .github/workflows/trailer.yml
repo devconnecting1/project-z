@@ -54,6 +54,9 @@ jobs:
       - name: Install the picture tools
         run: |
           set -euo pipefail
+          # the runner image no longer ships ffmpeg (run 49504348336: "ffmpeg: command not found"): install it
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
           python3 -m pip install --user numpy pillow
           ffmpeg -version | head -n 1
 

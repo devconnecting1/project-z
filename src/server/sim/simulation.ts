@@ -58,6 +58,8 @@ import {
 	creditNightLived,
 	creditVault,
 } from "../save/titles";
+import { PlayStat } from "shared/data/stats";
+import { creditStat, creditWalked, raiseStat, stepStats } from "../save/stats";
 import { ServerProjectiles } from "./projectiles";
 import { ServerPlayer, noteStep, takeCommand } from "./players";
 import { powerSet, ServerPower } from "./power";
@@ -697,7 +699,13 @@ export class ServerSimulation {
 		// the backpack verbs work with or without the interactive world (server/sim/backpack.ts): only a build recipe
 		// needs `build`, and ServerCraft refuses one without it before anything is spent. An assisted run cooks and
 		// smelts, and earns no Camp Cook nor Metalworker (§9.3)
-		out.craft = new ServerCraft({ world, build: out.build, paysRewards: slot => this.paysSlot(slot) });
+		out.craft = new ServerCraft({
+			world,
+			build: out.build,
+			paysRewards: slot => this.paysSlot(slot),
+			// UI-23: the medicines used and the health a usable gave back
+			stat: this.statOf,
+		});
 
 		if (!this.ownsHorde) return out;
 		const horde = new ZombieWorld(world, this.clock);
@@ -741,6 +749,8 @@ export class ServerSimulation {
 					emitSound(horde.refs, z.x, z.y, Noise.HIT, false);
 				},
 				noise: (x, y, radius, shot, gun) => emitSound(horde.refs, x, y, this.gunNoise(x, y, radius, gun), shot),
+				// UI-23: the shots, the damage dealt and the damage taken
+				stat: this.statOf,
 				fx: event => this.onFx?.(event),
 				// a bow and a flamethrower do not fire a ray: they ask the world to fly something (§2.3)
 				projectile: request => projectiles.launch(horde.refs, request),
@@ -908,6 +918,8 @@ export class ServerSimulation {
 			night.lowestShare = p.nightLowest;
 			// Survivor, Nightwatch, and the nights with something to tell (server/save/titles.ts `creditNightLived`)
 			this.announce(sp, creditNightLived(sp.save, night));
+			// UI-23: the biggest horde faced in one whole night
+			raiseStat(sp.save, PlayStat.BestNight, night.kills);
 		}
 		lived.clear();
 		for (const [, p] of this.presence) p.nightCredited = false;
@@ -948,6 +960,30 @@ export class ServerSimulation {
 		const sp = this.bySlot.get(slot);
 		if (sp !== undefined && this.pays(sp)) this.announce(sp, creditVault(sp.save));
 	}
+
+	/**
+	 * UI-23, once per survivor per tick, after their step: the minute's allowance refills, the time in the world counts,
+	 * and -- in a run that pays (§9.3: an admin's help makes a number nobody earned) -- the metres walked on foot and the
+	 * health the body gave itself back (it ROSE across its own step: the vitals heal, a bite and hunger only take).
+	 */
+	private noteStats(sp: ServerPlayer, moved: number, rode: boolean, hp0: number): void {
+		const save = sp.save;
+		stepStats(save, this.tickDt);
+		creditStat(save, PlayStat.PlaySeconds, this.tickDt);
+		const body = sp.state;
+		const walked = !rode && !body.dead && moved > 0;
+		const healed = body.hp - hp0;
+		if (!walked && !(healed > 0)) return;
+		if (!this.pays(sp)) return;
+		if (walked) creditWalked(save, moved);
+		if (healed > 0) creditStat(save, PlayStat.HealthRestored, healed);
+	}
+
+	/** UI-23: a count the combat or the backpack reports for the survivor in `slot`, in a run that pays */
+	private readonly statOf = (slot: number, stat: number, amount: number): void => {
+		const sp = this.bySlot.get(slot);
+		if (sp !== undefined && this.pays(sp)) creditStat(sp.save, stat, amount);
+	};
 
 	/** one tick of §3.6 bookkeeping; `acted` = a REAL command with movement or an edge was consumed this tick */
 	private notePresence(sp: ServerPlayer, acted: boolean): void {
@@ -1214,12 +1250,15 @@ export class ServerSimulation {
 			// a skill) and its weapon machine (a switch) already see them, exactly as the client predicted them
 			this.backpack.beforeCommand(sp, cmd, this.tick);
 			const rode = sp.state.ride !== undefined;
+			// UI-23: the body's health going into its own step, to tell what healing by itself gave back
+			const hp0 = sp.state.hp;
 			// one shared table (shared/sim/playerMove.ts): what is read after other systems ran is copied first
 			const res = stepPlayer(this.world, sp.state, sp.save, cmd, this.tickDt);
 			const died = res.died;
 			// VEI-05: what the ride cost or caused this step (a crash, a zombie ahead, fuel, noise), on the same command
 			this.vehicles?.afterStep(sp, res, this.horde?.zombies ?? EMPTY_ZOMBIES, this.tickDt);
 			noteStep(sp, cmd, res.walking);
+			this.noteStats(sp, res.moved, rode, hp0);
 			// a filled tick consumes nothing (players.ts), so only a command the client really sent can count — and
 			// only a step that actually walked, or an edge: a stick held against a wall repeats itself for free. A
 			// rider's step never "walks" (no feet, no footsteps: VEI-05), so for them the stick moving the vehicle is the

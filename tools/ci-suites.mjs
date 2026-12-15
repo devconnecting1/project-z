@@ -41,6 +41,11 @@ export const SHARDS = {
 		],
 		["seed", "One seed, one town everywhere (server = client, sliced = whole, any libm)", 65],
 		["life", "World day vs life day, the daybreak wait and the runRev retry (MP-13, MP-20, MP-21)", 2],
+		[
+			"stats",
+			"The Statistics window and the numbers behind it (save v9, the server's counters and their per-minute ceiling, the search, nothing cut; UI-23)",
+			12,
+		],
 	],
 	3: [
 		[
