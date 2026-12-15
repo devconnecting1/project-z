@@ -393,4 +393,10 @@ export const CONTEXT = {
 	"Distance walked": "statistics row: how far the survivor has walked on foot, in metres",
 	"Shots hit": "statistics row: gun shots that reached a zombie or a boss",
 	"Health restored": "statistics row: hit points the survivor got back (medicine, healing)",
+
+	// the spectator (MP-28): the death card and the bar the camera on an ally turns it into (client/onboarding/gameOver.ts)
+	Leave: "button: leave this town for the lobby (your body still wakes at daybreak)",
+	Spectate: "button: watch a survivor who is still alive (the camera follows them)",
+	Spectating: 'bar caption over a player name: "watching <name>" (the camera follows them)',
+	"You wake at daybreak in": 'followed by a countdown, e.g. "You wake at daybreak in 3:17"',
 };

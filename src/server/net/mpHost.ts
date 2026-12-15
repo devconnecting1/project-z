@@ -36,6 +36,7 @@ import {
 	FLOOD_MESSAGES_WINDOW_S,
 	FLOOD_RATE_WINDOW_S,
 	MAX_PLAYERS,
+	SLOT_NONE,
 	TIME_SYNC_BURST,
 	TIME_SYNC_RATE,
 	TOWN_SEED_PIN_ATTRIBUTE,
@@ -43,6 +44,14 @@ import {
 } from "shared/net/mpConfig";
 import { IntentKind, decodeIntentMessage, decodeTimePing, encodeTimePong, isBackpackIntent } from "shared/net/protocol";
 import { SHOP_FLOOD_CALLS } from "shared/net/shopGuard";
+import {
+	SPECTATE_BURST,
+	SPECTATE_RATE,
+	SpectateOp,
+	SpectateWhy,
+	decodeSpectateAsk,
+	encodeSpectateState,
+} from "shared/net/spectateWire";
 import { PlayerSaveData } from "shared/game/save";
 import type { SimMetrics } from "shared/admin/protocol";
 import { WorldData, generateTown } from "shared/game/world";
@@ -54,9 +63,11 @@ import {
 	destroyMpRemotes,
 	onInput,
 	onIntent,
+	onSpectate,
 	onTimeSync,
 	sendFx,
 	sendSnap,
+	sendSpectate,
 	sendTimePong,
 	sendWorld,
 	sendWorldAll,
@@ -356,6 +367,9 @@ interface Link {
 	/** token-taking ShopActions in the current FLOOD_RATE_WINDOW_S window, in the world or not (§8.2, `noteRemote`) */
 	shopStart: number;
 	shopCount: number;
+	/** MP-28: the Spectate remote's own bucket (SPECTATE_RATE / SPECTATE_BURST, on top of the flood line) */
+	spectateTokens: number;
+	spectateAt: number;
 	/**
 	 * The client asked to be IN the world (IntentKind.EnterWorld) and has not asked to leave.
 	 *
@@ -472,6 +486,16 @@ export function startMpHost(options: MpHostOptions): MpHost {
 		);
 	};
 
+	/** MP-28: the server's word on whom the survivor in `slot` watches (SLOT_NONE: their own body), to them alone */
+	function tellSpectate(slot: number, target: number, why: SpectateWhy): void {
+		const player = bySlot.get(slot);
+		if (player === undefined) return;
+		const packet = encodeSpectateState({ target, why });
+		if (packet !== undefined) sendSpectate(remotes, player, packet);
+	}
+	// a follow the replication moved on by itself: the target fell or left, the viewer stood up, a new town (MP-28)
+	replicator.onFollow = (viewer, target, why) => tellSpectate(viewer, target, why);
+
 	// ------------------------------------------------------------ lifecycle
 
 	function linkOf(player: Player): Link {
@@ -487,6 +511,8 @@ export function startMpHost(options: MpHostOptions): MpHost {
 				strangerBadCount: 0,
 				shopStart: 0,
 				shopCount: 0,
+				spectateTokens: SPECTATE_BURST,
+				spectateAt: os.clock(),
 				wantsWorld: false,
 				worldAt: 0,
 				kicked: false,
@@ -855,6 +881,53 @@ export function startMpHost(options: MpHostOptions): MpHost {
 		if (pong !== undefined) sendTimePong(remotes, player, pong);
 	});
 
+	/**
+	 * MP-28, the spectator. The ask says only Stop, Next or Previous (shared/net/spectateWire.ts): the server decides who
+	 * is watched -- the next survivor standing in slot order, never the asker -- and only for a survivor it holds DEAD in
+	 * this world. Counted on the connection's flood line like every remote (§8.2), then on its own bucket: an ask past it
+	 * is dropped unanswered, and the last answer stands. Whatever it decides is answered (`tellSpectate`), so the client
+	 * draws the server's word and never its own guess. What the follow sends is the target's interest and nothing more
+	 * (server/net/replication.ts `viewOf`).
+	 */
+	const spectateConn = onSpectate(remotes, (player, payload) => {
+		if (departed(player)) return;
+		const link = linkOf(player);
+		const now = os.clock();
+		const op = decodeSpectateAsk(payload);
+		if (noteMessageOf(link, now, op === undefined)) return;
+		if (op === undefined) return;
+		const elapsed = math.max(0, now - link.spectateAt);
+		link.spectateAt = now;
+		link.spectateTokens = math.min(SPECTATE_BURST, link.spectateTokens + elapsed * SPECTATE_RATE);
+		if (link.spectateTokens < 1) return;
+		link.spectateTokens -= 1;
+		// the lobby has no camera to move: only a survivor in this world asks for one
+		const slot = link.slot;
+		if (slot === undefined) return;
+		const sp = sim.get(slot);
+		if (sp === undefined) return;
+		if (op === SpectateOp.Stop) {
+			replicator.unfollow(slot);
+			tellSpectate(slot, SLOT_NONE, SpectateWhy.Stopped);
+			return;
+		}
+		// standing (alive or down) is playing: nobody else's eyes for them
+		if (!sp.state.dead) {
+			replicator.unfollow(slot);
+			tellSpectate(slot, SLOT_NONE, SpectateWhy.Alive);
+			return;
+		}
+		const from = replicator.followOf(slot) ?? SLOT_NONE;
+		const target = replicator.nextWatch(slot, from, op === SpectateOp.Previous ? -1 : 1);
+		if (target === SLOT_NONE) {
+			replicator.unfollow(slot);
+			tellSpectate(slot, SLOT_NONE, SpectateWhy.Nobody);
+			return;
+		}
+		replicator.follow(slot, target);
+		tellSpectate(slot, target, SpectateWhy.Following);
+	});
+
 	// ------------------------------------------------------------ metrics and anomaly log (§9.3, §12.2)
 
 	function publishMetrics(player: Player, sp: ServerPlayer, link: Link, now: number): void {
@@ -1185,6 +1258,7 @@ export function startMpHost(options: MpHostOptions): MpHost {
 			inputConn.Disconnect();
 			intentConn.Disconnect();
 			timeConn.Disconnect();
+			spectateConn.Disconnect();
 			addedConn.Disconnect();
 			removingConn.Disconnect();
 			// §7.2 "Servidor desligando": the simulation has stopped, so every body — in the world or kept in the

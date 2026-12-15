@@ -93,7 +93,7 @@ Guardas de bem-estar (§15) vêm antes de qualquer experimento de retenção.
    velocidade cai: fome, dor, poça; investigar "puxões" por reconciliação). 0.1 Creator Rewards. 0.2 teleporte no admin
    (eu→jogador, jogador→eu, A→B, todos→eu; marca a run como assistida). 0.3 linha de visão do sobrevivente (não ver
    através de paredes). 0.4 construir em qualquer lugar com rotação (passo de 8 u, encaixe, 90° primeiro).
-1. Partida por servidor: desistir é permanente, espectador, servidor fechado a novatos depois do dia 5.
+1. Partida por servidor: desistir é permanente, espectador de quem desiste (o de quem morre já existe: MP-28), servidor fechado a novatos depois do dia 5.
 2. Seis sobreviventes espalhados: medir (o teto de 150 pode dar menos zumbis ao isolado que ao solo).
 3. A rua conta história (engarrafamento, casa queimada, bloqueio militar). 4. Mapa 1,5× maior. 5. Aviso antes do golpe
    dos chefes. 6. Mais veículos (carro comum primeiro; van, picape, ambulância, viatura, caminhão; nada de tanque ou avião).

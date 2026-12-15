@@ -597,6 +597,15 @@ export const LANG_TABLE: Array<string> = [
 	"survivors still standing.",
 	"You wake at first light.",
 	"Your new life starts at day 1.",
+	// MP-28, the spectator: the compact card in multiplayer ("You wake at daybreak in 3:17 · 2 survivors still standing")
+	// with Leave, Spectate and (when it can be paid) Rebirth now, then the thin bar on top ("Spectating" over the name,
+	// the arrows, "Daybreak in" over the count, Leave)
+	"You wake at daybreak in",
+	"survivor still standing",
+	"survivors still standing",
+	"Leave",
+	"Spectate",
+	"Spectating",
 	"No Rebirth in time: a new town begins at day 1, with a new life for everyone who fell.",
 	"Nobody wakes you here. Rebirth continues this life; New game starts a new one at day 1.",
 	"Nobody wakes you here. Rebirth continues this life.",

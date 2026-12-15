@@ -217,6 +217,11 @@ export class ServerSimulation {
 	 */
 	itemVisible?: (slot: number, x: number, y: number) => boolean;
 	/**
+	 * (MP-28) Where the survivor's ground items are counted from: their body, or -- dead and watching a living ally --
+	 * that ally's (the replication layer owns the follow, server/net/replication.ts `itemCentre`). Unset: the body.
+	 */
+	itemCentre?: (sp: ServerPlayer) => { x: number; y: number };
+	/**
 	 * Does server/sim/life.ts still keep a body for this UserId -- connected, in the world or waiting in the lobby, or
 	 * gone less than KEEP_AFTER_LEAVE_S? A survivor's ping is kept exactly that long (`setPing`). Set by the LifeKeeper;
 	 * unset (a simulation with no keeper), the ping goes by the age of its last sample.
@@ -365,6 +370,8 @@ export class ServerSimulation {
 	private readonly bodies = new Array<PlayerState>();
 	/** the slot of each entry of `bodies`, in the same order: the roster index is NOT the slot */
 	private readonly bodySlots = new Array<number>();
+	/** where each entry of `bodies` is told its ground items from (`itemCentre`: the body, or the ally a spectator watches) */
+	private readonly itemViews = new Array<{ x: number; y: number }>();
 	/** §3.6: who was alive and at the controls during the current world day, by UserId */
 	private readonly presence = new Map<number, Presence>();
 	/** the filtered ping of whoever played on this server lately, by UserId, and the tick it was last sampled (`setPing`) */
@@ -600,8 +607,9 @@ export class ServerSimulation {
 				out: this.worldOut,
 				visible: (slot, x, y) => this.itemVisible?.(slot, x, y) ?? true,
 			});
-			// the survivors' bodies, as refreshed every tick: who is near an item when it appears (§4.5)
-			items.watch(this.bodies, this.bodySlots);
+			// the survivors' bodies -- or, for a spectator, the ally it watches (MP-28) --, as refreshed every tick: who is
+			// near an item when it appears (§4.5)
+			items.watch(this.itemViews, this.bodySlots);
 			out.items = items;
 			// the grid keeps its machines by the build's world hooks, so it exists first (ELE-01)
 			const power = new ServerPower({
@@ -1344,9 +1352,12 @@ export class ServerSimulation {
 	private refreshBodies(): void {
 		this.bodies.clear();
 		this.bodySlots.clear();
+		this.itemViews.clear();
+		const centre = this.itemCentre;
 		for (const sp of this.roster) {
 			this.bodies.push(sp.state);
 			this.bodySlots.push(sp.slot);
+			this.itemViews.push(centre !== undefined ? centre(sp) : sp.state);
 		}
 	}
 

@@ -2181,8 +2181,10 @@ section(
 				"600 frames of the compass and the GPS (walking, switching): 0 Instances created",
 			);
 			check(
-				/hud\.updateNav\(refs\.world, p\.x, p\.y, save\)/.test(source("client/main.client.ts")) &&
-					/this\.nav = new HudNav\(root, tr, k\)/.test(source("client/ui/hud.ts")),
+				// around where the screen looks from: the survivor, or the ally a dead one watches (MP-28)
+				/hud\.updateNav\(refs\.world, loop\.lookX\(\), loop\.lookY\(\), save\)/.test(
+					source("client/main.client.ts"),
+				) && /this\.nav = new HudNav\(root, tr, k\)/.test(source("client/ui/hud.ts")),
 				"the HUD mounts the plate and feeds it every frame of a run (main.client pushHud)",
 			);
 		}

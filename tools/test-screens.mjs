@@ -43,6 +43,9 @@
  *                      creates no Instance (nor does the touch preview it redraws); the Controls radio group; each
  *                      tab's Defaults asks first and resets only its fields to defaultSettings(); no Save / Cancel. And
  *                      the interface audio does not take the town under the menus for a screen.
+ *   7b. THE SPECTATOR  (MP-28) the compact "You died" of a live session (Leave | Spectate | Rebirth now, Rebirth only
+ *                      when it can be paid) and the thin bar Spectate turns it into: whole texts >= 9 px, nothing out of
+ *                      the window, the bar or the screen, thumbs on touch, the arrows and the keys, no churn.
  *   7. THE DEATH       the death screen (client/onboarding/gameOver.ts, UI-13 / MP-21 / MP-22), centred like every
  *      SCREEN          window in section 1: in each state -- dead until dawn (by night and by day), the town falling
  *                      (nobody standing), a new life waiting, the end with nobody to wake you, no Rebirth money, a first
@@ -1756,6 +1759,320 @@ console.log(
 		);
 		s.close();
 	}
+	save.money = 20;
+	ctx.phase = "lobby";
+}
+
+// ================================================================ 7b. the spectator: the card and the bar (MP-28)
+
+console.log(
+	"\n7b) o espectador (MP-28): o cartao 'You died' com Leave | Spectate | Rebirth now, e a barra fina no alto -- em toda tela, sem cortar e sem churn\n",
+);
+{
+	const save = ctx.save;
+	const { rebirthPrice } = require(join(SRC, "shared/data/shop.ts"));
+	const { LANG_TABLE } = require(join(SRC, "shared/data/lang.ts"));
+	const base = { days: 3, bestDay: 12, level: 7, kills: 20, bosses: 0, first: false, record: false };
+	const cardRoot = () => layer.FindFirstChild("RunOverWatch");
+	const cardWin = () => cardRoot()?.FindFirstChild("Body")?.FindFirstChild("Window");
+	const bar = () => layer.FindFirstChild("SpectateBar");
+	const inCard = name =>
+		cardRoot()
+			?.GetDescendants()
+			.find(d => d.Name === name);
+	const inBar = name =>
+		bar()
+			?.GetDescendants()
+			.find(d => d.Name === name);
+	const shown = (g, root) => g !== undefined && root !== undefined && root.Visible && shownIn(g, root);
+	/** opens the wait as main.client.ts does in a live session: the spectator's handlers, the roster, the server's word */
+	function openWatch(c) {
+		save.money = c.money;
+		save.deathCount = 0;
+		ctx.phase = "dead";
+		const calls = { rebirth: 0, newRun: 0, home: 0, spectate: 0, steps: [] };
+		const who = { standing: c.standing, watching: c.watching === true, name: c.watched ?? "" };
+		const handlers = {
+			onRebirth: () => calls.rebirth++,
+			onNewRun: c.newLife ? undefined : () => calls.newRun++,
+			onHome: () => calls.home++,
+			onSpectate: () => {
+				calls.spectate++;
+				who.watching = true;
+			},
+			onSpectateStep: dir => calls.steps.push(dir),
+			spectating: () => who.watching,
+			spectated: () => who.name,
+		};
+		const w = GO.showDaybreakWait(ctx, base, handlers, c.newLife === true, () => who.standing);
+		const at = { seconds: c.seconds, night: c.night };
+		const tick = () => w.setRemaining(at.seconds, at.night);
+		tick();
+		flush();
+		return { tick, close: () => (w.close(), flush()), calls, who, at };
+	}
+	const CASES = [
+		{ name: "alguem de pe, com moedas", standing: 2, seconds: 197, night: true, money: 99 },
+		{ name: "sem moedas", standing: 1, seconds: 100, night: true, money: 0 },
+		{ name: "de dia", standing: 1, seconds: 180, night: false, money: 99 },
+		{ name: "vida nova", standing: 3, seconds: 120, night: true, money: 0, newLife: true },
+		{
+			name: "espectando",
+			standing: 2,
+			seconds: 197,
+			night: true,
+			money: 99,
+			watching: true,
+			watched: "Maximiliano_TheGreat",
+		},
+	];
+	const LAYOUTS = [...SCREENS.map(s => [...s, false]), [844, 390, 36, 104, "celular 844 x 390 com toque", true]];
+	for (const [w, h, barH, buttons, label, touch] of LAYOUTS) {
+		UIS.TouchEnabled = touch;
+		UIS.MouseEnabled = !touch;
+		setScreen(w, h, barH, buttons);
+		const clipped = [];
+		const outside = [];
+		const rows = [];
+		const thumbs = [];
+		const small = [];
+		let seen = 0;
+		for (const c of CASES) {
+			const s = openWatch(c);
+			const root = c.watching ? bar() : cardRoot();
+			const frame = c.watching ? bar() : cardWin();
+			const fr = rectOf(frame);
+			if (!shown(frame, layer)) outside.push(`${c.name}: ${c.watching ? "a barra" : "o cartao"} nao aparece`);
+			for (const d of frame.GetDescendants()) {
+				if (!d.IsA("GuiObject") || !shownIn(d, root) || d.Name === "FocusRing") continue;
+				const r = rectOf(d);
+				if (r.w <= 0 || r.h <= 0) continue;
+				if (r.x < fr.x - 1 || r.y < fr.y - 1 || r.x + r.w > fr.x + fr.w + 1 || r.y + r.h > fr.y + fr.h + 1) {
+					outside.push(`${c.name}: ${d.Parent.Name}.${d.Name} ${fmt(r)} fora de ${fmt(fr)}`);
+				}
+				if (d.ClassName !== "TextLabel" || d.Text === "" || !d.TextScaled) continue;
+				seen++;
+				const fit = textFits(d);
+				if (!fit.ok) clipped.push(`${c.name} ${d.Parent.Name}.${d.Name}: ${fit.detail}`);
+				const k = d.FindFirstChildOfClass("UITextSizeConstraint");
+				if ((k?.MinTextSize ?? d.TextSize) < 9 - 1e-6) small.push(`${c.name} ${d.Name}: ${k?.MinTextSize}`);
+			}
+			// the screen's edges, and the Roblox buttons in the bar's corner
+			if (fr.x < -0.5 || fr.y < -0.5 || fr.x + fr.w > w + 0.5 || fr.y + fr.h > h + 0.5) {
+				outside.push(`${c.name}: ${fmt(fr)} fora da tela ${w}x${h}`);
+			}
+			if (c.watching && fr.x < buttons && fr.y < barH) outside.push(`${c.name}: a barra sob os botoes do Roblox`);
+			const buttonsOf = c.watching
+				? ["Prev", "Next", "Leave"].map(inBar)
+				: ["Leave", "Spectate", "Rebirth"].map(inCard);
+			const row = buttonsOf.filter(b => b !== undefined && shownIn(b, root));
+			const rr = row.map(rectOf);
+			const ordered = rr.every((r, i) => i === 0 || r.x >= rr[i - 1].x + rr[i - 1].w - 0.5);
+			const level = rr.every(r => Math.abs(r.y - rr[0].y) < 0.5 && Math.abs(r.h - rr[0].h) < 0.5);
+			const want = c.watching ? 3 : c.money >= rebirthPrice(0) ? 3 : 2;
+			if (!ordered || !level || rr.length !== want) {
+				rows.push(`${c.name}: ${row.map((b, i) => `${b.Name} ${fmt(rr[i])}`).join(" | ")}`);
+			}
+			if (touch) {
+				for (let i = 0; i < row.length; i++) {
+					if (rr[i].h < 44 - 1e-6 || rr[i].w < 44 - 1e-6)
+						thumbs.push(`${c.name} ${row[i].Name} ${fmt(rr[i])}`);
+				}
+			}
+			s.close();
+		}
+		check(
+			`${label}: todo texto do cartao e da barra cabe inteiro (${seen} textos em ${CASES.length} estados)`,
+			clipped.length === 0,
+			clipped.slice(0, 6).join("; "),
+		);
+		check(
+			`${label}: nada sai da janela, da barra nem da tela; a barra longe dos botoes do Roblox`,
+			outside.length === 0,
+			outside.slice(0, 6).join("; "),
+		);
+		check(`${label}: nenhum texto abaixo de 9 px`, small.length === 0, small.join("; "));
+		check(
+			`${label}: a fileira Leave | Spectate | Rebirth now (sem Rebirth quando nao da para pagar) e a barra ◀ ▶ Leave, em ordem e da mesma altura`,
+			rows.length === 0,
+			rows.join("; "),
+		);
+		if (touch)
+			check(
+				`${label}: todo botao do cartao e da barra e um polegar (>= 44 px)`,
+				thumbs.length === 0,
+				thumbs.join("; "),
+			);
+	}
+	UIS.TouchEnabled = false;
+	UIS.MouseEnabled = true;
+	setScreen(1120, 630);
+
+	// ---- what it says: the compact card's words, the line, and the bar's
+	{
+		const s = openWatch(CASES[0]);
+		check(
+			'o cartao do multiplayer: "You died", "You wake at daybreak in 3:17 · 2 survivors still standing", Leave | Spectate | Rebirth now com o preco',
+			inCard("Title")?.Text === "You died" &&
+				inCard("Line")?.Text === "You wake at daybreak in 3:17 · 2 survivors still standing" &&
+				shown(inCard("Rebirth"), cardRoot()) &&
+				inCard("Price")?.Text === `${rebirthPrice(0)}` &&
+				inCard("Spectate").GetAttribute("Variant") === "default" &&
+				inCard("Leave").GetAttribute("Variant") === "secondary" &&
+				layer.FindFirstChild("RunOver")?.Visible === false &&
+				layer.FindFirstChild("RunOverSolo")?.Visible === false &&
+				bar()?.Visible === false,
+			`${inCard("Title")?.Text} / ${inCard("Line")?.Text}`,
+		);
+		s.who.standing = 1;
+		s.at.seconds = 61;
+		s.tick();
+		check(
+			'..."1 survivor still standing" no singular, a contagem andando',
+			inCard("Line")?.Text === "You wake at daybreak in 1:01 · 1 survivor still standing",
+			inCard("Line")?.Text,
+		);
+		// Spectate: the card goes, the bar comes; the arrows and the keys step; Leave is Home
+		inCard("Spectate").Activated.Fire();
+		s.tick();
+		flush();
+		const barUp = bar()?.Visible === true && cardRoot()?.Visible === false;
+		const waiting = inBar("Target")?.Text === "";
+		s.who.name = "Maya";
+		s.tick();
+		check(
+			'Spectate: o cartao vira a barra no alto -- "Spectating" sobre o nome (vazio ate o servidor responder), "Daybreak in" sobre "1:01"',
+			s.calls.spectate === 1 &&
+				barUp &&
+				waiting &&
+				inBar("Watching")?.Text === "Spectating" &&
+				inBar("Target")?.Text === "Maya" &&
+				inBar("Lead")?.Text === "Daybreak in" &&
+				inBar("Count")?.Text === "1:01",
+			JSON.stringify({
+				barUp,
+				waiting,
+				name: inBar("Target")?.Text,
+				lead: inBar("Lead")?.Text,
+				count: inBar("Count")?.Text,
+			}),
+		);
+		inBar("Prev").Activated.Fire();
+		inBar("Next").Activated.Fire();
+		UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Keyboard, KeyCode: Enum.KeyCode.Right }, false);
+		// the pad's D-pad with nothing selected: the game puts the focus on the bar's first button (its arrows are then
+		// pressed with A, like every plate), so the key itself steps nothing
+		UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Gamepad1, KeyCode: Enum.KeyCode.DPadLeft }, false);
+		const padOnBar = GuiService.SelectedObject !== undefined && GuiService.SelectedObject.IsDescendantOf(bar());
+		GuiService.SelectedObject = undefined;
+		UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Keyboard, KeyCode: Enum.KeyCode.Left }, true);
+		inBar("Leave").Activated.Fire();
+		check(
+			"as setas da barra e ← → trocam o alvo (uma tecla que outra tela ja usou nao); o D-pad poe o foco na barra; Leave da barra e o Leave do cartao",
+			JSON.stringify(s.calls.steps) === JSON.stringify([-1, 1, 1]) && padOnBar && s.calls.home === 1,
+			JSON.stringify(s.calls),
+		);
+		// nobody left standing: the town falls (MP-22) -- the solo card, never the bar
+		s.who.standing = 0;
+		s.tick();
+		check(
+			"ninguem mais de pe enquanto espectava: a barra some e volta o cartao sozinho (MP-22)",
+			bar()?.Visible === false && layer.FindFirstChild("RunOverSolo")?.Visible === true,
+		);
+		s.who.standing = 2;
+		s.who.watching = false;
+		s.tick();
+		check("o servidor encerra a camera: volta o cartao", cardRoot()?.Visible === true && bar()?.Visible === false);
+		const conns = UIS.InputBegan.conns.length;
+		s.close();
+		check(
+			"fechar leva o cartao, a barra e a escuta das teclas",
+			cardRoot() === undefined && bar() === undefined && UIS.InputBegan.conns.length <= conns,
+		);
+		const steps = s.calls.steps.length;
+		UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Keyboard, KeyCode: Enum.KeyCode.Right }, false);
+		check("...e uma seta depois de fechar nao troca nada", s.calls.steps.length === steps);
+	}
+	{
+		const s = openWatch(CASES[1]);
+		const win = rectOf(cardWin());
+		const l = rectOf(inCard("Leave"));
+		const sp = rectOf(inCard("Spectate"));
+		const mid = (l.x + sp.x + sp.w) / 2;
+		check(
+			"sem moedas para o Rebirth: ele nao aparece, e Leave | Spectate ficam no meio do cartao",
+			!shownIn(inCard("Rebirth"), cardRoot()) && Math.abs(mid - (win.x + win.w / 2)) < 1,
+			`meio da fileira ${px(mid)}, meio da janela ${px(win.x + win.w / 2)}`,
+		);
+		const r = measure(() => {
+			save.money = 99;
+			s.tick();
+		});
+		check(
+			"...as moedas chegam: o Rebirth aparece no lugar, sem criar Instance",
+			shownIn(inCard("Rebirth"), cardRoot()) && r.created === 0,
+			`${r.created} criadas`,
+		);
+		s.close();
+	}
+	{
+		const s = openWatch(CASES[2]);
+		check(
+			'de dia: "You wake in 3:00", sem prometer a primeira luz',
+			inCard("Line")?.Text === "You wake in 3:00 · 1 survivor still standing",
+			inCard("Line")?.Text,
+		);
+		s.close();
+		const n = openWatch(CASES[3]);
+		check(
+			'vida nova esperando: "New life at first light", e nada de New game',
+			inCard("Title")?.Text === "New life at first light" && inCard("NewGame") === undefined,
+			inCard("Title")?.Text,
+		);
+		n.close();
+	}
+	// ---- no churn: a wait with the camera going on and off, the roster and the coins moving, the name changing
+	{
+		const s = openWatch({ ...CASES[0], money: 0 });
+		const r = measure(() => {
+			for (let f = 0; f < 600; f++) {
+				s.at.seconds = 197 - f / 60;
+				if (f === 60) s.who.watching = true;
+				if (f === 90) s.who.name = "Maya";
+				if (f === 200) s.who.name = "Jun";
+				if (f === 300) s.who.standing = 0;
+				if (f === 360) s.who.standing = 1;
+				if (f === 400) save.money = 99;
+				if (f === 450) s.who.watching = false;
+				if (f === 500) s.who.watching = true;
+				ui.setClock(ui.getClock() + 1 / 60);
+				s.tick();
+			}
+		});
+		const idle = measure(() => {
+			for (let f = 0; f < 60; f++) s.tick();
+		});
+		check(
+			"600 quadros com a camera indo e voltando, o alvo trocando, a cidade caindo e voltando, as moedas chegando: nenhuma Instance",
+			r.created === 0 && r.destroyed === 0,
+			`${r.created} criadas, ${r.destroyed} destruidas, ${r.writes} escritas`,
+		);
+		check("...e 60 quadros sem nada mudando nao escrevem nada", idle.writes === 0, `${idle.writes} escritas`);
+		s.close();
+	}
+	const words = [
+		"You wake at daybreak in",
+		"survivors still standing",
+		"survivor still standing",
+		"Leave",
+		"Spectate",
+		"Spectating",
+	];
+	check(
+		"todo texto do espectador esta na lang.ts",
+		words.every(t => LANG_TABLE.includes(t)),
+		words.filter(t => !LANG_TABLE.includes(t)).join(", "),
+	);
 	save.money = 20;
 	ctx.phase = "lobby";
 }

@@ -91,6 +91,15 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Spectating",
+				items: [
+					"When you fall and someone is still standing, the death screen is short and clear: Leave, Spectate, and Rebirth now when you have the coins. The line under You died tells when you wake at daybreak and how many survivors are still standing.",
+					"Spectate follows a survivor who is still standing: the camera goes to them and you see what they see, nothing more. The bar at the top says who it is and how long until daybreak. Switch who you watch with its arrows, or with the left and right keys, and leave when you like.",
+					"If the survivor you watch falls or leaves, the bar moves you to the next one. When nobody is left, the town falls as before. The menu and the shop stay open to you while you watch, and the town goes on behind them.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Leaderboard",
 				items: [
 					"A new Leaderboard plate in the lobby, after Records: the 100 best survivors of every server, on three boards: best day, level and bosses defeated.",
@@ -167,7 +176,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				title: "Known limits and what comes next",
 				items: [
 					"START still opens the Survivor screen. It will open the rooms and the server list once they are ready.",
-					"Coming next: a spectator mode instead of the death screen when others are still alive (you follow a survivor until the next day revives you; alone, death stays final), a global Leaderboard, and a fuller Statistics page.",
+					"Coming next: a fuller Statistics page, and the rooms and the Leaderboard open to everyone.",
 					"The world map shows the whole town at once. A map that fills in as you explore is an idea for later.",
 				],
 			},

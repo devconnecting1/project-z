@@ -1371,7 +1371,8 @@ console.log(
 		input.beginFrame();
 		const main = readFileSync(join(SRC, "client/main.client.ts"), "utf8");
 		const ignoredDead =
-			/if \(input\.pausePressed && ctx\.phase === "playing"\)/.test(main) &&
+			// MP-28: Start opens the menu for a dead survivor only while the spectator's bar is up (never over the card)
+			/if \(input\.pausePressed && \(ctx\.phase === "playing" \|\| Watch\.spectating\(\)\)\)/.test(main) &&
 			/function toggleBackpack\(\): void \{\n\tif \(ctx\.phase !== "playing"/.test(main);
 		s.close();
 		check(
