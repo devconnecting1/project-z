@@ -1,10 +1,11 @@
-# A ilha (projeto, v3)
+# A ilha (projeto, v4)
 
-Pedido do dono (2026-12-15): o mapa é um retângulo; "consegue fazer em forma de ilha?". Correção do dono no mesmo dia,
-com a referência de um mapa de cidade de jogo de mundo aberto (terra cinza, prédios azul-acinzentados, água azul-turquesa):
-**a ilha é cinzenta, sem coloração verde fora da cidade, e a cidade não pode ser literalmente um retângulo: ela tem que
-preencher a ilha, com a base da ilha cobrindo o resto.** Este documento é o projeto; a implementação é o item "A ilha" de
-`docs/ROADMAP.md` §0.5, em fatias. Esboços (não arte final): `docs/art/island/` (`island.jpg` é a escolhida).
+Pedido do dono (2026-12-15): o mapa é um retângulo; "consegue fazer em forma de ilha?". A referência foi mudando
+(mapas de cidade de jogos de mundo aberto): primeiro **a cidade tem que preencher a ilha, sem retângulo**; depois **sem
+grade de quadrados** (malha de ruas orgânica); por último (v4) **o campo ao redor tem vida**: **grama clara, floresta
+escura, um planalto com relevo sombreado, lago, estradas escuras e cidades cinzas**. Este documento é o projeto; a
+implementação é o item "A ilha" de `docs/ROADMAP.md` §0.5, em fatias. Esboço de **cores e zonas** (não arte final):
+`docs/art/island/island.jpg`.
 
 ## 1. Por que hoje é um retângulo
 
@@ -47,31 +48,50 @@ Isso muda bastante as regras que supõem uma grade (os "9 bairros" por posição
 prédio** (alcance, janelas, esconderijos, loja essencial a uma distância caminhável) e trocando o que era "por posição na
 grade" por "por distância e por bairro" (os bairros viram regiões de Voronoi com nome, ainda 9).
 
-## 3. Paleta e chão: cinza, sem verde fora da cidade
+## 3. Cobertura do terreno e paleta (v4)
 
-- **Chão da base da ilha:** concreto/asfalto/cascalho/rocha em cinzas (tokens novos em `shared/engine/mapColors.ts` e nas
-  cores do mundo, derivados de `COLORS`: UI-15; contraste LEG-03 conferido). **Verde só onde há algo plantado na cidade:**
-  parques, quintais e canteiros (como hoje), nunca a base da ilha.
-- **Costa:** faixa de areia clara de 1–2 células, depois a água turquesa com ondas (decoração discreta, sem custo de
-  colisão extra).
-- **Arvoredo:** o que a bíblia já tem (árvores de rua, parque, quintal); **não** há floresta de borda nem campos. A
-  vegetação extra fica para uma decisão futura do dono (hoje não).
-- **Mapa-múndi e minimapa (fase I4):** a **paleta de referência**: terra cinza-clara, prédios azul-acinzentados (com a
-  sombra curta que o mapa já tem), parques verde-suave, **água turquesa**, rodovias brancas; a legenda ganha **Water** e o
-  nome da ilha/do mar aparece só no mapa-múndi. Isto **substitui** a paleta verde-escura atual (UI-15).
+| Zona                                            | Chão (mundo e mapa)                                                                                                                                                           | O que tem                                                                                                             |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| **Cidade** (a grande, com quarteirões variados) | lotes cinza-claros, **ruas cinza-escuras** (asfalto bem mais escuro que o lote: a referência desenha as ruas como linhas escuras), prédios azul-acinzentados com sombra curta | o que o jogo tem hoje, mais orla e porto                                                                              |
+| **Vilas** (1–3 menores, na costa e no campo)    | o mesmo, com quarteirões grandes e esparsos                                                                                                                                   | 8–20 prédios, um posto, uma igreja/escola                                                                             |
+| **Campo** (grama **clara**)                     | verde-limão suave, manchas de lavoura e pastos                                                                                                                                | fazendas (celeiro, cerca, trator), estradas de terra, caça, loot de campo                                             |
+| **Floresta** (verde **escuro**)                 | mata densa, árvores do `trees.ts` mais juntas                                                                                                                                 | clareiras, cabanas, acampamentos abandonados; **tanto "escuro" quanto "espesso": é onde se perde o inimigo de vista** |
+| **Planalto** (o parque nacional)                | verde mais escuro com **relevo sombreado** (§3.1)                                                                                                                             | trilhas, mirante, torre de incêndio, lago de montanha                                                                 |
+| **Lago e rio**                                  | turquesa-claro                                                                                                                                                                | pontes nas estradas; parede (não se nada)                                                                             |
+| **Costa**                                       | areia clara 1–2 células; **brejo** (verde-azulado, só desenho) nas baías rasas                                                                                                | orla, cais e porto no lado da cidade grande                                                                           |
+| **Estradas**                                    | **cinza-escuras** (rodovia mais larga, com faixa clara no mapa), de terra no campo (marrom-claro)                                                                             | ligam cidade, vilas e ilhotas; **a moto e a bicicleta passam a valer muito**                                          |
+
+O verde passa a existir **fora** da cidade (revisão da v2 do dono): a base **não** é cinza; o cinza é a cidade.
+
+### 3.1 O mapa é relevo? E os prédios, são "3D"?
+
+- **Hoje (UI-15):** o mapa é **plano**; os prédios têm **sombra curta** para baixo e à direita (mais longa nos altos), que
+  dá a pista de volume ("quase 3D"), e **nenhum sombreado de colina** de propósito: a cidade é plana e inventar relevo
+  mentiria. Isso continua valendo **na cidade**.
+- **Com a ilha:** o **planalto** ganha **relevo sombreado** (hillshade): o servidor e o cliente derivam uma altura da
+  **mesma semente** (ruído suave com uma elevação central) **só para pintar**: tons de verde mais claros/escuros pela
+  inclinação (luz de cima à esquerda, como a arte) e **curvas de nível** discretas no mapa-múndi e no voo do lobby. **O jogo
+  continua sem altura**: andar, atirar e a linha de visão não mudam; a floresta densa é o que esconde. É honesto: o desenho
+  mostra o que o chão de fato é (mato e rocha em tons diferentes), não uma subida que o jogador não sente.
+- **Prédios mais "3D" no mapa-múndi (opcional, fase I4):** acima do zoom 3×, desenhar a **fachada** (uma faixa mais escura
+  de 2–4 px na borda baixa/direita, proporcional à altura de `LIFT_OF`), como as caixas dos mapas de referência; sem custo de
+  Instance por quadro (as peças já existem, só mudam de tamanho/cor).
+- **Em campo, no jogo:** nada muda (visão de cima, sprites planos, sombra já existente).
 
 ## 4. O que a ilha tem (além do que a cidade já tem)
 
-- **Orla/porto** (um lado da costa, o lado de um bairro industrial): cais de madeira e concreto, 2–4 barcos encalhados
-  (prop), guindaste, contêineres, galpões e estacionamento grande; é o "Downtown do porto".
-- **Enseada/baía interna** (opcional, pela semente) com **ponte**: dá o desenho das ruas "em ilha dentro da ilha" que o
-  mapa de referência mostra.
-- **Rodovia** de borda (anel curto) quando a costa é longa.
-- **Ilhota** ao largo (fase I3): o acampamento do Senhor da Guerra (`docs/ENEMIES.md` §4) com cais e **uma ponte levadiça
-  quebrada**: chega-se por uma ponte reta de concreto (sem água transponível).
-- **Marcos:** farol, torre d'água, ponte; no máximo 1 de cada, para o mapa-múndi nomear.
+- **Porto** (lado da cidade grande): cais, 2–4 barcos encalhados (prop), guindaste, contêineres, galpões.
+- **Enseada com ponte** e **ilhotas** ligadas por um **aterro/ponte** (a referência tem "keys" com vilas na ponta sul): uma
+  delas com o **acampamento do Senhor da Guerra** (`docs/ENEMIES.md` §4).
+- **Campo e floresta como habitat** dos inimigos novos (`docs/ENEMIES.md`): cães e corvos no campo, aranhas nos prédios
+  infestados e nas cabanas da mata, ratos no porto e nas vilas, saqueadores nas estradas e no acampamento.
+- **Rodovia** circular ligando a cidade, as vilas e as ilhotas; **aeroporto/pista** só como cenário (sem avião) se sobrar
+  orçamento, **não** na primeira versão.
+- **Marcos:** farol, torre d'água, mirante do planalto, ponte; no máximo 1 de cada, para o mapa-múndi nomear.
 
-Sem fazendas, campos nem floresta (decisão acima): "tem que fazer sentido como cidade real **portuária e cinzenta**".
+**Tamanho:** a **cidade grande** fica do tamanho de hoje (balanceamento da horda intacto); o campo, a floresta e o
+planalto são **área nova** (~2–2,5×), onde a horda **não** nasce (só os bichos e os saqueadores por regra própria): é
+espaço de caça, coleta e fuga, não uma segunda cidade.
 
 ## 5. Regras de ouro (para não quebrar o resto)
 
@@ -109,5 +129,4 @@ pouco (a grade maior só mantém ~85 % dos quarteirões); medir geração em fat
 muda**; (6) o **mapa** precisa de mais de uma cor de terra para não ser uma mancha: sombra curta dos prédios, rodovias
 claras e o contraste com a água.
 
-**O que NÃO fazer:** prédios ou paredes em ângulo (colisão por polígono: projeto à parte), água transponível, barcos jogáveis, zumbis permanentes fora da cidade, floresta e campos (decisão do
-dono), mudar o tamanho de quarteirão, rua ou prédio, uma costa que deixe lojas essenciais sem acesso.
+**O que NÃO fazer:** prédios ou paredes em ângulo (colisão por polígono: projeto à parte), água transponível, barcos jogáveis, zumbis permanentes fora da cidade, mudar o tamanho de quarteirão, rua ou prédio, uma costa que deixe lojas essenciais sem acesso.
