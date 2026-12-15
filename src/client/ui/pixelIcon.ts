@@ -31,7 +31,10 @@ export type PixelIconKind =
 	| "restart"
 	| "home"
 	| "save"
-	| "close";
+	| "close"
+	| "eye"
+	| "prev"
+	| "next";
 
 /** bitmap side (pixels) */
 const N = 9;
@@ -241,6 +244,42 @@ const BITMAPS: Record<PixelIconKind, Array<string>> = {
 		"..#...#..",
 		".#.....#.",
 		".........",
+	],
+	// an open eye: Spectate, the camera on an ally (MP-28, client/onboarding/gameOver.ts)
+	eye: [
+		".........",
+		".........",
+		"..#####..",
+		".##...##.",
+		"##..#..##",
+		".##...##.",
+		"..#####..",
+		".........",
+		".........",
+	],
+	// the spectator bar's arrows (MP-28): the survivor before in slot order...
+	prev: [
+		".....##..",
+		"....###..",
+		"...####..",
+		"..#####..",
+		".######..",
+		"..#####..",
+		"...####..",
+		"....###..",
+		".....##..",
+	],
+	// ...and the one after
+	next: [
+		"..##.....",
+		"..###....",
+		"..####...",
+		"..#####..",
+		"..######.",
+		"..#####..",
+		"..####...",
+		"..###....",
+		"..##.....",
 	],
 };
 

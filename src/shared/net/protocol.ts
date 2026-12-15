@@ -10,6 +10,8 @@
  *   Intent    C→S  RemoteEvent            presence 2 B / backpack verb 8 B (shared/net/intentWire.ts, decision 16)
  *   Self      S→C  RemoteEvent            save mirror deltas (F3, only the name is reserved here; the backpack
  *                                         rides the wallet push for now, shared/game/save.ts `BagMirror`)
+ *   Spectate  ↔    RemoteEvent            ask 2 B / state 3 B: the dead survivor's camera on an ally (MP-28, note 27,
+ *                                         shared/net/spectateWire.ts)
  *
  * Every decoder takes `unknown` (whatever came out of the remote), never throws, and returns undefined for
  * anything malformed: not a buffer, wrong length, bad count, value out of range, unknown enum or flag bit,
@@ -203,6 +205,15 @@
  *     verb (`bag.ack`), the client's cursor is a guess the server may have refused, and there the attack edge would be
  *     a shot and the action edge an interaction: the client sends neither for that cursor meanwhile (client/net/
  *     authority.ts `buildUnconfirmed`; the security review of 0a7561e, 6) -- nothing on the wire changes.
+ * 27. (MP-28, the spectator) One more remote, `Spectate` (RemoteEvent, both ways), with its own codec in
+ *     shared/net/spectateWire.ts (this file has no registers left): PacketKind.Spectate (7) in the high nibble of the
+ *     first byte and the spectate wire's VERSION (1) in the low one, so a later layout is a new version, never a misread.
+ *     C→S `ask` (2 B: header, op) says only Stop, Next or Previous -- never a slot: the SERVER picks the next living
+ *     survivor in slot order, and only for an asker it holds dead, at SPECTATE_RATE / SPECTATE_BURST per player on top
+ *     of the §8.2 flood line (server/net/mpHost.ts). S→C `state` (3 B: header, slot or SLOT_NONE, why) is the server's
+ *     word on whom this client's interest is centred: the reason Following / Moved comes with a slot, Stopped / Alive /
+ *     Nobody with SLOT_NONE, and any other pairing is malformed. The interest itself is the target's (server/net/
+ *     replication.ts `viewOf`): the rings, the roofs, the dark and the ground items around the ally, never more.
  */
 import {
 	NetReader,
@@ -278,6 +289,8 @@ export const MP_REMOTES: ReadonlyArray<MpRemoteSpec> = [
 	{ name: REMOTE_WORLD, className: "RemoteEvent", direction: "S2C" },
 	{ name: REMOTE_SELF, className: "RemoteEvent", direction: "S2C" },
 	{ name: REMOTE_TIME_SYNC, className: "UnreliableRemoteEvent", direction: "both" },
+	// note 27 (MP-28): spectateWire.ts REMOTE_SPECTATE, spelled out here (an import would cost this file a register)
+	{ name: "Spectate", className: "RemoteEvent", direction: "both" },
 ];
 
 /** high nibble of the first byte of every binary packet except Input */
@@ -288,6 +301,8 @@ export const PacketKind = {
 	TimePing: 4,
 	TimePong: 5,
 	Intent: 6,
+	/** note 27: shared/net/spectateWire.ts (the low nibble is that wire's version) */
+	Spectate: 7,
 } as const;
 export type PacketKind = (typeof PacketKind)[keyof typeof PacketKind];
 

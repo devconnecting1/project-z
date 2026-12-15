@@ -25,6 +25,8 @@
  *                          InitBegin that confirms it and the WorldReset that replaces it when a world ends
  *   netRoster(out)         (MP-23) the survivors in the world as the reliable roster has them, for the scoreboard
  *   netSendBackpackIntent  (F3, §4.8) one backpack verb on the Intent remote; netNextSeq() is the `atSeq` it belongs to
+ *   netSpectate(op)        (MP-28) a dead survivor's ask for the camera on an ally; netSpectateTarget() is the server's
+ *                          word on whom (SPECTATE_NONE: their own body), netSpectateTold() counts its answers
  *
  * From WORLD_SERVER_PHASE the interactive world is the server's: the SolidAdd / DoorSet / ItemAdd / LootFlag ...
  * deltas are queued as they arrive and laid over the loop's town in `netUpdate`, right after `bind`
@@ -95,6 +97,8 @@ import {
 	pongRtt,
 } from "shared/net/protocol";
 import { NET_FOLDER } from "shared/net/net";
+// one local for the whole wire (tools/check-registers.mjs: this chunk is near Luau's 200)
+import * as SpectateWire from "shared/net/spectateWire";
 import { GAME_NAME } from "shared/module";
 import { PlayerState } from "shared/game/player";
 import { PlayerSaveData } from "shared/game/save";
@@ -168,6 +172,8 @@ interface Remotes {
 	fx: UnreliableRemoteEvent;
 	world: RemoteEvent;
 	timeSync: UnreliableRemoteEvent;
+	/** MP-28: absent on a server that does not run the spectator -- then nobody spectates, and nothing else changes */
+	spectate?: RemoteEvent;
 }
 
 /** one zombie death the view still has to play: blood, a corpse and a drop, where the body fell (§4.4) */
@@ -342,6 +348,18 @@ let deathNote: DeathNote | undefined;
  * taken by client/main.client.ts. The client never decides it: it shows what it was told, once.
  */
 let breakNudge = false;
+/**
+ * MP-28: the server's last word on whom this client's camera follows (SLOT_NONE: its own body) and why, and how many
+ * words it has said (main.client.ts tells an answer to ITS ask from an older one by this count). Forgotten with the run
+ * (`netReset`) and the moment this survivor stands up -- the server ends the follow then too.
+ */
+const watch = {
+	target: SpectateWire.SPECTATE_NONE as number,
+	told: 0,
+	/** the asks' own bucket, the server's (SPECTATE_RATE / SPECTATE_BURST): a press past it is not sent at all */
+	tokens: SpectateWire.SPECTATE_BURST as number,
+	at: 0,
+};
 let staleSelfBlocks = 0;
 let timeSeq = 0;
 let timeAt = 0;
@@ -411,6 +429,7 @@ function findRemotes(): Remotes | undefined {
 	const fx = folder.FindFirstChild(REMOTE_FX);
 	const world = folder.FindFirstChild(REMOTE_WORLD);
 	const timeSync = folder.FindFirstChild(REMOTE_TIME_SYNC);
+	const spectate = folder.FindFirstChild(SpectateWire.REMOTE_SPECTATE);
 	if (
 		input === undefined ||
 		!input.IsA("UnreliableRemoteEvent") ||
@@ -427,7 +446,15 @@ function findRemotes(): Remotes | undefined {
 	) {
 		return undefined;
 	}
-	return { input, intent, snap, fx, world, timeSync };
+	return {
+		input,
+		intent,
+		snap,
+		fx,
+		world,
+		timeSync,
+		spectate: spectate !== undefined && spectate.IsA("RemoteEvent") ? spectate : undefined,
+	};
 }
 
 /** looks the remotes up (they only exist when the server runs the MP host) and wires the handlers up once */
@@ -440,7 +467,20 @@ function connect(): boolean {
 	connections.push(found.snap.OnClientEvent.Connect(payload => onSnap(payload)));
 	connections.push(found.fx.OnClientEvent.Connect(payload => onFx(payload)));
 	connections.push(found.timeSync.OnClientEvent.Connect(payload => onTimeSync(payload)));
+	const spectate = found.spectate;
+	if (spectate !== undefined) connections.push(spectate.OnClientEvent.Connect(payload => onSpectate(payload)));
 	return true;
+}
+
+/** MP-28: the server's word on whom this client watches. Anything that is not one `state` of this version is dropped */
+function onSpectate(payload: unknown): void {
+	const state = SpectateWire.decodeSpectateState(payload);
+	if (state === undefined) {
+		malformed += 1;
+		return;
+	}
+	watch.target = state.target;
+	watch.told += 1;
 }
 
 function onWorld(payload: unknown): void {
@@ -539,7 +579,11 @@ function applyWorldEvent(e: WorldEvent, batchTick: number): void {
 			localLife = e.state;
 			localLifeDirty = true;
 			// back on their feet: the last death's cause is not the next one's
-			if (e.state === LifeState.Up) deathNote = undefined;
+			if (e.state === LifeState.Up) {
+				deathNote = undefined;
+				// standing again (daybreak, a Rebirth): the server ends the follow too (MP-28)
+				watch.target = SpectateWire.SPECTATE_NONE;
+			}
 		}
 		return;
 	}
@@ -1045,6 +1089,7 @@ export function netReset(): void {
 	localLifeDirty = false;
 	deathNote = undefined;
 	breakNudge = false;
+	watch.target = SpectateWire.SPECTATE_NONE;
 	boundWorld = undefined;
 	boundPlayer = undefined;
 	boundSave = undefined;
@@ -1152,6 +1197,41 @@ export function netSendBackpackIntent(kind: IntentKind, atSeq: number, arg: numb
 /** the seq of the next command this client will build: a verb made now belongs to it (§2.4 `atSeq`) */
 export function netNextSeq(): number {
 	return commands.nextSeq();
+}
+
+/** MP-28: does this server run the spectator (its remote exists)? */
+export function netSpectateReady(): boolean {
+	return MP_PHASE >= 1 && connect() && remotes?.spectate !== undefined;
+}
+
+/**
+ * MP-28: ask the server for the camera on an ally (Next / Previous) or for it back (Stop). The server decides whom --
+ * the next survivor standing in slot order -- and answers (`netSpectateTarget`); a press past the asks' bucket is not
+ * sent, as the server would drop it unanswered. False when nothing went out.
+ */
+export function netSpectate(op: SpectateWire.SpectateOp): boolean {
+	const remote = remotes?.spectate;
+	if (MP_PHASE < 1 || remote === undefined) return false;
+	const now = os.clock();
+	const refill = math.max(0, now - watch.at) * SpectateWire.SPECTATE_RATE;
+	watch.tokens = math.min(SpectateWire.SPECTATE_BURST, watch.tokens + refill);
+	watch.at = now;
+	if (watch.tokens < 1) return false;
+	const payload = SpectateWire.encodeSpectateAsk(op);
+	if (payload === undefined) return false;
+	watch.tokens -= 1;
+	remote.FireServer(payload);
+	return true;
+}
+
+/** MP-28: the slot the server centres this client's view on (SPECTATE_NONE = SLOT_NONE: its own body) */
+export function netSpectateTarget(): number {
+	return watch.target;
+}
+
+/** MP-28: how many answers the server has given this session: an answer to an ask is one told after it */
+export function netSpectateTold(): number {
+	return watch.told;
 }
 
 /** the run the session is bound to, while it is (the build cursor lives on it) */

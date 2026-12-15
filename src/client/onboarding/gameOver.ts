@@ -20,6 +20,7 @@ import {
 	Badge,
 	Button,
 	ButtonVariant,
+	Card,
 	CoinIcon,
 	Separator,
 	autoFocus,
@@ -28,6 +29,7 @@ import {
 	centredRect,
 	fixedTextPx,
 	fmtInt,
+	makeAnchored,
 	makeFrame,
 	makeLabel,
 	makeScreen,
@@ -38,6 +40,8 @@ import {
 } from "../ui/widgets";
 
 const RunService = game.GetService("RunService");
+const UserInputService = game.GetService("UserInputService");
+const GuiService = game.GetService("GuiService");
 
 /*
  * The death screen (docs/DESIGN_RULES.md UI-13, MP-21, MP-22): what happened, what happens next, what you can do
@@ -94,6 +98,21 @@ const RunService = game.GetService("RunService");
  * the coins change -- and creates no Instance (test:screens section 7). Nothing here pauses anything (UI-06): the town
  * keeps going behind the see-through scrim.
  *
+ * MP-28, THE SPECTATOR (the owner, 2026-12-10 and 12-14): in a live session (`onSpectate` given) the "dawn" state is not
+ * the big card above but the compact one of the solo death (UI-19) -- "You died", "You wake at daybreak in 3:17 · 2
+ * survivors still standing", and Leave | Spectate | Rebirth now (only when it can be paid). Spectate turns it into a
+ * thin bar at the top, in the Roblox bar's row ("Spectating <name>" ◀ ▶ "Daybreak in 3:17" Leave), the street, the
+ * HUD and the menu in sight; ← → step the target too (a pad's D-pad reaches the arrows, A presses them). Whom the
+ * camera follows is the SERVER's word (`spectated`); nobody left standing is the "falls" state again, and the solo card
+ * comes back.
+ *
+ *   ┌───────────────────────── You died ──────────────────────────┐
+ *   │      You wake at daybreak in 3:17 · 2 survivors still standing │
+ *   │ [⌂ Leave]      [👁 Spectate]      [♥ Rebirth now  (●) 10]     │
+ *   └─────────────────────────────────────────────────────────────┘
+ *   ┌ Spectating  │ [◀] [▶] │ Daybreak in │ [⌂ Leave] ┐   the bar, centred at the top
+ *   └ Maya        │         │ 3:17        │           ┘
+ *
  * Only the presentation lives here. Rebirth, New game, Home and the revive itself are the run lifecycle of
  * main.client.ts (and, for the revive, server/sim/life.ts) and arrive as handlers; who is still standing arrives as a
  * function (client/onboarding/index.ts reads the server's roster).
@@ -119,6 +138,18 @@ export interface RunSummaryHandlers {
 	onRebirth?: () => void;
 	onNewRun?: () => void;
 	onHome?: () => void;
+	/**
+	 * MP-28: a live session can put the camera on an ally. Given, the wait with somebody standing is the compact card
+	 * with Leave (`onHome`), Spectate and Rebirth now; Spectate turns it into the bar. main.client.ts passes these only
+	 * where the server runs the spectator (client/net/netClient.ts `netSpectateReady`).
+	 */
+	onSpectate?: () => void;
+	/** the bar's arrows and ← →: -1 the survivor before in slot order, +1 the one after */
+	onSpectateStep?: (dir: number) => void;
+	/** is the camera on an ally now (the bar is up instead of the card)? Read every frame */
+	spectating?: () => boolean;
+	/** the name of the ally being watched, "" until the server has answered; read every frame */
+	spectated?: () => string;
 	/**
 	 * UI-13 / BEM-08: why this survivor died (shared/data/deathCause.ts), read every frame -- the server's word arrives
 	 * with the death, possibly a frame after the screen opened (client/net/netClient.ts `netDeathNote`). Undefined (or
@@ -178,6 +209,24 @@ const NEW_W = 168;
 /** the price at the right of the Rebirth plate: the coin and up to "1,010" in the numeric role */
 const COIN = 20;
 const PRICE_W = 60;
+/** MP-28's compact card: Leave | Spectate | Rebirth now in the big card's width (Rebirth gets what is left) */
+const WATCH_W = W;
+const WATCH_SPECTATE_W = 168;
+/**
+ * MP-28's bar, in design units, at the top centre in the Roblox bar's row: "Spectating" over the name, the two arrows,
+ * "Daybreak in" over the count, Leave. 56 tall with a mouse; 80 on touch, so every button is a thumb (>= 44 px at a
+ * phone's 0,6 px per unit) -- and narrower there, clear of the Menu / Bag corner (UI-09).
+ */
+const BAR_H = 56;
+const BAR_H_TOUCH = 80;
+const BAR_PAD = 12;
+const BAR_GAP = 8;
+const BAR_NAME_W = 250;
+const BAR_NAME_W_TOUCH = 196;
+const BAR_ARROW_W = 56;
+const BAR_CLOCK_W = 140;
+const BAR_CLOCK_W_TOUCH = 124;
+const BAR_LEAVE_W = 124;
 
 /** the sky in the groove: the arc from nightfall (left) to daybreak (right), the horizon under it */
 const ARC_CX = SKY_W / 2;
@@ -586,6 +635,10 @@ function buildDeathScreen(
 	let shownSolo = "";
 	let shownSoloLine = "";
 
+	// ---- MP-28: the compact card where somebody else is standing, and the bar it turns into
+	const watch =
+		waiting && handlers.onSpectate !== undefined ? buildWatch(ctx, handlers, tr, actionH, top) : undefined;
+
 	// ---- the per-frame half: writes only what changed
 	let shownMode: Mode | undefined;
 	let shownTitle = "";
@@ -604,6 +657,8 @@ function buildDeathScreen(
 	let lastNight: boolean | undefined;
 	let lastOthers: number | undefined;
 	let lastMoney = -1;
+	let lastFollowing = false;
+	let lastWatched = "";
 
 	const write = (l: TextLabel, text: string, last: string): string => {
 		if (text !== last) l.Text = text;
@@ -628,12 +683,17 @@ function buildDeathScreen(
 		// moon with it), the rest when somebody stands up or falls, night turns to day, or the coins change
 		const tick = mode === "falls" ? math.ceil(wipeLeft ?? 0) : math.ceil(seconds);
 		const money = ctx.save.money;
+		// MP-28: the bar instead of the card while the camera is on an ally (never while the town falls: nobody stands)
+		const following = watch !== undefined && mode === "dawn" && handlers.spectating?.() === true;
+		const watched = following ? (handlers.spectated?.() ?? "") : "";
 		if (
 			mode === shownMode &&
 			tick === lastTick &&
 			night === lastNight &&
 			others === lastOthers &&
-			money === lastMoney
+			money === lastMoney &&
+			following === lastFollowing &&
+			watched === lastWatched
 		) {
 			return;
 		}
@@ -641,6 +701,8 @@ function buildDeathScreen(
 		lastNight = night;
 		lastOthers = others;
 		lastMoney = money;
+		lastFollowing = following;
+		lastWatched = watched;
 
 		if (mode !== shownMode) {
 			shownMode = mode;
@@ -660,8 +722,13 @@ function buildDeathScreen(
 		shownTitle = write(titleLabel, title, shownTitle);
 		// alone (the town falls, or nobody will stand this survivor up): the compact card takes the screen
 		const alone = mode === "falls" || mode === "over";
-		setVisible(root, !alone);
+		// MP-28: in a live session the wait with somebody standing is the compact card, or the bar
+		setVisible(root, !alone && watch === undefined);
 		setVisible(soloScreen.root, alone);
+		if (watch !== undefined) {
+			watch.show(!alone && !following, following);
+			if (!alone) watch.write(seconds, night, others, newLife, money >= price, watched);
+		}
 		if (alone) {
 			shownSolo = write(soloTitle, newLife ? tr("New life at first light") : tr("You died"), shownSolo);
 			const left = math.max(0, wipeLeft ?? 0);
@@ -748,7 +815,8 @@ function buildDeathScreen(
 	// the pad's first stop: the action that works -- Rebirth when it can be paid; else, in a wait, Home (waiting needs no
 	// press); else New game, the only way on
 	const payable = rebirth !== undefined && ctx.save.money >= price;
-	autoFocus(payable && rebirth !== undefined ? rebirth : waiting || newGame === undefined ? home : newGame);
+	if (watch !== undefined && watch.card.Visible) autoFocus(watch.spectate);
+	else autoFocus(payable && rebirth !== undefined ? rebirth : waiting || newGame === undefined ? home : newGame);
 
 	return {
 		refresh(seconds: number, night: boolean): void {
@@ -760,8 +828,258 @@ function buildDeathScreen(
 		close(): void {
 			confirm?.Destroy();
 			confirm = undefined;
+			watch?.close();
 			soloScreen.root.Destroy();
 			root.Destroy();
+		},
+	};
+}
+
+/** MP-28's two views, built once with the screen: the compact card and the bar (`buildWatch`) */
+interface Watch {
+	/** the compact card's window (the pad's first stop is its Spectate) */
+	card: Frame;
+	spectate: TextButton;
+	/** which of the two is up: the card, the bar, or neither (alone, or the big card's states) */
+	show(card: boolean, bar: boolean): void;
+	/** this frame's words: only what changed is written (the caller already skips an unchanged frame) */
+	write(
+		seconds: number,
+		night: boolean,
+		others: number | undefined,
+		newLife: boolean,
+		payable: boolean,
+		name: string,
+	): void;
+	close(): void;
+}
+
+/**
+ * MP-28: the compact "You died" of a live session -- the solo card's look (UI-19) with Leave | Spectate | Rebirth now
+ * -- and the thin bar Spectate turns it into. Built once; the per-frame half writes only what changed and makes no
+ * Instance (test:screens). Rebirth shows only when it can be paid ("se der para pagar"): without it Leave and Spectate
+ * stand centred. Spectate is the main plate (steel blue): it is free, and it is what the card is for.
+ */
+function buildWatch(
+	ctx: GameContext,
+	handlers: RunSummaryHandlers,
+	tr: (key: string) => string,
+	actionH: number,
+	top: number,
+): Watch {
+	const touch = inputDevice() === "touch";
+	// ---- the card
+	const rowY = top + SUB_H + space(5);
+	const h = rowY + actionH + PAD;
+	const rect = centredRect(WATCH_W, h);
+	const screen = makeScreen(ctx.uiLayer, "RunOverWatch", {
+		color: THEME.background,
+		transparency: TRANSPARENCY.overWorld,
+		zIndex: 250,
+		content: rect,
+	});
+	const win = Window(screen.body, "Window", { ...rect, title: "", titleSize: TITLE_SIZE }).frame;
+	const title = win.FindFirstChild("Title") as TextLabel;
+	const z = win.ZIndex + 1;
+	const line = makeLabel(win, "Line", "", PAD, top, WATCH_W - PAD * 2, SUB_H, TEXT.sm, THEME.mutedForeground, {
+		zIndex: z,
+	});
+	const leave = Button(win, "Leave", "", {
+		x: PAD,
+		y: rowY,
+		w: HOME_W,
+		h: actionH,
+		variant: "secondary",
+		zIndex: z,
+		onClick: (): void => handlers.onHome?.(),
+	});
+	dress(leave, "home", tr("Leave"), HOME_W, actionH, "secondary");
+	const spectate = Button(win, "Spectate", "", {
+		x: PAD + HOME_W + GAP,
+		y: rowY,
+		w: WATCH_SPECTATE_W,
+		h: actionH,
+		variant: "default",
+		zIndex: z,
+		onClick: (): void => handlers.onSpectate?.(),
+	});
+	dress(spectate, "eye", tr("Spectate"), WATCH_SPECTATE_W, actionH, "default");
+	// Rebirth now, at the right, with its price in coins on the dark chip (MON-06, as the big card's)
+	const rebirthX = PAD + HOME_W + GAP + WATCH_SPECTATE_W + GAP;
+	const rebirthW = WATCH_W - PAD - rebirthX;
+	const onRebirth = handlers.onRebirth;
+	let rebirth: TextButton | undefined;
+	if (onRebirth !== undefined) {
+		rebirth = Button(win, "Rebirth", "", {
+			x: rebirthX,
+			y: rowY,
+			w: rebirthW,
+			h: actionH,
+			variant: "secondary",
+			zIndex: z,
+			onClick: (): void => onRebirth(),
+		});
+		dress(rebirth, "heart", tr("Rebirth now"), rebirthW - PRICE_W - COIN - space(6), actionH, "secondary");
+		const px = rebirthW - space(4) - PRICE_W;
+		const chipX = px - space(1.5) - COIN - space(2);
+		const chipH = COIN + space(3);
+		const chip = makeFrame(
+			rebirth,
+			"PriceChip",
+			chipX,
+			(actionH - chipH) / 2,
+			rebirthW - space(2) - chipX,
+			chipH,
+			THEME.background,
+			{ transparency: 1, zIndex: rebirth.ZIndex + 1 },
+		);
+		paintPlate(chip, SURFACE.well, "flat", 2);
+		CoinIcon(rebirth, "Coin", px - space(1.5) - COIN, (actionH - COIN) / 2, COIN, rebirth.ZIndex + 2);
+		makeLabel(
+			rebirth,
+			"Price",
+			fmtInt(rebirthPrice(ctx.save.deathCount)),
+			px,
+			0,
+			PRICE_W,
+			actionH,
+			TEXT.lg,
+			THEME.foreground,
+			{
+				font: "numeric",
+				align: "left",
+				zIndex: rebirth.ZIndex + 2,
+			},
+		);
+	}
+	setVisible(screen.root, false);
+
+	// ---- the bar, in the Roblox bar's row at the top centre (it never covers the HUD's banner under it)
+	const barH = touch ? BAR_H_TOUCH : BAR_H;
+	const nameW = touch ? BAR_NAME_W_TOUCH : BAR_NAME_W;
+	const clockW = touch ? BAR_CLOCK_W_TOUCH : BAR_CLOCK_W;
+	const arrowW = touch ? BAR_H_TOUCH : BAR_ARROW_W;
+	const barW = BAR_PAD * 2 + nameW + arrowW * 2 + clockW + BAR_LEAVE_W + BAR_GAP * 4;
+	const bar = makeAnchored(ctx.uiLayer, "SpectateBar", 0.5, 0, barW, barH, 0, 4, false);
+	bar.ZIndex = 250;
+	const plate = Card(bar, "Plate", { x: 0, y: 0, w: barW, h: barH, variant: "hud", zIndex: 250 });
+	const bz = plate.ZIndex + 1;
+	const half = barH / 2;
+	let x = BAR_PAD;
+	makeLabel(bar, "Watching", tr("Spectating"), x, half - 22, nameW, 20, TEXT.xs, THEME.mutedForeground, {
+		align: "left",
+		zIndex: bz,
+	});
+	const nameLabel = makeLabel(bar, "Target", "", x, half - 2, nameW, 24, TEXT.base, THEME.foreground, {
+		font: BOLD,
+		align: "left",
+		zIndex: bz,
+	});
+	x += nameW + BAR_GAP;
+	// on touch a button fills the bar's height (a thumb); with a mouse it sits 4 units in from the plate's edges
+	const buttonH = touch ? barH : barH - 8;
+	const arrow = (name: string, icon: PixelIconKind, dir: number): void => {
+		const b = Button(bar, name, "", {
+			x,
+			y: (barH - buttonH) / 2,
+			w: arrowW,
+			h: buttonH,
+			variant: "secondary",
+			zIndex: bz,
+			onClick: (): void => handlers.onSpectateStep?.(dir),
+		});
+		PixelIcon(b, "Icon", icon, arrowW / 2, buttonH / 2, 20, buttonForeground("secondary"), bz + 1);
+		x += arrowW + BAR_GAP;
+	};
+	arrow("Prev", "prev", -1);
+	arrow("Next", "next", 1);
+	const lead = makeLabel(bar, "Lead", "", x, half - 22, clockW, 20, TEXT.xs, THEME.mutedForeground, {
+		align: "left",
+		zIndex: bz,
+	});
+	const count = makeLabel(bar, "Count", "", x, half - 2, clockW, 24, TEXT.lg, STAT.value, {
+		font: "numeric",
+		align: "left",
+		zIndex: bz,
+	});
+	x += clockW + BAR_GAP;
+	const barLeave = Button(bar, "Leave", "", {
+		x,
+		y: (barH - buttonH) / 2,
+		w: BAR_LEAVE_W,
+		h: buttonH,
+		variant: "secondary",
+		zIndex: bz,
+		onClick: (): void => handlers.onHome?.(),
+	});
+	dress(barLeave, "home", tr("Leave"), BAR_LEAVE_W, buttonH, "secondary");
+	setVisible(bar, false);
+
+	// ← → (and a D-pad press nothing has taken) step the target while the bar is up -- not while a menu over it has the
+	// pad (the engine says so: processed, or a GUI selected)
+	let keys: RBXScriptConnection | undefined;
+	const listen = (on: boolean): void => {
+		if (on === (keys !== undefined)) return;
+		if (!on) {
+			keys?.Disconnect();
+			keys = undefined;
+			return;
+		}
+		keys = UserInputService.InputBegan.Connect((input, processed) => {
+			if (processed || GuiService.SelectedObject !== undefined) return;
+			const k = input.KeyCode;
+			if (k === Enum.KeyCode.Left || k === Enum.KeyCode.DPadLeft) handlers.onSpectateStep?.(-1);
+			else if (k === Enum.KeyCode.Right || k === Enum.KeyCode.DPadRight) handlers.onSpectateStep?.(1);
+		});
+	};
+
+	let shownTitle = "";
+	let shownLine = "";
+	let shownName = "";
+	let shownLead = "";
+	let shownCount = "";
+	let shownPayable: boolean | undefined;
+	const put = (l: TextLabel, text: string, last: string): string => {
+		if (text !== last) l.Text = text;
+		return text;
+	};
+	/** Leave and Spectate, and Rebirth when it is there, centred on the row together */
+	const arrange = (payable: boolean): void => {
+		const shown = rebirth !== undefined && payable;
+		const width = HOME_W + GAP + WATCH_SPECTATE_W + (shown ? GAP + rebirthW : 0);
+		const x0 = (WATCH_W - width) / 2;
+		leave.Position = UDim2.fromScale(x0 / WATCH_W, rowY / h);
+		spectate.Position = UDim2.fromScale((x0 + HOME_W + GAP) / WATCH_W, rowY / h);
+		if (rebirth !== undefined) setVisible(rebirth, shown);
+	};
+	return {
+		card: screen.root,
+		spectate,
+		show(card: boolean, barUp: boolean): void {
+			setVisible(screen.root, card);
+			setVisible(bar, barUp);
+			listen(barUp);
+		},
+		write(seconds, night, others, newLife, payable, name): void {
+			shownTitle = put(title, newLife ? tr("New life at first light") : tr("You died"), shownTitle);
+			const clock = seconds < 0 ? "" : countdown(seconds);
+			let text = `${night ? tr("You wake at daybreak in") : tr("You wake in")} ${clock}`;
+			if (others !== undefined && others > 0) {
+				text += ` · ${fmtInt(others)} ${tr(others === 1 ? "survivor still standing" : "survivors still standing")}`;
+			}
+			shownLine = put(line, text, shownLine);
+			if (payable !== shownPayable) {
+				shownPayable = payable;
+				arrange(payable);
+			}
+			shownName = put(nameLabel, name, shownName);
+			shownLead = put(lead, night ? tr("Daybreak in") : tr("You wake in"), shownLead);
+			shownCount = put(count, clock, shownCount);
+		},
+		close(): void {
+			listen(false);
+			bar.Destroy();
+			screen.root.Destroy();
 		},
 	};
 }
