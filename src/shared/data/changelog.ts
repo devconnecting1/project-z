@@ -77,7 +77,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Press M (or tap the minimap) to open the world map: the whole town from above, drawn like an atlas. Every building keeps its real footprint and roof colour with a short shadow, the forest of the border, the streets with their planted medians, the trees, the parking lots and school yards, and every block tinted by what it is.",
 					"Eight landmarks have a lettered chip: H hospital, S school, B bank, T town hall, F fire station, P police, C college and G gas station. The district names are written over the town and you are a blue diamond. Allies close enough to be sent to you show as white dots, and your camp shows as an orange square when you hold a Compass or a GPS.",
 					"The map shows only what a survivor already knows: never zombies, never what is inside a building. The town keeps running behind it. M, the X, Esc or P close it, and the Bag closes it too.",
-					"A minimap sits in the top-left corner of the HUD, with the name of the district you are standing in. Tap it to open the world map. A Minimap switch in Settings and in the world map brings it back after hiding it, and with the minimap hidden a small MAP plate in its corner opens the world map.",
+					"A minimap sits in the top-left corner of the HUD. Tap it to open the world map. A Minimap switch in Settings and in the world map brings it back after hiding it, and with the minimap hidden a small MAP plate in its corner opens the world map.",
 				],
 			},
 			{
@@ -157,6 +157,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"The title screen is now the loading screen: it stays until the art and sounds, your save and the lobby's town are ready, with a thin bar and a line saying what it waits for, never less than a second and a half and never more than twelve seconds. A second, white copy of the name LAST TOWN no longer shows through the red letters.",
 					"A downtown plaza meant to be a newsstand square always has its kiosk now. Two post offices can no longer face each other across a street, and a town always has a fire station.",
 					"A pocket park's planted lawn is drawn as grass on the minimap and the world map, not as paving.",
+					"District names are written on the world map only, never on the minimap, and a name no longer hides under the letter chips of the bank or the town hall.",
 					"The touch height sliders did nothing in their lower half; they now lower the control as well as raise it. A setting changed while your save was still arriving could be lost; it now goes into the save that arrives.",
 					"The school's roof sign has a darker chalkboard, easy to tell from the lawn in front of it.",
 				],
