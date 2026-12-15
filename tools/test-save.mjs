@@ -1990,13 +1990,20 @@ section("30) o log de auditoria do admin: UserIds e texto filtrado, uma chave po
 	const plan = RTBF.erasePlan(4242);
 	const stores = plan.map(s => s.store);
 	check(
-		["ProjectZ_Save_v2", "ProjectZ_Save_v1", "ProjectZ_Titles"].every(
-			s => stores.includes(s) && stores.includes(`${s}_studio`),
-		) &&
-			plan.filter(s => s.kind === "delete").every(s => s.key === "4242") &&
+		[
+			"ProjectZ_Save_v2",
+			"ProjectZ_Save_v1",
+			"ProjectZ_Titles",
+			"ProjectZ_BoardCard",
+			"ProjectZ_Board_BestDay",
+			"ProjectZ_Board_Level",
+			"ProjectZ_Board_Bosses",
+		].every(s => stores.includes(s) && stores.includes(`${s}_studio`)) &&
+			plan.filter(s => s.kind === "delete" || s.kind === "unrank").every(s => s.key === "4242") &&
+			plan.filter(s => s.kind === "unrank").every(s => /^ProjectZ_Board_/.test(s.store)) &&
 			stores.includes("ProjectZ_AdminLog") &&
 			stores.includes("ProjectZ_AdminLog_studio"),
-		"o erase cobre save v2, save v1, titulos e o log de admin, cada um tambem com _studio",
+		"o erase cobre save v2, save v1, titulos, o resumo do placar, os tres placares (MON-08) e o log de admin, cada um tambem com _studio",
 		stores.join(", "),
 	);
 	const storesTs = readFileSync(join(SRC, "server/save/stores.ts"), "utf8");
@@ -2007,6 +2014,7 @@ section("30) o log de auditoria do admin: UserIds e texto filtrado, uma chave po
 				s === "ProjectZ_Worlds" ||
 				s === "ProjectZ_PrivateTowns" ||
 				RTBF.PLAYER_STORES.includes(s) ||
+				RTBF.ORDERED_STORES.includes(s) ||
 				s === RTBF.ADMIN_LOG_STORE,
 		),
 		"todo store de stores.ts esta no erase (ProjectZ_Worlds e ProjectZ_PrivateTowns nao guardam dado de jogador)",
@@ -2104,6 +2112,10 @@ section("30) o log de auditoria do admin: UserIds e texto filtrado, uma chave po
 						ProjectZ_Titles_studio: withHim
 							? { 4242: { titles: [0, 0, 0], zombieKills: 0, epoch: 1 } }
 							: {},
+						// MON-08: his public card and his entries on two boards (a board he never reached has none)
+						ProjectZ_BoardCard: withHim ? { 4242: { v: 1, level: 12 }, 555: { v: 1, level: 3 } } : {},
+						ProjectZ_Board_Level: withHim ? { 4242: 12, 555: 3 } : { 555: 3 },
+						ProjectZ_Board_BestDay_studio: withHim ? { 4242: 4 } : {},
 						ProjectZ_AdminLog: {
 							recent: [
 								{
@@ -2135,7 +2147,8 @@ section("30) o log de auditoria do admin: UserIds e texto filtrado, uma chave po
 			check(
 				dry.status === 0 &&
 					/nenhuma chave foi lida/.test(dry.out) &&
-					(dry.out.match(/apagar a chave 4242/g) ?? []).length === 6 &&
+					(dry.out.match(/apagar a chave 4242/g) ?? []).length === 8 &&
+					(dry.out.match(/tirar 4242 do placar/g) ?? []).length === 6 &&
 					/FORA do jogo/.test(dry.out) &&
 					dry.requests.length === 0,
 				"`erase <userId> --dry-run`: o plano (com o aviso de tirar o jogador do jogo antes), sem ler chave nem chamar nada",
@@ -2180,8 +2193,13 @@ section("30) o log de auditoria do admin: UserIds e texto filtrado, uma chave po
 				!("4242" in real.state.ProjectZ_Save_v2) &&
 					"555" in real.state.ProjectZ_Save_v2 &&
 					!("4242" in real.state.ProjectZ_Titles) &&
-					!("4242" in real.state.ProjectZ_Titles_studio),
-				"apaga a chave dele no save e nos titulos (e _studio), e so a dele",
+					!("4242" in real.state.ProjectZ_Titles_studio) &&
+					!("4242" in real.state.ProjectZ_BoardCard) &&
+					"555" in real.state.ProjectZ_BoardCard &&
+					!("4242" in real.state.ProjectZ_Board_Level) &&
+					real.state.ProjectZ_Board_Level["555"] === 3 &&
+					!("4242" in real.state.ProjectZ_Board_BestDay_studio),
+				"apaga a chave dele no save, nos titulos e no resumo do placar, e o tira dos placares (e _studio), so a dele",
 			);
 			const log = real.state.ProjectZ_AdminLog;
 			check(
@@ -2213,9 +2231,9 @@ section("30) o log de auditoria do admin: UserIds e texto filtrado, uma chave po
 			const none = run(["erase", "4242", "--yes"], { envPath: envFile });
 			check(
 				none.status === 1 &&
-					/nenhuma das seis chaves/.test(none.out) &&
+					/nenhuma das 8 chaves/.test(none.out) &&
 					none.state.ProjectZ_AdminLog.recent.length === 0,
-				"nenhuma das seis chaves existia: sai com erro (confira o UserId), e o log de admin e limpo mesmo assim",
+				"nenhuma das 8 chaves existia: sai com erro (confira o UserId), e o log de admin e limpo mesmo assim",
 			);
 
 			seed();

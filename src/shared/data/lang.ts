@@ -1234,6 +1234,30 @@ export const LANG_TABLE: Array<string> = [
 	// an intact window at hand: E breaks its glass, the loud way in or out (client/systems/interaction.ts WINDOW_HINT,
 	// DESIGN_RULES EDI-18; the HUD shows the text after "E: ")
 	"Break window",
+	// the Leaderboard (DESIGN_RULES MON-08, client/ui/leaderboard.ts): the lobby's plate and the window's title, the
+	// section, the age of the read ("Updated 0:42 ago"), the states of a board, where the player stands ("Your best: 12
+	// · #7", "Your best: 3 · not in the top 100"); and a survivor's profile: its title ("Survivor" and the
+	// boards' names are listed above), its section, when they last played ("Last played: 3 days ago"), the states
+	"Leaderboard",
+	"Top 100 · all servers",
+	"Updated",
+	"ago",
+	"Loading...",
+	"Could not load. Try again.",
+	"No survivors on this board yet",
+	"Your best",
+	"not in the top 100",
+	"Developers are not ranked",
+	"Name unavailable",
+	"On the boards",
+	"In this server",
+	"Last played",
+	"less than an hour ago",
+	"1 hour ago",
+	"hours ago",
+	"1 day ago",
+	"days ago",
+	"This survivor's profile is not available",
 ];
 
 // the patch notes (shared/data/changelog.ts): every title, summary and item is a string of its own

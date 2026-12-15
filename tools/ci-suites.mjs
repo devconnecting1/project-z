@@ -70,6 +70,11 @@ export const SHARDS = {
 			10,
 		],
 		["clock", "Match clock and night waves (one server clock, lossy client, the original headcount)", 23],
+		[
+			"leaderboard",
+			"The global leaderboards (only the server writes, one write a minute, admins out, cached reads, profiles, the window without churn; MON-08)",
+			10,
+		],
 	],
 	4: [
 		// the timing suites, one after the other

@@ -1143,6 +1143,26 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Behind the scenes
 ,,,NEW
 ,,,Break window
+,"lobby window: the best survivors of every server, ranked (day, level, bosses)",,Leaderboard
+,,,Top 100 · all servers
+,"first word of ""Updated 0:42 ago"": how old the list is (a time follows)",,Updated
+,"suffix of ""Updated 0:42 ago"" and ""Last played: 3 days ago"": the time since",,ago
+,,,Loading...
+,,,Could not load. Try again.
+,,,No survivors on this board yet
+,"footer: your own best value on the board shown, ""Your best: 12 · #7""",,Your best
+,,,not in the top 100
+,,,Developers are not ranked
+,leaderboard row: the survivor's name could not be looked up,,Name unavailable
+,profile section title: this survivor's place on each leaderboard,,On the boards
+,profile line: this survivor is playing in the same server as you right now,,In this server
+,"profile line: when this survivor last played, ""Last played: 3 days ago""",,Last played
+,,,less than an hour ago
+,,,1 hour ago
+,"suffix after a number: ""5 hours ago""",,hours ago
+,,,1 day ago
+,"suffix after a number: ""3 days ago""",,days ago
+,,,This survivor's profile is not available
 ,,,Beta 0.1.0
 ,,,"The first Beta of Last Town: Zombie Survival, a top-down co-op zombie survival game for up to six survivors. Everything the game does is listed here, from the town twice its first size, the world map and the rooms, to what it already had: the town, the zombies, survival, co-op and progress."
 ,,,A town twice the size
@@ -1163,6 +1183,10 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"A new Rooms plate in the lobby. Create a room (public, friends only or private with a code) or join one: a room holds up to 8 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server."
 ,,,"When the countdown ends, the whole room travels together to a new town on a server of its own, at day 1 with a new life for everyone, and everybody starts at the same spot. Nobody else can join that town while you play, except a survivor of the room who dropped and comes back."
 ,,,"Rooms are still being tested, so the lobby shows them as In development for now."
+,,,"A new Leaderboard plate in the lobby, after Records: the 100 best survivors of every server, on three boards: best day, level and bosses defeated."
+,,,"Tap a row to open that survivor's profile: their place on each board (or not in the top 100), best day, level, bosses, zombies put down, title and look."
+,,,"Your own row is marked, and under the list you see your best and your place. The boards refresh about once a minute and the window says how old they are. Only what you earn in your own run counts."
+,,,"The Leaderboard is still being built, so the lobby shows it as In development for now."
 ,,,Lobby chat
 ,,,"The chat works on the title screen: everyone in the lobby of the server reads and answers. In town the old rule stays, only the survivors near you hear you, and the lobby and the street never hear each other."
 ,,,"A Save settings button with a line that says where you stand: Unsaved changes, Saving, Saved with the time, or Could not save. Changes are still sent a second after you make them, and again when you close the window."

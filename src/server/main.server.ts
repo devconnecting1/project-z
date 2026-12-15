@@ -67,6 +67,7 @@ import { grantWelcomePack } from "./config/experiments";
 import { MatchHost, readKind, startMatch } from "./match/matchHost";
 import { startRooms } from "./rooms/roomsHost";
 import { soloWorldLog } from "./match/soloWorldLog";
+import { startLeaderboards } from "./board/boardServices";
 
 /*
  * Server = source of truth for the economy and for what reaches the DataStore.
@@ -1965,6 +1966,26 @@ admin = startAdminServer({
 		if (loaded > 0 && persisted === 0) return `reachable, but no session is persisted (${loaded} in memory only)`;
 		return `ok (${persisted}/${loaded} sessions persisted)`;
 	},
+});
+
+// ---------------------------------------------------------------- the leaderboards (MON-08)
+
+// the global boards and the public cards (server/board/*): what the server's own save of a loaded, writable session
+// says, never a report; an admin is never ranked and a run an admin helped along publishes nothing (§9.3)
+startLeaderboards({
+	view: player => {
+		const s = sessions.get(player);
+		if (s === undefined || !s.loaded || isReadOnly(s) || (s.status !== "ok" && s.status !== "new")) {
+			return undefined;
+		}
+		return {
+			save: s.save,
+			admin: isAdminUserId(player.UserId),
+			assisted: s.assistedRunRev !== undefined && s.assistedRunRev === s.save.runRev,
+		};
+	},
+	noteRemote: (player, malformed) => floodDrop(player, malformed),
+	isAdmin: player => isAdminUserId(player.UserId),
 });
 
 // ---------------------------------------------------------------- authoritative simulation (§11.3 F1)

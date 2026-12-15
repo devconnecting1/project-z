@@ -30,7 +30,8 @@
  *                                           even one already theirs; each old id stays until its new one is approved
  *   npm run cloud -- erase <userId> [--dry-run | --yes]
  *                                           right to erasure: delete the player's key from every per-player store
- *                                           (and their _studio copies) and take their entries out of the admin log;
+ *                                           (and their _studio copies), take them off the leaderboards (ordered data
+ *                                           stores, MON-08) and take their entries out of the admin log;
  *                                           prints the plan first and does it only with --yes; --dry-run reads no key;
  *                                           any other argument refuses the whole command (tools/rtbf.mjs)
  *   node tools/cloud.mjs has <command>      exit 0 when this file has that command (the CI asks before calling one)
@@ -1168,6 +1169,14 @@ const entryUrl = (store, key) =>
 	`${API}/cloud/v2/universes/${UNIVERSE}/data-stores/${encodeURIComponent(store)}` +
 	`/scopes/${SCOPE}/entries/${encodeURIComponent(key)}`;
 
+/**
+ * MON-08: an entry of an ORDERED data store (a leaderboard), by its key: Open Cloud's ordered-data-stores resource, the
+ * scoped path too (the erase key needs ordered-data-store entry write for it, docs/CREATOR_HUB.md)
+ */
+const orderedEntryUrl = (store, key) =>
+	`${API}/cloud/v2/universes/${UNIVERSE}/ordered-data-stores/${encodeURIComponent(store)}` +
+	`/scopes/${SCOPE}/entries/${encodeURIComponent(key)}`;
+
 /** listing pages read at most (256 keys each); past that the listing is refused, never silently cut */
 const MAX_LIST_PAGES = 200;
 
@@ -1237,13 +1246,15 @@ async function erase(args) {
 		console.log(
 			s.kind === "delete"
 				? `  apagar a chave ${s.key} de ${s.store}`
-				: `  tirar as entradas do ${uid} do log de admin ${s.store} (${s.keys})`,
+				: s.kind === "unrank"
+					? `  tirar ${s.key} do placar ${s.store}`
+					: `  tirar as entradas do ${uid} do log de admin ${s.store} (${s.keys})`,
 		);
 	}
 	console.log(
 		"\nANTES: o jogador tem de estar FORA do jogo. Se estiver online, kick pelo painel de admin (ou ban, se ele não\n" +
-			"deve voltar) e espere 1 minuto: ao sair, o servidor dele ainda grava o registro de títulos, o save e o log\n" +
-			"de admin -- rodar antes disso recria as chaves que este comando apaga.",
+			"deve voltar) e espere 1 minuto: ao sair, o servidor dele ainda grava o registro de títulos, o save, o log\n" +
+			"de admin e os placares -- rodar antes disso recria as chaves que este comando apaga.",
 	);
 	if (parsed.dryRun) {
 		console.log("(dry run: nada foi apagado, nenhuma chave foi lida)");
@@ -1255,7 +1266,19 @@ async function erase(args) {
 	useKey(["ROBLOX_UNIVERSE_ID"], "ROBLOX_ERASE_API_KEY");
 	let failed = 0;
 	let existed = 0;
+	const keys = erasePlan(uid).filter(s => s.kind === "delete").length;
 	for (const s of erasePlan(uid)) {
+		if (s.kind === "unrank") {
+			// a leaderboard entry: off the board (none = the player never ranked there)
+			const r = await call(orderedEntryUrl(s.store, s.key), { method: "DELETE" });
+			if (r.ok) console.log(`  ok     ${s.store}/${s.key} tirada do placar`);
+			else if (r.status === 404) console.log(`  ok     ${s.store}/${s.key} não estava no placar`);
+			else {
+				failed++;
+				console.log(`  FALHOU ${s.store}/${s.key}: ${r.why}\n  ${r.body ?? ""}`);
+			}
+			continue;
+		}
 		if (s.kind === "delete") {
 			const r = await call(entryUrl(s.store, s.key), { method: "DELETE" });
 			if (r.ok) {
@@ -1296,7 +1319,7 @@ async function erase(args) {
 	if (failed > 0) fail(`${failed} passo(s) falharam; rode de novo (o que já foi apagado continua apagado)`);
 	if (existed === 0) {
 		fail(
-			`nenhuma das seis chaves de ${uid} existia: confira o UserId e ROBLOX_UNIVERSE_ID (ou os modelos de RTBF já\n` +
+			`nenhuma das ${keys} chaves de ${uid} existia: confira o UserId e ROBLOX_UNIVERSE_ID (ou os modelos de RTBF já\n` +
 				"  apagaram tudo). O log de admin foi limpo mesmo assim.",
 		);
 	}
