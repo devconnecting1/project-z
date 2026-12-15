@@ -391,18 +391,20 @@ check(
 	})(),
 );
 
-// choosing the other entry
+// choosing the other entry (with a single entry -- one Beta update that keeps growing -- there is no other one to choose)
+const MULTI = CHANGELOG.length > 1;
 const countBefore = total();
 const chose = measure(() => railRow(older.id).Activated.Fire());
 flush();
 check(
 	"escolher outra entrada mostra a dela (titulo, itens) e esconde a primeira",
-	textOf(find(notesList(), "Title")) !== undefined &&
-		rowsOf(0).every(r => !r.Visible) &&
-		rowsOf(olderAt).length > 0 &&
-		rowsOf(olderAt).every(r => r.Visible) &&
-		textOf(rowsOf(olderAt).find(r => r.Name === "Title")) === older.title &&
-		rowsOf(olderAt).filter(r => /^Item\d+$/.test(r.Name)).length === itemsOf(older).length,
+	!MULTI ||
+		(textOf(find(notesList(), "Title")) !== undefined &&
+			rowsOf(0).every(r => !r.Visible) &&
+			rowsOf(olderAt).length > 0 &&
+			rowsOf(olderAt).every(r => r.Visible) &&
+			textOf(rowsOf(olderAt).find(r => r.Name === "Title")) === older.title &&
+			rowsOf(olderAt).filter(r => /^Item\d+$/.test(r.Name)).length === itemsOf(older).length),
 	`${chose.created} Instances montadas`,
 );
 check("...e a rolagem volta ao topo", notesList().CanvasPosition.Y === 0 && notesList().CanvasPosition.X === 0);
@@ -421,11 +423,12 @@ check(
 );
 check(
 	"a entrada escolhida tem o anel azul na trilha; a outra, o ferro",
-	(() => {
-		const ring = id => railRow(id)?.FindFirstChild("PlateBand")?.BackgroundColor3;
-		const same = (a, b) => a !== undefined && b !== undefined && rgb(a) === rgb(b);
-		return same(ring(newest.id), THEME.tabActive) && !same(ring(older.id), THEME.tabActive);
-	})(),
+	!MULTI ||
+		(() => {
+			const ring = id => railRow(id)?.FindFirstChild("PlateBand")?.BackgroundColor3;
+			const same = (a, b) => a !== undefined && b !== undefined && rgb(a) === rgb(b);
+			return same(ring(newest.id), THEME.tabActive) && !same(ring(older.id), THEME.tabActive);
+		})(),
 );
 void countBefore;
 // the pad: the rail is a chain, the X goes down into it and the first row comes back up to it
@@ -462,12 +465,13 @@ check("a janela some inteira", root() === undefined && total() === before, `${to
 	flush();
 	check(
 		"com a anterior ja lida, so a nova tem o selo NEW",
-		railRow(newest.id)?.FindFirstChild("New") !== undefined &&
-			(CHANGELOG.length === 1 || railRow(older.id)?.FindFirstChild("New") === undefined),
+		!MULTI ||
+			(railRow(newest.id)?.FindFirstChild("New") !== undefined &&
+				railRow(older.id)?.FindFirstChild("New") === undefined),
 	);
 	closeButton().Activated.Fire();
 	flush();
-	check("...e ler grava de novo", settings().seenUpdate === newestUpdate() && saves.length === 1);
+	check("...e ler grava de novo", !MULTI || (settings().seenUpdate === newestUpdate() && saves.length === 1));
 	saves.length = 0;
 	U.showUpdates(ctx);
 	flush();
@@ -753,12 +757,12 @@ console.log("\n7) avisar uma vez por atualizacao: so o sobrevivente que ja jogou
 	A = fresh();
 	A.announceUpdate(ctx);
 	flush();
-	check("quem leu a anterior e ainda nao a nova: a janela abre", open());
+	check("quem leu a anterior e ainda nao a nova: a janela abre", !MULTI || open());
 	A.announceUpdate(ctx);
 	flush();
 	check(
 		"...e chamar com ela aberta nao abre uma segunda",
-		layer.GetChildren().filter(c => c.Name === "Updates").length === 1,
+		!MULTI || layer.GetChildren().filter(c => c.Name === "Updates").length === 1,
 	);
 	root()?.Destroy();
 	flush();
