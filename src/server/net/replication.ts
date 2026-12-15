@@ -981,6 +981,11 @@ export class Replicator {
 		this.views.delete(slot);
 		// MP-28: a spectator leaving takes its follow along; whoever watched THIS slot moves on at the next tick
 		this.follows.delete(slot);
+		// whoever watched this slot is moved on by the next `checkFollows` even when a newcomer takes the slot at once
+		// (a follow is a slot number: it must not turn into the newcomer without a word)
+		for (const [viewer, target] of this.follows) {
+			if (target === slot) this.follows.set(viewer, SLOT_NONE);
+		}
 		this.rings.forget(slot);
 		this.hordeRings.forgetViewer(slot);
 		this.directed.delete(slot);

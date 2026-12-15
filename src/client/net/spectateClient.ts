@@ -29,6 +29,9 @@ import {
 let watching = false;
 /** how many answers the server had given when Spectate was pressed: an answer to it is one told after */
 let askedAt = 0;
+/** when the press was sent (os.clock): an answer that does not come is asked for again (a dropped press must not leave the bar up on the body) */
+let askedClock = 0;
+const ANSWER_WAIT = 2;
 const roster = new Array<RosterView>();
 
 /** can this client spectate at all: a live session on a server that runs the spectator */
@@ -45,6 +48,7 @@ export function spectating(): boolean {
 export function start(): void {
 	if (watching || !available()) return;
 	askedAt = netSpectateTold();
+	askedClock = os.clock();
 	if (netSpectate(SpectateOp.Next)) watching = true;
 }
 
@@ -68,7 +72,13 @@ export function stop(): void {
  */
 export function frame(): number {
 	if (!watching) return -1;
-	if (netSpectateTold() === askedAt) return -1;
+	if (netSpectateTold() === askedAt) {
+		if (os.clock() - askedClock > ANSWER_WAIT) {
+			askedClock = os.clock();
+			netSpectate(SpectateOp.Next);
+		}
+		return -1;
+	}
 	const target = netSpectateTarget();
 	if (target === SLOT_NONE) {
 		watching = false;
