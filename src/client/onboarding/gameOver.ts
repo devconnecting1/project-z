@@ -22,6 +22,8 @@ import {
 	ButtonVariant,
 	Card,
 	CoinIcon,
+	DESIGN_H,
+	DESIGN_W,
 	Separator,
 	autoFocus,
 	buttonForeground,
@@ -33,6 +35,7 @@ import {
 	makeFrame,
 	makeLabel,
 	makeScreen,
+	viewportSize,
 	setButtonEnabled,
 	setTextSize,
 	setVisible,
@@ -217,16 +220,21 @@ const WATCH_SPECTATE_W = 168;
  * "Daybreak in" over the count, Leave. 56 tall with a mouse; 80 on touch, so every button is a thumb (>= 44 px at a
  * phone's 0,6 px per unit) -- and narrower there, clear of the Menu / Bag corner (UI-09).
  */
-const BAR_H = 56;
-const BAR_H_TOUCH = 80;
-const BAR_PAD = 12;
-const BAR_GAP = 8;
-const BAR_NAME_W = 250;
-const BAR_NAME_W_TOUCH = 196;
-const BAR_ARROW_W = 56;
-const BAR_CLOCK_W = 140;
-const BAR_CLOCK_W_TOUCH = 124;
-const BAR_LEAVE_W = 124;
+// the bar is COMPACT (owner, 2026-12-15: "diminuir"): drawn in design units, then scaled so it is a fixed number of SCREEN
+// pixels tall (BAR_PX) on any screen -- a thumb (>= 44 px) on touch, a slim strip with a mouse -- instead of growing with
+// a big screen's design scale (it was 140 px tall on a tablet)
+const BAR_H = 34;
+const BAR_H_TOUCH = 34;
+const BAR_PX = 40;
+const BAR_PX_TOUCH = 48;
+const BAR_PAD = 8;
+const BAR_GAP = 6;
+const BAR_NAME_W = 118;
+const BAR_NAME_W_TOUCH = 118;
+const BAR_ARROW_W = 34;
+const BAR_CLOCK_W = 100;
+const BAR_CLOCK_W_TOUCH = 100;
+const BAR_LEAVE_W = 88;
 
 /** the sky in the groove: the arc from nightfall (left) to daybreak (right), the horizon under it */
 const ARC_CX = SKY_W / 2;
@@ -958,26 +966,28 @@ function buildWatch(
 	const barH = touch ? BAR_H_TOUCH : BAR_H;
 	const nameW = touch ? BAR_NAME_W_TOUCH : BAR_NAME_W;
 	const clockW = touch ? BAR_CLOCK_W_TOUCH : BAR_CLOCK_W;
-	const arrowW = touch ? BAR_H_TOUCH : BAR_ARROW_W;
+	const arrowW = BAR_ARROW_W;
 	const barW = BAR_PAD * 2 + nameW + arrowW * 2 + clockW + BAR_LEAVE_W + BAR_GAP * 4;
-	const bar = makeAnchored(ctx.uiLayer, "SpectateBar", 0.5, 0, barW, barH, 0, 4, false);
+	const view = viewportSize();
+	const designScale = math.min(view.X / DESIGN_W, view.Y / DESIGN_H);
+	const barK = math.clamp((touch ? BAR_PX_TOUCH : BAR_PX) / (barH * math.max(designScale, 0.1)), 0.5, 2.2);
+	const bar = makeAnchored(ctx.uiLayer, "SpectateBar", 0.5, 0, barW, barH, 0, 4, false, barK);
 	bar.ZIndex = 250;
 	const plate = Card(bar, "Plate", { x: 0, y: 0, w: barW, h: barH, variant: "hud", zIndex: 250 });
 	const bz = plate.ZIndex + 1;
-	const half = barH / 2;
 	let x = BAR_PAD;
-	makeLabel(bar, "Watching", tr("Spectating"), x, half - 22, nameW, 20, TEXT.xs, THEME.mutedForeground, {
+	makeLabel(bar, "Watching", tr("Spectating"), x, 2, nameW, 14, TEXT.xs, THEME.mutedForeground, {
 		align: "left",
 		zIndex: bz,
 	});
-	const nameLabel = makeLabel(bar, "Target", "", x, half - 2, nameW, 24, TEXT.base, THEME.foreground, {
+	const nameLabel = makeLabel(bar, "Target", "", x, 15, nameW, 18, TEXT.sm, THEME.foreground, {
 		font: BOLD,
 		align: "left",
 		zIndex: bz,
 	});
 	x += nameW + BAR_GAP;
 	// on touch a button fills the bar's height (a thumb); with a mouse it sits 4 units in from the plate's edges
-	const buttonH = touch ? barH : barH - 8;
+	const buttonH = touch ? barH : barH - 6;
 	const arrow = (name: string, icon: PixelIconKind, dir: number): void => {
 		const b = Button(bar, name, "", {
 			x,
@@ -988,16 +998,16 @@ function buildWatch(
 			zIndex: bz,
 			onClick: (): void => handlers.onSpectateStep?.(dir),
 		});
-		PixelIcon(b, "Icon", icon, arrowW / 2, buttonH / 2, 20, buttonForeground("secondary"), bz + 1);
+		PixelIcon(b, "Icon", icon, arrowW / 2, buttonH / 2, 14, buttonForeground("secondary"), bz + 1);
 		x += arrowW + BAR_GAP;
 	};
 	arrow("Prev", "prev", -1);
 	arrow("Next", "next", 1);
-	const lead = makeLabel(bar, "Lead", "", x, half - 22, clockW, 20, TEXT.xs, THEME.mutedForeground, {
+	const lead = makeLabel(bar, "Lead", "", x, 2, clockW, 14, TEXT.xs, THEME.mutedForeground, {
 		align: "left",
 		zIndex: bz,
 	});
-	const count = makeLabel(bar, "Count", "", x, half - 2, clockW, 24, TEXT.lg, STAT.value, {
+	const count = makeLabel(bar, "Count", "", x, 15, clockW, 18, TEXT.base, STAT.value, {
 		font: "numeric",
 		align: "left",
 		zIndex: bz,

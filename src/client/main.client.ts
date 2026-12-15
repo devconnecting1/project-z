@@ -397,6 +397,7 @@ function closeDawnWait(): void {
 	// MP-28: the camera comes home with the card -- the server's follow ends with it (told; a stand-up ended it already)
 	Watch.stop();
 	loop.setWatch(-1);
+	hud.setSpectating(false);
 	dawnWait.close();
 	dawnWait = undefined;
 	dawnOverdue = 0;
@@ -806,6 +807,7 @@ function updateDawnWait(dt: number): void {
 	if (wait === undefined) return;
 	// MP-28: the ally the server says this survivor watches (-1: the body); it ends by itself on the server's word
 	loop.setWatch(Watch.frame());
+	hud.setSpectating(Watch.spectating());
 	const refs = loop.getRefs();
 	if (!refs.player.dead) {
 		closeDawnWait();
