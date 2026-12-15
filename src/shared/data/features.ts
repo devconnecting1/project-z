@@ -8,8 +8,13 @@
  * opens its window, everyone else reads "In development" on the lobby's plate. Only the WINDOW is gated: the server
  * keeps the boards for every survivor already (server/board/leaderboard.ts), so the day the window opens to everyone
  * it opens on real, honest numbers.
+ *
+ * The Statistics window (DESIGN_RULES UI-23) is the same: the developer opens it, everyone else reads "In development" on
+ * the lobby's plate. The server counts the numbers for every survivor already (save v9, server/save/stats.ts), so the day
+ * it opens it shows the life so far. Its Collection section only lists what is open on its own (a number of the Shop, the
+ * Wardrobe, the Achievements or the titles is not shown while that feature is closed).
  */
-export type FeatureId = "shop" | "wardrobe" | "achievements" | "titles" | "rooms" | "leaderboard";
+export type FeatureId = "shop" | "wardrobe" | "achievements" | "titles" | "rooms" | "leaderboard" | "stats";
 
 export const PUBLIC_FEATURES: Record<FeatureId, boolean> = {
 	shop: false,
@@ -19,6 +24,8 @@ export const PUBLIC_FEATURES: Record<FeatureId, boolean> = {
 	/** the rooms (UI-18, MP-27): a group gathers in the lobby and travels together; the developer plays them first */
 	rooms: false,
 	leaderboard: false,
+	/** the Statistics window (UI-23): the numbers the server counts of a survivor's life; the developer reads them first */
+	stats: false,
 };
 
 /** is the feature open to this player: to everyone when the table says so, always to an admin */

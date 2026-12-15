@@ -27,6 +27,8 @@
  */
 import { CRAFT_RECIPES, CraftRecipe } from "shared/data/crafts";
 import { SKILLS } from "shared/data/skills";
+import { PlayStat, isMedicine } from "shared/data/stats";
+import { USABLES } from "shared/data/usables";
 import { countItem, addItem, removeItem, unequipGone } from "shared/sim/inventory";
 import { kitRefusal } from "shared/sim/placement";
 import * as Rule from "shared/sim/craftRule";
@@ -112,18 +114,25 @@ export interface ServerCraftOptions {
 	 * Metalworker), as it earns no coins. Left undefined, every run does -- what a pure test wants.
 	 */
 	paysRewards?: (slot: number) => boolean;
+	/**
+	 * (UI-23) A number for the survivor in `slot`'s statistics: a medicine used, the health a usable gave back
+	 * (`PlayStat`). The caller owns the save and the rule of who it counts for; left undefined, nothing is counted.
+	 */
+	stat?: (slot: number, stat: number, amount: number) => void;
 }
 
 export class ServerCraft {
 	private readonly world: WorldData;
 	private readonly build?: ServerBuild;
 	private readonly paysRewards?: (slot: number) => boolean;
+	private readonly stat?: (slot: number, stat: number, amount: number) => void;
 	private readonly limits = new Map<number, Limits>();
 
 	constructor(options: ServerCraftOptions) {
 		this.world = options.world;
 		this.build = options.build;
 		this.paysRewards = options.paysRewards;
+		this.stat = options.stat;
 	}
 
 	/** decays the per-survivor cooldowns */
@@ -192,8 +201,14 @@ export class ServerCraft {
 		if (state.dead || state.hp <= 0) return { kind: "refused", why: "dead" };
 		// `itemUseEffect` is the ownership check AND the "would this do anything?" check, and it is the same
 		// function the single-player game used, applied to the SERVER's body
+		const hp0 = state.hp;
 		if (!itemUseEffect(state, save, usableId)) return { kind: "refused", why: "noop" };
 		l.use = USE_COOLDOWN;
+		// UI-23: the health it gave back (a poisoned bite of rotten meat gives none), and a medicine used
+		const gained = state.hp - hp0;
+		if (gained > 0) this.stat?.(slot, PlayStat.HealthRestored, gained);
+		const def = USABLES[usableId];
+		if (def !== undefined && isMedicine(def)) this.stat?.(slot, PlayStat.MedicinesUsed, 1);
 		return { kind: "used", item: usableId };
 	}
 

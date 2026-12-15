@@ -122,7 +122,7 @@ export function seenText(seen: number, tr: (k: string) => string): string {
  * An invisible hit area over `host` on a touch screen, at least MIN_TOUCH_PX a side (the shop's): the button stays the
  * size it is drawn, the thumb gets the room. Its tap is the button's click.
  */
-function touchHit(host: GuiButton, onClick: () => void): void {
+export function touchHit(host: GuiButton, onClick: () => void): void {
 	const hit = new Instance("TextButton");
 	hit.Name = "Hit";
 	hit.AnchorPoint = new Vector2(0.5, 0.5);
