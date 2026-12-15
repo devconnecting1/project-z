@@ -25,7 +25,7 @@
  */
 import { join } from "node:path";
 import { installUiShims } from "./ui-shim.mjs";
-import { layoutGame } from "./ui-layout.mjs";
+import { layoutGame, rectOf } from "./ui-layout.mjs";
 
 const ui = installUiShims({ seed: 1, viewport: [1120, 630] });
 const { SRC, require, flush, measure, setViewport, service } = ui;
@@ -141,8 +141,10 @@ check(
 	[...new Set([MAP.house, MAP.shop, MAP.civic].map(c => `${c.R},${c.G},${c.B}`))].length === 3,
 );
 
-// ---------------------------------------------------------------- 3. the window
-console.log("\n3) a janela: a cidade inteira, os marcadores, o interruptor, e nenhuma Instance de sobra\n");
+// ---------------------------------------------------------------- 3. the screen
+console.log(
+	"\n3) a tela cheia: cobre a HUD, a cidade inteira, os marcadores, o interruptor, e nenhuma Instance de sobra\n",
+);
 const ctx = boot.getCtx();
 ctx.phase = "playing";
 const world = worlds[0];
@@ -152,8 +154,40 @@ const py = av.find(r => !r.vertical).y + av.find(r => !r.vertical).h / 2;
 let allies = [];
 let camp;
 let here = [px, py];
-const feed = { player: () => here, allies: () => allies, camp: () => camp };
-setViewport(1120, 630, 58, 160);
+let closedCalls = 0;
+const feed = { player: () => here, allies: () => allies, camp: () => camp, closed: () => closedCalls++ };
+const VW = 1120;
+const VH = 630;
+setViewport(VW, VH, 58, 160);
+const UIS = service("UserInputService");
+const RS = service("RunService");
+const GS = service("GuiService");
+const CAM = require(join(SRC, "client/ui/mapCamera.ts"));
+const find = name => ctx.uiLayer.GetDescendants().find(d => d.Name === name);
+const all = name => ctx.uiLayer.GetDescendants().filter(d => d.Name === name);
+const V3 = (x, y, z = 0) => new Vector3(x, y, z);
+const space = () => ({ ww: world.width, wh: world.height, vw: VW, vh: VH });
+/** the world container's rect on the screen, from what the engine would be given (Scale of the screen) */
+const rect = () => {
+	const w = find("World");
+	return { x: w.Position.X.Scale * VW, y: w.Position.Y.Scale * VH, w: w.Size.X.Scale * VW, h: w.Size.Y.Scale * VH };
+};
+/** the zoom level (0 = 1x) the world container is at */
+const levelNow = () => Math.round(rect().w / (CAM.fitScale(space()) * world.width)) - 1;
+/** walks the zoom buttons to a level (0 = 1x): the screen remembers the level it was left at */
+const goLevel = n => {
+	while (levelNow() < n) press("ZoomIn");
+	while (levelNow() > n) press("ZoomOut");
+};
+/** the world point under a screen point, read from the container */
+const under = (sx, sy) => {
+	const r = rect();
+	return [((sx - r.x) / r.w) * world.width, ((sy - r.y) / r.h) * world.height];
+};
+const near = (a, b, e) => Math.abs(a - b) <= e;
+const press = name => find(name)?.Activated.Fire();
+ctx.hudGui.Enabled = true;
+ctx.screen.Enabled = true;
 const before = ctx.uiLayer.GetDescendants().length;
 let close;
 const open = measure(() => {
@@ -162,20 +196,47 @@ const open = measure(() => {
 const frames = ctx.uiLayer.GetDescendants().length - before;
 check(
 	"abre a cidade inteira num numero limitado de Frames",
-	frames > 2000 && frames < 4200,
+	frames > 2000 && frames < 4600,
 	`${frames} Instances (${open.created} criadas)`,
 );
-const well = ctx.uiLayer.GetDescendants().find(d => d.Name === "Atlas");
-const you = well?.FindFirstChild("You");
+const mapRoot = ctx.uiLayer.GetChildren().find(c => c.Name === "WorldMap");
+check(
+	"a tela e a tela inteira: opaca, no tom do mar, sobre todas as telas (260), a HUD e o mundo nao sao desenhados atras",
+	mapRoot !== undefined &&
+		mapRoot.Size.X.Scale === 1 &&
+		mapRoot.Size.Y.Scale === 1 &&
+		mapRoot.BackgroundTransparency === 0 &&
+		mapRoot.ZIndex === 260 &&
+		mapRoot.Active === true &&
+		mapRoot.BackgroundColor3.R === MAP.sea.R &&
+		ctx.hudGui.Enabled === false &&
+		ctx.screen.Enabled === false,
+);
+check(
+	"o mundo, a HUD e os controles de toque (HudGui) ficam desligados enquanto o mapa esta de pe, sem um quadro de custo",
+	ctx.hudGui.Enabled === false && ctx.screen.Enabled === false && ctx.uiGui.Enabled !== false,
+);
 const mapH = mapHeightFor(world, 580);
 check("o mapa tem as proporcoes da cidade", Math.abs(580 / mapH - world.width / world.height) < 0.01, `580 x ${mapH}`);
+const r0 = rect();
 check(
-	"voce no meio da cidade, onde o alimento diz",
-	you !== undefined &&
-		Math.abs(you.Position.X.Scale - px / world.width) < 0.02 &&
-		Math.abs(you.Position.Y.Scale - py / world.height) < 0.02,
+	"abre em 2x, centrado em voce (o mapa de GTA: a rua ao redor, nao a cidade de longe)",
+	levelNow() === 1 &&
+		near(r0.x + (px / world.width) * r0.w, VW / 2, 2) &&
+		near(r0.y + (py / world.height) * r0.h, VH / 2, 2),
+	`nivel ${levelNow() + 1}x, voce em ${(r0.x + (px / world.width) * r0.w).toFixed(0)}, ${(r0.y + (py / world.height) * r0.h).toFixed(0)}`,
 );
-const visible = name => well.GetChildren().filter(c => c.Name === name && c.Visible);
+const you = find("You");
+const visible = name => all(name).filter(c => c.Visible);
+check(
+	"voce no meio da tela, onde o alimento diz (um marcador de tamanho fixo, ancorado no centro)",
+	you !== undefined &&
+		you.Visible &&
+		near(you.Position.X.Scale, px / world.width, 0.001) &&
+		near(you.Position.Y.Scale, py / world.height, 0.001) &&
+		you.AnchorPoint.X === 0.5 &&
+		you.Size.X.Offset >= 14,
+);
 check(
 	"sem aliados nem acampamento no alimento, nenhum marcador deles",
 	visible("Ally").length === 0 && visible("Camp").length === 0,
@@ -186,7 +247,7 @@ allies = [
 ];
 camp = [px + 300, py];
 here = [px + 1000, py - 500];
-service("RunService").RenderStepped.Fire(0.2);
+RS.RenderStepped.Fire(0.2);
 flush();
 check(
 	"os aliados e o acampamento aparecem quando o alimento os da",
@@ -194,16 +255,20 @@ check(
 );
 check(
 	"e voce acompanha o alimento",
-	Math.abs(you.Position.X.Scale - (px + 1000) / world.width) < 0.02 &&
-		Math.abs(you.Position.Y.Scale - (py - 500) / world.height) < 0.02,
+	near(you.Position.X.Scale, (px + 1000) / world.width, 0.001) &&
+		near(you.Position.Y.Scale, (py - 500) / world.height, 0.001),
 );
 camp = undefined;
 allies = [];
-service("RunService").RenderStepped.Fire(0.2);
+RS.RenderStepped.Fire(0.2);
 flush();
 check("e somem quando o alimento deixa de dar", visible("Ally").length === 0 && visible("Camp").length === 0);
-const toggle = ctx.uiLayer.GetDescendants().find(d => d.Name === "MinimapToggle");
+const toggle = find("MinimapToggle");
 const label = () => toggle.FindFirstChild("Label")?.Text ?? toggle.Text;
+check(
+	"a legenda e uma tela de 1120 x 630: aberta de saida, com o interruptor do minimapa dentro",
+	find("Legend")?.Visible === true && toggle !== undefined,
+);
 ctx.save.settings.minimap = true;
 toggle.Activated.Fire();
 flush();
@@ -220,8 +285,10 @@ const texts = ctx.uiLayer
 	.filter(d => d.ClassName === "TextLabel" || d.ClassName === "TextButton")
 	.map(d => d.Text)
 	.filter(t => t !== undefined && t !== "");
-const missing = [...new Set(texts)].filter(t => !LANG_TABLE.includes(t) && !/^[A-Z]$/.test(t));
-check("todo texto da janela esta na lang.ts", missing.length === 0, missing.join(" | "));
+const missing = [...new Set(texts)].filter(
+	t => !LANG_TABLE.includes(t) && !/^[A-Z]$/.test(t) && t !== "+" && t !== "-",
+);
+check("todo texto da tela esta na lang.ts", missing.length === 0, missing.join(" | "));
 check(
 	"nenhum texto leva contorno (UI-04)",
 	ctx.uiLayer
@@ -238,8 +305,11 @@ check(
 close();
 flush();
 check(
-	"fechar nao deixa Instance nenhuma",
-	ctx.uiLayer.GetDescendants().length === before,
+	"fechar nao deixa Instance nenhuma, devolve a HUD e o mundo, e avisa o dono",
+	ctx.uiLayer.GetDescendants().length === before &&
+		ctx.hudGui.Enabled === true &&
+		ctx.screen.Enabled === true &&
+		closedCalls === 1,
 	`${ctx.uiLayer.GetDescendants().length - before} de sobra`,
 );
 let leak = 0;
@@ -251,6 +321,659 @@ for (let i = 0; i < 20; i++) {
 	leak = ctx.uiLayer.GetDescendants().length - before;
 }
 check("abrir e fechar 20 vezes: a mesma contagem", leak === 0, `${leak} de sobra`);
+
+// ---------------------------------------------------------------- 3b. the camera
+console.log("\n3b) a camera: quatro passos, o ponto sob o dedo fica sob o dedo, a borda para na borda do mundo\n");
+{
+	check("os passos de zoom: 1x, 2x, 3x, 4x", CAM.ZOOMS.join() === "1,2,3,4" && CAM.MAX_LEVEL === 3);
+	const screens = [
+		[1920, 1080],
+		[1120, 630],
+		[844, 390],
+		[1365, 567],
+		[2560, 1080],
+	];
+	let fits = true;
+	let still = true;
+	let kept = true;
+	let checked = 0;
+	let edges = true;
+	let inverse = true;
+	for (const [vw, vh] of screens) {
+		const sp = { ww: world.width, wh: world.height, vw, vh };
+		const cam = { level: 0, x: 1000, y: 2000 };
+		CAM.clampCam(cam, sp);
+		const [x, y, w, h] = CAM.worldRect(cam, sp);
+		// 1x: the whole world inside the screen, in the middle, and a drag moves nothing
+		fits =
+			fits && w <= vw + 1e-6 && h <= vh + 1e-6 && near(x + w / 2, vw / 2, 1e-6) && near(y + h / 2, vh / 2, 1e-6);
+		CAM.dragBy(cam, sp, 500, -300);
+		still = still && near(cam.x, world.width / 2, 1e-6) && near(cam.y, world.height / 2, 1e-6);
+		for (let level = 1; level <= 3; level++) {
+			const c2 = { level: level - 1, x: world.width / 2, y: world.height / 2 };
+			CAM.clampCam(c2, sp);
+			const ax = vw * 0.4;
+			const ay = vh * 0.55;
+			const [wx, wy] = CAM.viewToWorld(c2, sp, ax, ay);
+			CAM.zoomAbout(c2, sp, level, ax, ay);
+			const [bx, by] = CAM.worldToView(c2, sp, wx, wy);
+			// kept wherever the town still fills the screen round it; where the screen's edge met the world's the
+			// camera slid (the clamp), which is the edge test below
+			const k1 = CAM.scaleAt(sp, level);
+			const free = near(c2.x, wx - (ax - vw / 2) / k1, 1e-6) && near(c2.y, wy - (ay - vh / 2) / k1, 1e-6);
+			if (free) {
+				checked++;
+				kept = kept && near(bx, ax, 1e-6) && near(by, ay, 1e-6);
+			}
+			const [rx, ry] = CAM.viewToWorld(c2, sp, 123, 77);
+			const [qx, qy] = CAM.worldToView(c2, sp, rx, ry);
+			inverse = inverse && near(qx, 123, 1e-6) && near(qy, 77, 1e-6);
+			// dragged as far as it goes either way: the screen's edges stop at the world's (a world narrower than the
+			// screen on an axis stays in the middle of it)
+			const edge = (cam, sign) => {
+				CAM.dragBy(cam, sp, sign * 1e7, sign * 1e7);
+				const [ex, ey, ew, eh] = CAM.worldRect(cam, sp);
+				const okx =
+					ew >= vw
+						? sign > 0
+							? near(ex, 0, 1e-6)
+							: near(ex + ew, vw, 1e-6)
+						: near(ex + ew / 2, vw / 2, 1e-6);
+				const oky =
+					eh >= vh
+						? sign > 0
+							? near(ey, 0, 1e-6)
+							: near(ey + eh, vh, 1e-6)
+						: near(ey + eh / 2, vh / 2, 1e-6);
+				return okx && oky;
+			};
+			edges = edges && edge(c2, 1) && edge(c2, -1);
+		}
+	}
+	check("1x: a cidade inteira cabe na tela, no meio, em cinco telas", fits);
+	check("1x nao arrasta (nada para ver alem)", still);
+	check(
+		"o zoom de um dedo ou do cursor deixa o ponto sob ele onde estava, em todo nivel e tela onde a cidade ainda enche a tela",
+		kept && checked >= 10,
+		`${checked} casos`,
+	);
+	check("tela <-> mundo: ida e volta", inverse);
+	check("arrastado ate o fim, a borda da tela para na borda do mundo (nunca o mar sem fim)", edges);
+}
+
+// ---------------------------------------------------------------- 3c. the gestures
+console.log("\n3c) os gestos: arrastar, a roda, a pinca, as teclas, o controle, os botoes -- sem criar Instance\n");
+{
+	setViewport(VW, VH, 58, 160);
+	here = [px, py];
+	allies = [];
+	camp = undefined;
+	const c = showWorldMap(ctx, world, feed);
+	flush();
+	const surface = find("Surface");
+	const mkTouch = (x, y) => ({
+		UserInputType: Enum.UserInputType.Touch,
+		KeyCode: Enum.KeyCode.Unknown,
+		Position: V3(x, y),
+	});
+	const mkMouse = (type, x, y) => ({
+		UserInputType: Enum.UserInputType[type],
+		KeyCode: Enum.KeyCode.Unknown,
+		Position: V3(x, y),
+	});
+	const levelBtn = () => ({
+		plus: find("ZoomIn").GetAttribute("Disabled"),
+		minus: find("ZoomOut").GetAttribute("Disabled"),
+	});
+	// the buttons: + and - walk the four steps, and are dead at the ends
+	press("ZoomOut");
+	check("- desce a 1x e o mapa mostra a cidade toda", levelNow() === 0, `${levelNow() + 1}x`);
+	check("a 1x o - esta desligado e o + ligado", levelBtn().minus === true && levelBtn().plus === false);
+	const full = rect();
+	check(
+		"a 1x a cidade inteira cabe na tela, no meio",
+		full.w <= VW + 1e-6 &&
+			full.h <= VH + 1e-6 &&
+			near(full.x + full.w / 2, VW / 2, 1) &&
+			near(full.y + full.h / 2, VH / 2, 1),
+	);
+	press("ZoomOut");
+	check("o - desligado nao faz nada", levelNow() === 0);
+	press("ZoomIn");
+	press("ZoomIn");
+	press("ZoomIn");
+	check("+ sobe a 4x e para ali", levelNow() === 3, `${levelNow() + 1}x`);
+	check("a 4x o + esta desligado e o - ligado", levelBtn().plus === true && levelBtn().minus === false);
+	press("ZoomIn");
+	check("o + desligado nao faz nada", levelNow() === 3);
+	// ---- the drag, by mouse, over the middle of the town where nothing clamps
+	press("Center");
+	const centred = rect();
+	check(
+		"Center volta a voce (o ponto do mapa sob o meio da tela e o do sobrevivente)",
+		near(under(VW / 2, VH / 2)[0], px, 40) && near(under(VW / 2, VH / 2)[1], py, 40),
+	);
+	let r1 = rect();
+	const down = mkMouse("MouseButton1", 500, 300);
+	surface.InputBegan.Fire(down);
+	UIS.InputChanged.Fire(mkMouse("MouseMovement", 540, 330), false);
+	UIS.InputChanged.Fire(mkMouse("MouseMovement", 600, 380), false);
+	UIS.InputEnded.Fire(down, false);
+	let r2 = rect();
+	check(
+		"arrastar com o mouse leva o mapa junto do dedo (100, 80 px)",
+		near(r2.x - r1.x, 100, 1) && near(r2.y - r1.y, 80, 1) && near(r2.w, r1.w, 1e-6),
+		`${(r2.x - r1.x).toFixed(1)}, ${(r2.y - r1.y).toFixed(1)}`,
+	);
+	UIS.InputChanged.Fire(mkMouse("MouseMovement", 700, 480), false);
+	r1 = rect();
+	check("solto o botao, o mouse nao arrasta mais", near(r1.x, r2.x, 1e-6) && near(r1.y, r2.y, 1e-6));
+	// ---- one finger
+	press("Center");
+	r1 = rect();
+	const t1 = mkTouch(300, 200);
+	surface.InputBegan.Fire(t1);
+	t1.Position = V3(250, 260);
+	UIS.InputChanged.Fire(t1, false);
+	UIS.InputEnded.Fire(t1, false);
+	r2 = rect();
+	check(
+		"um dedo arrasta igual (-50, +60)",
+		near(r2.x - r1.x, -50, 1) && near(r2.y - r1.y, 60, 1),
+		`${(r2.x - r1.x).toFixed(1)}, ${(r2.y - r1.y).toFixed(1)}`,
+	);
+	// ---- the wheel: one step about the cursor, never two within WHEEL_GAP
+	goLevel(1);
+	press("Center");
+	check("a 2x para a roda", levelNow() === 1);
+	const cursor = [333, 222];
+	UIS.GetMouseLocation = () => new Vector2(cursor[0], cursor[1]);
+	const wp = under(cursor[0], cursor[1]);
+	ui.setClock(ui.getClock() + 1);
+	UIS.InputChanged.Fire(
+		{ UserInputType: Enum.UserInputType.MouseWheel, KeyCode: Enum.KeyCode.Unknown, Position: V3(0, 0, 1) },
+		false,
+	);
+	const back = under(cursor[0], cursor[1]);
+	// (the container sits on a whole pixel: the point is kept to within a pixel of the screen)
+	const px1 = 1.5 / CAM.scaleAt(space(), 2);
+	check(
+		"a roda para cima sobe um passo e o ponto sob o cursor fica sob o cursor",
+		levelNow() === 2 && near(back[0], wp[0], px1) && near(back[1], wp[1], px1),
+		`${levelNow() + 1}x, desvio ${Math.abs(back[0] - wp[0]).toFixed(1)} u`,
+	);
+	UIS.InputChanged.Fire(
+		{ UserInputType: Enum.UserInputType.MouseWheel, KeyCode: Enum.KeyCode.Unknown, Position: V3(0, 0, 1) },
+		false,
+	);
+	check("uma roda que gira de uma vez so da um passo (o intervalo)", levelNow() === 2);
+	ui.setClock(ui.getClock() + 1);
+	UIS.InputChanged.Fire(
+		{ UserInputType: Enum.UserInputType.MouseWheel, KeyCode: Enum.KeyCode.Unknown, Position: V3(0, 0, -1) },
+		false,
+	);
+	check("para baixo, um passo de volta", levelNow() === 1);
+	ui.setClock(ui.getClock() + 1);
+	UIS.InputChanged.Fire(
+		{ UserInputType: Enum.UserInputType.MouseWheel, KeyCode: Enum.KeyCode.Unknown, Position: V3(0, 0, 1) },
+		true,
+	);
+	check("uma roda que o Roblox ja usou (uma lista, o chat) nao mexe no mapa", levelNow() === 1);
+	// ---- the pinch: two fingers, one step each time they have spread or closed by PINCH_STEP, about their midpoint
+	goLevel(1);
+	press("Center");
+	const a = mkTouch(500, 300);
+	const b = mkTouch(600, 300);
+	surface.InputBegan.Fire(a);
+	surface.InputBegan.Fire(b);
+	// the fingers' midpoint, in the screen's coordinates (a finger's Position is under the Roblox bar: + its 58 px)
+	const wpPinch = under(550, 300 + 58);
+	b.Position = V3(620, 300);
+	UIS.InputChanged.Fire(b, false);
+	check("uma pinca que abriu so um pouco (1,2x) nao troca de passo", levelNow() === 1);
+	b.Position = V3(650, 300);
+	UIS.InputChanged.Fire(b, false);
+	// the content follows the midpoint of the fingers (550 -> 575) and the step is taken about where they are now
+	const afterPinch = under(575, 300 + 58);
+	check(
+		"abrir os dedos 1,5x sobe um passo; o ponto que estava sob os dedos continua sob eles",
+		levelNow() === 2 && near(afterPinch[0], wpPinch[0], 40) && near(afterPinch[1], wpPinch[1], 40),
+		`${levelNow() + 1}x`,
+	);
+	a.Position = V3(530, 300);
+	b.Position = V3(570, 300);
+	UIS.InputChanged.Fire(a, false);
+	UIS.InputChanged.Fire(b, false);
+	check("fechar os dedos desce um passo", levelNow() === 1, `${levelNow() + 1}x`);
+	UIS.InputEnded.Fire(a, false);
+	UIS.InputEnded.Fire(b, false);
+	// ---- keys
+	UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Keyboard, KeyCode: Enum.KeyCode.Equals }, false);
+	check("a tecla + sobe um passo", levelNow() === 2);
+	UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Keyboard, KeyCode: Enum.KeyCode.Minus }, false);
+	check("a tecla - desce um passo", levelNow() === 1);
+	UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Keyboard, KeyCode: Enum.KeyCode.Equals }, true);
+	check("uma tecla que o Roblox ja usou (digitando no chat) nao mexe no mapa", levelNow() === 1);
+	press("Center");
+	r1 = rect();
+	const kd = { UserInputType: Enum.UserInputType.Keyboard, KeyCode: Enum.KeyCode.D };
+	UIS.InputBegan.Fire(kd, false);
+	RS.RenderStepped.Fire(0.1);
+	r2 = rect();
+	check(
+		"D leva a vista para a direita (o mapa vai para a esquerda)",
+		r2.x < r1.x - 5,
+		`${(r2.x - r1.x).toFixed(1)} px`,
+	);
+	UIS.InputEnded.Fire(kd, false);
+	RS.RenderStepped.Fire(0.1);
+	check("solta a tecla, para", near(rect().x, r2.x, 1e-6));
+	// ---- the pad
+	press("Center");
+	r1 = rect();
+	UIS.InputChanged.Fire(
+		{ UserInputType: Enum.UserInputType.Gamepad1, KeyCode: Enum.KeyCode.Thumbstick2, Position: V3(0, 1) },
+		false,
+	);
+	RS.RenderStepped.Fire(0.1);
+	r2 = rect();
+	check(
+		"o direito do controle para cima leva a vista para cima (o mapa desce)",
+		r2.y > r1.y + 5,
+		`${(r2.y - r1.y).toFixed(1)} px`,
+	);
+	UIS.InputChanged.Fire(
+		{ UserInputType: Enum.UserInputType.Gamepad1, KeyCode: Enum.KeyCode.Thumbstick2, Position: V3(0, 0.05) },
+		false,
+	);
+	RS.RenderStepped.Fire(0.1);
+	check("e a zona morta o para", near(rect().y, r2.y, 1e-6));
+	UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Gamepad1, KeyCode: Enum.KeyCode.ButtonR2 }, false);
+	check("R2 sobe um passo", levelNow() === 2);
+	UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Gamepad1, KeyCode: Enum.KeyCode.ButtonL2 }, false);
+	check("L2 desce um passo", levelNow() === 1);
+	UIS.InputChanged.Fire(
+		{ UserInputType: Enum.UserInputType.Gamepad1, KeyCode: Enum.KeyCode.Thumbstick2, Position: V3(1, 0) },
+		false,
+	);
+	RS.RenderStepped.Fire(0.1);
+	UIS.InputChanged.Fire(
+		{ UserInputType: Enum.UserInputType.Gamepad1, KeyCode: Enum.KeyCode.Thumbstick2, Position: V3(0, 0) },
+		false,
+	);
+	UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Gamepad1, KeyCode: Enum.KeyCode.ButtonY }, false);
+	check("Y volta a voce", near(under(VW / 2, VH / 2)[0], px, 40) && near(under(VW / 2, VH / 2)[1], py, 40));
+	// ---- no churn: a long session of drags, pinches, wheels and buttons creates and destroys nothing
+	const churn = measure(() => {
+		for (let i = 0; i < 300; i++) {
+			const t = mkTouch(300, 300);
+			surface.InputBegan.Fire(t);
+			t.Position = V3(300 + (i % 40), 300 - (i % 30));
+			UIS.InputChanged.Fire(t, false);
+			UIS.InputEnded.Fire(t, false);
+			if (i % 25 === 0) press(i % 50 === 0 ? "ZoomIn" : "ZoomOut");
+			if (i % 40 === 0) press("Center");
+			if (i % 10 === 0) RS.RenderStepped.Fire(0.1);
+		}
+	});
+	check("300 gestos (arrastos, passos, Center, quadros) nao criam nem destroem Instance", zero(churn), cost(churn));
+	// the renderer's writes while dragging: the container, never the town
+	const one = measure(() => {
+		const t = mkTouch(300, 300);
+		surface.InputBegan.Fire(t);
+		for (let i = 1; i <= 20; i++) {
+			t.Position = V3(300 + i * 3, 300 + i * 2);
+			UIS.InputChanged.Fire(t, false);
+		}
+		UIS.InputEnded.Fire(t, false);
+	});
+	check(
+		"20 quadros de arrasto escrevem uma coisa por quadro: a posicao do mundo",
+		one.writes <= 20 && one.created === 0,
+		cost(one),
+	);
+	c();
+	flush();
+	check(
+		"fechar solta tudo: o mouse, os dedos e as teclas nao mexem mais em nada",
+		(() => {
+			const lvl = ctx.uiLayer.GetDescendants().length;
+			surface.InputBegan.Fire(mkMouse("MouseButton1", 1, 1));
+			UIS.InputChanged.Fire(mkMouse("MouseMovement", 90, 90), false);
+			UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Keyboard, KeyCode: Enum.KeyCode.Equals }, false);
+			RS.RenderStepped.Fire(0.1);
+			return ctx.uiLayer.GetDescendants().length === lvl && lvl === before;
+		})(),
+	);
+	void GS;
+}
+
+// ---------------------------------------------------------------- 3d. what is drawn at each level
+console.log(
+	"\n3d) o que se desenha: arvores so de 2x, nada de sombra no toque, fichas e nomes do mesmo tamanho em todo zoom\n",
+);
+{
+	setViewport(VW, VH, 58, 160);
+	here = [px, py];
+	const c = showWorldMap(ctx, world, feed);
+	flush();
+	goLevel(1);
+	const trees = find("Trees");
+	const treeFrames = trees.GetChildren().filter(t => t.Name === "Tree").length;
+	const solidTrees = world.solids.filter(x => x.kind === "tree" && x.removed !== true).length;
+	check(
+		"a cidade tem as suas arvores desenhadas, todas, na camada delas",
+		treeFrames === solidTrees,
+		`${treeFrames} de ${solidTrees}`,
+	);
+	press("ZoomOut");
+	check("a 1x as arvores nao se desenham (uma escrita: a camada some)", levelNow() === 0 && trees.Visible === false);
+	press("ZoomIn");
+	check("a 2x elas voltam (so uma escrita de Visible)", levelNow() === 1 && trees.Visible === true);
+	const flip = measure(() => {
+		press("ZoomOut");
+		press("ZoomIn");
+	});
+	check("ir e voltar de 1x a 2x nao cria nada", zero(flip), cost(flip));
+	// the sizes of the names and the chips do not change with the zoom, nor where they stand in the world
+	const chips = () => all("Chip");
+	const pills = () => all("District");
+	const sig = () =>
+		chips()
+			.map(
+				f =>
+					`${f.Size.X.Offset}x${f.Size.Y.Offset}@${f.Position.X.Scale.toFixed(6)},${f.Position.Y.Scale.toFixed(6)}`,
+			)
+			.join("|");
+	const sizes = () =>
+		pills()
+			.map(f => `${f.Size.X.Offset}x${f.Size.Y.Offset}`)
+			.join("|");
+	const model = MM.buildMapModel(world);
+	const haveChips = model.landmarks.filter(l => CHIPS.some(k => k.kind === l.kind)).length;
+	check(
+		"uma ficha para cada marco do modelo, nove nomes de bairro",
+		chips().length === haveChips && pills().length === 9,
+		`${chips().length} fichas`,
+	);
+	const sigs = new Set();
+	const sizeSigs = new Set();
+	let clear = true;
+	let worst = "";
+	const sp = space();
+	for (let level = 0; level <= 3; level++) {
+		while (levelNow() < level) press("ZoomIn");
+		while (levelNow() > level) press("ZoomOut");
+		sigs.add(sig());
+		sizeSigs.add(sizes());
+		const k = CAM.scaleAt(sp, level);
+		// a name never sits under a chip, at any zoom: its rect against every chip's, in screen px
+		for (const p of pills()) {
+			const name = p.FindFirstChild("Name").Text;
+			const d = model.districts.find(q => q.name === name);
+			const w = p.Size.X.Offset;
+			const h = p.Size.Y.Offset;
+			const off = p.Position.Y.Offset;
+			for (const lm of model.landmarks) {
+				const cx = (lm.x - d.x) * k;
+				const cy = (lm.y - d.y) * k;
+				const half = chips()[0].Size.X.Offset / 2;
+				if (Math.abs(cx) < w / 2 + half && Math.abs(cy - off) < h / 2 + half) {
+					clear = false;
+					worst = `${name} sob ${lm.kind} a ${level + 1}x`;
+				}
+			}
+		}
+	}
+	check(
+		"as fichas tem o mesmo tamanho e o mesmo lugar no mundo em todo zoom, e os nomes o mesmo tamanho",
+		sigs.size() === 1 && sizeSigs.size() === 1,
+		`${sigs.size()} / ${sizeSigs.size()} assinaturas`,
+	);
+	check("nome de bairro nunca fica embaixo de uma ficha, a 1x, 2x, 3x e 4x", clear, worst);
+	check(
+		"as fichas sao para o polegar e para o olho: ao menos 22 px, a letra ao menos 11 px",
+		chips().every(f => f.Size.X.Offset >= 22 && f.Size.Y.Offset >= 22) &&
+			chips().every(
+				f =>
+					(f.FindFirstChild("Letter")?.FindFirstChildOfClass("UITextSizeConstraint")?.MaxTextSize ?? 0) >= 11,
+			),
+	);
+	check(
+		"os nomes de bairro tem ao menos 20 px de altura e texto de 11 px, sem contorno, na pastilha do tema",
+		pills().every(
+			f =>
+				f.Size.Y.Offset >= 20 &&
+				(f.FindFirstChild("Name")?.FindFirstChildOfClass("UITextSizeConstraint")?.MaxTextSize ?? 0) >= 11,
+		),
+	);
+	c();
+	flush();
+	// the shadows are the layers' offset, never a Frame each: a gradient of two ranks
+	const c2 = showWorldMap(ctx, world, feed);
+	flush();
+	const shortL = find("ShadowShort");
+	const tallL = find("ShadowTall");
+	check(
+		"a sombra e o deslocamento da camada (curta e alta), nao de cada Frame: 2 a 5 px e 3 a 7 px para baixo e a direita",
+		shortL.Position.X.Offset >= 2 &&
+			shortL.Position.X.Offset <= 5 &&
+			tallL.Position.X.Offset >= 3 &&
+			tallL.Position.X.Offset <= 7 &&
+			tallL.Position.X.Offset >= shortL.Position.X.Offset &&
+			shortL.GetChildren().every(f => f.Position.X.Scale >= 0) &&
+			shortL.GetChildren().length > 50 &&
+			tallL.GetChildren().length > 20,
+		`${shortL.GetChildren().length} baixas, ${tallL.GetChildren().length} altas`,
+	);
+	c2();
+	flush();
+	// a phone: no trees, no shadows (a third of the Frames), and the same screen otherwise
+	UIS.TouchEnabled = true;
+	UIS.MouseEnabled = false;
+	const c3 = showWorldMap(ctx, world, feed);
+	flush();
+	const touchFrames = ctx.uiLayer.GetDescendants().length - before;
+	check(
+		"no toque nao ha arvore nem sombra (um terco dos Frames), e os telhados continuam",
+		all("Tree").length === 0 &&
+			all("Shadow").length === 0 &&
+			all("Roof").length > 400 &&
+			touchFrames < frames * 0.7,
+		`${touchFrames} Frames contra ${frames}`,
+	);
+	c3();
+	flush();
+	UIS.TouchEnabled = false;
+	UIS.MouseEnabled = true;
+	ctx.save.settings.graphics = 2;
+	const c4 = showWorldMap(ctx, world, feed);
+	flush();
+	check(
+		"com o Graphics em Low tambem: sem arvores e sem sombras",
+		all("Tree").length === 0 && all("Shadow").length === 0,
+	);
+	c4();
+	flush();
+	ctx.save.settings.graphics = 1;
+}
+
+// ---------------------------------------------------------------- 3e. the controls on the screens
+console.log(
+	"\n3e) os controles: polegares, dentro da tela, fora dos botoes do Roblox, a legenda recolhivel, o foco do controle\n",
+);
+{
+	const SCREENS = [
+		[1920, 1080, 58, 160, "1920 x 1080"],
+		[1120, 630, 58, 160, "1120 x 630"],
+		[844, 390, 36, 104, "celular 844 x 390"],
+		[1365, 567, 58, 160, "1365 x 567"],
+		[1360, 435, 58, 160, "1360 x 435"],
+	];
+	const names = ["Close", "ZoomIn", "ZoomOut", "Center", "LegendButton"];
+	for (const [vw, vh, bar, buttons, tag] of SCREENS) {
+		setViewport(vw, vh, bar, buttons);
+		const c = showWorldMap(ctx, world, feed);
+		flush();
+		for (let i = 0; i < 3; i++) layoutGame(ui, ctx, 3);
+		const r = n => rectOf(find(n));
+		const small = names.filter(n => r(n).w < 44 - 1e-6 || r(n).h < 44 - 1e-6);
+		check(`${tag}: cada botao do mapa e um polegar (>= 44 px)`, small.length === 0, small.join(", "));
+		const out = names.filter(n => {
+			const q = r(n);
+			return q.x < -1e-6 || q.y < -1e-6 || q.x + q.w > vw + 1e-6 || q.y + q.h > vh + 1e-6;
+		});
+		check(`${tag}: nada fora da tela`, out.length === 0, out.join(", "));
+		const under = [...names, "Title"].filter(n => {
+			const q = r(n);
+			return q.y < bar - 0.5 && q.x < buttons - 0.5;
+		});
+		check(
+			`${tag}: nada sob os botoes do Roblox (a barra de ${bar} px, os botoes ate ${buttons})`,
+			under.length === 0,
+			under.join(", "),
+		);
+		const boxes = names.map(n => [n, r(n)]);
+		let overlap = "";
+		for (let i = 0; i < boxes.length; i++) {
+			for (let j = i + 1; j < boxes.length; j++) {
+				const [an, a] = boxes[i];
+				const [bn, b] = boxes[j];
+				if (a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5)
+					overlap = `${an} x ${bn}`;
+			}
+		}
+		check(`${tag}: nenhum botao sobre outro`, overlap === "", overlap);
+		const leg = rectOf(find("Legend"));
+		const lb = r("LegendButton");
+		const hit = [...boxes].filter(
+			([n, q]) =>
+				n !== "LegendButton" &&
+				n !== "Close" &&
+				q.x < leg.x + leg.w &&
+				q.x + q.w > leg.x &&
+				q.y < leg.y + leg.h &&
+				q.y + q.h > leg.y,
+		);
+		check(
+			`${tag}: a legenda aberta cabe na tela, sobre o botao dela, sem cobrir os outros`,
+			find("Legend").Visible === (vw >= 1000 && vh >= 560) &&
+				leg.x >= -1e-6 &&
+				leg.y >= bar - 1e-6 &&
+				leg.y + leg.h <= lb.y + 1 &&
+				hit.length === 0,
+			`legenda ${Math.round(leg.x)},${Math.round(leg.y)} ${Math.round(leg.w)}x${Math.round(leg.h)}`,
+		);
+		const tg = rectOf(find("MinimapToggle"));
+		check(
+			`${tag}: o interruptor do minimapa tambem e um polegar`,
+			tg.h >= 44 - 1e-6 && tg.w >= 44 - 1e-6,
+			`${Math.round(tg.h)} px`,
+		);
+		c();
+		flush();
+	}
+	// the legend folds and unfolds with its button, and the choice is kept for the next opening
+	setViewport(1120, 630, 58, 160);
+	let c = showWorldMap(ctx, world, feed);
+	flush();
+	const legend = () => find("Legend");
+	check("a legenda abre sozinha numa tela grande", legend().Visible === true);
+	press("LegendButton");
+	check("o botao Legend a recolhe", legend().Visible === false);
+	const fold = measure(() => {
+		press("LegendButton");
+		press("LegendButton");
+		press("LegendButton");
+	});
+	check(
+		"recolher e abrir nao cria Instance (a legenda fecha, abre, fecha, abre)",
+		zero(fold) && legend().Visible === true,
+		cost(fold),
+	);
+	press("LegendButton");
+	c();
+	flush();
+	c = showWorldMap(ctx, world, feed);
+	flush();
+	check("a escolha da legenda fica para a proxima abertura", legend().Visible === false);
+	press("LegendButton");
+	c();
+	flush();
+	// (open again, as a big screen starts it, for the rest)
+	// the pad: the X has the selection when the screen opens and the buttons walk in a row
+	UIS.GetLastInputType = () => Enum.UserInputType.Gamepad1;
+	GS.SelectedObject = undefined;
+	c = showWorldMap(ctx, world, feed);
+	flush();
+	check("com o controle, o foco abre no X", GS.SelectedObject === find("Close"), String(GS.SelectedObject?.Name));
+	const zin = find("ZoomIn");
+	const zout = find("ZoomOut");
+	check(
+		"a fileira de baixo se anda com a cruz: Legend, Center, -, +",
+		find("LegendButton").NextSelectionRight === find("Center") &&
+			find("Center").NextSelectionRight === zout &&
+			zout.NextSelectionRight === zin &&
+			zin.NextSelectionLeft === zout,
+	);
+	goLevel(2);
+	GS.SelectedObject = zin;
+	press("ZoomIn");
+	check(
+		"o + desligado no ultimo passo nao deixa o controle sem foco: ele passa para o -",
+		GS.SelectedObject === zout,
+		String(GS.SelectedObject?.Name),
+	);
+	// B (the back stack) closes it exactly as its X does
+	const back = require(join(SRC, "client/ui/backStack.ts")).closeTopScreen;
+	const closedBefore = closedCalls;
+	check(
+		"B / Backspace (a pilha de volta) fecha o mapa como o X",
+		back() === true && closedCalls === closedBefore + 1 && find("WorldMap") === undefined,
+	);
+	UIS.GetLastInputType = () => Enum.UserInputType.MouseMovement;
+	GS.SelectedObject = undefined;
+}
+
+// ---------------------------------------------------------------- 3f. a screen that changes size
+console.log("\n3f) a tela muda de tamanho com o mapa aberto: a camera e os controles se refazem, sem sobra\n");
+{
+	setViewport(1920, 1080, 58, 160);
+	const c = showWorldMap(ctx, world, feed);
+	flush();
+	const count = () => ctx.uiLayer.GetDescendants().length;
+	const base = count();
+	const sizes = [
+		[844, 390, 36, 104],
+		[1365, 567, 58, 160],
+		[1920, 1080, 58, 160],
+	];
+	let drift = 0;
+	for (let i = 0; i < 3; i++) {
+		for (const [w, h, bar, buttons] of sizes) {
+			setViewport(w, h, bar, buttons);
+			flush();
+			drift = Math.max(drift, Math.abs(count() - base));
+		}
+	}
+	check(
+		"nove mudancas de tela: a mesma contagem de Instances (os controles e as fichas se refazem, nada fica)",
+		drift <= 4,
+		`${drift} de diferenca`,
+	);
+	const r = (() => {
+		const w = find("World");
+		return { x: w.Position.X.Scale * 1920, w: w.Size.X.Scale * 1920 };
+	})();
+	check(
+		"a camera se refaz para a tela de agora: o mundo a 2x enche a tela de 1920 px",
+		r.w > 1920 && r.x <= 1e-6 && r.x + r.w >= 1920 - 1e-6,
+		`${r.w.toFixed(0)} px`,
+	);
+	c();
+	flush();
+	setViewport(VW, VH, 58, 160);
+}
 
 // ---------------------------------------------------------------- 4. the minimap
 console.log("\n4) o minimapa: o setting, os gadgets, o clique, e sem churn\n");
@@ -328,7 +1051,6 @@ check("600 passos pela cidade nao criam nem destroem Instance", zero(walk), cost
 console.log("\n5) os fios: a tecla M e o save\n");
 const input = ctx.input;
 input.mapPressed = false;
-const UIS = service("UserInputService");
 UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Keyboard, KeyCode: Enum.KeyCode.M }, false);
 check("a tecla M chega ao input (o handler real do bootstrap)", input.mapPressed === true);
 input.beginFrame();

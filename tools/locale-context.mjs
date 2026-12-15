@@ -275,6 +275,8 @@ export const CONTEXT = {
 	Uncommon: "title rarity: the second step",
 	Rare: "title rarity: the middle step",
 	Epic: "title rarity: the fourth step",
+	Center: "full-screen map button: move the view back onto your survivor",
+	Legend: "map button and panel title: the key to the map's chips and markers",
 	Legendary: "title rarity: the hardest to earn",
 	COMMON: 'title rarity key (all caps), as "Common"',
 	UNCOMMON: 'title rarity key (all caps), as "Uncommon"',

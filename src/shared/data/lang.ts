@@ -1211,6 +1211,10 @@ export const LANG_TABLE: Array<string> = [
 	"Minimap: on",
 	"Minimap: off",
 	"North is up",
+	// the full-screen map's controls and the two lines of the legend on how to move it (client/ui/mapControls.ts)
+	"Center",
+	"Drag to look around",
+	"Pinch or scroll to zoom",
 	"Maple Heights",
 	"Oak Park",
 	"Riverside",

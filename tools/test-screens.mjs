@@ -2251,11 +2251,86 @@ console.log("\n8) a Loja (Packs, Earn coins) e as Conquistas: nada cortado, nada
 	setScreen(1365, 567, 58, 160);
 }
 
+// ---------------------------------------------------------------- 9. the world map
+console.log(
+	"\n9) o mapa de tela cheia (UI-15): cobre a tela inteira e a HUD, os controles longe dos botoes do Roblox, nada cortado\n",
+);
+{
+	const { showWorldMap } = require(join(SRC, "client/ui/worldMap.ts"));
+	const { generateTown } = require(join(SRC, "shared/game/world.ts"));
+	const town = generateTown(SEED);
+	const UIS = service("UserInputService");
+	const was = { touch: UIS.TouchEnabled, mouse: UIS.MouseEnabled };
+	const cx = town.width / 2;
+	const cy = town.height / 2;
+	const feed = {
+		player: () => [cx, cy],
+		allies: () => [[cx + 1900, cy - 800]],
+		camp: () => [cx + 700, cy + 500],
+	};
+	const LAYOUTS9 = [...SCREENS.map(s => [...s, false]), [844, 390, 36, 104, "celular 844 x 390 com toque", true]];
+	const CONTROLS = ["Close", "ZoomIn", "ZoomOut", "Center", "LegendButton", "Title"];
+	ctx.phase = "playing";
+	ctx.hudGui.Enabled = true;
+	ctx.screen.Enabled = true;
+	for (const [w, h, bar, buttons, label, touch] of LAYOUTS9) {
+		UIS.TouchEnabled = touch;
+		UIS.MouseEnabled = !touch;
+		setScreen(w, h, bar, buttons);
+		const before = layer.GetDescendants().length;
+		const stop = showWorldMap(ctx, town, feed);
+		flush();
+		layoutGame(ui, ctx);
+		const root = layer.FindFirstChild("WorldMap");
+		const at = name => root.GetDescendants().find(d => d.Name === name);
+		const bad = [];
+		const rr = layoutRect(root);
+		if (rr.x !== 0 || rr.y !== 0 || rr.w !== w || rr.h !== h)
+			bad.push(`a tela nao e a tela inteira: ${px(rr.x)},${px(rr.y)} ${px(rr.w)}x${px(rr.h)}`);
+		if (root.BackgroundTransparency !== 0) bad.push("a tela nao e opaca");
+		if (ctx.hudGui.Enabled !== false || ctx.screen.Enabled !== false)
+			bad.push("a HUD ou o mundo seguem desenhados atras");
+		for (const name of CONTROLS) {
+			const g = at(name);
+			const r = layoutRect(g);
+			if (r.x < -0.5 || r.y < -0.5 || r.x + r.w > w + 0.5 || r.y + r.h > h + 0.5)
+				bad.push(`${name} fora da tela ${fmt(r)}`);
+			if (r.y < bar - 0.5 && r.x < buttons - 0.5) bad.push(`${name} sob os botoes do Roblox ${fmt(r)}`);
+			if (name !== "Title" && (r.w < 43.5 || r.h < 43.5))
+				bad.push(`${name} nao e um polegar ${px(r.w)}x${px(r.h)}`);
+		}
+		// every text on the screen, whole: the controls, the legend, the chips and the names the town shows
+		let texts = 0;
+		for (const d of root.GetDescendants()) {
+			if (d.ClassName !== "TextLabel" || d.Text === "" || !shownIn(d, root)) continue;
+			const r = layoutRect(d);
+			if (r.x + r.w / 2 < 0 || r.x + r.w / 2 > w || r.y + r.h / 2 < 0 || r.y + r.h / 2 > h) continue;
+			texts++;
+			const fit = textFits(d);
+			if (!fit.ok) bad.push(fit.detail);
+			else if (fit.size < 9 - 1e-6) bad.push(`"${d.Text}" fica em ${fit.size} px (< 9)`);
+		}
+		stop();
+		flush();
+		if (layer.GetDescendants().length !== before) bad.push("fechar deixou Instance");
+		if (ctx.hudGui.Enabled !== true || ctx.screen.Enabled !== true) bad.push("a HUD e o mundo nao voltaram");
+		check(
+			`${label}: o mapa cobre a tela e a HUD, os controles sao polegares fora dos botoes do Roblox, ${texts} textos inteiros`,
+			bad.length === 0,
+			bad.slice(0, 5).join("; "),
+		);
+	}
+	UIS.TouchEnabled = was.touch;
+	UIS.MouseEnabled = was.mouse;
+	ctx.phase = "lobby";
+	setScreen(1365, 567, 58, 160);
+}
+
 console.log("");
 if (failures > 0) {
 	console.error(`${failures} verificacao(oes) falharam`);
 	process.exit(1);
 }
 console.log(
-	"OK: toda janela centrada na tela inteira e longe dos botoes do Roblox; a cidade atras de toda tela de menu, sem parar e sem criar Instance; sobre a partida, o mundo; a tela de morte em todo estado; Loja e Conquistas sem nada cortado",
+	"OK: toda janela centrada na tela inteira e longe dos botoes do Roblox; a cidade atras de toda tela de menu, sem parar e sem criar Instance; sobre a partida, o mundo; a tela de morte em todo estado; Loja e Conquistas sem nada cortado; o mapa de tela cheia cobrindo a HUD",
 );

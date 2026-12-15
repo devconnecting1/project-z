@@ -96,6 +96,8 @@ const { showShop } = require(join(SRC, "client/ui/shop.ts"));
 const { showCredits } = require(join(SRC, "client/ui/credits.ts"));
 const { showTutorial, SCHEMES } = require(join(SRC, "client/ui/tutorial.ts"));
 const { showPause } = require(join(SRC, "client/ui/pauseMenu.ts"));
+const { showWorldMap } = require(join(SRC, "client/ui/worldMap.ts"));
+const { generateTown } = require(join(SRC, "shared/game/world.ts"));
 const { showLobby } = require(join(SRC, "client/ui/lobby.ts"));
 const { Backpack } = require(join(SRC, "client/ui/backpack.ts"));
 const { Hud } = require(join(SRC, "client/ui/hud.ts"));
@@ -197,6 +199,7 @@ pack.craftCheck = () => undefined;
  * and what closing it must do. `close` is the screen's own cleanup when the handler hands the screen back to the
  * caller (as main.client.ts's goLobby / closePause do).
  */
+const MAP_TOWN = generateTown(SEED);
 const SCREENS = [
 	{
 		name: "Settings (lobby)",
@@ -268,6 +271,21 @@ const SCREENS = [
 		selfClosing: true,
 		needsLobby: true,
 		status: "hosted",
+	},
+	{
+		// UI-15: the full-screen map, opened over a run by M or a tap on the minimap; its X closes it and tells the owner
+		// (feed.closed, the handler main.client.ts wires to forget it); B / Backspace go through the back stack
+		name: "Mapa de tela cheia",
+		phase: "playing",
+		root: "WorldMap",
+		control: "Close",
+		open: done =>
+			showWorldMap(ctx, MAP_TOWN, {
+				player: () => [MAP_TOWN.width / 2, MAP_TOWN.height / 2],
+				allies: () => [],
+				camp: () => undefined,
+				closed: done,
+			}),
 	},
 	{
 		name: "Menu da partida",
