@@ -22,6 +22,7 @@ import {
 	ROBUX_PENDING_ATTR,
 	ROBUX_REJOIN_ATTR,
 } from "shared/data/robuxProducts";
+import { info } from "shared/log";
 
 /*
  * Client side of the save protocol (see shared/net/net.ts).
@@ -338,7 +339,7 @@ function sendNow(): void {
 	}
 	if (json.size() > MAX_SAVE_PAYLOAD) {
 		warn("[saveClient] save too large to report");
-		print(`[saveClient] the report is ${json.size()} chars (last asked for: ${lastReason})`);
+		info(`[saveClient] the report is ${json.size()} chars (last asked for: ${lastReason})`);
 		answerAll(unsentAnswers, false);
 		return;
 	}

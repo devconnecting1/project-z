@@ -37,6 +37,7 @@
  * The server generates its own towns (server/net/mpHost.ts, server/sim/worldReset.ts): nothing here reaches it.
  */
 import { generateTown, WorldData } from "shared/game/world";
+import { info } from "shared/log";
 
 const RunService = game.GetService("RunService");
 
@@ -169,7 +170,7 @@ function resume(j: Job): boolean {
 		// the match, if it asks, generates the town itself and meets the same error where it can be seen
 		// a fixed sentence (docs/ANALYTICS.md §10): the seed goes to the log line
 		warn(`[PZ-LOAD] the lobby's town could not be generated: ${tostring(err)}`);
-		print(`[PZ-LOAD] town ${j.seed}: generation failed`);
+		info(`[PZ-LOAD] town ${j.seed}: generation failed`);
 		failedSeed = j.seed;
 		if (job === j) abandon();
 		return false;
@@ -185,7 +186,7 @@ function resume(j: Job): boolean {
 	stats.lastGenMs = j.workS * 1000;
 	stats.lastFrames = j.frames;
 	keep(j.seed, j.world);
-	print(
+	info(
 		`[PZ-LOAD] town ${j.seed}: generated for the menus over ${j.frames} frame(s) (${fmtMs()} of work` +
 			`${j.rush ? ", finished at once" : ""})`,
 	);
@@ -294,7 +295,7 @@ export function takeTown(seed: number): WorldData {
 		stats.refused += 1;
 		// the seed differs per town: the log line, not the Error Report's message (docs/ANALYTICS.md §10)
 		warn("[PZ-LOAD] the lobby's copy of the town changed since it was generated; the match generates its own");
-		print(`[PZ-LOAD] town ${seed}: the lobby's copy was refused`);
+		info(`[PZ-LOAD] town ${seed}: the lobby's copy was refused`);
 	}
 	cached = undefined;
 	cachedSeed = 0;
@@ -302,11 +303,11 @@ export function takeTown(seed: number): WorldData {
 	if (hit && world !== undefined) {
 		for (const fn of takenHooks) fn(world);
 		stats.handedOver += 1;
-		print(`[PZ-LOAD] town ${seed}: taken from the lobby, not generated again (last generation ${fmtMs()})`);
+		info(`[PZ-LOAD] town ${seed}: taken from the lobby, not generated again (last generation ${fmtMs()})`);
 		return world;
 	}
 	const fresh = generate(seed);
-	print(`[PZ-LOAD] town ${seed}: generated for the match in ${fmtMs()}`);
+	info(`[PZ-LOAD] town ${seed}: generated for the match in ${fmtMs()}`);
 	return fresh;
 }
 

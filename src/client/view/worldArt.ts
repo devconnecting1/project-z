@@ -16,6 +16,7 @@
  * the fetch starts from `preloadWorldArt()`, called once by the client's boot (main.client.ts).
  */
 import { WORLD_ART, WORLD_ART_NAMES, WorldArtName } from "./worldArtAssets";
+import { info } from "shared/log";
 
 /** ids handed in by a test or the render tool instead of the uploaded ones (undefined = use WORLD_ART) */
 let override: Partial<Record<WorldArtName, string>> | undefined;
@@ -136,7 +137,7 @@ export function preloadWorldArt(): void {
 		}
 		if (missing.size() === 0) return;
 		// fixed messages: the Error Report groups by message (docs/ANALYTICS.md §10), the counts are the log line
-		print(`[world] art textures missing: ${missing.size()}/${ids.size()}`);
+		info(`[world] art textures missing: ${missing.size()}/${ids.size()}`);
 		if (missing.size() >= ids.size()) {
 			warn("[world] art textures unavailable: drawing the town flat");
 			fetched = false;

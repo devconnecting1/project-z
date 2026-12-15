@@ -68,6 +68,7 @@ import { Backpack } from "./ui/backpack";
 import { DangerFlash } from "./ui/dangerFlash";
 import { Hud } from "./ui/hud";
 import { AdminHooks, startAdmin } from "./admin/adminClient";
+import { info } from "shared/log";
 
 /*
  * Screen flow + run lifecycle.
@@ -1373,4 +1374,4 @@ netPrewarm();
 Boot.startServerTown();
 task.delay(LOAD_FALLBACK_SEC, begin);
 
-print(`[${GAME_NAME}] client ready`);
+info(`[${GAME_NAME}] client ready`);

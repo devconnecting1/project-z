@@ -15,6 +15,7 @@ import { startAdminListeners } from "./patches";
 import { Placement } from "./placement";
 import { worldPrefs } from "./sectionWorld";
 import { AdminWorldHost } from "./serverWorld";
+import { info, setVerbose } from "shared/log";
 
 /*
  * Admin mode entry point (wired by main.client.ts).
@@ -175,6 +176,8 @@ function enableAdmin(deps: AdminDeps): AdminMode {
 		setStatsCard(on: boolean): void {
 			statsOn = on;
 			statsBox.Visible = on;
+			// the informational console lines (shared/log.ts) come back with the debug card, for the admin who asks
+			setVerbose(on);
 		},
 		statsCard(): boolean {
 			return statsOn;
@@ -395,7 +398,7 @@ function enableAdmin(deps: AdminDeps): AdminMode {
 		}),
 	);
 
-	print(`[PZ-ADMIN] panel enabled for ${player.Name} (${player.UserId}); press F2`);
+	info(`[PZ-ADMIN] panel enabled for ${player.Name} (${player.UserId}); press F2`);
 
 	return {
 		destroy(): void {
