@@ -75,8 +75,9 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				title: "The world map and the minimap",
 				items: [
 					"Press M (or tap the minimap) to open the world map: the whole town from above, drawn like an atlas. Every building keeps its real footprint and roof colour with a short shadow, the forest of the border, the streets with their planted medians, the trees, the parking lots and school yards, and every block tinted by what it is.",
-					"Eight landmarks have a lettered chip: H hospital, S school, B bank, T town hall, F fire station, P police, C college and G gas station. The district names are written over the town and you are a blue diamond. Allies close enough to be sent to you show as white dots, and your camp shows as an orange square when you hold a Compass or a GPS.",
-					"The map shows only what a survivor already knows: never zombies, never what is inside a building. The town keeps running behind it. M, the X, Esc or P close it, and the Bag closes it too.",
+					"Eight landmarks have a lettered chip: H hospital, S school, B bank, T town hall, F fire station, P police, C college and G gas station. The district names are written over the town and you are a blue diamond. Your allies close enough to be seen show as white dots, on the minimap too, and your camp shows as an orange square when you hold a Compass or a GPS.",
+					"The map fills the whole screen, like a big-city map: drag to look at other parts of the town, pinch, scroll or use the plus and minus buttons to zoom in four steps, and the Center button brings you back. A Legend button opens and closes the legend. Landmark chips and district names keep the same size at every zoom, and a name never hides behind a chip or behind you.",
+					"The map shows only what a survivor already knows: never zombies, never what is inside a building. The town keeps running behind it. M, the X, Esc or B close it.",
 					"A minimap sits in the top-left corner of the HUD. Tap it to open the world map. A Minimap switch in Settings and in the world map brings it back after hiding it, and with the minimap hidden a small MAP plate in its corner opens the world map.",
 				],
 			},
