@@ -236,8 +236,8 @@ section("1) migracao v2 -> v3 de um save com a forma de producao");
 	checkEq(save.version, SAVE.SAVE_VERSION, "e sai na versao atual");
 	checkEq(
 		SAVE.SAVE_VERSION,
-		8,
-		"SAVE_VERSION e 8 (os recibos de Robux, docs/SHOP.md; v7: os contadores dos titulos)",
+		9,
+		"SAVE_VERSION e 9 (as estatisticas, UI-23; v8: os recibos de Robux, docs/SHOP.md; v7: os contadores dos titulos)",
 	);
 	assertSameAsV2(doc, save, "nenhum campo v2 mudou de valor");
 	checkEq(save.equipOutfit, -1, "equipDeco -1 do v2 -> nenhum traje");
@@ -1029,7 +1029,10 @@ section("21) o que foi ganho atravessa a morte, o New game e o fim do mundo (MP-
 	// New game, and the end of a world: both are `resetRun` (the newRun action; life.ts `restartWorld`)
 	const lifeSrc = readFileSync(join(SRC, "server/sim/life.ts"), "utf8");
 	const restart = lifeSrc.slice(lifeSrc.indexOf("restartWorld("));
-	check(/resetRun\(save\)/.test(restart), "o fim do mundo (life.ts restartWorld) da a vida nova por resetRun");
+	check(
+		/startLife\(save\)/.test(restart),
+		"o fim do mundo (life.ts restartWorld) da a vida nova por startLife (resetRun e uma vida a mais contada)",
+	);
 	SAVE.resetRun(save);
 	checkEq(save.day, 1, "New game: a vida volta ao dia 1");
 	checkEq(save.lifeNights, 0, "e a contagem de noites da vida (Week One) volta a 0");
@@ -2997,11 +3000,14 @@ section("35) v8: os recibos de Robux -- do servidor, lidos com cuidado, e o traj
 	v7.version = 7;
 	v7.titleStats = v7.titleStats.map((_, i) => (i === 0 ? 12 : 0));
 	delete v7.robuxReceipts;
+	// ...nor the statistics (v9)
+	delete v7.stats;
 	const up = SAVE.sanitizeStoredSave(v7);
-	checkEq(up.version, 8, "um documento v7 sobe para v8");
+	checkEq(up.version, SAVE.SAVE_VERSION, "um documento v7 sobe para a versao atual (v8 em diante)");
 	checkArrayEq(up.robuxReceipts, [], "sem recibo nenhum (nada foi vendido em Robux antes do v8)");
 	const back = JSON.parse(JSON.stringify(up));
 	delete back.robuxReceipts;
+	delete back.stats;
 	back.version = 7;
 	check(
 		canon(back) === canon(v7),
@@ -3215,6 +3221,7 @@ section(
 );
 {
 	const { TITLES, TITLE_STAT_COUNT } = require(join(SRC, "shared/data/titles.ts"));
+	const { STAT_COUNT } = require(join(SRC, "shared/data/stats.ts"));
 	const NEWER = require(join(SRC, "server/save/newerSave.ts"));
 	// the table each array of the save is sized to, named HERE by hand: a table that grows moves its array with it, and
 	// a server of the build before would cut that array and write it back -- so the guard must know every one
@@ -3230,6 +3237,7 @@ section(
 		invenEtc: ETC_ITEMS.length,
 		titles: TITLES.length,
 		titleStats: TITLE_STAT_COUNT,
+		stats: STAT_COUNT,
 	};
 	// not sized to a table: the Robux receipts (a list whose entries name costumes, which `costumes` covers)
 	const LISTS = new Set(["robuxReceipts"]);

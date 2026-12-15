@@ -1163,6 +1163,33 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,1 day ago
 ,"suffix after a number: ""3 days ago""",,days ago
 ,,,This survivor's profile is not available
+,lobby window: the numbers the game counted about your survivor's life,,Statistics
+,placeholder of the text box that filters the statistics list,,Search
+,,,Nothing matches your search
+,"statistics section title: play time, last visit, lives",,Account
+,"statistics section title: outfits, pets, titles and achievements you own",,Collection
+,"statistics section title: distance walked, deaths, nights survived",,Journey
+,"statistics section title: kills, damage, shots",,Combat
+,"statistics section title: items found, crafted and built (a noun)",,Loot
+,"statistics row: hours spent playing, shown as H:MM:SS",,Play time
+,statistics row: how long ago you last played before this visit,,Last visit
+,statistics row value: this survivor has never been in a game before,,First visit
+,"statistics row: how many lives (runs from day 1) you have played, not hit points",,Lives
+,statistics row: how many times your survivor has died,,Deaths
+,"statistics row: how far the survivor has walked on foot, in metres",,Distance walked
+,,,Most zombies in one night
+,,,Highest day
+,,,Damage dealt
+,,,Damage taken
+,,,Shots fired
+,statistics row: gun shots that reached a zombie or a boss,,Shots hit
+,"statistics row: share of gun shots that hit a zombie, a percent",,Accuracy
+,"statistics row: hit points the survivor got back (medicine, healing)",,Health restored
+,,,Items looted
+,,,Constructions built
+,,,Medicines used
+,,,Counted by the server while you play.
+,"button: empty the search box (not the weather, not tidying up)",,Clear
 ,,,Beta 0.1.0
 ,,,"The first Beta of Last Town: Zombie Survival, a top-down co-op zombie survival game for up to six survivors. Everything the game does is listed here, from the town twice its first size, the world map and the rooms, to what it already had: the town, the zombies, survival, co-op and progress."
 ,,,A town twice the size

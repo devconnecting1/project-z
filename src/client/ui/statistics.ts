@@ -59,7 +59,6 @@ import { SURFACE, TEXT, THEME, TRANSPARENCY, roleFont, space } from "./theme";
 import {
 	Button,
 	autoFocus,
-	cardHeaderHeight,
 	centredRect,
 	fmtInt,
 	makeLabel,
@@ -100,7 +99,7 @@ const PAD = 24;
 const SEARCH_H = 40;
 const FOOT_H = 44;
 const ROW_H = 34;
-const VALUE_W = 190;
+const VALUE_W = 240;
 const CLEAR_W = 140;
 /** the longest text the search keeps (a label is under 30 letters) */
 const QUERY_MAX = 32;
@@ -378,6 +377,9 @@ export function showStatistics(ctx: GameContext): StatisticsWindow {
 			zIndex: z,
 		},
 	);
+	const wipe = (): void => {
+		if (box.Text !== "") box.Text = "";
+	};
 	const clear = Button(win.frame, "Clear", tr("Clear"), {
 		x: WIN_W - PAD - CLEAR_W,
 		y: footY,
@@ -385,14 +387,11 @@ export function showStatistics(ctx: GameContext): StatisticsWindow {
 		h: FOOT_H,
 		variant: "secondary",
 		zIndex: z,
-		onClick: () => {
-			if (box.Text !== "") box.Text = "";
-		},
+		onClick: wipe,
 	});
-	if (touch)
-		touchHit(clear, () => {
-			if (box.Text !== "") box.Text = "";
-		});
+	if (touch) {
+		touchHit(clear, wipe);
+	}
 
 	const apply = (): void => {
 		if (closed) return;

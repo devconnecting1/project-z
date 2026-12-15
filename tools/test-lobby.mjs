@@ -16,8 +16,8 @@
  *
  *   1. THE MENU        no ticker and no survivor column; START (steel blue, bigger) then Rooms (only where the server
  *                      can send the survivor to a match, UI-18; the others close ranks without it), Shop, Wardrobe,
- *                      Achievements, Records, Leaderboard (MON-08), How to play, Updates, Settings and Credits (iron), each with a pixel icon and a
- *                      subtitle only where it says something; the ten plates fit under the Town section; the stage draws the survivor (from the uploaded
+ *                      Achievements, Records, Statistics (UI-23), Leaderboard (MON-08), How to play, Updates, Settings and Credits (iron), each with a pixel icon and a
+ *                      subtitle only where it says something; the eleven plates fit under the Town section; the stage draws the survivor (from the uploaded
  *                      characters' sheets, and flat without them); the menu counts no bosses (the Survivor's Stats do);
  *                      the game's name, LAST TOWN (client/ui/logo.ts): the flat text wordmark without the `wordmark`
  *                      texture's id, the pixel wordmark (three theme-tinted layers, whole screen pixels per texel, in
@@ -885,6 +885,7 @@ const NAV = [
 	"Wardrobe",
 	"Achievements",
 	"Records",
+	"Statistics",
 	"Leaderboard",
 	"How to play",
 	"Updates",
@@ -903,14 +904,14 @@ check(
 	`${(start.Size.Y.Scale / nav[0].Size.Y.Scale).toFixed(2)}x`,
 );
 check(
-	"depois dele, em coluna e nesta ordem: Rooms, Shop, Wardrobe, Achievements, Records, Leaderboard, How to play, Updates, Settings, Credits",
+	"depois dele, em coluna e nesta ordem: Rooms, Shop, Wardrobe, Achievements, Records, Statistics, Leaderboard, How to play, Updates, Settings, Credits",
 	nav.every((b, i) => b?.FindFirstChild("Title")?.Text === NAV[i]) &&
 		nav.every((b, i) => i === 0 || b.Position.Y.Scale >= nav[i - 1].Position.Y.Scale) &&
 		nav[1].Position.Y.Scale > start.Position.Y.Scale,
 	nav.map(b => b?.FindFirstChild("Title")?.Text).join(", "),
 );
 check(
-	"sem servidor (offline) a placa Rooms nao aparece e as outras nove fecham fileira, uma sob a outra",
+	"sem servidor (offline) a placa Rooms nao aparece e as outras dez fecham fileira, uma sob a outra",
 	!shown(nav[0]) &&
 		nav.slice(1).every((b, i) => shown(b) && (i === 0 || b.Position.Y.Scale > nav[i].Position.Y.Scale)),
 );
@@ -933,20 +934,21 @@ const subOf = b =>
 		? b.FindFirstChild("Sub")?.Text
 		: undefined;
 check(
-	"subtitulo so onde diz algo: Packs & costumes, a colecao, as conquistas, o recorde (o Leaderboard, aberto ao desenvolvedor, nenhum)",
+	"subtitulo so onde diz algo: Packs & costumes, a colecao, as conquistas, o recorde (Statistics e Leaderboard, abertos ao desenvolvedor, nenhum)",
 	subOf(nav[1]) === "Packs & costumes" &&
 		/^\d+ \/ \d+$/.test(subOf(nav[2]) ?? "") &&
 		/^\d+ \/ \d+$/.test(subOf(nav[3]) ?? "") &&
 		subOf(nav[4]) === `Best day ${save.bestDay}` &&
 		(subOf(nav[5]) ?? "") === "" &&
-		nav.slice(6, 7).every(b => b.FindFirstChild("Sub") === undefined) &&
-		nav.slice(8).every(b => b.FindFirstChild("Sub") === undefined),
+		(subOf(nav[6]) ?? "") === "" &&
+		nav.slice(7, 8).every(b => b.FindFirstChild("Sub") === undefined) &&
+		nav.slice(9).every(b => b.FindFirstChild("Sub") === undefined),
 	nav.map(b => subOf(b) ?? "-").join(" | "),
 );
 // the Updates plate (UI-16): NEW until the newest update has been read, then nothing; its click opens the window, and
 // closing it (reading it) takes the NEW away from the plate behind it
-check("a placa Updates diz NEW enquanto a atualizacao nao foi lida", subOf(nav[7]) === "NEW", String(subOf(nav[7])));
-nav[7].Activated.Fire();
+check("a placa Updates diz NEW enquanto a atualizacao nao foi lida", subOf(nav[8]) === "NEW", String(subOf(nav[8])));
+nav[8].Activated.Fire();
 check(
 	"...e abre a janela Updates (sobre o lobby, que segue de pe)",
 	ctx.uiLayer.FindFirstChild("Updates") !== undefined && lobbyRoot() !== undefined,
@@ -958,12 +960,12 @@ ctx.uiLayer
 	?.Activated.Fire();
 check(
 	"fechar a janela e le-la: a placa nao diz mais NEW e a janela some",
-	ctx.uiLayer.FindFirstChild("Updates") === undefined && (subOf(nav[7]) ?? "") === "",
-	String(subOf(nav[7])),
+	ctx.uiLayer.FindFirstChild("Updates") === undefined && (subOf(nav[8]) ?? "") === "",
+	String(subOf(nav[8])),
 );
 save.settings.seenUpdate = 0;
 lobby.refresh(status());
-check("(devolve o save ao de antes: NEW de novo)", subOf(nav[7]) === "NEW");
+check("(devolve o save ao de antes: NEW de novo)", subOf(nav[8]) === "NEW");
 check("START de um save novo nao tem subtitulo", !shown(start.FindFirstChild("Sub")));
 // the stage's survivor (SurvivorPreview), both ways the world draws one: from the characters' sheets (ART-09: the
 // body's cell of the outfit worn -- none, so the plain rows of survivorsA -- and the dagger's cell), and without them
@@ -1623,8 +1625,9 @@ Workspace.SetAttribute("pz_server_kind", "public");
 flush();
 lobby.refresh(status());
 {
-	// UI-18, MON-08: a hosted public lobby has the Rooms plate, and the ten plates still end inside the Town section's
-	// bottom edge (32 + 4 per plate, as nine at 36 + 4 and eight at 41 + 4 did: the column never grows past the section beside it)
+	// UI-18, MON-08, UI-23: a hosted public lobby has the Rooms plate, and the eleven plates still end inside the Town
+	// section's bottom edge (29 + 3 per plate, as ten at 32 + 4, nine at 36 + 4 and eight at 41 + 4 did: the column never
+	// grows past the section beside it)
 	lobby.refresh(status({ hosted: true }));
 	const plates = menuPage()
 		.GetChildren()
@@ -1632,8 +1635,8 @@ lobby.refresh(status());
 	const bottom = g => (g.Position.Y.Scale + g.Size.Y.Scale) * 630;
 	const town = deep(menuPage(), "Town");
 	check(
-		"servidor publico: a placa Rooms aparece e as dez placas terminam dentro da secao Town",
-		plates.length === 10 &&
+		"servidor publico: a placa Rooms aparece e as onze placas terminam dentro da secao Town",
+		plates.length === 11 &&
 			plates.every(g => shownIn(g, menuPage())) &&
 			plates[0].FindFirstChild("Title").Text === "Rooms" &&
 			Math.max(...plates.map(bottom)) <= bottom(town) + 0.01,

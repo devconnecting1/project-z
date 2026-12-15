@@ -670,10 +670,12 @@ export function Table<T extends defined>(parent: Instance, name: string, props: 
 			setVisible(r.button, true);
 			const sel = key === selectedKey;
 			const marked = props.marked !== undefined && props.marked(item);
-			const repaint = r.key !== key || r.selected !== sel || r.marked !== marked;
+			const head = props.heading !== undefined && props.heading(item);
+			const repaint = r.key !== key || r.selected !== sel || r.marked !== marked || r.heading !== head;
 			r.key = key;
 			r.selected = sel;
 			r.marked = marked;
+			if (r.heading !== head) setHeading(r, head);
 			for (let c = 0; c < columns.size(); c++) writeCell(r.cells[c], columns[c], item);
 			if (repaint) paintRow(r);
 		}
