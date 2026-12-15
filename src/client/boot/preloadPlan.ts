@@ -30,6 +30,7 @@ import { SoundBus, soundDef, soundNames } from "shared/data/sounds";
 import { preloadSkin } from "../ui/skin";
 import { preloadWorldArt } from "../view/worldArt";
 import { WORLD_ART, WORLD_ART_NAMES, WorldArtName } from "../view/worldArtAssets";
+import { info } from "shared/log";
 
 const ContentProvider = game.GetService("ContentProvider");
 
@@ -158,7 +159,7 @@ export function runPreloadPlan(fetchSounds: (ids: ReadonlyArray<string>) => numb
 	const t3 = os.clock();
 	report.seconds[2] = t3 - t2;
 	report.done = true;
-	print(
+	info(
 		`[PZ-LOAD] preload: 1) skin + icons + town ${report.counts[0]} in ${fmt(report.seconds[0])}` +
 			` · 2) characters ${report.counts[1]} in ${fmt(report.seconds[1])}` +
 			` · 3) sounds ${report.counts[2]} in ${fmt(report.seconds[2])}` +

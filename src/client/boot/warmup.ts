@@ -18,6 +18,7 @@
  */
 import type { Backpack } from "../ui/backpack";
 import type { LobbyHandle } from "../ui/lobby";
+import { info } from "shared/log";
 
 const RunService = game.GetService("RunService");
 
@@ -123,7 +124,7 @@ export function warmRun(pack: Backpack, mounted: () => boolean): WarmQueue {
 		if (bagReported) return;
 		bagReported = true;
 		const s = queue.stats;
-		print(
+		info(
 			`[PZ-LOAD] warm-up: the Bag is built (${s.steps} steps over ${s.frames} frames, ${fmt(s.workMs)} of work,` +
 				` at most ${fmt(s.maxFrameMs)} in one frame): the first B press builds nothing`,
 		);
@@ -138,6 +139,6 @@ export function warmRun(pack: Backpack, mounted: () => boolean): WarmQueue {
 export function warmLobby(lobby: LobbyHandle): void {
 	task.delay(LOBBY_WARM_DELAY_S, () => {
 		const t0 = os.clock();
-		if (lobby.prebuild()) print(`[PZ-LOAD] warm-up: the Survivor page is built (${fmt((os.clock() - t0) * 1000)})`);
+		if (lobby.prebuild()) info(`[PZ-LOAD] warm-up: the Survivor page is built (${fmt((os.clock() - t0) * 1000)})`);
 	});
 }

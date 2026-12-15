@@ -68,6 +68,7 @@ import { Backpack } from "./ui/backpack";
 import { DangerFlash } from "./ui/dangerFlash";
 import { Hud } from "./ui/hud";
 import { AdminHooks, startAdmin } from "./admin/adminClient";
+import { info } from "shared/log";
 
 /*
  * Screen flow + run lifecycle.
@@ -355,7 +356,7 @@ function closeMap(): void {
 	}
 }
 
-/** M or a click on the minimap: the world map opens over the run, or closes (UI-15; nothing pauses, UI-06) */
+/** M or a tap on the minimap: the full-screen world map opens over the run, or closes (UI-15; nothing pauses, UI-06) */
 function toggleMap(): void {
 	if (ctx.phase !== "playing" || pauseCleanup !== undefined || pack.isOpen()) return;
 	if (mapCleanup !== undefined) {
@@ -396,6 +397,7 @@ function closeDawnWait(): void {
 	// MP-28: the camera comes home with the card -- the server's follow ends with it (told; a stand-up ended it already)
 	Watch.stop();
 	loop.setWatch(-1);
+	hud.setSpectating(false);
 	dawnWait.close();
 	dawnWait = undefined;
 	dawnOverdue = 0;
@@ -714,6 +716,8 @@ function deathCauseNow(): DeathNote | undefined {
 function openDeath(): void {
 	deathShown = true;
 	pack.close();
+	// the full-screen map (UI-15) covers every screen but the red flash: it gives way to the death screen
+	closeMap();
 	closePause();
 	// a wait already on screen is being opened again for the new life a New game chose: the same night
 	const counting = dawnWait !== undefined;
@@ -801,6 +805,7 @@ function updateDawnWait(dt: number): void {
 	if (wait === undefined) return;
 	// MP-28: the ally the server says this survivor watches (-1: the body); it ends by itself on the server's word
 	loop.setWatch(Watch.frame());
+	hud.setSpectating(Watch.spectating());
 	const refs = loop.getRefs();
 	if (!refs.player.dead) {
 		closeDawnWait();
@@ -877,9 +882,10 @@ function mountRun(enterWorld = true): void {
 	ctx.input.beginFrame();
 	heartbeat = RunService.Heartbeat.Connect(dt => {
 		const input = ctx.input;
+		// B closes the full-screen map (UI-15) and stops there: one press, one screen, never the Bag opening in its place
 		if (input.backpackPressed) {
-			closeMap();
-			toggleBackpack();
+			if (mapCleanup !== undefined) closeMap();
+			else toggleBackpack();
 		}
 		if (input.mapPressed) toggleMap();
 		// the pad's Back / Select: the match scoreboard (MP-23; Q held and the HUD's chip are the HUD's own). While it is
@@ -1373,4 +1379,4 @@ netPrewarm();
 Boot.startServerTown();
 task.delay(LOAD_FALLBACK_SEC, begin);
 
-print(`[${GAME_NAME}] client ready`);
+info(`[${GAME_NAME}] client ready`);

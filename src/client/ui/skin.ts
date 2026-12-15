@@ -24,6 +24,7 @@
 import { safeOrigin, safeSize, screenSize, topInset } from "./device";
 import { SKIN_TEXTURES, SKIN_TEXTURE_NAMES, SKIN_UNIT, SkinTextureName } from "./skinAssets";
 import { BORDER, OVER_WORLD, RADIUS, THEME, TRANSPARENCY } from "./theme";
+import { info } from "shared/log";
 
 const ContentProvider = game.GetService("ContentProvider");
 const GuiService = game.GetService("GuiService");
@@ -878,7 +879,7 @@ export function preloadSkin(): { total: number; missing: number } {
 		// some arrived: keep the skin, the rest draw as soon as the engine gets them
 		warn("[ui] some skin textures are slow; keeping the skin");
 	}
-	print(`[ui] skin textures missing: ${missing.size()}/${ids.size()}`);
+	info(`[ui] skin textures missing: ${missing.size()}/${ids.size()}`);
 	return { total: ids.size(), missing: missing.size() };
 }
 

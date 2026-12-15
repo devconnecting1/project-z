@@ -44,6 +44,8 @@ const { SRC, require, flush, service, makeInstance, stats } = ui;
 const logged = [];
 globalThis.print = (...a) => logged.push(a.join(" "));
 
+// the informational lines print only in Studio or with the admin debug card (shared/log.ts): this suite reads them
+require(join(SRC, "shared/log.ts")).setVerbose(true);
 const World = require(join(SRC, "shared/game/world.ts"));
 const Cache = require(join(SRC, "client/boot/townCache.ts"));
 const Fly = require(join(SRC, "client/view/townFlyover.ts"));

@@ -38,7 +38,7 @@ const SET = [
 	["gameover", "render-gameover.mjs", []],
 	["wellbeing", "render-wellbeing.mjs", []],
 	["ground-items", "render-ground-items.mjs", []],
-	["worldmap", "render-worldmap.mjs", ["--sizes", "1030x560,1920x1080"]],
+	["worldmap", "render-worldmap.mjs", ["--sizes", "1920x1080,844x390"]],
 	// the map against the town it maps: the game's own picture and the map's, side by side (docs/DESIGN_RULES.md UI-15)
 	["map-fidelity", "compare-worldmap.mjs", []],
 ];

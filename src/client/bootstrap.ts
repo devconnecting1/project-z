@@ -17,6 +17,7 @@ import { syncChatInput } from "./chatInput";
 import { closeTopScreen } from "./ui/backStack";
 import { inputDevice, onInputDeviceChanged, refreshSafeArea, safeSize, topInset, touchOffset } from "./ui/device";
 import { warmFightPool } from "./view/poolWarmup";
+import { info } from "shared/log";
 
 const Players = game.GetService("Players");
 const RunService = game.GetService("RunService");
@@ -276,7 +277,7 @@ function resize(): void {
 	renderer.setView(viewportX, viewportY);
 	refreshSafeArea();
 	refreshTouchLayout();
-	print(`[${GAME_NAME}] viewport ${viewportX}x${viewportY} (${layout.shape})`);
+	info(`[${GAME_NAME}] viewport ${viewportX}x${viewportY} (${layout.shape})`);
 }
 
 resize();
@@ -863,4 +864,4 @@ export function setPhase(p: GamePhase): void {
 }
 
 export { RunService, releaseAttack, pressAttack };
-print(`[${GAME_NAME}] client bootstrap OK`);
+info(`[${GAME_NAME}] client bootstrap OK`);

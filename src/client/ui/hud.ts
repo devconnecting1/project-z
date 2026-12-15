@@ -293,6 +293,8 @@ export class Hud {
 	private last = new Map<string, string>();
 	// ---- touch layer (pixel space; see the helpers above)
 	private touchLayer: Frame | undefined;
+	/** MP-28: the survivor is watching an ally (setSpectating) */
+	private spectating = false;
 	private touchOff: (() => void) | undefined;
 	/** the player's input device changing under the HUD (client/ui/device.ts): the touch controls come or go */
 	private deviceOff: RBXScriptConnection | undefined;
@@ -1015,6 +1017,26 @@ export class Hud {
 		}
 
 		if (this.touchLayer !== undefined) this.updateTouch();
+		if (this.spectating) this.applySpectating();
+	}
+
+	/**
+	 * MP-28: while the survivor watches an ally, their own vitals, hotbar, quick tiles and touch controls are not shown (a dead
+	 * body's "HP 1 / 100" over someone else's view read as a broken HUD, owner 2026-12-15); the clock, the survivors chip,
+	 * Menu / Bag and the minimap stay.
+	 */
+	setSpectating(on: boolean): void {
+		if (on === this.spectating) return;
+		this.spectating = on;
+		this.applySpectating();
+	}
+
+	private applySpectating(): void {
+		const show = !this.spectating;
+		const frames: Array<GuiObject | undefined> = [this.console?.frame, this.quickDeck?.frame, this.touchLayer];
+		for (const f of frames) {
+			if (f !== undefined && f.Visible !== show) f.Visible = show;
+		}
 	}
 
 	/**

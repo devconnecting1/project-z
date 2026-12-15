@@ -105,6 +105,7 @@ import { PlayerSaveData } from "shared/game/save";
 import { WorldData } from "shared/game/world";
 import { HitchMeter, ZOMBIE_MOVING_UPS } from "./hitchMeter";
 import { applyMirrorEvent, forgetMirrorIndex, isMirrorEvent, resetMirror } from "./worldMirror";
+import { info } from "shared/log";
 
 const Players = game.GetService("Players");
 const ReplicatedStorage = game.GetService("ReplicatedStorage");
@@ -671,7 +672,7 @@ function checkMapHash(): void {
 	mapMismatch = true;
 	// the hashes differ per town: one Error Report row only if they stay out of the message (docs/ANALYTICS.md §10)
 	warn(`[${GAME_NAME}] map hash mismatch: the worlds are not the same`);
-	print(`[${GAME_NAME}] map hash: server ${serverHash}, client ${mapHash}`);
+	info(`[${GAME_NAME}] map hash: server ${serverHash}, client ${mapHash}`);
 }
 
 /** tells every town listener, each on its own: one that fails must not cost the rest of the World batch */
@@ -756,7 +757,7 @@ export function netActive(): boolean {
 	if (!live && !warnedSlow && startedAt > 0 && os.clock() - startedAt > HANDSHAKE_WARN_S) {
 		warnedSlow = true;
 		warn(`[${GAME_NAME}] MP handshake still pending after ${HANDSHAKE_WARN_S}s`);
-		print(`[${GAME_NAME}] MP handshake: epoch ${hasEpoch}, slot ${mySlot}`);
+		info(`[${GAME_NAME}] MP handshake: epoch ${hasEpoch}, slot ${mySlot}`);
 	}
 	return live;
 }
@@ -857,7 +858,7 @@ function logStats(now: number): void {
 	const zh = zombieHitches.take();
 	const visibleS = zombieVisibleS;
 	zombieVisibleS = 0;
-	print(
+	info(
 		string.format(
 			"[PZ-NET] slot %d | roster %d | outros %d | zumbis %d | chefes %d | rtt %.0f ms | erro p99 %.2f u | correcoes %.1f/min | " +
 				"SUAVIDADE: atraso %.0f ms (latencia medida %.0f ms), intervalo %.0f ms, jitter %.0f ms, travadas %d, aceitos %d, buffer-descartou %d, ticks perdidos no servidor %d (divida agora %d ms, relogio reancorado +%.0f ms) | " +

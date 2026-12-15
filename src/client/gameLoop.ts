@@ -85,6 +85,7 @@ import { AwarenessMarks, MarkAvoid, MarkNight } from "./view/zombieAwareness";
 import { WeatherFrame, WeatherView } from "./view/weatherView";
 import * as Quality from "./view/quality";
 import { reducedMotion } from "./ui/skin";
+import { info } from "shared/log";
 
 const Players = game.GetService("Players");
 
@@ -362,7 +363,7 @@ export class GameLoop {
 		refs.pendingKit = undefined;
 		refs.fx = this.fx;
 		refs.onMessage = msg => {
-			print(msg);
+			info(msg);
 		};
 		refs.onExp = amount => {
 			save.exp += amount;

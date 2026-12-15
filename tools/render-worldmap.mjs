@@ -1,15 +1,22 @@
 #!/usr/bin/env node
 /*
- * The world map (client/ui/worldMap.ts, DESIGN_RULES UI-15) and the HUD's minimap (client/ui/hudNav.ts) as a player sees
- * them, in PNG: the REAL window and widgets on the counted fake tree (tools/ui-shim.mjs), laid out at a screen size
- * (tools/ui-layout.mjs) and painted (tools/ui-raster.mjs) -- over the town of a seed, with the survivor in the street
- * and two allies. The text is the 5 x 7 pixel font of tools/pixel-font.mjs (where a legend sits, not the engine's font).
+ * The full-screen world map (client/ui/worldMap.ts, DESIGN_RULES UI-15) and the HUD's minimap (client/ui/hudNav.ts) as a
+ * player sees them, in PNG: the REAL screen and widgets on the counted fake tree (tools/ui-shim.mjs), laid out at a screen
+ * size (tools/ui-layout.mjs) and painted (tools/ui-raster.mjs) -- over the town of a seed, with the survivor in the street,
+ * two allies and the camp. The text is the 5 x 7 pixel font of tools/pixel-font.mjs (where a label sits, not the engine's font).
  *
  *   node tools/render-worldmap.mjs --out <dir>                      # this checkout
  *   PZ_SRC=<another checkout>/src node tools/render-worldmap.mjs --out <dir>/before
- *   node tools/render-worldmap.mjs --out <dir> --seed 7331 --sizes 1030x560
+ *   node tools/render-worldmap.mjs --out <dir> --seed 7331 --sizes 1920x1080,844x390
  *
- * Writes worldmap-<w>x<h>.png and minimap-<w>x<h>.png. Nothing is checked here: test:worldmap measures the same pictures.
+ * Writes, for each size, the four states of the map the way a player reaches them -- through the same buttons and the
+ * same touches the tests drive:
+ *   worldmap-open-<w>x<h>.png      as it opens: 2x on the survivor
+ *   worldmap-zoom-<w>x<h>.png      4x on the survivor (the + button, twice)
+ *   worldmap-drag-<w>x<h>.png      3x, dragged by a finger (or the mouse) to the next district over
+ *   worldmap-whole-<w>x<h>.png     1x: the whole town, the legend open
+ * and minimap-<w>x<h>.png. A size narrower than 1000 px is a phone: touch (no trees, no shadows) and the legend folded.
+ * Nothing is checked here: test:worldmap measures the same pictures.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -79,22 +86,77 @@ const feed = {
 	camp: () => [px + 700, py + 500],
 };
 
-const SIZES =
-	(arg("--sizes") ?? "1030x560,1920x1080").split("x").length > 0
-		? (arg("--sizes") ?? "1030x560,1920x1080").split(",")
-		: [];
-for (const sz of SIZES) {
-	const [w, h] = sz.split("x").map(Number);
-	setViewport(w, h, 58, 160);
-	// ---- the world map window
-	const close = showWorldMap(ctx, world, feed);
-	flush();
+const SIZES = (arg("--sizes") ?? "1920x1080,844x390").split(",");
+const UIS = ui.service("UserInputService");
+const press = name =>
+	ctx.uiGui
+		.GetDescendants()
+		.find(d => d.Name === name)
+		?.Activated.Fire();
+const goLevel = (find, n) => {
+	let guard = 0;
+	while (guard++ < 8) {
+		const w = find("World");
+		const lvl = Math.round((w.Size.X.Scale * viewW) / (fit * world.width)) - 1;
+		if (lvl === n) return;
+		press(lvl < n ? "ZoomIn" : "ZoomOut");
+	}
+};
+let viewW = 0;
+let fit = 0;
+const shoot = (w, h, name) => {
 	for (let i = 0; i < 3; i++) layoutGame(ui, ctx, 3);
-	const view = { x: 0, y: 0, w, h };
-	let img = rasterPaint([...paintList(ctx.screen), ...paintList(ctx.uiGui)], view, [20, 20, 20], resolve);
-	let file = join(OUT, `worldmap-${w}x${h}.png`);
+	const img = rasterPaint(
+		[...paintList(ctx.screen), ...paintList(ctx.uiGui)],
+		{ x: 0, y: 0, w, h },
+		[20, 20, 20],
+		resolve,
+	);
+	const file = join(OUT, `${name}-${w}x${h}.png`);
 	writeFileSync(file, encodePNG(img, true));
 	console.log(file);
+};
+for (const sz of SIZES) {
+	const [w, h] = sz.split("x").map(Number);
+	const phone = w < 1000;
+	UIS.TouchEnabled = phone;
+	UIS.MouseEnabled = !phone;
+	setViewport(w, h, phone ? 36 : 58, phone ? 104 : 160);
+	viewW = w;
+	fit = Math.min(w / world.width, h / world.height) * 0.97;
+	// ---- the full-screen map: as it opens, then zoomed, then dragged, then the whole town
+	const close = showWorldMap(ctx, world, feed);
+	flush();
+	const find = n => ctx.uiGui.GetDescendants().find(d => d.Name === n);
+	shoot(w, h, "worldmap-open");
+	goLevel(find, 3);
+	shoot(w, h, "worldmap-zoom");
+	goLevel(find, 2);
+	// one drag of a finger (a touch) or the mouse: the town goes up and to the left, the next district over into view
+	const surface = find("Surface");
+	const t = {
+		UserInputType: phone ? Enum.UserInputType.Touch : Enum.UserInputType.MouseButton1,
+		KeyCode: Enum.KeyCode.Unknown,
+		Position: new Vector3(w * 0.7, h * 0.7, 0),
+	};
+	surface.InputBegan.Fire(t);
+	for (let i = 1; i <= 6; i++) {
+		const m = phone
+			? t
+			: { UserInputType: Enum.UserInputType.MouseMovement, KeyCode: Enum.KeyCode.Unknown, Position: t.Position };
+		m.Position = new Vector3(w * (0.7 - 0.07 * i), h * (0.7 - 0.06 * i), 0);
+		UIS.InputChanged.Fire(m, false);
+	}
+	UIS.InputEnded.Fire(t, false);
+	shoot(w, h, "worldmap-drag");
+	goLevel(find, 0);
+	// the legend folded on a phone: this shot opens it
+	const legend = find("Legend");
+	if (!legend.Visible) press("LegendButton");
+	shoot(w, h, "worldmap-whole");
+	// leave the screen as a first opening finds it (it remembers its level and its legend for the session)
+	goLevel(find, 1);
+	if (legend.Visible === phone) press("LegendButton");
 	close();
 	flush();
 	// ---- the minimap in the HUD corner, with nothing in hand (the setting) and then with the survivor over a camp
@@ -106,8 +168,13 @@ for (const sz of SIZES) {
 	nav.update(world, px, py, save, 100);
 	flush();
 	for (let i = 0; i < 3; i++) layoutGame(ui, ctx, 3);
-	img = rasterPaint([...paintList(ctx.screen), ...paintList(ctx.hudGui)], view, [20, 20, 20], resolve);
-	file = join(OUT, `minimap-${w}x${h}.png`);
+	const img = rasterPaint(
+		[...paintList(ctx.screen), ...paintList(ctx.hudGui)],
+		{ x: 0, y: 0, w, h },
+		[20, 20, 20],
+		resolve,
+	);
+	const file = join(OUT, `minimap-${w}x${h}.png`);
 	writeFileSync(file, encodePNG(img, true));
 	console.log(file);
 	ctx.hudLayer.ClearAllChildren();

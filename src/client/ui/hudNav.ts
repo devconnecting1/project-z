@@ -416,7 +416,7 @@ export class HudNav {
 		if (gps) {
 			this.setText(this.caption, camp !== undefined ? `${this.tr("Camp")} · ${away}` : this.tr("No camp yet"));
 		}
-		this.drawMap(world, x, y, mode === "map" ? camp : undefined, mode === "map");
+		this.drawMap(world, x, y, mode === "map" ? camp : undefined);
 	}
 
 	hide(): void {
@@ -479,7 +479,7 @@ export class HudNav {
 		if (!f.Visible) f.Visible = true;
 	}
 
-	private drawMap(world: WorldData, x: number, y: number, camp: Solid | undefined, gadget: boolean): void {
+	private drawMap(world: WorldData, x: number, y: number, camp: Solid | undefined): void {
 		const x0 = x - MAP_RANGE;
 		const y0 = y - MAP_RANGE;
 		const span = MAP_RANGE * 2;
@@ -589,7 +589,9 @@ export class HudNav {
 		} else if (this.campMark.Visible) {
 			this.campMark.Visible = false;
 		}
-		const allies = gadget && netActive() ? remotePlayers() : undefined;
+		// the allies the server sends (~1,650 u) are on the minimap always, online: a co-op map without your friends on it was
+		// the owner's complaint (2026-12-15); only the camp stays the gadgets'
+		const allies = netActive() ? remotePlayers() : undefined;
 		for (let i = 0; i < MAX_ALLIES; i++) {
 			const a = allies?.[i];
 			if (a !== undefined) this.placeMark(this.allies[i], x0, y0, a.x, a.y, MARK - 1);
