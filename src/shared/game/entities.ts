@@ -2,8 +2,14 @@ import { damageCal, rnd, rndRange } from "shared/engine/rng";
 import { DESIGN } from "shared/engine/constants";
 import { difficultyOfDay } from "shared/game/save";
 import { zombieDef } from "shared/data/zombies";
+import { CreatureType, creatureDef } from "shared/data/creatures";
 
-export type ZombieType = 1 | 2 | 3 | 4 | 5;
+/**
+ * A type on the zombie path: the five zombies (1..5) and the five non-zombies (6..10: dog, crow, rats, raider, spider,
+ * shared/data/creatures.ts). A dog IS a `ZombieState` -- the name misleads on purpose and is never renamed
+ * (docs/ENEMIES.md §2.1, §12); `isCreature` tells them apart.
+ */
+export type ZombieType = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
 
 export interface ZombieState {
 	id: number;
@@ -166,7 +172,29 @@ export interface ZombieState {
 	backT?: number;
 	backX?: number;
 	backY?: number;
+	/** a zombie special (types 2..5): the specials' quota and `pickSpecialType`. Never a non-zombie (ENEMIES §2.1) */
 	special: boolean;
+	// --- the non-zombies (types 6..10, shared/sim/ai/creatureBrain.ts): all born in `createCreature`, never later ---
+	/**
+	 * At 0 hp a dog, a crow, the rats and a raider SURRENDER instead of dying (INI-02): no longer a target, they flee
+	 * and leave in silence off every screen. Set by the brain the tick hp reaches 0; `routeT` counts the seconds since.
+	 */
+	routed?: boolean;
+	routeT?: number;
+	/** the second look of a kind: the pack's alpha, the raider with the pistol (the wire's `big`, note 28) */
+	variant?: boolean;
+	/** the per-type state bits the slices' brains raise (shared/net/creatureWire.ts: 3, 4 and 6 of the flags) */
+	cbits?: number;
+	/** the per-type byte (flight height, aim progress, the rats' count...): the record's `extra`, or none */
+	cextra?: number;
+	// (its bite's recovery is `attackCd`, the spitter's cooldown: seconds before its next wind-up may start)
+	/** the group it came with (a pack, a flock, a pair): the population's id, 0 = alone */
+	group?: number;
+	/** its place in the town (nest, perch, building: the seed's) or where it came in; the slices' brains read it */
+	homeX?: number;
+	homeY?: number;
+	/** the rats in a swarm (F4), 0 for every other kind */
+	count?: number;
 	/**
 	 * An admin's spawn (docs/MULTIPLAYER.md §10): its death pays nobody -- no XP, no kill credit, no achievement, no
 	 * loot -- so spawning a horde is never a way to level anyone up (server/sim/combat.ts, zombieBrain.ts `dropLoot`).
@@ -179,6 +207,46 @@ export const ZOMBIE_BASE_RADIUS = 16;
 
 export function zombieRadius(z: ZombieState): number {
 	return zombieDef(z.type).radius * (z.scale ?? 1);
+}
+
+/** the pack's alpha is a big dog (ENEMIES §3.1: 1.25x, 110 hp, 9 of bite, 20 XP) */
+export const DOG_ALPHA_SCALE = 1.25;
+const DOG_ALPHA_HP = 110;
+const DOG_ALPHA_DMG = 9;
+const DOG_ALPHA_EXP = 20;
+
+/**
+ * One of the five non-zombies (types 6..10) at (x, y) on world day `day`: hp and damage rise with the day as the
+ * horde's do, the speed never does (a dog does not "speed up" with the days: ENEMIES §3). Every field of its own is
+ * born here, the senses' too (a table that grows a field a tick later rehashes, in Luau as in V8). `variant`: the
+ * pack's alpha, the raider with the pistol.
+ */
+export function createCreature(typeId: ZombieType, x: number, y: number, day: number, variant = false): ZombieState {
+	const z = createZombie(typeId, x, y, day, false);
+	const def = creatureDef(typeId);
+	if (def === undefined) return z;
+	const d = difficultyOfDay(day);
+	const alpha = variant && typeId === CreatureType.Dog;
+	const hp = math.floor((alpha ? DOG_ALPHA_HP : def.hp) * (1 + d));
+	z.hp = hp;
+	z.hpMax = hp;
+	z.damage = math.floor((alpha ? DOG_ALPHA_DMG : def.dmg) * (1 + d));
+	z.moveSpeed = def.speed;
+	z.exp = alpha ? DOG_ALPHA_EXP : def.exp;
+	z.scale = alpha ? DOG_ALPHA_SCALE : 1;
+	z.detect = false;
+	z.special = false;
+	z.routed = false;
+	z.routeT = 0;
+	z.variant = variant;
+	z.cbits = 0;
+	z.cextra = undefined;
+	z.attackCd = 0;
+	z.group = 0;
+	z.homeX = x;
+	z.homeY = y;
+	z.count = 0;
+	return z;
 }
 
 export interface BossState {
@@ -288,7 +356,8 @@ export function createZombie(typeId: ZombieType, x: number, y: number, day: numb
 		feetCycle: 0,
 		hitFlash: 0,
 		scale,
-		special: typeId !== 1,
+		// the zombie specials only (2..5): a non-zombie never takes a special's place (createCreature)
+		special: typeId >= 2 && typeId <= 5,
 	};
 	z.angleSlow = z.angle;
 	if (typeId === 4) {

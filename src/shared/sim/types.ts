@@ -148,7 +148,20 @@ export type BloodSource = "zombie" | "player";
  * What a debris burst is made of; the view picks the colour and the sound. "glass": a window's pane giving way
  * (EDI-18) -- its shards and its crash.
  */
-export type DebrisMaterial = "impact" | "tree" | "car" | "structure" | "exploder" | "boss" | "glass";
+export type DebrisMaterial =
+	| "impact"
+	| "tree"
+	| "car"
+	| "structure"
+	| "exploder"
+	| "boss"
+	| "glass"
+	// a hit on a non-zombie that never bleeds (docs/ENEMIES.md §2.2, INI-02): a tuft of fur, feathers, a scrap of cloth;
+	// and a web torn (F6)
+	| "fur"
+	| "feather"
+	| "cloth"
+	| "web";
 /** kind of shot line; the view picks the colour */
 export type TracerKind = "bullet" | "electric" | "boss";
 /**

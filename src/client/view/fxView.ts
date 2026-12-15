@@ -51,6 +51,11 @@ const DEBRIS_COLOR: Record<DebrisMaterial, Color3> = {
 	boss: COLORS.boss,
 	// a window's pane giving way (EDI-18): the pale blue of the glass (the shards it leaves are the same colour)
 	glass: COLORS.glassCold,
+	// a hit on a non-zombie never bleeds (docs/ENEMIES.md §2.2, INI-02): fur, feathers, cloth -- and a torn web (F6)
+	fur: COLORS.creatureFur,
+	feather: COLORS.creatureFeather,
+	cloth: COLORS.creatureCloth,
+	web: COLORS.creatureWeb,
 };
 /** shot lines (FxEvent "tracer") */
 const TRACER_COLOR: Record<TracerKind, Color3> = {

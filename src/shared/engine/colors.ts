@@ -69,6 +69,11 @@ export const COLORS = {
 	zombieFeet: Color3.fromRGB(52, 58, 48),
 	detect: Color3.fromRGB(255, 220, 60),
 	boss: Color3.fromRGB(170, 50, 50),
+	/** what a hit throws off a non-zombie that never bleeds (docs/ENEMIES.md §2.2): fur, feathers, cloth, web */
+	creatureFur: Color3.fromRGB(150, 126, 98),
+	creatureFeather: Color3.fromRGB(60, 60, 66),
+	creatureCloth: Color3.fromRGB(196, 110, 60),
+	creatureWeb: Color3.fromRGB(226, 226, 220),
 	/** a survivor's blood: the bright red of damage (LEG-02) */
 	blood: Color3.fromRGB(160, 20, 30),
 	/**

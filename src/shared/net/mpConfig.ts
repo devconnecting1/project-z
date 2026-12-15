@@ -122,13 +122,26 @@ export const FX_FLUSH_EVERY_TICKS = SNAP_NEAR_EVERY_TICKS;
 export const MAX_PLAYERS = 6;
 /** player slots are 0..MAX_PLAYERS-1, stable during the session (§4.4); this value means "no player" */
 export const SLOT_NONE = 255;
-/** hard server cap of live zombies (§3.5) and the admin override (§10: an admin's spawns may go past it, up to it) */
+/**
+ * Hard server cap of live hostiles on the zombie path (§3.5) -- every zombie AND every non-zombie (docs/ENEMIES.md
+ * §2.4, INI-01: one ceiling) -- and the admin override (§10: an admin's spawns may go past it, up to it)
+ */
 export const MAX_ZOMBIES = 150;
 export const MAX_ZOMBIES_ADMIN = 250;
 /** simultaneous bosses (§3.5) */
 export const MAX_BOSSES = 2;
-/** zombie archetype ids 1..5 (shared/data/zombies.ts); the snapshot carries them in 3 bits (§4.2) */
-export const ZOMBIE_TYPE_MAX = 5;
+/**
+ * Type ids on the zombie path: the zombies 1..5 (shared/data/zombies.ts) and the non-zombies 6..10 (dog, crow, rats,
+ * raider, spider: shared/data/creatures.ts). The snapshot carries them in 3 bits plus bit 7 of `meta` (protocol.ts
+ * note 28: room up to 15; 11..15 are refused).
+ */
+export const ZOMBIE_TYPE_MAX = 10;
+/**
+ * Of the MAX_ZOMBIES, at most this many are non-zombies on one server (docs/ENEMIES.md §2.4, §6.5, INI-01); at night a
+ * wave walker that does not fit takes the place of the farthest one nobody is fighting nor seeing
+ * (shared/sim/ai/population.ts). The snapshot cap (SNAP_ZOMBIE_CAP) does not change: they share it, nearest first.
+ */
+export const CREATURE_CAP = 24;
 /** boss type ids 1..4 (DESIGN.BOSS1..BOSS4 in shared/engine/constants.ts) */
 export const BOSS_TYPE_MAX = 4;
 /** zombie netIds: recyclable u16 pool 1..65535; a freed id waits this long before reuse (§4.4) */

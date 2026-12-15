@@ -214,6 +214,15 @@
  *     word on whom this client's interest is centred: the reason Following / Moved comes with a slot, Stopped / Alive /
  *     Nobody with SLOT_NONE, and any other pairing is malformed. The interest itself is the target's (server/net/
  *     replication.ts `viewOf`): the rings, the roofs, the dark and the ground items around the ally, never more.
+ * 28. (docs/ENEMIES.md §6.1, INI: the five non-zombies) No new message and no byte more. The zombie record's `meta` kept
+ *     its bit 7 reserved (and refused); it becomes the type's FOURTH bit: type = bits 0-2 + 8 x bit 7, so 1..15 travel
+ *     and ZOMBIE_TYPE_MAX (10, mpConfig.ts) refuses 11..15 and 0 as before. Types 6..10 are the dog, the crow, the
+ *     rats, the raider and the spider (shared/data/creatures.ts). The awareness keeps bits 5-6 for every type. Their
+ *     flags reuse the zombie's bits with a meaning per type (the decoder only checks the mask; who reads them is the
+ *     view of each type, shared/net/creatureWire.ts): bit 5, the exploder's FuseLit, is a non-zombie's surrender (the
+ *     rats' scatter), the `big` bit is the pack's alpha / the raider's pistol, and `extra` is the type's own byte. A
+ *     surrendered body stays in the record with that bit until it leaves as a `ZombieDied` Despawned; the spider dies
+ *     as `Killed`, like a zombie. The constants live in mpConfig.ts and creatureWire.ts (this file has no registers).
  */
 import {
 	NetReader,
@@ -540,7 +549,10 @@ export const PlayerFlag = {
 	Spectating: 128,
 } as const;
 
-/** zombie `flags` (bits 0-6; bit 7 on the wire means "an extra byte follows") */
+/**
+ * zombie `flags` (bits 0-6; bit 7 on the wire means "an extra byte follows"). Bits 3-6 mean something else on a
+ * non-zombie (types 6..10, note 28): shared/net/creatureWire.ts names them per type.
+ */
 export const ZombieFlag = {
 	Detect: 1,
 	Stunned: 2,
@@ -557,7 +569,6 @@ const ZOMBIE_META_MID = 16;
 /** the awareness state, 2 bits from bit 5 (decision 17) */
 const ZOMBIE_META_AWARE = 32;
 export const ZOMBIE_AWARE_MAX = 3;
-const ZOMBIE_META_MASK = 127;
 
 /** the local player's authoritative state (part 0 only); x/y are f32 for exact reconciliation */
 export interface SelfSnap {
@@ -831,8 +842,11 @@ function writeZombie(w: NetWriter, z: ZombieSnap): void {
 	w.pos(z.y);
 	w.angle8(z.angle);
 	w.u8((clampInt(z.flags, 0, 255) & ZOMBIE_FLAGS_MASK) + (extra !== undefined ? ZOMBIE_HAS_EXTRA : 0));
+	// note 28: the type's 4th bit is bit 7 of `meta` (8..15 = low three bits + 128)
+	const zType = clampInt(z.type, 1, ZOMBIE_TYPE_MAX);
 	w.u8(
-		clampInt(z.type, 1, ZOMBIE_TYPE_MAX) +
+		(zType % 8) +
+			(zType >= 8 ? 128 : 0) +
 			(z.big ? ZOMBIE_META_BIG : 0) +
 			(z.mid ? ZOMBIE_META_MID : 0) +
 			clampInt(z.aware ?? 0, 0, ZOMBIE_AWARE_MAX) * ZOMBIE_META_AWARE,
@@ -848,8 +862,9 @@ function readZombie(r: NetReader): ZombieSnap | undefined {
 	const state = r.u8();
 	const meta = r.u8();
 	const extra = state >= ZOMBIE_HAS_EXTRA ? r.u8() : undefined;
-	const zType = meta % 8;
-	if (netId < 1 || meta > ZOMBIE_META_MASK || zType < 1 || zType > ZOMBIE_TYPE_MAX) return undefined;
+	// note 28: bit 7 of `meta` is the type's 4th bit (it was reserved, and refused, before)
+	const zType = (meta % 8) + (meta >= 128 ? 8 : 0);
+	if (netId < 1 || meta > 255 || zType < 1 || zType > ZOMBIE_TYPE_MAX) return undefined;
 	return {
 		netId,
 		x,

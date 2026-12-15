@@ -1,3 +1,5 @@
+import { creatureDef } from "./creatures";
+
 /** Zombie archetypes (obj_zombie … obj_zombie5). Speeds are px/frame @30fps like the original. */
 export interface ZombieDef {
 	id: number;
@@ -89,12 +91,15 @@ export const ZOMBIES: Array<ZombieDef> = [
 	},
 ];
 
-/** definition for a zombie type id (1..5); falls back to the walker */
+/**
+ * Definition for a type id on the zombie path: a zombie (1..5) or one of the five non-zombies (6..10,
+ * shared/data/creatures.ts, whose rows are ZombieDefs too); anything else falls back to the walker.
+ */
 export function zombieDef(typeId: number): ZombieDef {
 	for (const z of ZOMBIES) {
 		if (z.id === typeId) return z;
 	}
-	return ZOMBIES[0];
+	return creatureDef(typeId) ?? ZOMBIES[0];
 }
 
 export function hpWithDiff(base: number, difficulty: number): number {

@@ -23,6 +23,8 @@
  */
 import { DESIGN } from "shared/engine/constants";
 import { titleToWire } from "shared/data/titles";
+import { isCreature } from "shared/data/creatures";
+import * as CreatureWire from "shared/net/creatureWire";
 import { quantPos, dequantPos } from "shared/net/codec";
 import {
 	INTEREST_EXIT,
@@ -326,13 +328,20 @@ export function fillZombieBlock(out: ZombieSnap, z: ZombieState, netId: number, 
 	let extra: number | undefined;
 	if (z.jumping === true) extra = math.clamp(z.jumpHeight ?? 0, 0, 255);
 	else if (headX > 0) extra = math.clamp(headX * SPIT_EXTRA_SCALE, 0, 255);
+	const creature = isCreature(z.type);
+	if (creature) {
+		// note 28: on a non-zombie bits 3-6 and the extra byte are its own (shared/net/creatureWire.ts); its brain never
+		// raises the zombie fields above, and whatever it left there does not travel
+		flags = (flags % 8) + CreatureWire.creatureFlags(z);
+		extra = CreatureWire.creatureExtra(z);
+	}
 	out.netId = netId;
 	out.x = z.x;
 	out.y = z.y;
 	out.angle = z.angleSlow;
 	out.flags = flags;
 	out.type = z.type;
-	out.big = (z.scale ?? 1) > 1.2;
+	out.big = creature ? CreatureWire.creatureBig(z) : (z.scale ?? 1) > 1.2;
 	out.mid = mid;
 	// what the brain decided it is doing (IA-03), drawn over its head by every client (IA-05, protocol decision 17)
 	out.aware = z.aware ?? 0;

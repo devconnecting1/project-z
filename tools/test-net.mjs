@@ -210,6 +210,7 @@ const CFG = require(join(SRC, "shared/net/mpConfig.ts"));
 const legacyNet = require(join(SRC, "shared/net/net.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
 const { ZOMBIES } = require(join(SRC, "shared/data/zombies.ts"));
+const { CREATURES } = require(join(SRC, "shared/data/creatures.ts"));
 const { ItemKind } = require(join(SRC, "shared/data/kinds.ts"));
 const { WEAPONS } = require(join(SRC, "shared/data/weapons.ts"));
 const { ETC_ITEMS } = require(join(SRC, "shared/data/etcItems.ts"));
@@ -480,10 +481,16 @@ test("mpConfig: values match the doc and the game data", () => {
 	eq("ticksPer(0) is safe", CFG.ticksPer(0), 1);
 	ok(CFG.SNAP_MAX_BYTES <= CFG.UNRELIABLE_PAYLOAD_LIMIT, "the Snap ceiling must stay under the engine limit");
 	ok(CFG.FX_MAX_BYTES <= CFG.UNRELIABLE_PAYLOAD_LIMIT, "the Fx ceiling must stay under the engine limit");
-	eq("ZOMBIE_TYPE_MAX vs data/zombies.ts", CFG.ZOMBIE_TYPE_MAX, ZOMBIES.length);
+	// note 28 (docs/ENEMIES.md §6.1): the zombies 1..5 and the five non-zombies 6..10 share the record's type
+	eq(
+		"ZOMBIE_TYPE_MAX vs data/zombies.ts + data/creatures.ts",
+		CFG.ZOMBIE_TYPE_MAX,
+		ZOMBIES.length + CREATURES.length,
+	);
 	ok(
-		ZOMBIES.every(z => z.id >= 1 && z.id <= CFG.ZOMBIE_TYPE_MAX && CFG.ZOMBIE_TYPE_MAX <= 7),
-		"zombie type ids must fit the 3 bits of the snapshot meta byte",
+		ZOMBIES.concat(CREATURES).every((z, i) => z.id === i + 1 && z.id <= CFG.ZOMBIE_TYPE_MAX) &&
+			CFG.ZOMBIE_TYPE_MAX <= 15,
+		"type ids 1..ZOMBIE_TYPE_MAX in order, and they fit the 3 bits of meta plus bit 7 (note 28: at most 15)",
 	);
 	const maxItemKind = Math.max(...Object.values(ItemKind));
 	eq("ITEM_KIND_MAX vs data/kinds.ts", P.ITEM_KIND_MAX, maxItemKind);
@@ -1027,12 +1034,36 @@ test("Snap: malformed parts are refused", () => {
 	const type0 = zb.slice();
 	type0[metaAt] = 0;
 	eq("zombie type 0", P.decodeSnapshotPart(bufOf(type0)), undefined);
-	const type6 = zb.slice();
-	type6[metaAt] = CFG.ZOMBIE_TYPE_MAX + 1;
-	eq("zombie type above the data", P.decodeSnapshotPart(bufOf(type6)), undefined);
-	const reserved = zb.slice();
-	reserved[metaAt] = 128 | 1;
-	eq("reserved meta bit (7)", P.decodeSnapshotPart(bufOf(reserved)), undefined);
+	// note 28: bit 7 of meta is the type's 4th bit -- 8, 9, 10 are the rats, the raider, the spider; 11..15 are refused
+	for (let low = 0; low < 8; low++) {
+		const t = 8 + low;
+		const hi = zb.slice();
+		hi[metaAt] = 128 | low;
+		const d = P.decodeSnapshotPart(bufOf(hi));
+		if (t <= CFG.ZOMBIE_TYPE_MAX) eq(`type ${t} = bit 7 + ${low} (note 28)`, d?.zombies[0]?.type, t);
+		else eq(`type ${t} above the data is refused`, d, undefined);
+	}
+	for (let t = 6; t <= 7; t++) {
+		const lo = zb.slice();
+		lo[metaAt] = t;
+		eq(`type ${t} in bits 0-2 alone (note 28)`, P.decodeSnapshotPart(bufOf(lo))?.zombies[0]?.type, t);
+	}
+	// every type round-trips with every awareness and the big bit, and the type's 4th bit never leaks into them
+	for (let t = 1; t <= CFG.ZOMBIE_TYPE_MAX; t++) {
+		for (let a = 0; a <= P.ZOMBIE_AWARE_MAX; a++) {
+			for (const big of [false, true]) {
+				const z = { ...randZombie(5, false, false), type: t, aware: a, big };
+				const d = P.decodeSnapshotPart(
+					P.encodeSnapshot({ tick: 1, players: [], zombies: [z], bosses: [] }).parts[0],
+				);
+				const back = d?.zombies[0];
+				ok(
+					back?.type === t && back?.aware === a && back?.big === big,
+					`type ${t} aware ${a} big ${big} round-trips`,
+				);
+			}
+		}
+	}
 	// bits 5-6 are the awareness (decision 17): every value of them is a state, none is rejected
 	for (let a = 0; a <= P.ZOMBIE_AWARE_MAX; a++) {
 		const aware = zb.slice();
@@ -1708,7 +1739,15 @@ test("World: the roster carries the title under the name, and nothing but a real
 
 	// UI-13 (protocol note 24): Announce{Died, arg = the cause} -- the kind in bits 0-2, bit 3 for night, nothing else
 	const DC = require(join(SRC, "shared/data/deathCause.ts"));
-	for (const kind of [DC.DeathKind.Horde, DC.DeathKind.Hunger, DC.DeathKind.Poison, DC.DeathKind.Boss]) {
+	// ...and the non-zombies' two (docs/ENEMIES.md §6.1: DeathKind 5 Creature, 6 Raider fit the same 3 bits)
+	for (const kind of [
+		DC.DeathKind.Horde,
+		DC.DeathKind.Hunger,
+		DC.DeathKind.Poison,
+		DC.DeathKind.Boss,
+		DC.DeathKind.Creature,
+		DC.DeathKind.Raider,
+	]) {
 		for (const night of [false, true]) {
 			const arg = DC.deathWireOf(kind, night);
 			const d = P.decodeWorld(
@@ -1724,7 +1763,7 @@ test("World: the roster carries the title under the name, and nothing but a real
 	const died = bytesOf(
 		P.encodeWorld({ tick: 2, events: [{ t: P.WorldEv.Announce, msg: P.AnnounceKind.Died, arg: 1 }] }).packets[0],
 	);
-	for (const bad of [0, 5, 7, 8, 13, 16, 17, 255, 65535]) {
+	for (const bad of [0, 7, 8, 15, 16, 17, 255, 65535]) {
 		const b = died.slice();
 		b[7] = bad & 255;
 		b[8] = (bad >> 8) & 255;
@@ -1896,7 +1935,13 @@ test("World + Fx: a window's glass rides DoorSet and the 'glass' debris, no new 
 		sim !== undefined && sim.kind === "debris" && sim.material === "glass" && sim.count === 12,
 		"it comes back as glass",
 	);
-	eq("a material a build does not know falls back to impact", FXW.debrisMaterialOf(FXW.GLASS_DEBRIS + 1), "impact");
+	// docs/ENEMIES.md §6.1: fur, feather, cloth and web are appended after glass (7..10), so the ids before never move
+	eq("fur is appended right after glass (7)", FXW.debrisMaterialOf(FXW.GLASS_DEBRIS + 1), "fur");
+	eq("...and web closes the list (10)", FXW.debrisMaterialOf(FXW.GLASS_DEBRIS + 4), "web");
+	eq("a material a build does not know falls back to impact", FXW.debrisMaterialOf(FXW.GLASS_DEBRIS + 5), "impact");
+	for (const m of ["fur", "feather", "cloth", "web"]) {
+		eq(`${m} round-trips its wire id`, FXW.debrisMaterialOf(FXW.debrisMaterialId(m)), m);
+	}
 	// C→S (the review of ef98768, M1): breaking glass with E is the command's own bit, never a guess of the server's
 	const cmd = held => ({
 		viewTick: 1,
