@@ -8,6 +8,7 @@ import { ItemKind } from "shared/data/kinds";
 import { COSTUMES, ECONOMY, SHOP_PACKS, costumeForEquip, petOfPack } from "shared/data/shop";
 import { OutfitLook, PetLook, cosmeticSlotOf, outfitLookOfEquip, petLookOfEquip } from "shared/data/cosmetics";
 import { TITLES, TITLE_STAT_COUNT, titleStatIsBits, titleStatMax, titleToWire, unionBits } from "shared/data/titles";
+import { PlayStat, STAT_COUNT, statIsStamp, statMax } from "shared/data/stats";
 import { MP_PHASE } from "shared/net/mpConfig";
 
 /**
@@ -71,8 +72,17 @@ import { MP_PHASE } from "shared/net/mpConfig";
  * has none (nothing was ever sold for Robux before v8); a server rolled back to v7 drops the list when it writes, which
  * costs nothing -- the costume stays in `costumes`, and granting a costume twice is granting it once (a receipt Roblox
  * asks about again is then granted again and its PurchaseId kept again). Below v7 the v7 rule above applies.
+ *
+ * v9 (docs/DESIGN_RULES.md UI-23, the Statistics window): `stats`, STAT_COUNT lifetime numbers the SERVER counts for the
+ * window to read (play time, distance walked, damage dealt and taken, shots, items looted, medicines, health restored,
+ * deaths, lives, the biggest night, the last visit: shared/data/stats.ts), each within its own range (a ceiling per
+ * stat, and a ceiling per minute of play when it is credited, server/save/stats.ts). Same document, additive: a v8
+ * document has none -- every number starts at 0, which is the truth, since no server counted any of it before v9. Nothing
+ * a report carries moves them (`readProgress` copies the array from the trusted save), and a server rolled back to v8
+ * drops the array when it writes: the numbers counted since are lost, nothing earned is (no title, no coin, no
+ * costume reads them).
  */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 /** the first version that carries `runHp` / `runHunger`; below it those two fields are absent, not zero */
 export const SAVE_VERSION_RUN_BODY = 3;
 /** the first version with `equipOutfit` / `equipPet`; below it the one cosmetic lives in `equipDeco` */
@@ -85,6 +95,8 @@ export const SAVE_VERSION_SERVER_ACHIEVEMENTS = 6;
 export const SAVE_VERSION_TITLE_STATS = 7;
 /** the first version that carries `robuxReceipts` (Robux purchases of the wardrobe's costumes) */
 export const SAVE_VERSION_ROBUX = 8;
+/** the first version that carries `stats` (the Statistics window's server-counted numbers) */
+export const SAVE_VERSION_STATS = 9;
 /** Robux receipts kept per save: each costume can be bought once, so the list stays far below this */
 export const ROBUX_RECEIPTS_MAX = 64;
 /**
@@ -212,7 +224,7 @@ export function defaultSettings(): SettingsData {
  * Field ownership:
  * - server-owned (the client copy is display-only and is ignored when reported):
  *   money, deathCount, bestDay, packsBought, costumes, runRev, version, titles, zombieKills, lifeNights, titleEpoch,
- *   achievements and lifeDeaths (v6), titleStats (v7)
+ *   achievements and lifeDeaths (v6), titleStats (v7), stats (v9)
  * - client-simulated, validated/clamped by the server: everything else
  *   (day, level, bossKills and packsOpened additionally have time/ordering limits on the server)
  * - from PROGRESS_SERVER_PHASE the progress (level, exp, skillPoint, bossKills, day) is the server's, and from
@@ -313,6 +325,11 @@ export interface PlayerSaveData {
 	 * sets of bits that only gain bits. Lifetime (a new life keeps them), written only by server/save/titles.ts.
 	 */
 	titleStats: Array<number>;
+	/**
+	 * v9 (UI-23): the numbers the Statistics window shows that nothing else keeps, one per shared/data/stats.ts `PlayStat`.
+	 * Lifetime (a new life keeps them) and server-owned: written only by server/save/stats.ts, on events the server decided.
+	 */
+	stats: Array<number>;
 }
 
 /** the server-owned part of the save, pushed to the client after every economy change */
@@ -334,6 +351,8 @@ export interface Wallet {
 	achievements?: Array<number>;
 	/** v7 (MON-05): the title counters (`TitleStat`), a locked title's progress. Optional: older servers */
 	titleStats?: Array<number>;
+	/** v9 (UI-23): the Statistics window's numbers, the server's. Optional: a wallet from an older server has none */
+	stats?: Array<number>;
 	/**
 	 * v6 (CON-04): the deaths of this life the server decided -- a locked Unbroken's progress in the wardrobe reads it
 	 * (review of 97cd734, LOW1). Optional: older servers
@@ -692,8 +711,8 @@ export function declineTutorial(save: PlayerSaveData): void {
 /**
  * Starts a new run after a game over: back to day 1 with the starter kit and a fresh continue price.
  * Kept: level/exp/skills, achievements, records, coins, packs, costumes (and the outfit / pet a costume unlocked),
- * titles, the kill count, the title counters (`titleStats`, v7) and the title shown (MON-05: what was earned is the
- * survivor's, not the run's), and
+ * titles, the kill count, the title counters (`titleStats`, v7), the statistics (`stats`, v9: a lifetime diary, not a
+ * run's) and the title shown (MON-05: what was earned is the survivor's, not the run's), and
  * settings. The server applies it on the "newRun" action and when a world ends (MP-22, server/sim/life.ts
  * `restartWorld`); the client applies the same to its copy.
  */
@@ -760,6 +779,7 @@ function emptySave(): PlayerSaveData {
 		lifeDeaths: 0,
 		titleStats: zeros(TITLE_STAT_COUNT),
 		robuxReceipts: [],
+		stats: zeros(STAT_COUNT),
 	};
 }
 
@@ -918,7 +938,7 @@ export function packPetOwned(save: PlayerSaveData, packId: number): boolean {
 	return false;
 }
 
-export function walletOf(save: PlayerSaveData): Wallet {
+export function walletOf(save: PlayerSaveData, withStats = false): Wallet {
 	return {
 		money: save.money,
 		deathCount: save.deathCount,
@@ -933,6 +953,9 @@ export function walletOf(save: PlayerSaveData): Wallet {
 		lifeNights: save.lifeNights,
 		achievements: copyArray(save.achievements),
 		titleStats: copyArray(save.titleStats),
+		// UI-23: the statistics move every second in the world and only the lobby window reads them: they ride a wallet only
+		// when asked (the push that leaves the world; the LoadAck carries the whole save) -- an XP tick must not resend them
+		stats: withStats ? copyArray(save.stats) : undefined,
 		lifeDeaths: save.lifeDeaths,
 		day: save.day,
 		level: save.level,
@@ -982,6 +1005,11 @@ const TITLE_STAT_BITS = 8;
 /** v7 `titleStats`: TITLE_STAT_COUNT whole numbers, each within its stat's own range (a count, or its bits) */
 function readTitleStats(v: unknown, fallback: Array<number> | undefined): Array<number> {
 	return readIntArray(v, TITLE_STAT_COUNT, i => titleStatMax(i, SAVE_LIMITS.COUNTER_MAX), fallback);
+}
+
+/** v9 `stats`: STAT_COUNT whole numbers, each within its own range (shared/data/stats.ts `statMax`) */
+function readStats(v: unknown, fallback: Array<number> | undefined): Array<number> {
+	return readIntArray(v, STAT_COUNT, statMax, fallback);
 }
 
 function readSettings(v: unknown, fb: SettingsData): SettingsData {
@@ -1080,6 +1108,8 @@ function readProgress(r: Record<string, unknown>, fb: PlayerSaveData): PlayerSav
 		titleStats: copyArray(fb.titleStats),
 		// v8: the SERVER's (copied, never read from `r`); `sanitizeStoredSave` reads the stored list
 		robuxReceipts: copyReceipts(fb.robuxReceipts),
+		// v9: the SERVER's (copied, never read from `r`), like `titleStats`; `sanitizeStoredSave` reads the stored numbers
+		stats: copyArray(fb.stats),
 	};
 }
 
@@ -1134,6 +1164,9 @@ export function enforceSaveInvariants(s: PlayerSaveData, previous?: PlayerSaveDa
 	s.lifeNights = math.clamp(math.floor(s.lifeNights), 0, L.DAY_MAX);
 	s.lifeDeaths = math.clamp(math.floor(s.lifeDeaths), 0, L.COUNTER_MAX);
 	s.titleStats = readTitleStats(s.titleStats, undefined);
+	// v9: each statistic inside its own range, and no more shots hit than shots fired (the accuracy is never above 100%)
+	s.stats = readStats(s.stats, undefined);
+	s.stats[PlayStat.ShotsHit] = math.min(s.stats[PlayStat.ShotsHit], s.stats[PlayStat.ShotsFired]);
 	// v8: a costume paid in real money is owned, whatever else happened to the save (an admin edit included)
 	for (const entry of s.robuxReceipts) {
 		if (receiptCostume(entry) >= 0) s.costumes[entry.c] = 1;
@@ -1178,6 +1211,7 @@ export const SAVE_TABLE_ARRAYS: ReadonlyArray<[keyof PlayerSaveData, number]> = 
 	["invenEtc", ETC_ITEMS.size()],
 	["titles", TITLES.size()],
 	["titleStats", TITLE_STAT_COUNT],
+	["stats", STAT_COUNT],
 ];
 
 /**
@@ -1255,6 +1289,7 @@ export function copySaveInto(dst: PlayerSaveData, src: PlayerSaveData): PlayerSa
 	dst.titleEpoch = src.titleEpoch;
 	dst.lifeDeaths = src.lifeDeaths;
 	copyInto(dst.titleStats, src.titleStats);
+	copyInto(dst.stats, src.stats);
 	copyInto(dst.robuxReceipts, copyReceipts(src.robuxReceipts));
 	return dst;
 }
@@ -1290,6 +1325,8 @@ export function sanitizeStoredSave(raw: unknown): PlayerSaveData {
 	s.titleStats = readTitleStats(r.titleStats, undefined);
 	// v8: absent in a v7 (or older) document -- nothing was sold for Robux before
 	s.robuxReceipts = readReceipts(r.robuxReceipts);
+	// v9: absent in a v8 (or older) document -- nothing counted, which is the truth
+	s.stats = readStats(r.stats, undefined);
 	const packMax = (): number => L.COUNTER_MAX;
 	if (r.packsBought !== undefined) {
 		s.packsBought = readIntArray(r.packsBought, SHOP_PACKS.size(), packMax, undefined);
@@ -1389,6 +1426,16 @@ export function applyWallet(save: PlayerSaveData, raw: unknown): boolean {
 			const mine = save.titleStats[i] ?? 0;
 			save.titleStats[i] = titleStatIsBits(i) ? unionBits(mine, got[i], TITLE_STAT_BITS) : math.max(mine, got[i]);
 		}
+	}
+	// v9 (UI-23): the statistics only grow too -- a count and a best keep the larger. The last visit (a stamp) is the one the
+	// LoadAck brought and is never moved by a wallet: it only changes when the session closes
+	if (w.stats !== undefined) {
+		const got = readStats(w.stats, save.stats);
+		for (let i = 0; i < STAT_COUNT; i++) {
+			if (statIsStamp(i)) continue;
+			save.stats[i] = math.max(save.stats[i] ?? 0, got[i]);
+		}
+		save.stats[PlayStat.ShotsHit] = math.min(save.stats[PlayStat.ShotsHit], save.stats[PlayStat.ShotsFired]);
 	}
 	// the nights this life has lived are the server's alone (no client ever counts them): the wardrobe reads them;
 	// and so is the life's day, from the phase the server counts days: its midnight may have refused this survivor

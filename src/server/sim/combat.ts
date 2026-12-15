@@ -61,6 +61,7 @@ import * as Ply from "shared/game/player";
 import * as Wp from "shared/data/weapons";
 import { DESIGN } from "shared/engine/constants";
 import { WeaponKind } from "shared/data/kinds";
+import { PlayStat } from "shared/data/stats";
 import { angleDiff } from "shared/engine/vec2";
 import { isFiniteNumber, unwrapTick } from "shared/net/codec";
 import { ownsWeapon } from "shared/game/save";
@@ -185,6 +186,12 @@ export interface CombatHooks {
 	 */
 	glass?: (s: Solid, melee: boolean, reach: number) => boolean;
 	projectile?: (request: ProjectileRequest) => void;
+	/**
+	 * (UI-23) A number for the survivor in `slot`'s statistics: the gun shots fired and hit, the damage their weapons dealt
+	 * and the damage they took (`PlayStat`). The caller owns the save and the rule of who it counts for
+	 * (server/sim/simulation.ts); this module only says what happened.
+	 */
+	stat?: (slot: number, stat: number, amount: number) => void;
 	/** cosmetics for the Fx channel (§4.1); this module never draws anything itself */
 	fx?: (event: Net.FxEvent) => void;
 }
@@ -552,6 +559,9 @@ export class ServerCombat {
 		if (fromAngle !== undefined) p.reactionDir = fromAngle;
 		const st = this.slotOf(slot);
 		st.stats.damageTaken += math.max(0, before - p.hp);
+		// what the body really lost: the hit that ends it takes the health it had, not the overkill
+		const lost = before - math.max(0, p.hp);
+		if (lost > 0) this.hooks.stat?.(slot, PlayStat.DamageTaken, lost);
 		if (bleed) this.emitBlood(p.x, p.y, fromAngle, 3, Net.BloodKind.Red);
 		return true;
 	}
@@ -809,6 +819,8 @@ export class ServerCombat {
 		this.prepareTargets(sp, st, tick);
 		const hits = new Array<Net.ShotHit>();
 		const pellets = math.min(w.pellets, Net.FX_SHOT_MAX_HITS);
+		// UI-23: a trigger pull is one shot, and it is a hit when any pellet reached a zombie or a boss
+		let landed = false;
 		for (let i = 0; i < pellets; i++) {
 			const a = aim + this.spreadRoll(sp) * spread * DEG;
 			const h = this.trace(p.x, p.y, a, w.range);
@@ -819,9 +831,11 @@ export class ServerCombat {
 				const extra = this.headshot(sp, a, h.zombie, dmg);
 				this.damageZombie(sp, st, h.zombie, dmg + extra, KNOCK_BULLET + (extra > 0 ? KNOCK_HEADSHOT : 0), 0);
 				kind = Net.HitKind.Zombie;
+				landed = true;
 			} else if (h.boss !== undefined) {
 				this.damageBoss(sp, st, h.boss, dmg, h.x, h.y);
 				kind = Net.HitKind.Boss;
+				landed = true;
 			} else if (h.solid !== undefined) {
 				kind = h.solid.kind === "car" || h.solid.kind === "tree" ? Net.HitKind.MapItem : Net.HitKind.Solid;
 				if (h.solid.kind === "car" && h.solid.tags === "car") this.hooks.chop?.(h.solid, false);
@@ -830,6 +844,8 @@ export class ServerCombat {
 			}
 			hits.push({ x: h.x, y: h.y, hit: kind });
 		}
+		this.hooks.stat?.(sp.slot, PlayStat.ShotsFired, 1);
+		if (landed) this.hooks.stat?.(sp.slot, PlayStat.ShotsHit, 1);
 		// §2.3 step 3: everyone in interest gets the real end points; the shooter swaps its predicted ones
 		this.hooks.fx?.({ t: Net.FxType.Shot, slot: sp.slot, weapon: w.id, hits });
 	}
@@ -1384,6 +1400,8 @@ export class ServerCombat {
 		z.hp -= damage;
 		st.stats.hitsZombie += 1;
 		st.stats.damageDealt += dealt;
+		// an admin-spawned (unpaid) target pays nothing, in the statistics either
+		if (z.unpaid !== true) this.hooks.stat?.(sp.slot, PlayStat.DamageDealt, dealt);
 		this.progress?.noteZombieDamage(z.id, sp.slot, dealt, this.nowS);
 		if (this.hooks.hitZombie !== undefined) this.hooks.hitZombie(z, damage, dir, knock, stun);
 		else this.defaultReaction(z, dir, knock, stun);
@@ -1407,6 +1425,7 @@ export class ServerCombat {
 		b.hitFlash = 1;
 		st.stats.hitsBoss += 1;
 		st.stats.damageDealt += dealt;
+		if (b.unpaid !== true) this.hooks.stat?.(sp.slot, PlayStat.DamageDealt, dealt);
 		this.progress?.noteBossDamage(b.id, sp.slot, dealt, this.nowS);
 		this.hooks.hitBoss?.(b, damage, x, y);
 		this.emitBlood(x, y, math.atan2(y - sp.state.y, x - sp.state.x), 3, Net.BloodKind.Horde);

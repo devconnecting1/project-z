@@ -35,7 +35,7 @@ funcionava antes do surto.
 - **Dia do mundo × dia da vida** (MP-20): o relógio é do servidor. Morreu: paga o Rebirth ou espera o amanhecer (MP-21).
 - Anti-cheat proporcional (MP-16): corrigir em silêncio → sinalizar no painel de admin → kick só para flood inequívoco →
   **ban só por um humano**.
-- Save automático, só o servidor decide quando grava (SAV-01); versionado (v8: recibos de Robux). Tudo que é guardado
+- Save automático, só o servidor decide quando grava (SAV-01); versionado (v9: as estatísticas da janela Statistics; v8: recibos de Robux). Tudo que é guardado
   mantém o prefixo **ProjectZ** (CLAUDE.md: nunca renomear).
 
 ## O mundo (`DESIGN_RULES.md`, as regras `[auto]` rodam em `npm run validate:world`)

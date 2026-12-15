@@ -1169,6 +1169,33 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,1 day ago
 ,"suffix after a number: ""3 days ago""",,days ago
 ,,,This survivor's profile is not available
+,lobby window: the numbers the game counted about your survivor's life,,Statistics
+,placeholder of the text box that filters the statistics list,,Search
+,,,Nothing matches your search
+,"statistics section title: play time, last visit, lives",,Account
+,"statistics section title: outfits, pets, titles and achievements you own",,Collection
+,"statistics section title: distance walked, deaths, nights survived",,Journey
+,"statistics section title: kills, damage, shots",,Combat
+,"statistics section title: items found, crafted and built (a noun)",,Loot
+,"statistics row: hours spent playing, shown as H:MM:SS",,Play time
+,statistics row: how long ago you last played before this visit,,Last visit
+,statistics row value: this survivor has never been in a game before,,First visit
+,"statistics row: how many lives (runs from day 1) you have played, not hit points",,Lives
+,statistics row: how many times your survivor has died,,Deaths
+,"statistics row: how far the survivor has walked on foot, in metres",,Distance walked
+,,,Most zombies in one night
+,,,Highest day
+,,,Damage dealt
+,,,Damage taken
+,,,Shots fired
+,statistics row: gun shots that reached a zombie or a boss,,Shots hit
+,"statistics row: share of gun shots that hit a zombie, a percent",,Accuracy
+,"statistics row: hit points the survivor got back (medicine, healing)",,Health restored
+,,,Items looted
+,,,Constructions built
+,,,Medicines used
+,,,Counted by the server while you play.
+,"button: empty the search box (not the weather, not tidying up)",,Clear
 ,,,Beta 0.1.0
 ,,,"The first Beta of Last Town: Zombie Survival, a top-down co-op zombie survival game for up to six survivors. Everything the game does is listed here, from the town twice its first size, the world map and the rooms, to what it already had: the town, the zombies, survival, co-op and progress."
 ,,,A town twice the size
@@ -1192,6 +1219,10 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"When you fall and someone is still standing, the death screen is short and clear: Leave, Spectate, and Rebirth now when you have the coins. The line under You died tells when you wake at daybreak and how many survivors are still standing."
 ,,,"Spectate follows a survivor who is still standing: the camera goes to them and you see what they see, nothing more. The bar at the top says who it is and how long until daybreak. Switch who you watch with its arrows, or with the left and right keys, and leave when you like."
 ,,,"If the survivor you watch falls or leaves, the bar moves you to the next one. When nobody is left, the town falls as before. The menu and the shop stay open to you while you watch, and the town goes on behind them."
+,,,"A new Statistics page in the lobby, after Records: play time, your last visit and how many lives you have lived."
+,,,"Journey and Combat: zombies and bosses put down, the most zombies you put down in one night, metres walked, damage dealt and taken, shots fired and hit, accuracy and health restored."
+,,,"Loot: what you have looted, crafted and built, and how many medicines you used."
+,,,"Type in the search box to find any number. Nothing is cut off and nothing hides behind the buttons. The page is still being built, so the lobby shows it as In development for now."
 ,,,"A new Leaderboard plate in the lobby, after Records: the 100 best survivors of every server, on three boards: best day, level and bosses defeated."
 ,,,"Tap a row to open that survivor's profile: their place on each board (or not in the top 100), best day, level, bosses, zombies put down, title and look."
 ,,,"Your own row is marked, and under the list you see your best and your place. The boards refresh about once a minute and the window says how old they are. Only what you earn in your own run counts."
@@ -1225,7 +1256,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"The school's roof sign has a darker chalkboard, easy to tell from the lawn in front of it."
 ,,,Known limits and what comes next
 ,,,START still opens the Survivor screen. It will open the rooms and the server list once they are ready.
-,,,"Coming next: a fuller Statistics page, and the rooms and the Leaderboard open to everyone."
+,,,"Coming next: the rooms, the Leaderboard and the Statistics open to everyone."
 ,,,The world map shows the whole town at once. A map that fills in as you explore is an idea for later.
 ,,,The town and its pixel art
 ,,,"Every server builds a brand-new town from its seed: avenues and streets, sidewalks, 26 kinds of building (houses, shops, a school, a hospital, a bank, a town hall, a fire station, police, a college campus and more), 22 to 25 of them in each town, with trees, parked cars and street furniture. A new town is generated when the last survivor falls."

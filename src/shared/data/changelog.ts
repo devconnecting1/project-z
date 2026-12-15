@@ -100,6 +100,16 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Statistics",
+				items: [
+					"A new Statistics page in the lobby, after Records: play time, your last visit and how many lives you have lived.",
+					"Journey and Combat: zombies and bosses put down, the most zombies you put down in one night, metres walked, damage dealt and taken, shots fired and hit, accuracy and health restored.",
+					"Loot: what you have looted, crafted and built, and how many medicines you used.",
+					"Type in the search box to find any number. Nothing is cut off and nothing hides behind the buttons. The page is still being built, so the lobby shows it as In development for now.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Leaderboard",
 				items: [
 					"A new Leaderboard plate in the lobby, after Records: the 100 best survivors of every server, on three boards: best day, level and bosses defeated.",
@@ -176,7 +186,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				title: "Known limits and what comes next",
 				items: [
 					"START still opens the Survivor screen. It will open the rooms and the server list once they are ready.",
-					"Coming next: a fuller Statistics page, and the rooms and the Leaderboard open to everyone.",
+					"Coming next: the rooms, the Leaderboard and the Statistics open to everyone.",
 					"The world map shows the whole town at once. A map that fills in as you explore is an idea for later.",
 				],
 			},
