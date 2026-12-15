@@ -213,7 +213,10 @@ function enableAdmin(deps: AdminDeps): AdminMode {
 		// with a mouse: bottom-left. On a phone: the left edge, halfway down (under the minimap, above the stick): the
 		// top-right was the clock's and the Menu / Bag row's, and the badge sat on both (owner, 2026-12-10). Either way it
 		// only exists while a run is on screen (the Heartbeat below)
-		const box = makeAnchored(gui, "AdminBadge", 0, touch ? 0.5 : 1, w, h, 14, touch ? 0 : 14, false);
+		// in the HUD layer, not in the admin ScreenGui (DisplayOrder 150): there it was drawn OVER every window, the world map
+		// and the Bag included (owner, 2026-12-15); with the HUD it sits under the menus like the rest of it
+		const box = makeAnchored(ctx.hudLayer, "AdminBadge", 0, touch ? 0.5 : 1, w, h, 14, touch ? 0 : 14, false);
+		box.Visible = false;
 		Button(
 			box,
 			"Badge",
@@ -337,6 +340,7 @@ function enableAdmin(deps: AdminDeps): AdminMode {
 			const inGame = now - lastRender < RENDER_STALE;
 			// the whole admin layer (the ADMIN button, the panel, the stats card) is on screen only with a run on screen
 			if (gui.Enabled !== inGame) gui.Enabled = inGame;
+			if (badgeBox !== undefined && badgeBox.Visible !== inGame) badgeBox.Visible = inGame;
 			if (!inGame && panel !== undefined && panel.isOpen()) panel.toggle();
 			if (!inGame) {
 				world.hideOverlay();
@@ -388,6 +392,7 @@ function enableAdmin(deps: AdminDeps): AdminMode {
 			world.reset();
 			panel?.close();
 			panel = undefined;
+			badgeBox?.Destroy();
 			gui.Destroy();
 			overlayLayer.Destroy();
 		},

@@ -233,7 +233,31 @@ export function drawLabels(
 	for (const d of model.districts) {
 		const text = tr(d.name);
 		const w = badgeWidth(text, TEXT.xs, 16);
-		const pill = makeFrame(into, "District", d.x * s - w / 2, d.y * s - 8, w, 16, THEME.background, {
+		// a name never sits under a lettered chip (Downtown's bank and town hall stood on it): the first free height of
+		// the centre, a little above, a little below, higher still
+		let py = d.y * s - 8;
+		for (const dy of [0, -22, 22, -44, 44]) {
+			const y0 = d.y * s - 8 + dy;
+			let free = true;
+			for (const lm of model.landmarks) {
+				const cx = lm.x * s;
+				const cy = lm.y * s;
+				if (
+					cx + CHIP / 2 > d.x * s - w / 2 &&
+					cx - CHIP / 2 < d.x * s + w / 2 &&
+					cy + CHIP / 2 > y0 &&
+					cy - CHIP / 2 < y0 + 16
+				) {
+					free = false;
+					break;
+				}
+			}
+			if (free) {
+				py = y0;
+				break;
+			}
+		}
+		const pill = makeFrame(into, "District", d.x * s - w / 2, py, w, 16, THEME.background, {
 			zIndex: z0,
 			transparency: 0.35,
 			radius: 8,
