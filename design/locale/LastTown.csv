@@ -1143,6 +1143,26 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Behind the scenes
 ,,,NEW
 ,,,Break window
+,"lobby window: the best survivors of every server, ranked (day, level, bosses)",,Leaderboard
+,,,Top 100 · all servers
+,"first word of ""Updated 0:42 ago"": how old the list is (a time follows)",,Updated
+,"suffix of ""Updated 0:42 ago"" and ""Last played: 3 days ago"": the time since",,ago
+,,,Loading...
+,,,Could not load. Try again.
+,,,No survivors on this board yet
+,"footer: your own best value on the board shown, ""Your best: 12 · #7""",,Your best
+,,,not in the top 100
+,,,Developers are not ranked
+,leaderboard row: the survivor's name could not be looked up,,Name unavailable
+,profile section title: this survivor's place on each leaderboard,,On the boards
+,profile line: this survivor is playing in the same server as you right now,,In this server
+,"profile line: when this survivor last played, ""Last played: 3 days ago""",,Last played
+,,,less than an hour ago
+,,,1 hour ago
+,"suffix after a number: ""5 hours ago""",,hours ago
+,,,1 day ago
+,"suffix after a number: ""3 days ago""",,days ago
+,,,This survivor's profile is not available
 ,,,"The Settings window does what it says: the touch sliders show real sizes, a Save settings button tells you where your changes stand, there is a new Graphics tab, and a Minimap switch."
 ,,,"A Save settings button at the bottom of the window, with a line that says where you stand: Unsaved changes, Saving, Saved with the time, or Could not save. Changes are still sent a second after you make them, and again when you close the window."
 ,,,"A new Graphics tab: Quality (Auto, High or Low), Shadows, Weather effects (rain streaks and puddles; fog and lightning stay), Screen shake and Show FPS, a small frame counter in the top bar. Reduce motion is shown there too."

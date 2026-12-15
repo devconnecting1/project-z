@@ -362,4 +362,16 @@ export const CONTEXT = {
 	"Close room": "button: leave a room you host, closing it for everyone",
 	"Leave room": "button: go out of the room you are in",
 	"In a room": "lobby plate note: you are in a room right now",
+
+	// the Leaderboard window and a survivor's profile (client/ui/leaderboard.ts, MON-08)
+	Leaderboard: "lobby window: the best survivors of every server, ranked (day, level, bosses)",
+	Updated: 'first word of "Updated 0:42 ago": how old the list is (a time follows)',
+	ago: 'suffix of "Updated 0:42 ago" and "Last played: 3 days ago": the time since',
+	"Your best": 'footer: your own best value on the board shown, "Your best: 12 · #7"',
+	"On the boards": "profile section title: this survivor's place on each leaderboard",
+	"In this server": "profile line: this survivor is playing in the same server as you right now",
+	"Last played": 'profile line: when this survivor last played, "Last played: 3 days ago"',
+	"hours ago": 'suffix after a number: "5 hours ago"',
+	"days ago": 'suffix after a number: "3 days ago"',
+	"Name unavailable": "leaderboard row: the survivor's name could not be looked up",
 };

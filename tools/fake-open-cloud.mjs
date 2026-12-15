@@ -38,6 +38,10 @@
  *                 'unpublished'       the operation says isPublished=false even when `published` was true
  *   PZ_FAKE_RESTART='denied'          restartServers answers 403 (a key without universe:write)
  *
+ * Ordered data stores (MON-08's leaderboards, `erase`): GET and DELETE of
+ * `/cloud/v2/universes/{u}/ordered-data-stores/{store}/scopes/global/entries/{key}`, on the same state file
+ * ({ "ProjectZ_Board_Level": { "<UserId>": 12 } }).
+ *
  * Stricter than the real API on purpose: an entry is only reached by the SCOPED path
  * (`/data-stores/<ds>/scopes/global/entries/<key>`), the one tools/cloud.mjs uses everywhere; the unscoped form answers
  * 400, so a call that drifts to it fails here instead of at the owner's first real run. An upload must be the
@@ -316,6 +320,24 @@ globalThis.fetch = async (url, init = {}) => {
 	}
 	if (u.pathname.startsWith("/assets/v1/")) {
 		return (await assetsRoute(u, method, init)) ?? json(404, { message: "not an assets route" });
+	}
+	// MON-08: an ordered data store's entry (a leaderboard), read or deleted -- by the scoped path only, like the rest
+	const ord =
+		/^\/cloud\/v2\/universes\/([^/]+)\/ordered-data-stores\/([^/]+)(\/scopes\/global)?\/entries\/([^/]+)$/.exec(
+			u.pathname,
+		);
+	if (ord) {
+		const [, , rawStore, scoped, rawKey] = ord;
+		if (scoped === undefined) return json(400, { message: "unscoped entry path refused by the fake" });
+		const docs = state[decodeURIComponent(rawStore)] ?? {};
+		const key = decodeURIComponent(rawKey);
+		if (!(key in docs)) return json(404, { message: "entry not found" });
+		if (method === "GET") return json(200, { id: key, value: docs[key] });
+		if (method === "DELETE") {
+			delete docs[key];
+			return json(200, {});
+		}
+		return json(405, { message: "method" });
 	}
 	const m = /^\/cloud\/v2\/universes\/([^/]+)\/data-stores\/([^/]+)(\/scopes\/global)?\/entries(?:\/([^/]+))?$/.exec(
 		u.pathname,
