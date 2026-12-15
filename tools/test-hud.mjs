@@ -46,7 +46,9 @@
  *     a toast or the hit flash turn it on; and on a phone with a notch (both sides, or one) the move stick and the aim
  *     pad are hit exactly where they are drawn -- a finger's Position is measured from the core UI safe area, as the
  *     engine reports it --, the buttons stay in the safe area under the bar, and the aim cursor turns around the
- *     survivor at the middle of the WHOLE screen.
+ *     survivor at the middle of the WHOLE screen; and the full-screen map (UI-15) covers all of it: the HUD's ScreenGui
+ *     and the world's are not drawn while it is up (the touch controls with them), a finger on the map never takes the
+ *     stick or the aim pad, and closing it gives them back.
  *  5c. the player's device is UserInputService.PreferredInput, one answer (client/ui/device.ts): a hybrid device with its
  *     mouse in use gets the desktop HUD AND the mouse aim; switching to the touch screen rebuilds the HUD with the
  *     thumbs' controls and turns the aim to touch; a pad names X in the hint and opens Controls on Gamepad; back to the

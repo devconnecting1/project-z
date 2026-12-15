@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /*
- * The maps (docs/DESIGN_RULES.md UI-15): the world map window (client/ui/worldMap.ts), the HUD's minimap
- * (client/ui/hudNav.ts) and what both draw from (shared/game/mapModel.ts).
+ * The maps (docs/DESIGN_RULES.md UI-15): the FULL-SCREEN world map (client/ui/worldMap.ts, with mapStage.ts / mapCamera.ts /
+ * mapGestures.ts / mapControls.ts / mapDraw.ts), the HUD's minimap (client/ui/hudNav.ts) and what both draw from
+ * (shared/game/mapModel.ts).
  *
  *   npm run test:worldmap
  *   PZ_SRC=<another checkout>/src node tools/test-worldmap.mjs
@@ -12,10 +13,21 @@
  *                the town and every name in lang.ts; a town's names are the same on every call (the server and every
  *                client generate the same town and must name it the same); the map shows no zombie, no item, no loot.
  *  2. LEGIBLE    the lettering of every chip reads on its chip (4,5:1), and the chips are all different tones.
- *  3. WINDOW     opens over a run: the whole town in a bounded number of Frames, the four markers where the feed says
- *                (you on the town, the allies and the camp only when told), the markers follow the feed, the minimap's
- *                switch flips `settings.minimap` and its words, and closing leaves not one Instance behind -- open and
- *                close twenty times, the same count.
+ *  3. SCREEN     opens over a run and COVERS it: opaque, over every screen, the HUD's and the world's ScreenGuis off (and
+ *                back on at close); opens at 2x on the survivor; the whole town in a bounded number of Frames, the
+ *                markers where the feed says, the legend's minimap switch, and closing leaves not one Instance behind --
+ *                open and close twenty times, the same count.
+ *  3b. CAMERA    four zoom steps; 1x fits the whole town in the middle of five screens and does not drag; the point under a
+ *                finger or a cursor stays under it; dragged to the end, the screen's edge stops at the world's.
+ *  3c. GESTURES  a mouse drag, one finger, the wheel (one step about the cursor, never two within WHEEL_GAP), a pinch (a step
+ *                each PINCH_STEP, about the fingers' midpoint), the keys, the pad's stick and triggers, the + / - / Center
+ *                buttons and their ends; 300 gestures create and destroy nothing, a drag writes the container once.
+ *  3d. DRAWN     the 1,700 trees are drawn from 2x up (one write), the chips and names keep their size and place in the
+ *                world at every zoom and no name ever sits under a chip, the shadows are two offset layers, a phone and
+ *                Graphics Low draw neither trees nor shadows.
+ *  3e. CONTROLS  on five screens: every button a thumb (>= 44 px), inside the screen, never under a Roblox button, none over
+ *                another; the legend folds and the choice is kept; the pad opens on the X and walks the bottom row; B closes.
+ *  3f. RESIZE    the screen changes size with the map open: the camera and the controls are rebuilt, nothing is left over.
  *  4. MINIMAP    with the setting on and nothing in hand the map plate shows (the district under it, never the camp, never
  *                the allies); with the setting off and nothing in hand, nothing shows; with a compass in hand, the
  *                compass plate shows UNDER the map, not over it; with the GPS in hand the camp and its distance show;
@@ -731,6 +743,22 @@ console.log(
 		`${sigs.size()} / ${sizeSigs.size()} assinaturas`,
 	);
 	check("nome de bairro nunca fica embaixo de uma ficha, a 1x, 2x, 3x e 4x", clear, worst);
+	// ...nor under the survivor's marker: standing on Downtown's anchor, its name steps off at every zoom
+	{
+		const dtn = model.districts.find(d => d.name === MM.DOWNTOWN_NAME);
+		here = [dtn.x, dtn.y];
+		RS.RenderStepped.Fire(0.2);
+		let off = true;
+		for (let level = 0; level <= 3; level++) {
+			goLevel(level);
+			const p = pills().find(q => q.FindFirstChild("Name").Text === MM.DOWNTOWN_NAME);
+			const half = chips()[0].Size.X.Offset / 2;
+			if (Math.abs(p.Position.Y.Offset) < p.Size.Y.Offset / 2 + half) off = false;
+		}
+		check("o nome do bairro onde voce esta sai de baixo do seu marcador, a 1x, 2x, 3x e 4x", off);
+		here = [px, py];
+		RS.RenderStepped.Fire(0.2);
+	}
 	check(
 		"as fichas sao para o polegar e para o olho: ao menos 22 px, a letra ao menos 11 px",
 		chips().every(f => f.Size.X.Offset >= 22 && f.Size.Y.Offset >= 22) &&

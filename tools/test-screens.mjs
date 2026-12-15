@@ -60,6 +60,10 @@
  *      ACHIEVEMENTS    screens of the owner's captures and two more, no text clipped and nothing out of the window; on a
  *                      phone with touch, every Buy, tab and the Wardrobe door a thumb (>= 44 px).
  *
+ *   9. THE WORLD MAP   (UI-15) the full-screen map on the six screens and a phone with touch: the whole screen, opaque, the HUD
+ *                      and the world not drawn behind it, every control a thumb (>= 44 px) inside the screen and clear of the
+ *                      Roblox buttons, every text on screen whole (>= 9 px), and closing leaves nothing.
+ *
  * Pure Node (>= 18) plus the project's TypeScript. No layout engine: the rects are computed here from the Scale /
  * Offset / AnchorPoint / aspect the kit writes, the way the engine does.
  */

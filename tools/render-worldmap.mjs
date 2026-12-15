@@ -88,7 +88,11 @@ const feed = {
 
 const SIZES = (arg("--sizes") ?? "1920x1080,844x390").split(",");
 const UIS = ui.service("UserInputService");
-const press = name => ctx.uiGui.GetDescendants().find(d => d.Name === name)?.Activated.Fire();
+const press = name =>
+	ctx.uiGui
+		.GetDescendants()
+		.find(d => d.Name === name)
+		?.Activated.Fire();
 const goLevel = (find, n) => {
 	let guard = 0;
 	while (guard++ < 8) {
@@ -102,7 +106,12 @@ let viewW = 0;
 let fit = 0;
 const shoot = (w, h, name) => {
 	for (let i = 0; i < 3; i++) layoutGame(ui, ctx, 3);
-	const img = rasterPaint([...paintList(ctx.screen), ...paintList(ctx.uiGui)], { x: 0, y: 0, w, h }, [20, 20, 20], resolve);
+	const img = rasterPaint(
+		[...paintList(ctx.screen), ...paintList(ctx.uiGui)],
+		{ x: 0, y: 0, w, h },
+		[20, 20, 20],
+		resolve,
+	);
 	const file = join(OUT, `${name}-${w}x${h}.png`);
 	writeFileSync(file, encodePNG(img, true));
 	console.log(file);
@@ -132,7 +141,9 @@ for (const sz of SIZES) {
 	};
 	surface.InputBegan.Fire(t);
 	for (let i = 1; i <= 6; i++) {
-		const m = phone ? t : { UserInputType: Enum.UserInputType.MouseMovement, KeyCode: Enum.KeyCode.Unknown, Position: t.Position };
+		const m = phone
+			? t
+			: { UserInputType: Enum.UserInputType.MouseMovement, KeyCode: Enum.KeyCode.Unknown, Position: t.Position };
 		m.Position = new Vector3(w * (0.7 - 0.07 * i), h * (0.7 - 0.06 * i), 0);
 		UIS.InputChanged.Fire(m, false);
 	}
@@ -143,6 +154,9 @@ for (const sz of SIZES) {
 	const legend = find("Legend");
 	if (!legend.Visible) press("LegendButton");
 	shoot(w, h, "worldmap-whole");
+	// leave the screen as a first opening finds it (it remembers its level and its legend for the session)
+	goLevel(find, 1);
+	if (legend.Visible === phone) press("LegendButton");
 	close();
 	flush();
 	// ---- the minimap in the HUD corner, with nothing in hand (the setting) and then with the survivor over a camp
@@ -154,7 +168,12 @@ for (const sz of SIZES) {
 	nav.update(world, px, py, save, 100);
 	flush();
 	for (let i = 0; i < 3; i++) layoutGame(ui, ctx, 3);
-	const img = rasterPaint([...paintList(ctx.screen), ...paintList(ctx.hudGui)], { x: 0, y: 0, w, h }, [20, 20, 20], resolve);
+	const img = rasterPaint(
+		[...paintList(ctx.screen), ...paintList(ctx.hudGui)],
+		{ x: 0, y: 0, w, h },
+		[20, 20, 20],
+		resolve,
+	);
 	const file = join(OUT, `minimap-${w}x${h}.png`);
 	writeFileSync(file, encodePNG(img, true));
 	console.log(file);

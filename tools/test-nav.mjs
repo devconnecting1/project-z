@@ -11,7 +11,7 @@
  * wardrobe.ts / shop.ts / credits.ts / tutorial.ts / pauseMenu.ts / backpack.ts / lobby.ts / popup.ts / widgets.ts and
  * client/bootstrap.ts (its input handlers) under Node, over the counted fake Instance tree of tools/ui-shim.mjs:
  *
- *   1. OPEN / CLOSE     each screen opens, a pad player lands on a control of it, its own close control (X, Back,
+ *   1. OPEN / CLOSE     each screen (the full-screen map of UI-15 among them) opens, a pad player lands on a control of it, its own close control (X, Back,
  *                       Close, Got it, Back to game) is selectable and closes it through the handler main.client.ts
  *                       wires, and five more open / close cycles leave no Instance and no connection behind; the
  *                       menus' ScreenGui draws while a screen is open and stops when it closes; and the D-pad walks

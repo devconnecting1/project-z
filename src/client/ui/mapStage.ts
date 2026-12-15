@@ -73,6 +73,9 @@ export class MapStage {
 	private shownX = math.huge;
 	private shownY = math.huge;
 	private markerPos = new Map<Frame, string>();
+	/** where the names last stepped clear of you (a name under the survivor's diamond reads as a smudge) */
+	private youAt: [number, number] | undefined;
+	private youClearedAt: [number, number] | undefined;
 
 	constructor(
 		view: Frame,
@@ -241,6 +244,13 @@ export class MapStage {
 						break;
 					}
 				}
+				// ...nor under the survivor's own marker
+				const you = this.youAt;
+				if (free && you !== undefined) {
+					const cx = (you[0] - p.x) * k;
+					const cy = (you[1] - p.y) * k;
+					if (math.abs(cx) < p.w / 2 + half && math.abs(cy - y0) < p.h / 2 + half) free = false;
+				}
 				if (free) {
 					off = y0;
 					break;
@@ -296,6 +306,13 @@ export class MapStage {
 	updateMarkers(player: [number, number], allies: Array<[number, number]>, camp: [number, number] | undefined): void {
 		const m = this.marks;
 		if (m === undefined) return;
+		this.youAt = player;
+		// the names step off the survivor again once it has moved a street's width from where they last did
+		const was = this.youClearedAt;
+		if (was === undefined || math.abs(was[0] - player[0]) + math.abs(was[1] - player[1]) > 300) {
+			this.youClearedAt = player;
+			this.placePills();
+		}
 		this.putMark(m.you, player);
 		this.putMark(m.camp, camp);
 		for (let i = 0; i < MAX_ALLIES; i++) this.putMark(m.allies[i], allies[i]);
