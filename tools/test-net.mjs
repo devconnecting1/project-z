@@ -203,6 +203,9 @@ Module._extensions[".ts"] = function (m, filename) {
 
 const codec = require(join(SRC, "shared/net/codec.ts"));
 const P = require(join(SRC, "shared/net/protocol.ts"));
+/** MP-28 (protocol note 27): the spectator's wire; an older tree has none, and its section says so */
+const SW_PATH = join(SRC, "shared/net/spectateWire.ts");
+const SW = existsSync(SW_PATH) ? require(SW_PATH) : undefined;
 const CFG = require(join(SRC, "shared/net/mpConfig.ts"));
 const legacyNet = require(join(SRC, "shared/net/net.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
@@ -2473,6 +2476,98 @@ test("Wallet bag: the server's backpack round trips into the client's copy, and 
 	eq("seq stays a u16", junk.seq, 65535);
 });
 
+// ---------------------------------------------------------------- 7b. the spectator (MP-28, note 27)
+
+test("Spectate (MP-28, note 27): versioned, 2 B ask / 3 B state, no slot C→S, every other byte refused", () => {
+	if (SW === undefined) {
+		fail("shared/net/spectateWire.ts is missing (MP-28)");
+		return;
+	}
+	// the remote and the packet kind are the ones protocol.ts lists (it spells them out: it has no registers left)
+	const spec = P.MP_REMOTES.find(r => r.name === SW.REMOTE_SPECTATE);
+	ok(spec !== undefined && spec.className === "RemoteEvent" && spec.direction === "both", "MP_REMOTES has Spectate");
+	eq("PacketKind.Spectate is the wire's kind", P.PacketKind.Spectate, SW.SPECTATE_KIND);
+	eq("the header is the kind and the version", SW.SPECTATE_HEADER, SW.SPECTATE_KIND * 16 + SW.SPECTATE_WIRE_VERSION);
+	const kinds = Object.values(P.PacketKind);
+	eq("no other packet kind shares its nibble", kinds.filter(k => k === SW.SPECTATE_KIND).length, 1);
+	eq("SPECTATE_NONE is SLOT_NONE", SW.SPECTATE_NONE, CFG.SLOT_NONE);
+	// the ask: exactly the three ops, 2 bytes, and nothing that names a slot
+	const ops = Object.values(SW.SpectateOp);
+	eq("three ops: Stop, Next, Previous", JSON.stringify(ops), JSON.stringify([0, 1, 2]));
+	for (const op of ops) {
+		const b = SW.encodeSpectateAsk(op);
+		eq(`ask ${op} is ${SW.SPECTATE_ASK_BYTES} B`, b === undefined ? -1 : buffer.len(b), SW.SPECTATE_ASK_BYTES);
+		eq(`ask ${op} round-trips`, SW.decodeSpectateAsk(b), op);
+		eq(`ask ${op} is not a state`, SW.decodeSpectateState(b), undefined);
+	}
+	for (const bad of [-1, 3, 255, 1.5, NaN, Infinity, "1", undefined]) {
+		eq(`encodeSpectateAsk(${String(bad)})`, SW.encodeSpectateAsk(bad), undefined);
+	}
+	const H = SW.SPECTATE_HEADER;
+	eq("an op above Previous", SW.decodeSpectateAsk(bufOf([H, 3])), undefined);
+	eq("a slot tacked on (3 B)", SW.decodeSpectateAsk(bufOf([H, 1, 2])), undefined);
+	eq("the header alone", SW.decodeSpectateAsk(bufOf([H])), undefined);
+	eq("another version", SW.decodeSpectateAsk(bufOf([SW.SPECTATE_KIND * 16 + 2, 1])), undefined);
+	eq("version 0", SW.decodeSpectateAsk(bufOf([SW.SPECTATE_KIND * 16, 1])), undefined);
+	eq("an Intent header", SW.decodeSpectateAsk(bufOf([96, 1])), undefined);
+	eq("a Spectate ask is not an Intent", P.decodeIntentMessage(SW.encodeSpectateAsk(SW.SpectateOp.Next)), undefined);
+	// the state: a target with Following / Moved, SLOT_NONE with Stopped / Alive / Nobody, and no other pairing
+	const why = SW.SpectateWhy;
+	const withTarget = [why.Following, why.Moved];
+	const without = [why.Stopped, why.Alive, why.Nobody];
+	for (const w of withTarget) {
+		for (let slot = 0; slot < CFG.MAX_PLAYERS; slot++) {
+			const b = SW.encodeSpectateState({ target: slot, why: w });
+			eq(`state (${slot}, ${w}) is ${SW.SPECTATE_STATE_BYTES} B`, b === undefined ? -1 : buffer.len(b), 3);
+			const d = SW.decodeSpectateState(b);
+			ok(d !== undefined && d.target === slot && d.why === w, `state (${slot}, ${w}) round-trips`);
+		}
+		eq(`(SLOT_NONE, ${w}) refused`, SW.encodeSpectateState({ target: CFG.SLOT_NONE, why: w }), undefined);
+		eq(`(MAX_PLAYERS, ${w}) refused`, SW.encodeSpectateState({ target: CFG.MAX_PLAYERS, why: w }), undefined);
+		eq(`decode (SLOT_NONE, ${w}) refused`, SW.decodeSpectateState(bufOf([H, CFG.SLOT_NONE, w])), undefined);
+		eq(`decode (6, ${w}) refused`, SW.decodeSpectateState(bufOf([H, CFG.MAX_PLAYERS, w])), undefined);
+	}
+	for (const w of without) {
+		const d = SW.decodeSpectateState(SW.encodeSpectateState({ target: CFG.SLOT_NONE, why: w }));
+		ok(d !== undefined && d.target === CFG.SLOT_NONE && d.why === w, `state (none, ${w}) round-trips`);
+		eq(`(0, ${w}) refused`, SW.encodeSpectateState({ target: 0, why: w }), undefined);
+		eq(`decode (2, ${w}) refused`, SW.decodeSpectateState(bufOf([H, 2, w])), undefined);
+	}
+	eq("a reason above Nobody", SW.decodeSpectateState(bufOf([H, CFG.SLOT_NONE, 5])), undefined);
+	eq("a state with a byte more", SW.decodeSpectateState(bufOf([H, 1, 0, 0])), undefined);
+	eq("a state of another version", SW.decodeSpectateState(bufOf([SW.SPECTATE_KIND * 16 + 2, 1, 0])), undefined);
+	eq("encode a fraction", SW.encodeSpectateState({ target: 1.5, why: 0 }), undefined);
+	// the cycle: slot order, both ways, never the viewer, SLOT_NONE when nobody is eligible
+	const up = new Set([0, 2, 5]);
+	const el = s => up.has(s);
+	eq("Next from nobody starts after the viewer's slot", SW.nextSpectateTarget(3, CFG.SLOT_NONE, 1, el), 5);
+	eq("…and wraps", SW.nextSpectateTarget(3, 5, 1, el), 0);
+	eq("Previous from nobody starts before the viewer's slot", SW.nextSpectateTarget(3, CFG.SLOT_NONE, -1, el), 2);
+	eq("…and wraps the other way", SW.nextSpectateTarget(3, 0, -1, el), 5);
+	eq(
+		"the viewer is never a target",
+		SW.nextSpectateTarget(2, 0, 1, s => s === 2),
+		CFG.SLOT_NONE,
+	);
+	eq(
+		"one standing: Next lands on it again",
+		SW.nextSpectateTarget(4, 1, 1, s => s === 1),
+		1,
+	);
+	eq(
+		"nobody standing",
+		SW.nextSpectateTarget(0, CFG.SLOT_NONE, 1, () => false),
+		CFG.SLOT_NONE,
+	);
+	const order = [];
+	let at = CFG.SLOT_NONE;
+	for (let i = 0; i < 6; i++) order.push((at = SW.nextSpectateTarget(1, at, 1, el)));
+	eq("the cycle is stable (the same order every lap)", order.join(","), "2,5,0,2,5,0");
+	// the rate the server keeps per player: a thumb's pace passes, a script does not
+	ok(SW.SPECTATE_RATE >= 2 && SW.SPECTATE_RATE <= 10, `SPECTATE_RATE ${SW.SPECTATE_RATE}/s`);
+	ok(SW.SPECTATE_BURST >= SW.SPECTATE_RATE, "the burst holds a second's presses");
+});
+
 // ---------------------------------------------------------------- 8. fuzz
 
 const DECODERS = [
@@ -2483,6 +2578,12 @@ const DECODERS = [
 	["decodeTimePing", P.decodeTimePing],
 	["decodeTimePong", P.decodeTimePong],
 	["decodeIntentMessage", P.decodeIntentMessage],
+	...(SW !== undefined
+		? [
+				["decodeSpectateAsk", SW.decodeSpectateAsk],
+				["decodeSpectateState", SW.decodeSpectateState],
+			]
+		: []),
 ];
 
 test("the town's seed (MP-26): only the server says it, S→C; no client message can carry or move one", () => {
@@ -2642,6 +2743,12 @@ test(`fuzz: ${FUZZ_N} mutations of valid packets never throw`, () => {
 		]);
 		samples.push(["decodeIntentMessage", randIntent(), P.decodeIntentMessage]);
 		samples.push(["decodeIntentMessage", P.encodeIntent(pick(PRESENCE_VERBS)), P.decodeIntentMessage]);
+		if (SW !== undefined) {
+			samples.push(["decodeSpectateAsk", SW.encodeSpectateAsk(rint(0, 2)), SW.decodeSpectateAsk]);
+			const w = rint(0, 4);
+			const target = SW.whyHasTarget(w) ? rint(0, CFG.MAX_PLAYERS - 1) : CFG.SLOT_NONE;
+			samples.push(["decodeSpectateState", SW.encodeSpectateState({ target, why: w }), SW.decodeSpectateState]);
+		}
 	}
 	let survivors = 0;
 	for (let i = 0; i < FUZZ_N; i++) {

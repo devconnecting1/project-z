@@ -57,6 +57,10 @@
  *      state the server really had for that zombie within the interpolation window; the record stays 9 bytes.
  *   k. EMPTY HANDS (ITM-06, protocol decision 20). A survivor whose weapon is put away reaches every other screen as
  *      WEAPON_HOLSTERED in the weapon byte the record already had, and drawn (or switched) again as the weapon.
+ *  sp. THE SPECTATOR (MP-28). A dead survivor watching an ally is sent that ally's interest: B's street and not the
+ *      corpse's, every zombie it gets one B gets, the dark heard with B's ears, the roof of B's building, the drops at
+ *      B's feet; the follow moves on by itself when B falls or stands idle, ends when A stands up, and is never used
+ *      for a living viewer. sb: three spectators among six survivors cost the tick nothing and carry their target's bytes.
  *  lw. THE LIGHTNING'S REVEAL (LUZ-05, the weather review's M1). A storm night, walkers in the dark 400 u out: nothing
  *      on the wire before the strike; while the screen -- drawing the flash at the render time -- shows the strike
  *      lighting the town, the walkers it lights are drawn ≥ 0.6 visible (the client's `reveal`), none drops out while
@@ -3158,6 +3162,296 @@ if (existsSync(join(SRC, "shared/game/windows.ts"))) {
 		WIN.windowBroken(g2) && at >= 0 && after,
 		"a pane broken in the tick after a newcomer's welcome reaches it AFTER its InitBegin (the broadcast went first)",
 	);
+}
+
+// ================================================================ (sp) the spectator's interest (MP-28)
+
+section(
+	"(sp) a dead survivor watching an ally gets the ally's interest -- the rings, the roof, the dark, the ground -- and nothing more (MP-28)",
+);
+{
+	const W = require(join(SRC, "shared/game/world.ts"));
+	W.clearGroundItems(world);
+	const server = newWorldServer();
+	const R = server.replicator;
+	if (typeof R.follow !== "function") {
+		fail("Replicator.follow is missing (MP-28)");
+	} else {
+		const cx = world.width / 2;
+		const cy = world.height / 2;
+		// A (slot 0) died far to the west; B (slot 1) stands in the middle; C (slot 2) far to the east
+		const ax = cx - 5000;
+		const viewer = addSurvivor(server, 0, ax, cy);
+		const target = addSurvivor(server, 1, cx, cy);
+		const third = addSurvivor(server, 2, cx + 5000, cy);
+		for (const [, c] of server.clients) {
+			c.lag = 0;
+			c.loss = 0;
+		}
+		viewer.state.dead = true;
+		viewer.state.hp = 0;
+		const told = [];
+		R.onFollow = (v, t, why) => told.push({ v, t, why });
+		const horde = server.sim.horde;
+		const { circleBlocked } = require(join(SRC, "shared/game/physics.ts"));
+		/** a free spot `r` from (x, y), outdoors or (`indoors`) inside a building: a walker in a wall is never registered */
+		const freeAt = (x, y, r, indoors = false) => {
+			for (let k = 0; k < 720; k++) {
+				const ang = (k / 720) * Math.PI * 2 * 7;
+				const d = r + (k % 9) * 10;
+				const px = x + Math.cos(ang) * d;
+				const py = y + Math.sin(ang) * d;
+				if ((W.buildingAt(world, px, py) !== undefined) !== indoors) continue;
+				if (circleBlocked(world, px, py, 20) !== undefined) continue;
+				return { x: px, y: py };
+			}
+			return { x, y };
+		};
+		const at = new Map();
+		const put = (name, x, y, alpha = 1) => {
+			const z = createZombie(1, x, y, 5, false);
+			z.alpha = alpha;
+			horde.zombies.push(z);
+			at.set(z, { x, y, alpha });
+			return z;
+		};
+		// pinned every tick: the horde would walk at whoever it smells
+		const hold = () => {
+			for (const [z, p] of at) {
+				z.x = p.x;
+				z.y = p.y;
+				z.alpha = p.alpha;
+			}
+		};
+		const spot = (x, y, r, indoors) => freeAt(x, y, r, indoors);
+		const c1 = spot(ax, cy, 100);
+		const t1 = spot(cx, cy, 200);
+		// in the mid ring (past 800 u) and inside the horde's square of B (ZOMBIE_SPAWN_MAX, or it is recycled)
+		const t2 = spot(cx, cy, 940);
+		const nearCorpse = put("nearCorpse", c1.x, c1.y);
+		const nearTarget = put("nearTarget", t1.x, t1.y);
+		const midTarget = put("midTarget", t2.x, t2.y);
+		const run = n => {
+			for (let i = 0; i < n; i++) {
+				hold();
+				tickServer(server);
+			}
+			return drawClients(server);
+		};
+		const ids = z => horde.netIdOf(z);
+		server.sim.clock.setClock(12);
+		// before: A's screen is its own body's street
+		let drawn = run(30).get(0);
+		check(
+			drawn.has(ids(nearCorpse)) && !drawn.has(ids(nearTarget)),
+			"not following: the corpse's street (control)",
+		);
+		// A watches B
+		R.follow(0, 1);
+		for (const [, c] of server.clients) c.counts.clear();
+		drawn = run(60);
+		const a = drawn.get(0);
+		const b = drawn.get(1);
+		check(
+			a.has(ids(nearTarget)) && a.has(ids(midTarget)),
+			"following B: B's street is on A's screen, near and mid ring",
+		);
+		check(!a.has(ids(nearCorpse)), "...and the corpse's street is not (nothing around the body any more)");
+		const extra = [...server.clients.get(0).counts.keys()].filter(id => !server.clients.get(1).counts.has(id));
+		checkEq(extra.length, 0, "every zombie A was sent in 60 ticks, B was sent too (A ⊆ B)");
+		check(
+			[...b.keys()].every(id => a.has(id)),
+			"and A draws everything B draws (the same interest)",
+		);
+		const allies = new Set(
+			server.clients
+				.get(0)
+				.buffer.states()
+				.map(s => s.slot),
+		);
+		check(allies.has(1) && !allies.has(2), "the survivors A is sent are B's neighbours: B, and not C across town");
+		// the dark (§4.3 rule 2): from B's ears, never A's
+		server.sim.clock.setClock(23);
+		for (const [z] of at) at.get(z).alpha = 0;
+		const d1 = spot(cx, cy, 420);
+		const d2 = spot(cx, cy, 90);
+		const d3 = spot(ax, cy, 80);
+		const darkFar = put("darkFar", d1.x, d1.y, 0);
+		const darkNear = put("darkNear", d2.x, d2.y, 0);
+		const darkCorpse = put("darkCorpse", d3.x, d3.y, 0);
+		drawn = run(60);
+		const an = drawn.get(0);
+		check(!an.has(ids(darkFar)), `at night a walker 400 u from B in the dark is not sent to A (nor to B)`);
+		check(an.has(ids(darkNear)), `one within ${CFG.DARK_SENSE_RANGE} u of B is: B hears it, so A does`);
+		check(!an.has(ids(darkCorpse)), "one at the CORPSE's side is not: A's own ears died with A");
+		check(!drawn.get(1).has(ids(darkFar)), "(B is not sent the far one either)");
+		// the roof (§4.3 rule 1): inside the building B stands in, from B's side of the wall
+		// a free spot inside a building, and another in the same building for the walker
+		let inside;
+		let room;
+		for (let r = 300; r <= 2400 && room === undefined; r += 150) {
+			const p0 = freeAt(cx, cy, r, true);
+			const b0 = W.buildingAt(world, p0.x, p0.y);
+			if (b0 === undefined) continue;
+			for (let k = 0; k < 64 && room === undefined; k++) {
+				const p1 = freeAt(p0.x, p0.y, 40 + k * 4, true);
+				if (W.buildingAt(world, p1.x, p1.y)?.id === b0.id && Math.hypot(p1.x - p0.x, p1.y - p0.y) > 30) {
+					inside = p0;
+					room = p1;
+				}
+			}
+		}
+		check(room !== undefined, "a building near the middle of town to stand in, with room for a walker");
+		if (inside !== undefined && room !== undefined) {
+			server.sim.clock.setClock(12);
+			const inZ = put("inside", room.x, room.y, 1);
+			for (const [z] of at) at.get(z).alpha = 1;
+			const outside = run(40).get(0).has(ids(inZ));
+			target.state.x = inside.x;
+			target.state.y = inside.y;
+			const within = run(40).get(0).has(ids(inZ));
+			check(!outside && within, "a walker in a building reaches A only while B stands in it (the roof, EDI-04)");
+			target.state.x = cx;
+			target.state.y = cy;
+			at.delete(inZ);
+			inZ.hp = 0;
+		}
+		// the ground (§4.5): a drop by B is told to A; one by the corpse is not
+		server.sim.clock.setClock(12);
+		const before = server.clients.get(0).itemAdds.length;
+		const byTarget = W.spawnGroundItem(server.sim.world, 4, 23, 1, cx + 120, cy + 30);
+		const byCorpse = W.spawnGroundItem(server.sim.world, 4, 23, 1, ax + 60, cy);
+		run(40);
+		const adds = server.clients.get(0).itemAdds.slice(before);
+		check(adds.includes(byTarget.id), "a drop at B's feet is told to A (its ground follows the ally)");
+		check(!adds.includes(byCorpse.id), "...one at the corpse is not");
+		check(server.clients.get(1).itemAdds.includes(byTarget.id), "(and B was told it too)");
+		// the follow holds only while it may: B falls -> C, unasked; C leaves idle -> nobody; A stands -> back to the body
+		told.length = 0;
+		target.state.dead = true;
+		run(2);
+		check(
+			told.length === 1 && told[0].t === 2 && told[0].why === 1 && R.followOf(0) === 2,
+			`B fell: A moves on to C by itself, and is told so (${JSON.stringify(told)})`,
+		);
+		drawn = run(40).get(0);
+		const farC = put("nearC", cx + 5000 + 150, cy, 1);
+		drawn = run(30).get(0);
+		check(drawn.has(ids(farC)) && !drawn.has(ids(nearTarget)), "...and A's screen is C's street now");
+		told.length = 0;
+		third.idle = true;
+		run(2);
+		check(
+			told.length === 1 && told[0].t === CFG.SLOT_NONE && told[0].why === 4 && R.followOf(0) === undefined,
+			`C left a body behind (idle): nobody is left to watch, A is told so (${JSON.stringify(told)})`,
+		);
+		drawn = run(30).get(0);
+		check(drawn.has(ids(nearCorpse)) && !drawn.has(ids(farC)), "...and A's interest is its own body's again");
+		third.idle = undefined;
+		target.state.dead = false;
+		R.follow(0, 1);
+		told.length = 0;
+		viewer.state.dead = false;
+		run(2);
+		check(
+			told.length === 1 && told[0].why === 3 && R.followOf(0) === undefined,
+			"A stood up (daybreak, a Rebirth): back to its body, told Alive",
+		);
+		// a follow that does not hold is never used, even before the tick's check: a living viewer is its body
+		R.follow(0, 1);
+		check(R.viewCenter(viewer).x === viewer.state.x, "a living survivor's centre is its body, whatever is asked");
+		viewer.state.dead = true;
+		check(R.viewCenter(viewer).x === target.state.x, "...a dead one's is the ally it watches");
+		target.idle = true;
+		check(R.viewCenter(viewer).x === viewer.state.x, "...unless that ally is a body left behind (idle)");
+		target.idle = undefined;
+		R.unfollow(0);
+		R.left(0);
+	}
+}
+
+// ================================================================ (sb) what a spectator costs (MP-28)
+
+section(
+	"(sb) six survivors and 150 zombies, three of them dead watching the other three: the same tick, the same bytes",
+);
+{
+	const measure = watching => {
+		const server = newWorldServer();
+		const cx = world.width / 2;
+		const cy = world.height / 2;
+		const bodies = [];
+		for (let slot = 0; slot < CFG.MAX_PLAYERS; slot++) {
+			bodies.push(addSurvivor(server, slot, cx + (slot % 3) * 900 - 900, cy + Math.floor(slot / 3) * 600 - 300));
+		}
+		for (const [, c] of server.clients) {
+			c.lag = 0;
+			c.loss = 0;
+		}
+		server.sim.clock.setClock(22);
+		seedHorde(server, CFG.MAX_ZOMBIES, cx, cy, 1300);
+		if (watching) {
+			for (const slot of [3, 4, 5]) {
+				bodies[slot].state.dead = true;
+				bodies[slot].state.hp = 0;
+			}
+			// two watch the same ally, one another: the cheap case and the common one
+			server.replicator.follow(3, 0);
+			server.replicator.follow(4, 0);
+			server.replicator.follow(5, 1);
+		}
+		const samples = [];
+		const perSecond = new Map();
+		for (const slot of server.clients.keys()) perSecond.set(slot, 0);
+		const ticks = 6 * CFG.SIM_HZ;
+		for (let i = 0; i < ticks; i++) {
+			for (const z of server.sim.horde.zombies) z.alpha = 1;
+			samples.push(tickServer(server, { shooters: [0, 1, 2], edges: P.packEdges(1, 0, 0, 0) }));
+			if ((i + 1) % CFG.SIM_HZ === 0) {
+				for (const slot of perSecond.keys()) {
+					perSecond.set(slot, Math.max(perSecond.get(slot), server.replicator.takeBytes(slot)));
+				}
+			}
+		}
+		const sorted = [...samples].sort((p, q) => p - q);
+		return {
+			avg: samples.reduce((p, q) => p + q, 0) / samples.length,
+			p95: sorted[Math.floor(sorted.length * 0.95)],
+			bytes: perSecond,
+			parts: server.replicator.stats.snapParts,
+		};
+	};
+	// warm the JIT on one run first: the comparison is between the two runs after it
+	measure(false);
+	const base = measure(false);
+	const spect = measure(true);
+	info(
+		`tick (simulation + replication): avg ${base.avg.toFixed(3)} ms / p95 ${base.p95.toFixed(3)} ms with six alive`,
+	);
+	info(
+		`                                  avg ${spect.avg.toFixed(3)} ms / p95 ${spect.p95.toFixed(3)} ms with three watching`,
+	);
+	check(
+		spect.avg <= base.avg * 1.25 + 0.05,
+		`the spectators do not make the tick dearer (${spect.avg.toFixed(3)} ms ≤ 1.25 × ${base.avg.toFixed(3)} + 0.05 ms)`,
+	);
+	checkEq(spect.parts <= base.parts + 30, true, `nor the snapshot parts (${spect.parts} vs ${base.parts})`);
+	for (const [viewer, followed] of [
+		[3, 0],
+		[4, 0],
+		[5, 1],
+	]) {
+		const got = spect.bytes.get(viewer);
+		const want = spect.bytes.get(followed);
+		info(
+			`slot ${viewer} watching ${followed}: worst second ${(got / 1000).toFixed(2)} kB vs ${(want / 1000).toFixed(2)} kB`,
+		);
+		check(
+			got <= want * 1.1 + 200,
+			`a spectator's downstream is its target's (slot ${viewer}: ≤ 1.1 × slot ${followed})`,
+		);
+		check(got <= CFG.BANDWIDTH_WORST_BPS, `and inside the §4.7 budget (${(got / 1000).toFixed(2)} kB/s)`);
+	}
 }
 
 // ---------------------------------------------------------------- verdict

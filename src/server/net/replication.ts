@@ -70,6 +70,7 @@ import {
 	encodeWorld,
 } from "shared/net/protocol";
 import { debrisMaterialId, GLASS_DEBRIS, toWireFx, tracerKindId } from "shared/net/fxWire";
+import { SpectateWhy, nextSpectateTarget } from "shared/net/spectateWire";
 import { positionLit } from "shared/sim/ai/zombieBrain";
 import { FxEvent as SimFxEvent } from "shared/sim/types";
 import { BossState, ZombieState } from "shared/game/entities";
@@ -555,6 +556,20 @@ export class Replicator {
 	 * already validated and kept within FREECAM_MAX_RANGE of the body; ground items keep following the body.
 	 */
 	private readonly views = new Map<number, { x: number; y: number; expires: number }>();
+	/**
+	 * MP-28: a dead survivor watching a living one, viewer slot -> target slot (server/net/mpHost.ts sets it on the ask,
+	 * `checkFollows` moves it on). While it holds -- the viewer dead, the target standing with somebody at the controls
+	 * (`watched`, asked again at every use) -- the viewer's interest is the TARGET's: the same centre for the rings, the
+	 * roof and the dark rules, the effects, the deltas and the ground items; never anything the target's own rules would
+	 * not send the target (§4.3, §9.1). An admin's free camera, being the admin's, still comes first.
+	 */
+	private readonly follows = new Map<number, number>();
+	/** scratch of `checkFollows` and `openTown`: the follows that end or move */
+	private readonly followMoves = new Array<number>();
+	/** MP-28: a follow changed unasked (`checkFollows`): the target fell or left, the viewer stood up. mpHost tells them */
+	onFollow?: (viewer: number, target: number, why: SpectateWhy) => void;
+	/** one closure for the session: can the survivor in `slot` be watched? (`nextWatch`) */
+	private readonly watchableSlot = (slot: number): boolean => this.watchable(this.sim.get(slot));
 
 	constructor(
 		private readonly sim: ServerSimulation,
@@ -568,6 +583,8 @@ export class Replicator {
 		sim.zombieViewLag = (slot, z, viewTick) => this.viewLagOf(slot, z, viewTick);
 		// ...and the ground items are shown by the same sight rules the horde is (audit L2)
 		sim.itemVisible = (slot, x, y) => this.canSeeAt(slot, x, y);
+		// ...and counted from where the survivor looks: a spectator gets the ground around the ally it watches (MP-28)
+		sim.itemCentre = sp => this.itemCentre(sp);
 	}
 
 	/**
@@ -578,8 +595,10 @@ export class Replicator {
 	canSeeAt(slot: number, x: number, y: number): boolean {
 		const viewer = this.sim.get(slot);
 		if (viewer === undefined) return true;
-		const vx = viewer.state.x;
-		const vy = viewer.state.y;
+		// MP-28: a spectator sees with the eyes of the ally it watches -- the very rules that ally is sent by
+		const at = this.itemCentre(viewer);
+		const vx = at.x;
+		const vy = at.y;
 		if (!visibleThroughWalls(this.buildingIdAt(vx, vy), this.buildingIdAt(x, y))) return false;
 		if (!this.wireDark()) return true;
 		const dx = x - vx;
@@ -793,6 +812,16 @@ export class Replicator {
 	 * drops snapshot parts up to AND including that tick (client/net/netClient.ts `townGuard`).
 	 */
 	openTown(change: TownChange): void {
+		// MP-28: a new town is a new street for everybody -- every client rebuilds its run around it, and nobody's camera is
+		// left on an ally of the old one (a death carried in from elsewhere opens its own card again)
+		const ended = this.followMoves;
+		ended.clear();
+		for (const [viewer] of this.follows) ended.push(viewer);
+		for (const viewer of ended) {
+			this.unfollow(viewer);
+			this.onFollow?.(viewer, SLOT_NONE, SpectateWhy.Stopped);
+		}
+		ended.clear();
 		this.mapHash = change.mapHash;
 		this.seed = change.seed;
 		const lives = new Array<WorldResetLife>();
@@ -818,6 +847,118 @@ export class Replicator {
 		this.views.delete(slot);
 	}
 
+	// ------------------------------------------------------------ the spectator (MP-28)
+
+	/** can `sp` be watched? In the world and standing (alive or down, MP-03), with somebody at the controls */
+	watchable(sp: ServerPlayer | undefined): boolean {
+		return sp !== undefined && !sp.state.dead && sp.idle !== true;
+	}
+
+	/**
+	 * The survivor `viewer` may watch next from `from` (SLOT_NONE: from their own slot), one step `dir` at a time round
+	 * the slots (shared/net/spectateWire.ts `nextSpectateTarget`): SLOT_NONE when nobody else is standing.
+	 */
+	nextWatch(viewer: number, from: number, dir: number): number {
+		return nextSpectateTarget(viewer, from, dir, this.watchableSlot);
+	}
+
+	/** whom `viewer` follows (undefined: nobody), as asked -- `watched` says whether it still holds */
+	followOf(viewer: number): number | undefined {
+		return this.follows.get(viewer);
+	}
+
+	/** MP-28: `viewer` (dead) watches `target` (standing) from now on; server/net/mpHost.ts checked both */
+	follow(viewer: number, target: number): void {
+		if (this.follows.get(viewer) === target) return;
+		this.follows.set(viewer, target);
+		this.restartInterest(viewer);
+	}
+
+	/** MP-28: back to the body; true when there was a follow to end */
+	unfollow(viewer: number): boolean {
+		if (!this.follows.has(viewer)) return false;
+		this.follows.delete(viewer);
+		this.restartInterest(viewer);
+		return true;
+	}
+
+	/**
+	 * A new centre starts with no history: the hysteresis of the old one (a body kept up to INTEREST_EXIT away, or
+	 * INTEREST_NEAR_EXIT in the near ring) must never keep something around the new centre that the target's own rings
+	 * would not -- a spectator is sent at most what its target is. The client retires the old bodies by its timeout.
+	 */
+	private restartInterest(viewer: number): void {
+		this.rings.forget(viewer);
+		this.hordeRings.forgetViewer(viewer);
+	}
+
+	/** the survivor `viewer` watches while the follow holds (viewer dead, target watchable), else undefined */
+	private watched(viewer: ServerPlayer): ServerPlayer | undefined {
+		if (this.follows.size() === 0 || !viewer.state.dead) return undefined;
+		const slot = this.follows.get(viewer.slot);
+		if (slot === undefined || slot === viewer.slot) return undefined;
+		const target = this.sim.get(slot);
+		return this.watchable(target) ? target : undefined;
+	}
+
+	/** where `viewer`'s ground items are counted from: the ally it watches, or its body (an admin's camera never moves them) */
+	itemCentre(viewer: ServerPlayer): { x: number; y: number } {
+		const w = this.watched(viewer);
+		return w !== undefined ? w.state : viewer.state;
+	}
+
+	/**
+	 * The point `viewer`'s interest is centred on (§4.3): an admin's free camera while it is live (§10), the ally a dead
+	 * survivor watches (MP-28), or the body. Allocates nothing: the camera's record or a PlayerState.
+	 */
+	private viewOf(viewer: ServerPlayer): { x: number; y: number } {
+		const v = this.liveView(viewer.slot);
+		if (v !== undefined) return v;
+		const w = this.watched(viewer);
+		return w !== undefined ? w.state : viewer.state;
+	}
+
+	/**
+	 * MP-28, at the start of every tick, before anything is gathered or sent: a follow holds only while its viewer is
+	 * dead and its target standing with somebody at the controls. A viewer up again (daybreak, a Rebirth) goes back to
+	 * its body; a target that fell, left the world or stood idle (a body its player left behind) hands its watchers on
+	 * to the next survivor in slot order, or to nobody (MP-22's window then runs). Each change is told (`onFollow`).
+	 * Six follows at most; a server where nobody watches pays one size check.
+	 */
+	private checkFollows(): void {
+		if (this.follows.size() === 0) return;
+		const moves = this.followMoves;
+		moves.clear();
+		for (const [viewer, target] of this.follows) {
+			const v = this.sim.get(viewer);
+			if (v === undefined || !v.state.dead || target === viewer || !this.watchable(this.sim.get(target))) {
+				moves.push(viewer);
+			}
+		}
+		for (const viewer of moves) {
+			const v = this.sim.get(viewer);
+			if (v === undefined) {
+				// out of the world without `left` (nothing to tell: there is no client of that slot any more)
+				this.unfollow(viewer);
+				continue;
+			}
+			if (!v.state.dead) {
+				this.unfollow(viewer);
+				this.onFollow?.(viewer, SLOT_NONE, SpectateWhy.Alive);
+				continue;
+			}
+			const target = this.nextWatch(viewer, this.follows.get(viewer) ?? SLOT_NONE, 1);
+			if (target === SLOT_NONE) {
+				this.unfollow(viewer);
+				this.onFollow?.(viewer, SLOT_NONE, SpectateWhy.Nobody);
+			} else {
+				this.follow(viewer, target);
+				this.onFollow?.(viewer, target, SpectateWhy.Moved);
+			}
+		}
+		moves.clear();
+	}
+
 	/** the free camera of `slot` while it is live, or undefined (the body is the centre); allocates nothing */
 	private liveView(slot: number): { x: number; y: number; expires: number } | undefined {
 		if (this.views.size() === 0) return undefined;
@@ -830,14 +971,16 @@ export class Replicator {
 		return v;
 	}
 
-	/** the point `viewer`'s interest is centred on: its body, or its admin free camera while that is live */
+	/** the point `viewer`'s interest is centred on (`viewOf`): its body, an admin's free camera, or the ally it watches */
 	viewCenter(viewer: ServerPlayer): Positioned {
-		const v = this.liveView(viewer.slot);
-		return v !== undefined ? { slot: viewer.slot, x: v.x, y: v.y } : interestPoint(viewer);
+		const v = this.viewOf(viewer);
+		return { slot: viewer.slot, x: v.x, y: v.y };
 	}
 
 	left(slot: number): void {
 		this.views.delete(slot);
+		// MP-28: a spectator leaving takes its follow along; whoever watched THIS slot moves on at the next tick
+		this.follows.delete(slot);
 		this.rings.forget(slot);
 		this.hordeRings.forgetViewer(slot);
 		this.directed.delete(slot);
@@ -893,6 +1036,8 @@ export class Replicator {
 		// the MicroProfiler's view of this layer (§12.2, F6): what it gathered, what it flushed, the snapshots
 		const prof = this.sim.profile;
 		prof?.begin("PZ.repl.collect");
+		// MP-28: whom each spectator watches is settled before anything is gathered for them
+		this.checkFollows();
 		this.collectWorldDeltas(tick);
 		this.collectFx();
 		if (tick % PROFILE_EVERY_TICKS === 0) this.collectProfiles();
@@ -977,10 +1122,10 @@ export class Replicator {
 			}
 			const r2 = p.range * p.range;
 			for (const viewer of this.sim.survivors()) {
-				// the viewer's interest point is where their body is (`interestPoint`), or an admin's free camera
-				const v = this.liveView(viewer.slot);
-				const dx = (v !== undefined ? v.x : viewer.state.x) - p.x;
-				const dy = (v !== undefined ? v.y : viewer.state.y) - p.y;
+				// the viewer's interest point: their body, an admin's free camera, or the ally they watch (`viewOf`)
+				const v = this.viewOf(viewer);
+				const dx = v.x - p.x;
+				const dy = v.y - p.y;
 				if (dx * dx + dy * dy <= r2) this.queueFor(viewer.slot, p.ev);
 			}
 		}
@@ -1106,10 +1251,10 @@ export class Replicator {
 		for (const viewer of this.sim.survivors()) {
 			const list = this.fxForViewer;
 			list.clear();
-			// the viewer's interest point: the body, or an admin's free camera while it is live (§10)
-			const view = this.liveView(viewer.slot);
-			const vx = view !== undefined ? view.x : viewer.state.x;
-			const vy = view !== undefined ? view.y : viewer.state.y;
+			// the viewer's interest point: the body, an admin's free camera (§10), or the ally they watch (MP-28)
+			const view = this.viewOf(viewer);
+			const vx = view.x;
+			const vy = view.y;
 			const vb = this.buildingIdAt(vx, vy);
 			// this viewer's copies of the shots (`shotFor`) are encoded below, before the next viewer's are made
 			this.shotsUsed = 0;
@@ -1520,9 +1665,9 @@ export class Replicator {
 		out.clear();
 		if (this.horde.size() === 0) return out;
 		const dark = this.wireDark();
-		const view = this.liveView(viewer.slot);
-		const vx = view !== undefined ? view.x : viewer.state.x;
-		const vy = view !== undefined ? view.y : viewer.state.y;
+		const view = this.viewOf(viewer);
+		const vx = view.x;
+		const vy = view.y;
 		const inside = buildingAt(this.sim.world, vx, vy);
 		const viewerBuilding = inside !== undefined ? inside.id : 0;
 		const picks = this.picks;
@@ -1576,9 +1721,9 @@ export class Replicator {
 		out.clear();
 		const horde = this.sim.horde;
 		if (horde === undefined) return out;
-		const view = this.liveView(viewer.slot);
-		const vx = view !== undefined ? view.x : viewer.state.x;
-		const vy = view !== undefined ? view.y : viewer.state.y;
+		const view = this.viewOf(viewer);
+		const vx = view.x;
+		const vy = view.y;
 		for (const b of horde.bossRoster.list) {
 			const netId = horde.bossRoster.netIdOf(b);
 			if (netId < 1) continue;

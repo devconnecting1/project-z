@@ -98,6 +98,10 @@
  *  36. THE GUARD'S REVIEW    (of 6e6dfa0) the empty server's close (ServerEmpty) lets the guard finish, any other close
  *                           banks as it stands; the backstop banks before it writes; verbs queued before the departure
  *                           are dropped; a tick that throws does not hold the body; LOCK_WAIT covers the guard.
+ *  39. THE SPECTATOR        (DESIGN_RULES MP-28) the server decides: only a dead survivor in this world is followed to a
+ *                           living one, in slot order, at its own rate; garbage is counted and never answered; a target
+ *                           that falls, leaves or lingers idle hands its watchers on; the last one leaving is Nobody and
+ *                           MP-22 runs as always; leave, reconnect and daybreak end the follow.
  *  37. BEM                  (DESIGN_RULES UI-13 / BEM-04) a death tells the one who died, alone, why -- Announce{Died}:
  *                           starving at 22:00 is Hunger at night, poisoned at 14:00 Poison by day; and daybreak with a
  *                           survivor standing asks for an event save ("dawn"), landed and told "saved" within the delay.
@@ -5509,6 +5513,328 @@ section("38) a save a NEWER build wrote is never written here: no lock, no write
 	} finally {
 		saves.UpdateAsync = original;
 	}
+});
+
+// ================================================================ 39: the spectator (MP-28)
+
+/** the Spectate remote of server `s`, its asks and its answers to `p` (decoded; undefined for a malformed one) */
+function spectateOf(s) {
+	const SW = require(join(SRC, "shared/net/spectateWire.ts"));
+	const remote = s.env.services.ReplicatedStorage.FindFirstChild("Net").FindFirstChild(SW.REMOTE_SPECTATE);
+	if (remote === undefined) throw new Error("no Spectate remote (MP-28)");
+	return {
+		SW,
+		ask: (p, op) => remote.OnServerEvent.Fire(p, SW.encodeSpectateAsk(op)),
+		raw: (p, payload) => remote.OnServerEvent.Fire(p, payload),
+		answers: p => remote.sent.filter(e => e.to === p).map(e => SW.decodeSpectateState(e.args[0])),
+		last: p => {
+			const all = remote.sent.filter(e => e.to === p);
+			return all.length === 0 ? undefined : SW.decodeSpectateState(all[all.length - 1].args[0]);
+		},
+		count: p => remote.sent.filter(e => e.to === p).length,
+		followOf: p => {
+			const sp = s.host.playerOf(p);
+			return sp === undefined ? undefined : s.host.replicator.followOf(sp.slot);
+		},
+	};
+}
+
+section(
+	"39) MP-28: the server decides who spectates whom -- dead asker, living target, slot order, its own rate",
+	() => {
+		const s = bootServer();
+		const v = spectateOf(s);
+		const { SW } = v;
+		const Op = SW.SpectateOp;
+		const Why = SW.SpectateWhy;
+		const lobby = s.join(newUser(), "lobby");
+		v.ask(lobby, Op.Next);
+		s.beat();
+		check(v.count(lobby) === 0, "a player in the lobby has no camera to move: no answer, nothing followed");
+		const a = s.join(newUser(), "fallen");
+		const b = s.join(newUser(), "b");
+		const c = s.join(newUser(), "c");
+		for (const p of [b, c]) {
+			s.immortal.add(p);
+			s.enter(p);
+		}
+		const spA = s.enter(a);
+		v.ask(a, Op.Next);
+		s.beat();
+		check(
+			v.last(a)?.why === Why.Alive && v.followOf(a) === undefined,
+			"a LIVING survivor asking is told Alive, and nothing changes (standing is playing)",
+			JSON.stringify(v.last(a)),
+		);
+		s.kill(a);
+		check(spA.state.dead, "the asker dies (the server's death)");
+		const slotB = s.body(b).slot;
+		const slotC = s.body(c).slot;
+		const order = [slotB, slotC].sort((x, y) => ((x - spA.slot + 6) % 6) - ((y - spA.slot + 6) % 6));
+		s.run(0.5);
+		v.ask(a, Op.Next);
+		s.beat();
+		check(
+			v.last(a)?.why === Why.Following && v.last(a)?.target === order[0] && v.followOf(a) === order[0],
+			`dead, Next: the first survivor standing after its own slot, in slot order (slot ${order[0]})`,
+			JSON.stringify(v.last(a)),
+		);
+		check(
+			s.host.replicator.viewCenter(spA).x === s.sim.get(order[0]).state.x,
+			"...and the server's interest for it is centred on that survivor",
+		);
+		v.ask(a, Op.Next);
+		s.beat();
+		check(v.last(a)?.target === order[1], "Next again: the other one", JSON.stringify(v.last(a)));
+		v.ask(a, Op.Next);
+		s.beat();
+		check(v.last(a)?.target === order[0], "...and round again: the cycle is stable", JSON.stringify(v.last(a)));
+		v.ask(a, Op.Previous);
+		s.beat();
+		check(v.last(a)?.target === order[1], "Previous: the one before", JSON.stringify(v.last(a)));
+		v.ask(a, Op.Stop);
+		s.beat();
+		check(v.last(a)?.why === Why.Stopped && v.last(a)?.target === 255, "Stop: back to the body");
+		check(
+			v.followOf(a) === undefined && s.host.replicator.viewCenter(spA).x === spA.state.x,
+			"...its interest too",
+		);
+		// what a client cannot do: name a slot, change the version, send garbage -- dropped, counted, never answered
+		s.run(2);
+		const before = v.count(a);
+		const malformedBefore = spA.counters.malformed;
+		const bufOf = arr => {
+			const out = buffer.create(arr.length);
+			for (let i = 0; i < arr.length; i++) buffer.writeu8(out, i, arr[i]);
+			return out;
+		};
+		for (const bad of [
+			"next",
+			1,
+			{ op: 1 },
+			bufOf([SW.SPECTATE_HEADER, 1, order[1]]),
+			bufOf([SW.SPECTATE_HEADER, 7]),
+			bufOf([SW.SPECTATE_KIND * 16 + 2, 1]),
+			bufOf([SW.SPECTATE_HEADER]),
+		]) {
+			v.raw(a, bad);
+		}
+		s.beat();
+		check(
+			v.count(a) === before && v.followOf(a) === undefined,
+			"a slot tacked on, an op out of range, another version, a string, a table: no answer, nothing followed",
+		);
+		check(spA.counters.malformed >= malformedBefore + 7, "...each counted as malformed (§8.2)");
+		// its own rate: a burst of asks is answered up to the bucket, the rest dropped unanswered (not a kick)
+		s.run(3);
+		const burstFrom = v.count(a);
+		for (let i = 0; i < 30; i++) v.ask(a, Op.Next);
+		s.beat();
+		const answered = v.count(a) - burstFrom;
+		check(
+			answered === SW.SPECTATE_BURST && !a.kicked,
+			`30 asks at once: ${SW.SPECTATE_BURST} answered (SPECTATE_BURST), the rest dropped, nobody kicked`,
+			`${answered} answered`,
+		);
+		s.run(1);
+		const refill = v.count(a);
+		v.ask(a, Op.Next);
+		s.beat();
+		check(v.count(a) === refill + 1, `a second later the bucket has refilled (${SW.SPECTATE_RATE}/s)`);
+		// a script hammering the remote is a flood like any other (the connection's line, §8.2)
+		for (let i = 0; i < 600; i++) v.ask(a, Op.Next);
+		s.beat();
+		check(a.kicked === true, "600 asks in one instant: the flood kick, as on every remote (§8.2)");
+	},
+);
+
+section(
+	"39b) MP-28: the target falls or leaves, two watch one, the first of the night, the last of the town (MP-22)",
+	() => {
+		const { WIPE_DECISION_S } = require(join(SRC, "server/sim/life.ts"));
+		const s = bootServer();
+		const wipes = s.wipes();
+		const v = spectateOf(s);
+		const { SW } = v;
+		const Op = SW.SpectateOp;
+		const Why = SW.SpectateWhy;
+		const a = s.join(newUser(), "first");
+		const d = s.join(newUser(), "second");
+		const b = s.join(newUser(), "b");
+		const c = s.join(newUser(), "c");
+		for (const p of [a, d, b, c]) s.enter(p);
+		for (const p of [b, c]) s.immortal.add(p);
+		const standing = slot => slot !== undefined && s.sim.get(slot) !== undefined && !s.sim.get(slot).state.dead;
+		s.sim.clock.setClock(22);
+		// the first to die of the night: three survivors still standing
+		s.kill(a);
+		s.run(0.5);
+		v.ask(a, Op.Next);
+		s.beat();
+		check(
+			v.last(a)?.why === Why.Following && standing(v.last(a).target),
+			"the first to die at night watches a survivor still standing",
+			JSON.stringify(v.last(a)),
+		);
+		// a second one dies (whoever watched them moves on) and both end up on the same survivor
+		s.kill(d);
+		check(standing(v.followOf(a)), "whoever A watched, A watches somebody standing after D fell");
+		s.run(0.5);
+		for (let i = 0; i < 4 && v.followOf(d) !== v.followOf(a); i++) {
+			v.ask(d, Op.Next);
+			s.beat();
+		}
+		const shared = v.followOf(a);
+		check(shared !== undefined && v.followOf(d) === shared, "two dead survivors watch the same one");
+		const sharedPlayer = s.body(b).slot === shared ? b : c;
+		const other = sharedPlayer === b ? c : b;
+		const otherSlot = s.body(other).slot;
+		// the target falls: both move on to the other survivor, unasked, and are told once each
+		const askedA = v.count(a);
+		const askedD = v.count(d);
+		s.immortal.delete(sharedPlayer);
+		s.kill(sharedPlayer);
+		check(
+			v.count(a) === askedA + 1 &&
+				v.last(a)?.why === Why.Moved &&
+				v.last(a)?.target === otherSlot &&
+				v.count(d) === askedD + 1 &&
+				v.last(d)?.why === Why.Moved &&
+				v.last(d)?.target === otherSlot,
+			"their survivor falls: both move on to the last one standing by themselves, each told once (Moved)",
+			JSON.stringify([v.last(a), v.last(d)]),
+		);
+		// the last one goes Home: nobody is left to watch -- told Nobody -- and MP-22's window runs as always
+		s.immortal.delete(other);
+		s.exit(other);
+		s.beat();
+		check(
+			v.last(a)?.why === Why.Nobody && v.followOf(a) === undefined && v.followOf(d) === undefined,
+			"the last survivor leaves the world: nobody to watch, both told so, both back to their bodies",
+			JSON.stringify([v.last(a), v.last(d)]),
+		);
+		s.run(0.5);
+		v.ask(a, Op.Next);
+		s.beat();
+		check(v.last(a)?.why === Why.Nobody, "asking again: Nobody (the server never follows a body nobody stands in)");
+		// a living body in the lobby still stands for MP-22 (rule 6): it comes back and falls, the last of the town
+		s.enter(other);
+		s.run(0.5);
+		v.ask(a, Op.Next);
+		s.beat();
+		check(v.last(a)?.target === s.body(other).slot, "the last survivor comes back: A watches them again");
+		s.kill(other);
+		s.beat();
+		check(
+			v.last(a)?.why === Why.Nobody && s.host.lives.wipeWindowOpen(),
+			"...and falls: A is told Nobody, and MP-22's window opens as it always has",
+			JSON.stringify(v.last(a)),
+		);
+		s.run(WIPE_DECISION_S + 3);
+		check(
+			wipes.length === 1,
+			"nobody paid: the world ends and a new town begins (MP-22 untouched)",
+			JSON.stringify(wipes),
+		);
+		check(
+			v.followOf(a) === undefined && v.followOf(d) === undefined && s.body(a)?.state.dead === false,
+			"...everybody on their feet in it, nobody's camera on anyone",
+		);
+	},
+);
+
+section("39c) MP-28: a body left in a fight is not watched; leave, reconnect, daybreak, a silent link", () => {
+	const s = bootServer();
+	const v = spectateOf(s);
+	const { SW } = v;
+	const Op = SW.SpectateOp;
+	const Why = SW.SpectateWhy;
+	const a = s.join(newUser(), "watcher");
+	const b = s.join(newUser(), "b");
+	const c = s.join(newUser(), "c");
+	for (const p of [a, b, c]) s.enter(p);
+	for (const p of [b, c]) s.immortal.add(p);
+	s.sim.clock.setClock(23);
+	const spA = s.kill(a);
+	s.run(0.5);
+	for (let i = 0; i < 3 && v.followOf(a) !== s.body(b).slot; i++) {
+		v.ask(a, Op.Next);
+		s.beat();
+	}
+	check(v.followOf(a) === s.body(b).slot, "A watches B");
+	// a silent link: B sends nothing for ten seconds (the server fills its ticks) -- still a survivor, still watched
+	const told = v.count(a);
+	s.run(10);
+	check(
+		v.followOf(a) === s.body(b).slot && v.count(a) === told,
+		"B's client goes quiet for 10 s: still watched, nothing told",
+	);
+	// B quits in the middle of a fight: the body stays behind with nobody at the controls -- not a survivor to watch
+	const spB = s.body(b);
+	spB.state.godMode = false;
+	s.sim.combat.damageActor(spB.slot, spB.state, spB.save, 1, true);
+	s.beat();
+	s.immortal.delete(b);
+	s.quit(b);
+	s.beat();
+	check(spB.idle === true, "B quit in a fight: the body lingers, idle (§7.2)");
+	check(
+		v.last(a)?.why === Why.Moved && v.followOf(a) === s.body(c).slot,
+		"A is moved on to C at once, not left on a body nobody plays",
+		JSON.stringify(v.last(a)),
+	);
+	// A goes to the lobby and comes back: the follow went with the body, and comes back only if asked
+	s.exit(a);
+	check(s.host.replicator.followOf(spA.slot) === undefined, "A leaves the world: its follow goes with it");
+	const back = s.enter(a);
+	check(
+		back?.state.dead === true && v.followOf(a) === undefined,
+		"A comes back dead: no camera on anyone until asked",
+	);
+	s.run(0.5);
+	v.ask(a, Op.Next);
+	s.beat();
+	check(v.followOf(a) === s.body(c).slot, "...and asking works again");
+	// a reconnect: the same
+	s.quit(a);
+	s.beat();
+	const a2 = s.join(a.UserId, "watcher");
+	const again = s.enter(a2);
+	check(
+		again?.state.dead === true && v.followOf(a2) === undefined,
+		"a reconnect comes back dead and following nobody",
+	);
+	s.run(0.5);
+	v.ask(a2, Op.Next);
+	s.beat();
+	check(v.followOf(a2) === s.body(c).slot, "...and may watch again");
+	// a Rebirth stands A up: the follow ends, A is told Alive
+	const save = s.save(a2);
+	save.money = 1000;
+	const reborn = s.shop(a2, { kind: "rebirth", runRev: save.runRev });
+	s.beat();
+	check(
+		reborn.ok === true && v.last(a2)?.why === Why.Alive && v.followOf(a2) === undefined,
+		"a Rebirth stands A up: the follow ends and A is told so (Alive)",
+		JSON.stringify(v.last(a2)),
+	);
+	// so does daybreak (a death with the night nearly over)
+	const e = s.join(newUser(), "dawn");
+	s.enter(e);
+	s.save(e).money = 0;
+	s.nightLeft(2);
+	s.kill(e);
+	s.run(0.5);
+	v.ask(e, Op.Next);
+	s.beat();
+	check(v.last(e)?.why === Why.Following, "a death near dawn: watching an ally");
+	const up = s.runUntil(() => s.body(e)?.state.dead === false, 8);
+	s.beat();
+	check(
+		up >= 0 && v.last(e)?.why === Why.Alive && v.followOf(e) === undefined,
+		"daybreak stands them up: the follow ends and they are told so (Alive)",
+		JSON.stringify(v.last(e)),
+	);
 });
 
 // ================================================================

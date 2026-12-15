@@ -557,6 +557,12 @@ If nobody is left standing, a new town begins at day 1."
 ,,,survivors still standing.
 ,,,You wake at first light.
 ,,,Your new life starts at day 1.
+,"followed by a countdown, e.g. ""You wake at daybreak in 3:17""",,You wake at daybreak in
+,,,survivor still standing
+,,,survivors still standing
+,button: leave this town for the lobby (your body still wakes at daybreak),,Leave
+,button: watch a survivor who is still alive (the camera follows them),,Spectate
+,"bar caption over a player name: ""watching <name>"" (the camera follows them)",,Spectating
 ,,,"No Rebirth in time: a new town begins at day 1, with a new life for everyone who fell."
 ,,,Nobody wakes you here. Rebirth continues this life; New game starts a new one at day 1.
 ,,,Nobody wakes you here. Rebirth continues this life.

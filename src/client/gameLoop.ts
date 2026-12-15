@@ -176,6 +176,19 @@ export class GameLoop {
 	/** buildings whose roof is (or may be) not fully opaque; eased even off-screen */
 	private fadingRoofs = new Set<Solid>();
 	private queryBuf: Array<Solid> = [];
+	/**
+	 * MP-28: the slot of the ally a dead survivor watches (the server's word, main.client.ts `setWatch`), or -1. While its
+	 * body is drawn the camera follows it, and so does everything that is "where you are" on this screen -- the roof that
+	 * opens, the crown that turns see-through, the night's shadows -- never the corpse (`viewX` / `viewY`).
+	 */
+	private watchSlot = -1;
+	/** the view moved to another body (a new target, or back to your own): the camera cuts instead of panning across town */
+	private watchCut = false;
+	/** where this screen is looking from this frame: your survivor, or the ally you watch (MP-28) */
+	private viewX = 0;
+	private viewY = 0;
+	/** the ally's body was found this frame (`refreshView`) */
+	private watchingNow = false;
 	/** this frame's standing zombies by position: what a tree's canopy asks (updateCanopy) */
 	private readonly underCanopy = new BodyGrid();
 	/** scratch: the price pylon's drawn rect, the one `updateCanopy` fades (no table per sign per frame) */
@@ -314,6 +327,10 @@ export class GameLoop {
 		}
 		this.netFx.clear();
 		this.wireOpts.localSlot = -1;
+		// a new run looks from its own survivor (MP-28)
+		this.watchSlot = -1;
+		this.watchCut = false;
+		this.watchingNow = false;
 		this.particles.clear();
 		const spawn = this.findSpawnPoint();
 		this.player = createPlayer(save, spawn.x, spawn.y);
@@ -547,17 +564,29 @@ export class GameLoop {
 		// teleport (a daybreak or Rebirth stand-up, an admin): cut there, not panned across the town
 		const cam = ctx.cam;
 		const zoom = math.max(cam.zoom, 0.01);
-		if (
-			this.entry.frame(
-				dt,
-				netActive() && netPlaced(),
-				netSnaps(),
-				p.x - cam.x,
-				p.y - cam.y,
-				cam.viewW / 2 / zoom,
-				cam.viewH / 2 / zoom,
-			)
-		) {
+		const entryCut = this.entry.frame(
+			dt,
+			netActive() && netPlaced(),
+			netSnaps(),
+			p.x - cam.x,
+			p.y - cam.y,
+			cam.viewW / 2 / zoom,
+			cam.viewH / 2 / zoom,
+		);
+		// MP-28: dead and watching an ally, the camera is on THEIR body (a cut when the view moves to another one); while a
+		// new target's body has not reached this screen yet the camera waits where it is, never back on the corpse
+		this.refreshView();
+		if (this.watchSlot >= 0 || this.watchCut) {
+			if (this.watchCut && (this.watchingNow || this.watchSlot < 0)) {
+				this.watchCut = false;
+				if (!cam.detached) {
+					cam.x = this.viewX;
+					cam.y = this.viewY;
+				}
+			} else if (this.watchingNow) {
+				cam.follow(this.viewX, this.viewY, math.min(1, dt * 8));
+			}
+		} else if (entryCut) {
 			// (the admin's free camera stays where the admin put it: `follow` ignores it too)
 			if (!ctx.cam.detached) {
 				ctx.cam.x = p.x;
@@ -569,6 +598,46 @@ export class GameLoop {
 		ctx.cam.update(dt);
 		this.updateWorldFx(ctx.cam, dt);
 		ctx.input.beginFrame();
+	}
+
+	// ------------------------------------------------------------------ the spectator's view (MP-28)
+
+	/**
+	 * MP-28: the ally the camera follows -- the slot the server says (client/net/netClient.ts `netSpectateTarget`), or -1
+	 * for your own survivor. A change is a cut, not a pan across town (the server's interest jumps with it).
+	 */
+	setWatch(slot: number): void {
+		const s = slot >= 0 ? slot : -1;
+		if (s === this.watchSlot) return;
+		this.watchSlot = s;
+		this.watchCut = true;
+	}
+
+	/** where this screen is looking from: the ally being watched (MP-28), else your survivor -- the minimap's centre too */
+	lookX(): number {
+		return this.viewX;
+	}
+
+	lookY(): number {
+		return this.viewY;
+	}
+
+	/** this frame's view point: the watched ally's drawn body when it is on this screen, else your own survivor */
+	private refreshView(): void {
+		this.watchingNow = false;
+		if (this.watchSlot >= 0 && netActive()) {
+			for (const ally of remotePlayers()) {
+				if (ally.slot !== this.watchSlot) continue;
+				this.viewX = ally.x;
+				this.viewY = ally.y;
+				this.watchingNow = true;
+				return;
+			}
+			// the new target is not drawn yet: the view stays where it was (the camera waits there too)
+			return;
+		}
+		this.viewX = this.player.x;
+		this.viewY = this.player.y;
 	}
 
 	// ------------------------------------------------------------------ roofs, canopies, shake
@@ -597,10 +666,10 @@ export class GameLoop {
 				this.updateCanopy(s, dt);
 			}
 		}
-		const p = this.player;
 		for (const s of this.fadingRoofs) {
-			// the footprint's parts, not its box: standing on the porch or in a loading notch is outside (EDI-04)
-			const inside = insideBuilding(s, p.x, p.y);
+			// the footprint's parts, not its box: standing on the porch or in a loading notch is outside (EDI-04) -- from
+			// where this screen looks: your survivor, or the ally you watch (MP-28)
+			const inside = insideBuilding(s, this.viewX, this.viewY);
 			const target = clamp(roofTargetAlpha(inside), 0, 1);
 			const a = lerp(s.roofAlpha ?? 1, target, ease(ROOF_LERP, dt));
 			if (target >= 1 && a > 0.995) {
@@ -631,10 +700,11 @@ export class GameLoop {
 		// any part of a body (≈18 px radius) under the canopy counts: nobody hides half-covered
 		const r = (s.canopyR ?? 80) + 18;
 		const r2 = r * r;
-		const p = this.player;
-		// the survivor, then the standing zombies from the cells under the crown only (updateWorldFx filled the grid
-		// this frame), then the bosses
-		if ((p.x - cx) * (p.x - cx) + (p.y - cy) * (p.y - cy) < r2 || this.underCanopy.anyWithin(cx, cy, r)) {
+		// the survivor (or the ally you watch, MP-28), then the standing zombies from the cells under the crown only
+		// (updateWorldFx filled the grid this frame), then the bosses
+		const px = this.viewX;
+		const py = this.viewY;
+		if ((px - cx) * (px - cx) + (py - cy) * (py - cy) < r2 || this.underCanopy.anyWithin(cx, cy, r)) {
 			return true;
 		}
 		for (const b of this.bosses) {
@@ -651,8 +721,9 @@ export class GameLoop {
 		const y0 = q.y - 18;
 		const x1 = q.x + q.w + 18;
 		const y1 = q.y + q.h + 18;
-		const p = this.player;
-		if ((p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) || this.underCanopy.anyInRect(x0, y0, x1, y1)) return true;
+		const px = this.viewX;
+		const py = this.viewY;
+		if ((px > x0 && px < x1 && py > y0 && py < y1) || this.underCanopy.anyInRect(x0, y0, x1, y1)) return true;
 		for (const b of this.bosses) {
 			if (b.x > x0 && b.x < x1 && b.y > y0 && b.y < y1) return true;
 		}
@@ -685,8 +756,9 @@ export class GameLoop {
 	private shadowOffset(x: number, y: number, len: number): { x: number; y: number } {
 		const out = this.shadowOut;
 		if (this.nightLight) {
-			const dx = x - this.player.x;
-			const dy = y - this.player.y;
+			// away from where this screen looks from (your survivor, or the ally you watch: MP-28)
+			const dx = x - this.viewX;
+			const dy = y - this.viewY;
 			const d = math.sqrt(dx * dx + dy * dy);
 			if (d < 1) {
 				out.x = 0;

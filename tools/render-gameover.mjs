@@ -19,7 +19,9 @@
  * survivors still standing, the record, the cause the server told -- UI-13's lesson): the first death, waiting with an
  * ally up, the last one down (the town falls
  * unless someone pays), a New game waiting for first light, no Rebirth money, and the end of a run with nobody to wake
- * you (offline).
+ * you (offline). And MP-28's spectator, in a live session: the compact "You died" with Leave | Spectate | Rebirth now
+ * (`mp-died`), without the coins for the Rebirth (`mp-died-broke`), and the thin bar at the top once Spectate is pressed
+ * (`spectating`) -- an older checkout draws its big card for the first two and nothing new for the third.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -108,11 +110,20 @@ function useDevice(touch) {
 
 const noop = () => {};
 /** the handlers main.client.ts passes; `cause`: why the server said this survivor died (UI-13, an older checkout ignores it) */
-const handlers = (newRun = true, cause = undefined) => ({
+const handlers = (newRun = true, cause = undefined, watch = undefined) => ({
 	onRebirth: noop,
 	onNewRun: newRun ? noop : undefined,
 	onHome: noop,
 	cause: cause === undefined ? undefined : () => cause,
+	// MP-28: a live session's spectator (main.client.ts passes these where the server runs it)
+	...(watch === undefined
+		? {}
+		: {
+				onSpectate: noop,
+				onSpectateStep: noop,
+				spectating: () => watch.watching === true,
+				spectated: () => watch.watched ?? "",
+			}),
 });
 /** shared/data/deathCause.ts DeathKind */
 const HORDE = 1;
@@ -154,6 +165,27 @@ const CASES = [
 		wait: { seconds: 125, night: true, standing: 2, newLife: true },
 	},
 	{
+		name: "mp-died",
+		save: { money: 60, deathCount: 0, runRev: 3, lifeDeaths: 1, day: 4, bestDay: 9 },
+		summary: { days: 4, bestDay: 9, level: 6, kills: 41, bosses: 0, first: false, record: false },
+		wait: { seconds: 197, night: true, standing: 2, watch: {} },
+		cause: { kind: HORDE, night: true },
+	},
+	{
+		name: "mp-died-broke",
+		save: { money: 4, deathCount: 0, runRev: 3, lifeDeaths: 1, day: 4, bestDay: 9 },
+		summary: { days: 4, bestDay: 9, level: 6, kills: 41, bosses: 0, first: false, record: false },
+		wait: { seconds: 102, night: true, standing: 1, watch: {} },
+		cause: { kind: HORDE, night: true },
+	},
+	{
+		name: "spectating",
+		save: { money: 60, deathCount: 0, runRev: 3, lifeDeaths: 1, day: 4, bestDay: 9 },
+		summary: { days: 4, bestDay: 9, level: 6, kills: 41, bosses: 0, first: false, record: false },
+		wait: { seconds: 197, night: true, standing: 2, watch: { watching: true, watched: "Maya" } },
+		cause: { kind: HORDE, night: true },
+	},
+	{
 		name: "offline",
 		save: { money: 20, deathCount: 0, runRev: 2, lifeDeaths: 1, day: 4, bestDay: 6 },
 		summary: { days: 4, bestDay: 6, level: 3, kills: 30, bosses: 0, first: false, record: false },
@@ -183,7 +215,7 @@ function open(c) {
 	const handle = GO.showDaybreakWait(
 		ctx,
 		c.summary,
-		handlers(w.newLife !== true, c.cause),
+		handlers(w.newLife !== true, c.cause, w.watch),
 		w.newLife === true,
 		() => w.standing,
 	);

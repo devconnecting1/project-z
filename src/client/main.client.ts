@@ -45,6 +45,7 @@ import { BREAK_CARD_WAIT_S, NightTally } from "./systems/nightReport";
 import { pickupCount } from "./systems/pickups";
 import * as net from "./systems/saveClient";
 import * as Bag from "./net/backpackSync";
+import * as Watch from "./net/spectateClient";
 import * as Match from "./net/matchClient";
 import { showLogo } from "./ui/logo";
 import { LobbyHandle, LobbyPage, LobbyStatus, RunState, showLobby } from "./ui/lobby";
@@ -392,6 +393,9 @@ function closePause(): void {
 /** takes the MP-21 wait off the screen (it came back, or the player left before it ended) */
 function closeDawnWait(): void {
 	if (dawnWait === undefined) return;
+	// MP-28: the camera comes home with the card -- the server's follow ends with it (told; a stand-up ended it already)
+	Watch.stop();
+	loop.setWatch(-1);
 	dawnWait.close();
 	dawnWait = undefined;
 	dawnOverdue = 0;
@@ -643,7 +647,8 @@ function pushHud(): void {
 		quick: Bag.quickUse.frame(p, save, os.clock()),
 	});
 	// the compass or the GPS in hand (E2): the needle to the camp, or the map of the streets around you
-	hud.updateNav(refs.world, p.x, p.y, save);
+	// ...around where this screen looks from: your survivor, or the ally you watch (MP-28)
+	hud.updateNav(refs.world, loop.lookX(), loop.lookY(), save);
 	// no "E: ..." prompt for a survivor who cannot act: a screen over the run, or dead (UI-06: the loop, and this,
 	// now run behind the MP-21 wait for daybreak too)
 	const held =
@@ -736,6 +741,7 @@ function openDeath(): void {
 		 */
 		if (!counting) dawnBudget = daybreakWaitSeconds(loop.getRefs().daynight.dayTime);
 		dawnOverdue = 0;
+		const watchable = Watch.available();
 		dawnWait = showDaybreakWait(
 			ctx,
 			summary,
@@ -744,6 +750,12 @@ function openDeath(): void {
 				onNewRun: newLifeWaiting ? undefined : doNewRun,
 				onHome: goLobby,
 				cause: deathCauseNow,
+				// MP-28: with somebody standing the card is "You died" with Leave | Spectate | Rebirth now, and Spectate
+				// puts the camera on an ally (the server's choice) behind a thin bar -- where this server runs it
+				onSpectate: watchable ? Watch.start : undefined,
+				onSpectateStep: watchable ? Watch.step : undefined,
+				spectating: watchable ? Watch.spectating : undefined,
+				spectated: watchable ? Watch.watchedName : undefined,
 			},
 			newLifeWaiting,
 		);
@@ -787,6 +799,8 @@ function enterToWait(): void {
 function updateDawnWait(dt: number): void {
 	const wait = dawnWait;
 	if (wait === undefined) return;
+	// MP-28: the ally the server says this survivor watches (-1: the body); it ends by itself on the server's word
+	loop.setWatch(Watch.frame());
 	const refs = loop.getRefs();
 	if (!refs.player.dead) {
 		closeDawnWait();
@@ -836,7 +850,8 @@ function mountRun(enterWorld = true): void {
 	Flyover.releaseFlyover();
 	setPhase("playing");
 	hud.onPause = () => {
-		if (pauseCleanup === undefined && ctx.phase === "playing") openPause();
+		// MP-28: the menu (and the Shop through it) is there for a dead survivor watching an ally too
+		if (pauseCleanup === undefined && (ctx.phase === "playing" || Watch.spectating())) openPause();
 	};
 	hud.onBackpack = toggleBackpack;
 	hud.setOnMap(toggleMap);
@@ -871,7 +886,7 @@ function mountRun(enterWorld = true): void {
 		// up the D-pad sorts it (scoreboard.ts), so it switches no weapon (ITM-06: the D-pad cycles them otherwise)
 		if (input.scoreboardPressed) hud.toggleScoreboard();
 		if (hud.scoreboard()?.isOpen() === true) input.weaponCycle = 0;
-		if (input.pausePressed && ctx.phase === "playing") {
+		if (input.pausePressed && (ctx.phase === "playing" || Watch.spectating())) {
 			if (mapCleanup !== undefined) closeMap();
 			else if (pauseCleanup === undefined) openPause();
 			else closePause();

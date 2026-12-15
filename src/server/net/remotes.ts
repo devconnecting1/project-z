@@ -13,6 +13,7 @@
  *   Intent    RemoteEvent            C→S  reliable, ordered: it changes persistent state (F3)
  *   World     RemoteEvent            S→C  reliable world deltas and the roster (§4.5)
  *   Self      RemoteEvent            S→C  save mirror deltas (F3)
+ *   Spectate  RemoteEvent            ↔    the dead survivor's camera on an ally (MP-28, shared/net/spectateWire.ts)
  *
  * Engine limits honoured here (verified against /roblox/creator-docs and @rbxts/types):
  *   - an UnreliableRemoteEvent payload over 1000 bytes is DROPPED silently, so every unreliable send checks
@@ -32,6 +33,7 @@ import {
 	REMOTE_TIME_SYNC,
 	REMOTE_WORLD,
 } from "shared/net/protocol";
+import { REMOTE_SPECTATE } from "shared/net/spectateWire";
 
 const ReplicatedStorage = game.GetService("ReplicatedStorage");
 
@@ -44,6 +46,8 @@ export interface MpRemotes {
 	world: RemoteEvent;
 	self: RemoteEvent;
 	timeSync: UnreliableRemoteEvent;
+	/** MP-28: the asks of a dead survivor (C→S) and the server's word on whom they watch (S→C) */
+	spectate: RemoteEvent;
 }
 
 type RemoteClassName = "RemoteEvent" | "UnreliableRemoteEvent";
@@ -85,6 +89,7 @@ export function createMpRemotes(): MpRemotes {
 		world: ensureRemote(folder, REMOTE_WORLD, "RemoteEvent"),
 		self: ensureRemote(folder, REMOTE_SELF, "RemoteEvent"),
 		timeSync: ensureRemote(folder, REMOTE_TIME_SYNC, "UnreliableRemoteEvent"),
+		spectate: ensureRemote(folder, REMOTE_SPECTATE, "RemoteEvent"),
 	};
 }
 
@@ -115,6 +120,14 @@ export function onTimeSync(
 	handler: (player: Player, payload: unknown) => void,
 ): RBXScriptConnection {
 	return remotes.timeSync.OnServerEvent.Connect((player, payload) => handler(player, payload));
+}
+
+/** MP-28: a Spectate ask (shared/net/spectateWire.ts decodes it; server/net/mpHost.ts decides) */
+export function onSpectate(
+	remotes: MpRemotes,
+	handler: (player: Player, payload: unknown) => void,
+): RBXScriptConnection {
+	return remotes.spectate.OnServerEvent.Connect((player, payload) => handler(player, payload));
 }
 
 // ---------------------------------------------------------------- sending (S→C)
@@ -152,4 +165,9 @@ export function sendWorldAll(remotes: MpRemotes, packet: buffer): void {
 
 export function sendSelf(remotes: MpRemotes, player: Player, packet: buffer): void {
 	remotes.self.FireClient(player, packet);
+}
+
+/** MP-28: the server's word on whom this client watches (an encoded `state`, reliable: the last one is the truth) */
+export function sendSpectate(remotes: MpRemotes, player: Player, packet: buffer): void {
+	remotes.spectate.FireClient(player, packet);
 }
