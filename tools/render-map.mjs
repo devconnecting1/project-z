@@ -195,6 +195,8 @@ if (args.compare !== undefined) {
 if (args.src !== undefined) process.env.PZ_SRC = resolve(args.src);
 const { installShims } = await import("./luau-shim.mjs");
 const { SRC, require } = installShims({ seed: 1 });
+// shared/log.ts (the informational console lines) asks `game` for RunService at load: a render is no Studio, so it says no
+globalThis.game ??= { GetService: () => ({ IsStudio: () => false }) };
 const { installFakeGui } = await import("./fake-gui.mjs");
 const gui = installFakeGui();
 
@@ -207,6 +209,10 @@ const { darkAlphaAt } = require(join(SRC, "shared/sim/clock.ts"));
 const { WorldView, SHELTER_SEE_THROUGH } = require(join(SRC, "client/view/worldView.ts"));
 const HV = require(join(SRC, "client/view/humanoidView.ts"));
 const SV = require(join(SRC, "client/view/survivorView.ts"));
+// the bosses (DESIGN_RULES ART-14), when the checkout draws them: a scene's `actors.bosses` (tools/render-bossbar.mjs)
+const BOSS_MODULE = join(SRC, "client/view/bossView.ts");
+const BV = existsSync(BOSS_MODULE) ? require(BOSS_MODULE) : undefined;
+const { createBoss } = require(join(SRC, "shared/game/entities.ts"));
 const ART_MODULE = join(SRC, "client/view/worldArt.ts");
 const worldArt = existsSync(ART_MODULE) ? require(ART_MODULE) : undefined;
 // the signs' module: where a gas station's price pylon is drawn (the rect its fade tests), on a checkout that has it
@@ -1257,6 +1263,8 @@ function drawScene(world, scene, opts) {
 			actors = {
 				survivor: s !== undefined && ok(s) ? { x: s.x, y: s.y } : undefined,
 				zombies: scene.actors.zombies.filter(ok),
+				// bosses stand where the scene put them (a boss fills a street: no solid is tested)
+				bosses: scene.actors.bosses ?? [],
 			};
 		} else {
 			actors = actorsFor(world, scene);
@@ -1349,6 +1357,23 @@ function drawScene(world, scene, opts) {
 			false,
 			false,
 		);
+	}
+	// the bosses, by the game's own call (client/view/bossView.ts `drawBoss`): the pixel art once its sheets are live
+	for (const spec of actors.bosses ?? []) {
+		if (BV === undefined) break;
+		const boss = createBoss(spec.type, spec.x, spec.y);
+		boss.angle = spec.angle ?? 0;
+		boss.hitFlash = spec.flash ?? 0;
+		if (boss.bodyX !== undefined && boss.bodyY !== undefined) {
+			// the centipede's body trails behind its head, along a gentle curve (the wire never sends it: the view rebuilds it)
+			for (let i = 0; i < boss.bodyX.length; i++) {
+				const back = i * 14;
+				boss.bodyX[i] = spec.x - Math.cos(boss.angle) * back - Math.sin(boss.angle) * Math.sin(i / 5) * 18;
+				boss.bodyY[i] = spec.y - Math.sin(boss.angle) * back + Math.cos(boss.angle) * Math.sin(i / 5) * 18;
+			}
+		}
+		boss.moveCycle = spec.cycle ?? 40;
+		BV.drawBoss(renderer, cam, v, boss, spec.clock ?? 0.4, shadow);
 	}
 	let aim = 0;
 	if (actors.survivor !== undefined) {

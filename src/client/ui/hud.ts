@@ -13,8 +13,10 @@ import {
 	placeTouchSky,
 } from "./hudConsole";
 import { HudNav } from "./hudNav";
+import { BOSS_BAR_H, BOSS_BAR_MIN_W, BOSS_BAR_W, BossBar } from "./hudBoss";
 import { QuickDeck, quickViewsOf } from "./hudQuick";
 import { currentScheme } from "./tutorial";
+import type { BossState } from "shared/game/entities";
 import type { PlayerSaveData } from "shared/game/save";
 import type { WorldData } from "shared/game/world";
 import { HudSky, SKY_PLATE_H, SKY_PLATE_W, skyPlate } from "./hudSky";
@@ -41,6 +43,7 @@ import {
 	makeAnchored,
 	makeFrame,
 	makeLabel,
+	onLayoutChange,
 	reducedMotion,
 	setBadge,
 	setDesign,
@@ -100,6 +103,13 @@ const FEED_GAP = 6;
 const BANNER_POP = 1.2;
 /** on touch, between a message over the top centre and what sits in the corner: the sky's plate, the chip */
 const MESSAGE_GAP = 8;
+/**
+ * between the boss bar (UI-24, hudBoss.ts) and the banner under it: the banner, the dawn card and the feed all move down by
+ * the bar's height and this while a boss is on the bar
+ */
+const BOSS_GAP = 6;
+/** how far down the messages go while the boss bar is up, design units (x the HUD size, like the boxes themselves) */
+const BOSS_SHIFT = BOSS_BAR_H + BOSS_GAP;
 
 /** the feed's distance under the top bar: under the banner's box, which grows with the HUD size `k` */
 function feedTop(k: number): number {
@@ -112,7 +122,8 @@ function feedTop(k: number): number {
  * under it, at the HUD size `k` (the "HUD size" setting scales both boxes, UI-09). makeAnchored's recipe: the box keeps
  * its aspect inside w x k / DESIGN_W of the width and h x k / DESIGN_H of the height, centred, `marginY / DESIGN_H` of
  * the height under the bar. On touch the HUD narrows both so they never reach the sky's plate or the scoreboard's chip
- * in the top corner (Hud.messageWidths).
+ * in the top corner (Hud.messageWidths). `shifted`: the messages as they stand while the boss bar is up (UI-24): BOSS_SHIFT
+ * design units lower.
  */
 export function messageReach(
 	vw: number,
@@ -121,14 +132,24 @@ export function messageReach(
 	bannerW = BANNER_W,
 	feedW = FEED_W,
 	k = 1,
+	shifted = false,
 ): [PxRect, PxRect] {
 	const s = math.min(vw / DESIGN_W, vh / DESIGN_H) * k;
+	const down = shifted ? BOSS_SHIFT * s : 0;
 	const box = (w: number, h: number, marginY: number, pop: number): PxRect => {
 		const pw = w * s * pop;
-		const y = inset + (marginY / DESIGN_H) * vh;
+		const y = inset + (marginY / DESIGN_H) * vh + down;
 		return [(vw - pw) / 2, y, (vw + pw) / 2, y + h * s * pop];
 	};
 	return [box(bannerW, BANNER_H, BANNER_TOP, BANNER_POP), box(feedW, FEED_H, feedTop(k), 1)];
+}
+
+/** where the boss bar (UI-24) lands on a `vw` x `vh` screen at the HUD size `k`, `barW` design units wide: [l, t, r, b] px */
+export function bossReach(vw: number, vh: number, inset: number, barW = BOSS_BAR_W, k = 1): PxRect {
+	const s = math.min(vw / DESIGN_W, vh / DESIGN_H) * k;
+	const pw = barW * s;
+	const y = inset + (BANNER_TOP / DESIGN_H) * vh;
+	return [(vw - pw) / 2, y, (vw + pw) / 2, y + BOSS_BAR_H * s];
 }
 
 /** between the interaction prompt and the top of the console (design units of the console) */
@@ -249,6 +270,15 @@ export class Hud {
 	 */
 	private bannerMaxW = BANNER_W;
 	private feedMaxW = FEED_W;
+	/**
+	 * the boss bar (UI-24, client/ui/hudBoss.ts) at the top centre, and the frame the banner, the dawn card and the feed
+	 * live in, which goes down by BOSS_SHIFT while the bar is up (`applyMessageShift`)
+	 */
+	private bossBar: BossBar | undefined;
+	private messages: Frame | undefined;
+	private bossUp = false;
+	/** the touch corner's rects as placeConsole last measured them: the messages are fitted off them again when the bar comes */
+	private cornerRects: Array<PxRect> = [];
 	/** top left: the compass's needle or the GPS map, when one is in hand (E2, client/ui/hudNav.ts) */
 	private nav: HudNav | undefined;
 	private mapHandler: (() => void) | undefined;
@@ -444,6 +474,7 @@ export class Hud {
 			// the sky is in the console: the top centre is the messages' whole
 			this.bannerMaxW = BANNER_W;
 			this.feedMaxW = FEED_W;
+			this.bossBar?.setMaxWidth(BOSS_BAR_W);
 			return;
 		}
 		const L = getTouchLayout();
@@ -518,9 +549,11 @@ export class Hud {
 	 * (tools/test-hud.mjs).
 	 */
 	private fitMessages(corner: Array<PxRect>): void {
+		this.cornerRects = corner;
 		const v = viewportSize();
 		const k = this.uiK;
-		const [banner, feed] = messageReach(v.X, v.Y, topInset(), BANNER_W, FEED_W, k);
+		// the messages stand lower while the boss bar is up (UI-24)
+		const [banner, feed] = messageReach(v.X, v.Y, topInset(), BANNER_W, FEED_W, k, this.bossUp);
 		// px per design unit of the two boxes (the HUD size scales them)
 		const px = math.min(v.X / DESIGN_W, v.Y / DESIGN_H) * k;
 		const cx = v.X / 2;
@@ -537,6 +570,47 @@ export class Hud {
 			room === math.huge ? full : math.clamp((room * 2) / (px * pop), least, full);
 		this.bannerMaxW = widest(roomBy(banner), BANNER_W, BANNER_POP, BANNER_MIN_W);
 		this.feedMaxW = widest(roomBy(feed), FEED_W, 1, FEED_LINE_MIN_W);
+		this.bossBar?.setMaxWidth(
+			widest(roomBy(bossReach(v.X, v.Y, topInset(), BOSS_BAR_W, k)), BOSS_BAR_W, 1, BOSS_BAR_MIN_W),
+		);
+	}
+
+	/**
+	 * The frame of the banner, the dawn card and the feed goes down by the boss bar's height while a boss is on it (UI-24), and
+	 * back when it goes: one Position write, at the HUD size and the screen's scale (makeAnchored's recipe)
+	 */
+	private applyMessageShift(): void {
+		const f = this.messages;
+		if (f === undefined) return;
+		const v = viewportSize();
+		const px = math.min(v.X / DESIGN_W, v.Y / DESIGN_H) * this.uiK;
+		const y = this.bossUp ? math.round(BOSS_SHIFT * px) : 0;
+		if (f.Position.Y.Offset !== y) f.Position = UDim2.fromOffset(0, y);
+	}
+
+	/**
+	 * Every frame of a run: the boss bar (UI-24). `bosses`: the awake bosses the client knows; (x, y): where this screen
+	 * looks from. Writes only what changed and creates nothing once the bar is built (client/ui/hudBoss.ts).
+	 */
+	updateBosses(bosses: ReadonlyArray<BossState>, x: number, y: number): void {
+		const bar = this.bossBar;
+		if (!this.mounted || bar === undefined) return;
+		bar.update(bosses, x, y, os.clock());
+		const up = bar.isShown();
+		if (up === this.bossUp) return;
+		this.bossUp = up;
+		this.applyMessageShift();
+		if (this.touch) this.fitMessages(this.cornerRects);
+	}
+
+	/** the boss bar of this mount (UI-24), for tests */
+	bossBarView(): BossBar | undefined {
+		return this.bossBar;
+	}
+
+	/** the frame the messages live in, for tests */
+	messagesFrame(): Frame | undefined {
+		return this.messages;
 	}
 
 	/** the widest banner card and feed line the HUD draws now, in design units (the tests' view of fitMessages) */
@@ -763,7 +837,21 @@ export class Hud {
 		// the HUD size setting scales the messages too, as its description promises ("Console, hints and messages"):
 		// the banner right under the bar (the top centre is the messages' since the day moved into the console), the
 		// feed under the banner, both at `k`; on touch fitMessages narrows them off the corner
-		const bannerBox = makeAnchored(root, "BannerBox", 0.5, 0, BANNER_W, BANNER_H, 0, BANNER_TOP, true, k);
+		// the boss bar sits where the banner does; the three message boxes live in one frame that goes down under it
+		const bossBox = makeAnchored(root, "BossBarBox", 0.5, 0, BOSS_BAR_W, BOSS_BAR_H, 0, BANNER_TOP, true, k);
+		this.bossBar = new BossBar(bossBox, (key: string): string => this.tr(key));
+		const msgs = new Instance("Frame");
+		msgs.Name = "Messages";
+		msgs.Size = UDim2.fromScale(1, 1);
+		msgs.BackgroundTransparency = 1;
+		msgs.BackgroundColor3 = THEME.background;
+		msgs.BorderSizePixel = 0;
+		msgs.Active = false;
+		msgs.Parent = root;
+		this.messages = msgs;
+		this.bossUp = false;
+		onLayoutChange(msgs, () => this.applyMessageShift());
+		const bannerBox = makeAnchored(msgs, "BannerBox", 0.5, 0, BANNER_W, BANNER_H, 0, BANNER_TOP, true, k);
 		// the card is resized to the message in showBanner; the texts stay centred over it
 		const card = Card(bannerBox, "Card", {
 			x: 0,
@@ -816,10 +904,10 @@ export class Hud {
 
 		// BEM-04: the dawn card lives in the banner's own box (the same anchor, the same height): at dawn it IS the
 		// morning's banner, so it covers nothing the banner does not
-		const dawnBox = makeAnchored(root, "DawnBox", 0.5, 0, DAWN_W, DAWN_H, 0, BANNER_TOP, true, k);
+		const dawnBox = makeAnchored(msgs, "DawnBox", 0.5, 0, DAWN_W, DAWN_H, 0, BANNER_TOP, true, k);
 		this.dawn = new DawnCard(dawnBox, (key: string): string => this.tr(key));
 
-		const feed = makeAnchored(root, "Feed", 0.5, 0, FEED_W, FEED_H, 0, feedTop(k), true, k);
+		const feed = makeAnchored(msgs, "Feed", 0.5, 0, FEED_W, FEED_H, 0, feedTop(k), true, k);
 		const layout = new Instance("UIListLayout");
 		layout.SortOrder = Enum.SortOrder.LayoutOrder;
 		layout.HorizontalAlignment = Enum.HorizontalAlignment.Center;
@@ -881,6 +969,10 @@ export class Hud {
 		this.bannerSub = undefined;
 		this.bannerScale = undefined;
 		this.dawn = undefined;
+		this.bossBar = undefined;
+		this.messages = undefined;
+		this.bossUp = false;
+		this.cornerRects = [];
 		this.joyBase = undefined;
 		this.joyKnob = undefined;
 		this.joyDead = undefined;

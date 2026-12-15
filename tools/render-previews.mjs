@@ -36,6 +36,8 @@ const SET = [
 	["menus", "render-menus.mjs", ["--sizes", "1030x560,844x390"]],
 	["hotbar", "render-hotbar.mjs", []],
 	["gameover", "render-gameover.mjs", []],
+	// the boss bar (UI-24): the HUD's big bar and the thin one over the boss, over the town the game draws
+	["bossbar", "render-bossbar.mjs", []],
 	["wellbeing", "render-wellbeing.mjs", []],
 	["ground-items", "render-ground-items.mjs", []],
 	["worldmap", "render-worldmap.mjs", ["--sizes", "1920x1080,844x390"]],
