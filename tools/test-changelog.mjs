@@ -504,7 +504,11 @@ check("a janela some inteira", root() === undefined && total() === before, `${to
 	};
 	const lobby = showLobby(ctx, handlers, status, "menu");
 	flush();
-	const plate = find(layer.FindFirstChild("Lobby"), "Nav6");
+	// the Updates plate, by its title (its place in the column moves when a plate is added: MON-08's Leaderboard)
+	const plate = layer
+		.FindFirstChild("Lobby")
+		?.GetDescendants()
+		.find(d => /^Nav\d+$/.test(d.Name) && d.FindFirstChild("Title")?.Text === "Updates");
 	const sub = () => plate?.FindFirstChild("Sub")?.Text;
 	check(
 		"a placa Updates do lobby diz NEW e abre a janela",

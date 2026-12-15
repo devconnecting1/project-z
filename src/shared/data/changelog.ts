@@ -91,6 +91,16 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Leaderboard",
+				items: [
+					"A new Leaderboard plate in the lobby, after Records: the 100 best survivors of every server, on three boards: best day, level and bosses defeated.",
+					"Tap a row to open that survivor's profile: their place on each board (or not in the top 100), best day, level, bosses, zombies put down, title and look.",
+					"Your own row is marked, and under the list you see your best and your place. The boards refresh about once a minute and the window says how old they are. Only what you earn in your own run counts.",
+					"The Leaderboard is still being built, so the lobby shows it as In development for now.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Lobby chat",
 				items: [
 					"The chat works on the title screen: everyone in the lobby of the server reads and answers. In town the old rule stays, only the survivors near you hear you, and the lobby and the street never hear each other.",

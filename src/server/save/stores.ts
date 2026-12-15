@@ -67,3 +67,17 @@ export const PRIVATE_TOWN_STORE = storeName("ProjectZ_PrivateTowns");
  * code (which rewrites the save without them) cannot erase them (server/save/titleRecord.ts). Keyed by UserId.
  */
 export const TITLE_STORE = storeName("ProjectZ_Titles");
+/*
+ * MON-08: the global leaderboards, one OrderedDataStore per board, keyed by UserId (server/board/leaderboard.ts). Only
+ * the server writes them, from its own save of the survivor, and only upward; every survivor is on them (no opt-out:
+ * the owner, 2026-12-10) except a developer. `npm run cloud -- erase` takes the player's key off each (tools/rtbf.mjs).
+ */
+export const BOARD_BEST_DAY_STORE = storeName("ProjectZ_Board_BestDay");
+export const BOARD_LEVEL_STORE = storeName("ProjectZ_Board_Level");
+export const BOARD_BOSSES_STORE = storeName("ProjectZ_Board_Bosses");
+/**
+ * MON-08: each ranked survivor's PUBLIC card (the profile a leaderboard row opens): what the boards rank and what a town
+ * already shows of them -- no coins, purchases or items. Keyed by UserId, versioned (server/board/boardCard.ts), erased
+ * with the player like the save (tools/rtbf.mjs).
+ */
+export const BOARD_CARD_STORE = storeName("ProjectZ_BoardCard");

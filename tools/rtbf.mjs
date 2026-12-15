@@ -11,8 +11,15 @@
  * The stores that hold ONE player's data under the key `<UserId>` (src/server/save/stores.ts), each also with the
  * Studio suffix. ProjectZ_Worlds holds nobody's data (seed, days, JobId, a death tally) and is not touched; neither
  * does ProjectZ_PrivateTowns (MP-26: a private server's seed and start time, keyed by its PrivateServerId).
+ * ProjectZ_BoardCard (MON-08) is the public card a leaderboard row opens: a player's too.
  */
-export const PLAYER_STORES = ["ProjectZ_Save_v2", "ProjectZ_Save_v1", "ProjectZ_Titles"];
+export const PLAYER_STORES = ["ProjectZ_Save_v2", "ProjectZ_Save_v1", "ProjectZ_Titles", "ProjectZ_BoardCard"];
+/**
+ * MON-08: the leaderboards, ORDERED data stores keyed by `<UserId>` (src/server/save/stores.ts): the player's entry is
+ * taken off each (and off the _studio copies) through Open Cloud's ordered-data-stores API (DELETE of the entry), so
+ * `erase` covers them whether or not the Creator Hub's RTBF models offer the ordered type (docs/CREATOR_HUB.md).
+ */
+export const ORDERED_STORES = ["ProjectZ_Board_BestDay", "ProjectZ_Board_Level", "ProjectZ_Board_Bosses"];
 export const ADMIN_LOG_STORE = "ProjectZ_AdminLog";
 export const STUDIO_SUFFIX = "_studio";
 /** the admin log's keys (src/server/admin/auditLog.ts): one per server per day, and the old single key */
@@ -79,6 +86,9 @@ export function erasePlan(userId) {
 	const steps = [];
 	for (const suffix of ["", STUDIO_SUFFIX]) {
 		for (const store of PLAYER_STORES) steps.push({ kind: "delete", store: store + suffix, key: String(userId) });
+	}
+	for (const suffix of ["", STUDIO_SUFFIX]) {
+		for (const store of ORDERED_STORES) steps.push({ kind: "unrank", store: store + suffix, key: String(userId) });
 	}
 	for (const suffix of ["", STUDIO_SUFFIX]) {
 		steps.push({

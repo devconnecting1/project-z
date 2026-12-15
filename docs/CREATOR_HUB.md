@@ -9,11 +9,12 @@ Last Town:
 
 | O quê | Nome | Onde no código |
 | --- | --- | --- |
-| DataStores do jogador | `ProjectZ_Save_v2`, `ProjectZ_Save_v1`, `ProjectZ_Titles` (+ as cópias `_studio`) | `server/save/stores.ts` |
+| DataStores do jogador | `ProjectZ_Save_v2`, `ProjectZ_Save_v1`, `ProjectZ_Titles`, `ProjectZ_BoardCard` (o cartão público do Leaderboard, MON-08) (+ as cópias `_studio`) | `server/save/stores.ts` |
+| OrderedDataStores dos placares (MON-08) | `ProjectZ_Board_BestDay`, `ProjectZ_Board_Level`, `ProjectZ_Board_Bosses` (+ as cópias `_studio`); chave = UserId, valor = o número que o quadro ordena | `server/save/stores.ts`, `server/board/*` |
 | DataStores do servidor | `ProjectZ_AdminLog`, `ProjectZ_Worlds`, `ProjectZ_PrivateTowns` (+ `_studio`) | `server/save/stores.ts` |
 | MemoryStore (lista Servers) | `ProjectZ_Servers` | `server/match/serverList.ts` |
 | MemoryStore (salas, MP-27) | `ProjectZ_Rooms`, `ProjectZ_RoomsOpen` | `server/rooms/roomStore.ts` |
-| RTBF e `cloud -- erase` | as mesmas chaves acima; os seis modelos de RTBF desta página | `tools/rtbf.mjs`, `tools/cloud.mjs` |
+| RTBF e `cloud -- erase` | as mesmas chaves acima (os cinco stores de jogador e os três placares); os oito modelos de RTBF desta página | `tools/rtbf.mjs`, `tools/cloud.mjs` |
 | Atributos entre servidor e cliente | `pz_*` (`pz_world_seed`, `pz_world_day`…, `pz_supporter`), `PZAdmin`, `PZTownNet`, `PZAdminNet` | `shared/net/*`, `shared/admin/*`, `shared/data/supporter.ts` |
 | Analytics | nomes e campos dos eventos e funis, a config `pz_welcome_pack` | `server/analytics/events.ts`, `docs/ANALYTICS.md` |
 | Teleporte | as chaves do TeleportData | `server/match/rules.ts` |
@@ -155,11 +156,21 @@ de exclusão**: com eles, o Roblox apaga sozinho as chaves de quem pediu.
 | 4 | Standard | `ProjectZ_Save_v2_studio` | `{UserId}` | `global` |
 | 5 | Standard | `ProjectZ_Save_v1_studio` | `{UserId}` | `global` |
 | 6 | Standard | `ProjectZ_Titles_studio` | `{UserId}` | `global` |
+| 7 | Standard | `ProjectZ_BoardCard` | `{UserId}` | `global` |
+| 8 | Standard | `ProjectZ_BoardCard_studio` | `{UserId}` | `global` |
 
 - [ ] Escreva `{UserId}` exatamente assim (`{userId}` não vale) e confira a **amostra** de cada modelo: um UserId
       de teste deve virar a chave `12345` no escopo `global`.
 - [ ] **Se o painel recusar a chave `{UserId}` sozinha**, não mude as chaves do jogo: use o comando abaixo para
       cada pedido da mensagem diária.
+- [ ] **Os placares (MON-08) são OrderedDataStores**: `ProjectZ_Board_BestDay`, `ProjectZ_Board_Level` e
+      `ProjectZ_Board_Bosses` (+ `_studio`), chave `{UserId}`, escopo `global`. Se o painel de RTBF oferecer o tipo
+      **Ordered**, crie um modelo para cada um dos seis (mesma linha da tabela, com o tipo trocado). **Com ou sem
+      eles**, `npm run cloud -- erase <userId> --yes` tira o jogador dos seis placares pela API do Open Cloud
+      (`DELETE .../ordered-data-stores/{store}/scopes/global/entries/{userId}`; um jogador que nunca entrou num quadro
+      volta 404, e isso é "ok"). A chave `ROBLOX_ERASE_API_KEY` precisa, além das permissões de data store, da de
+      **apagar entradas de ordered data store** — confira no primeiro teste com a alt (abaixo): o Node só prova a
+      chamada contra o Open Cloud falso. O cartão `ProjectZ_BoardCard` é um data store comum e tem os modelos 7 e 8.
 - [ ] `ProjectZ_AdminLog` **não tem modelo**: é um log com vários jogadores por chave (uma por servidor por dia,
       `log_AAAAMMDD_<job>`). Ele guarda só UserIds e texto filtrado (`server/admin/auditLog.ts`); para cada pedido,
       `npm run cloud -- erase <userId> --yes` tira as entradas sobre aquele jogador. **Limite:** o `erase` acha as
@@ -190,12 +201,12 @@ de exclusão**: com eles, o Roblox apaga sozinho as chaves de quem pediu.
       Open Cloud falso; a forma exata das respostas reais (o `etag` numa gravação concorrente) só se confirma assim.
 - [ ] **Para cada pedido da mensagem diária:**
       1. O jogador tem de estar **fora do jogo**. Se estiver online, **kick** pelo painel de admin (ou ban, se ele
-         não deve voltar) e **espere 1 minuto**: ao sair, o servidor dele ainda grava o registro de títulos, o save e
-         o log de admin (a cada 30 s) — rodar antes disso recria as chaves que o comando apaga.
+         não deve voltar) e **espere 1 minuto**: ao sair, o servidor dele ainda grava o registro de títulos, o save, o
+         log de admin (a cada 30 s) e os placares (a última olhada, em até alguns segundos) — rodar antes disso recria as chaves que o comando apaga.
       2. `npm run cloud -- erase <userId> --dry-run` mostra o plano (não lê chave nenhuma).
       3. `npm run cloud -- erase <userId> --yes` apaga, no PC, com o `.env`. Sem `--yes` ele só mostra o plano; um
          argumento a mais ou digitado errado (`--dryrun`, dois UserIds, um nome) recusa o comando inteiro. Se
-         nenhuma das seis chaves existia, ele sai com erro: confira o UserId e o `ROBLOX_UNIVERSE_ID`.
+         nenhuma das oito chaves existia, ele sai com erro: confira o UserId e o `ROBLOX_UNIVERSE_ID`.
       Apagar marca a chave como apagada; o Roblox remove as versões antigas em até 30 dias (o mesmo prazo dos
       modelos).
 
@@ -551,7 +562,7 @@ O que foi conferido na documentação do Roblox (Context7, `/websites/create_rob
    `docs/promo/DESCRIPTION.md`, **com as regras e o recurso** e o link do grupo; as thumbnails e o ícone de `docs/promo/`.
 2. **Maturity & Compliance Questionnaire**: responder como na checklist acima (Moderate, sangue irrealista
    frequente, medo leve).
-3. **RTBF**: criar os seis modelos do Data Stores Manager e a chave `ROBLOX_ERASE_API_KEY` (só data store); testar
+3. **RTBF**: criar os oito modelos do Data Stores Manager e a chave `ROBLOX_ERASE_API_KEY` (só data store); testar
    o `erase` uma vez com uma alt; para cada pedido da mensagem diária, jogador fora do jogo e `npm run cloud --
    erase <userId> --yes`.
 4. **Server management**: decidir como será o "jogar sozinho".
