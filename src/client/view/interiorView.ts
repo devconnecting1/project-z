@@ -856,12 +856,12 @@ export class InteriorView {
 				[p0, 1],
 				[p1, -1],
 			] as Array<[number, number]>) {
-				const end = mid - (sgn * pane) / 2 + (sgn * WIN_TEXEL) / 2;
+				const jamb = mid - (sgn * pane) / 2 + (sgn * WIN_TEXEL) / 2;
 				const far = mid + (sgn * pane) / 2 - (sgn * WIN_TEXEL) / 2;
 				// the long tooth: both texels against the frame, a third on the lit row beside it
-				put(end, glassD, WIN_TEXEL, glassT, COLORS.glassCold, Z.roof + 4);
+				put(jamb, glassD, WIN_TEXEL, glassT, COLORS.glassCold, Z.roof + 4);
 				put(
-					end + sgn * WIN_TEXEL,
+					jamb + sgn * WIN_TEXEL,
 					flip > 0 ? glassD : glassD + WIN_TEXEL,
 					WIN_TEXEL,
 					WIN_TEXEL,
