@@ -41,6 +41,7 @@ import { drawPet } from "./cosmeticsView";
 import { drawVehicle } from "./vehicleView";
 import { PetFollower, createPetFollower, stepPetFollower } from "./petFollow";
 import { isSupporterUser } from "../systems/supporterClient";
+import { WakeClock, WakeEstimate, wakeText } from "./fallenView";
 
 /** a plate whose ally has been out of the snapshot this long is destroyed (§4.4's despawn, with slack) */
 const RETIRE_S = 3;
@@ -86,6 +87,8 @@ export class PlayersView {
 	/** pool.size(), kept by hand: the frame loop asks for it every frame and a Map walk is not free */
 	private pooled = 0;
 	private readonly look: SurvivorLook = createLook();
+	/** MP-29: when each fallen ally wakes, as this client counts it */
+	private readonly wake = new WakeEstimate();
 	private parent?: GuiObject;
 	private zIndex = 0;
 
@@ -150,6 +153,49 @@ export class PlayersView {
 	}
 
 	/**
+	 * MP-29: the allies lying dead, still and darkened where they fell (survivorView `look.dead`). Call BEFORE `draw`:
+	 * the living walk over the fallen, never under them. No pet, no swing, no vehicle, no light (`collectLights` is
+	 * handed the living only).
+	 */
+	drawFallen(
+		r: Renderer,
+		cam: Camera,
+		v: ViewRect,
+		list: ReadonlyArray<RemotePlayerView>,
+		clock: number,
+		shadow: ShadowFn,
+	): void {
+		const look = this.look;
+		for (const rp of list) {
+			const slot = this.slotOf(rp, clock);
+			if (!circleInView(rp.x, rp.y, SURVIVOR_R + CULL_MARGIN, v)) continue;
+			r.alphaScale = rp.alpha ?? 1;
+			look.x = rp.x;
+			look.y = rp.y;
+			look.angle = rp.angle;
+			look.outfit = rp.outfit;
+			look.supporter = false;
+			look.weapon = weaponById(rp.weaponId);
+			look.holstered = true;
+			look.feetPhase = 0;
+			look.feetAmp = 0;
+			look.flash = 0;
+			look.poisoned = false;
+			look.downed = false;
+			look.dead = true;
+			look.swinging = false;
+			look.riding = false;
+			look.clock = clock;
+			const so = shadow(rp.x, rp.y, 10);
+			look.shadowX = so.x;
+			look.shadowY = so.y;
+			drawSurvivor(r, cam, look, slot.trail);
+			look.dead = false;
+			r.alphaScale = 1;
+		}
+	}
+
+	/**
 	 * The plates, above the night layer and below the HUD. `parent` and `zIndex` are the same ones the local
 	 * survivor's plate uses, so allies read exactly like you do.
 	 */
@@ -160,25 +206,45 @@ export class PlayersView {
 		v: ViewRect,
 		list: ReadonlyArray<RemotePlayerView>,
 		clock: number,
+		fallen?: ReadonlyArray<RemotePlayerView>,
+		wc?: WakeClock,
 	): void {
 		this.parent = parent;
 		this.zIndex = zIndex;
-		for (const rp of list) {
-			const slot = this.slotOf(rp, clock);
-			let plate = slot.plate;
-			if (plate === undefined) {
-				plate = new AllyPlate(parent, zIndex, rp);
-				slot.plate = plate;
-			}
-			// off screen: keep the instances, show nothing (a plate on the edge would point at empty asphalt); and the plate
-			// of a body still fading in where it appeared (N3) waits for the body to be there
-			if (circleInView(rp.x, rp.y, SURVIVOR_R + CULL_MARGIN, v) && (rp.alpha ?? 1) >= 0.5) {
-				plate.update(cam, rp, clock);
-			} else {
-				plate.hide();
+		for (const rp of list) this.plateOf(parent, zIndex, cam, v, rp, clock, undefined);
+		// MP-29: a fallen ally keeps their name, with when they wake on top of it
+		if (fallen !== undefined && wc !== undefined) {
+			for (const rp of fallen) {
+				const left = this.wake.left(rp.userId, clock, wc);
+				this.plateOf(parent, zIndex, cam, v, rp, clock, wakeText(left, wc.night));
 			}
 		}
+		this.wake.keep();
 		this.retire(clock);
+	}
+
+	private plateOf(
+		parent: GuiObject,
+		zIndex: number,
+		cam: Camera,
+		v: ViewRect,
+		rp: RemotePlayerView,
+		clock: number,
+		wake: string | undefined,
+	): void {
+		const slot = this.slotOf(rp, clock);
+		let plate = slot.plate;
+		if (plate === undefined) {
+			plate = new AllyPlate(parent, zIndex, rp);
+			slot.plate = plate;
+		}
+		// off screen: keep the instances, show nothing (a plate on the edge would point at empty asphalt); and the plate
+		// of a body still fading in where it appeared (N3) waits for the body to be there
+		if (circleInView(rp.x, rp.y, SURVIVOR_R + CULL_MARGIN, v) && (rp.alpha ?? 1) >= 0.5) {
+			plate.update(cam, rp, clock, wake);
+		} else {
+			plate.hide();
+		}
 	}
 
 	/**

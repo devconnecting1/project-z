@@ -17,6 +17,7 @@ import { Nameplate, profileOf } from "../ui/nameplate";
 import { RemotePlayerView } from "../net/netTypes";
 import { isSupporterUser } from "../systems/supporterClient";
 import { SURVIVOR_R } from "./survivorView";
+import { WakeTag } from "./fallenView";
 
 const Players = game.GetService("Players");
 
@@ -65,6 +66,8 @@ export class AllyPlate {
 	private count: TextLabel;
 	/** built the first time this ally goes down (most allies never do) */
 	private ring?: Frame;
+	/** MP-29: "Wakes in 3:06" over a fallen ally, built the first time they fall */
+	private wakeTag?: WakeTag;
 	private ringStroke?: UIStroke;
 	private scale = 1;
 	private shown = false;
@@ -177,8 +180,11 @@ export class AllyPlate {
 		return ring;
 	}
 
-	/** position and fill everything for this frame; only changed properties reach the engine */
-	update(cam: Camera, rp: RemotePlayerView, clock: number): void {
+	/**
+	 * Position and fill everything for this frame; only changed properties reach the engine. `wake` is the line over a
+	 * fallen ally (MP-29, client/view/fallenView.ts): it takes the place of the bar, and the ring stays off.
+	 */
+	update(cam: Camera, rp: RemotePlayerView, clock: number, wake?: string): void {
 		this.seen = clock;
 		if (!this.shown) {
 			this.shown = true;
@@ -190,10 +196,22 @@ export class AllyPlate {
 		// MON-07: the Supporter heart, by the server's attribute on that ally's Player (a Set lookup, no Players call)
 		this.nameplate.update(x, y, rp.level, true, rp.title, isSupporterUser(this.userId));
 
+		if (wake !== undefined) {
+			let tag = this.wakeTag;
+			if (tag === undefined) {
+				tag = new WakeTag(this.host, 6);
+				this.wakeTag = tag;
+			}
+			tag.show(x, y, wake);
+		} else {
+			this.wakeTag?.hide();
+		}
+
 		const life = rp.hpMax > 0 ? clamp(rp.hp / rp.hpMax, 0, 1) : 0;
 		const downed = rp.downed;
-		// a healthy ally carries no bar: the plate alone is already a lot of chrome on screen (LEG)
-		const barOn = downed || life < 0.999;
+		// a healthy ally carries no bar: the plate alone is already a lot of chrome on screen (LEG); the fallen carry
+		// their wake line instead
+		const barOn = wake === undefined && (downed || life < 0.999);
 		if (barOn !== this.lastBarOn) {
 			this.lastBarOn = barOn;
 			this.track.Visible = barOn;
@@ -276,9 +294,11 @@ export class AllyPlate {
 		this.shown = false;
 		this.host.Visible = false;
 		this.nameplate.update(0, 0, 1, false);
+		this.wakeTag?.hide();
 	}
 
 	destroy(): void {
+		this.wakeTag?.destroy();
 		this.nameplate.destroy();
 		this.host.Destroy();
 	}

@@ -601,6 +601,9 @@ export const LANG_TABLE: Array<string> = [
 	// with Leave, Spectate and (when it can be paid) Rebirth now, then the thin bar on top ("Spectating" over the name,
 	// the arrows, "Daybreak in" over the count, Leave)
 	"You wake at daybreak in",
+	// MP-29: the line over a fallen survivor, under their name ("Wakes at daybreak in 3:06", "Wakes in 3:06")
+	"Wakes at daybreak in",
+	"Wakes in",
 	"survivor still standing",
 	"survivors still standing",
 	"Leave",
