@@ -1239,6 +1239,13 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"Every outside window is drawn as a real window now: a light frame with a bar down the middle, a stone sill on the ground and glass that catches the sky, where it used to be a thin strip of dark glass."
 ,,,"A broken window keeps its frame, with the dark room behind it, teeth of glass still stuck in the frame and broken glass on the ground below, so you can tell at a glance which windows the horde can climb straight through."
 ,,,"Some windows have a curtain drawn behind the glass or a cracked pane, a few days after the outbreak. None has boards drawn on it: boards on a window are always a barricade someone built."
+,,,Music for the fight
+,,,"Last Town has music of its own now, written for the game in the same 8-bit style as its sounds. When three or more zombies are chasing you at night, the night music turns into a fight theme, and it stays until no zombie has chased you for six seconds, so it does not stop and start in the middle of a fight."
+,,,"The fight theme grows with the danger: with eight or more zombies on you, or with less than half of your health, a melody and a heavier beat come in on top, in time with it."
+,,,"A boss close by has a theme of its own, by day too, and it plays over the fight theme. The day stays quiet, as before, with only the sounds of the town."
+,,,Sounds of the fight
+,,,"A hit with a bat or a blade, glass breaking and explosions now have sounds made for the game, in the same style as the guns."
+,,,"Taking damage and dying have short sounds of their own, and a zombie that dies falls to the ground with a thud, in place of the old 'oof' all three shared."
 ,,,Boss health bars
 ,,,"Bosses now have a health bar: a big bar at the top of the screen with the boss's name and how much is left, and a thin bar over the boss in the street. The bar shows up when a boss is awake near you or coming for you, and goes away a few seconds after it is out of sight."
 ,,,"Trees, cars and bins run out"

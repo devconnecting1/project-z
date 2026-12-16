@@ -2185,7 +2185,11 @@ section(
 			oof.join(", "),
 		);
 		const windows = ["playerHurt", "playerDeath", "zombieDeath"].map(n => JSON.stringify(S.soundDef(n).takes));
-		check(new Set(windows).size === 3, "dor, morte e morte de zumbi sao tres sons, nao o mesmo em outro tom");
+		check(
+			uniq(windows) === 3,
+			"dor, morte e morte de zumbi sao tres sons, nao o mesmo em outro tom",
+			windows.join(" / "),
+		);
 		const hurt = S.soundDef("playerHurt").takes ?? [];
 		check(
 			hurt.length === 2 && hurt.every(t => t.maxPlay <= 0.35),
