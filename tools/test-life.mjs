@@ -481,8 +481,8 @@ section("3) died in the dark, up at first light (MP-21)");
 		`${daybreakWaitSeconds(19).toFixed(1)} s = ${(NIGHT_REAL_SECONDS / 60).toFixed(2)} min`,
 	);
 	check(
-		"…which is the 11 h at 1.2× TIME_SPEED the rule prices it at",
-		Math.abs(NIGHT_REAL_SECONDS - 11 / (DESIGN.TIME_SPEED * 1.2)) < 1e-9,
+		"…which is the 11 h at NIGHT_CLOCK_FACTOR× TIME_SPEED the rule prices it at",
+		Math.abs(NIGHT_REAL_SECONDS - 11 / (DESIGN.TIME_SPEED * DESIGN.NIGHT_CLOCK_FACTOR)) < 1e-9,
 		`${NIGHT_REAL_SECONDS.toFixed(1)} s`,
 	);
 	check(

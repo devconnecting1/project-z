@@ -98,7 +98,7 @@ export function buildWorld(p: PanelCtx, content: Frame): SectionHandle {
 		};
 		act("Night", "Skip to night", 0, () => p.world.skipToNight(), "clock");
 		act("Dawn", "Dawn", 1, () => p.world.skipToDawn(), "clock");
-		act("Wave", "Force next wave", 2, () => p.world.forceWave(), "wave");
+		act("Horde", "Bring more horde now", 2, () => p.world.forceWave(), "wave");
 		// the day's weather (LUZ-05), for everyone on the server, until midnight rolls the next day's
 		makeLabel(
 			body,

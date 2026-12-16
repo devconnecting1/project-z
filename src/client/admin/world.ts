@@ -489,21 +489,21 @@ export class LocalAdminWorld implements AdminWorld {
 			if (t < 18.5) this.fillNight();
 			refill(0, false);
 			dn.dayTime = 18.99;
-			label = "Wave 1 incoming";
+			label = "Horde: the first tide comes now";
 		} else if (t >= 19 && t < 22) {
 			refill(1, false);
 			dn.dayTime = 21.99;
-			label = "Wave 2 incoming";
+			label = "Horde: more come now";
 		} else {
 			if (t >= 22) this.rollDay();
 			if (dn.dayTime < 1) {
 				refill(2, false);
 				dn.dayTime = 0.99;
-				label = "Wave 3 incoming";
+				label = "Horde: the worst of the night comes now";
 			} else {
 				// wave 3 is already running (1:00–6:00): refill it
 				refill(2, true);
-				label = "Wave 3 refilled";
+				label = "Horde: the worst of the night refilled";
 			}
 		}
 		dn.update(0);

@@ -1023,27 +1023,16 @@ check(
 );
 check("de dia: o sol, nao a lua", deep(sky(), "Sun").Visible && !deep(sky(), "Moon").Visible);
 
-// the night: the moon, the three waves, the countdown to daybreak (MP-21's words)
+// the night: the moon, no pips (IA-07), the countdown to daybreak (MP-21's words)
 hud.update(state({ dayTime: 23, isNight: true }));
 check(
 	"a noite: a lua de pixel, e a contagem ate o amanhecer (06:00) nas palavras da espera (Daybreak in)",
 	deep(sky(), "Moon").Visible && !deep(sky(), "Sun").Visible && skyText("Countdown") === expectCount(23),
 	skyText("Countdown"),
 );
-check(
-	"a noite: um pip por onda (19:00, 22:00, 01:00); as que ja comecaram ficam apagadas",
-	pips().length === 3 &&
-		pips().filter(p => sameColor(p.BackgroundColor3, STAT.penalty)).length === 1 &&
-		pips().filter(p => sameColor(p.BackgroundColor3, SURFACE.section)).length === 2,
-	pips()
-		.map(p => (sameColor(p.BackgroundColor3, STAT.penalty) ? "!" : "."))
-		.join(""),
-);
+check("a noite: nenhum pip, a horda e uma mare ate o amanhecer (IA-07)", pips().length === 0, `${pips().length} pips`);
 hud.update(state({ dayTime: 2, isNight: true }));
-check(
-	"depois da 01:00 as tres ja comecaram",
-	pips().every(p => sameColor(p.BackgroundColor3, SURFACE.section)),
-);
+check("depois da 01:00 tambem nenhum", pips().length === 0);
 
 // the last seconds before nightfall: the number turns red and pulses once a second; Reduce Motion keeps it red
 const lastDay = 19 - 20 * Clock.clockSpeed(18.9); // ~20 real seconds before 19:00

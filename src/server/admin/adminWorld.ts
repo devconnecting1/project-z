@@ -458,21 +458,21 @@ export function startAdminWorld(deps: AdminWorldDeps): AdminWorldTools {
 				if (t < 18.5) clock.setClock(18.25);
 				refill(0, false);
 				clock.setClock(18.99);
-				message = "Wave 1 incoming";
+				message = "Horde: the first tide comes now";
 			} else if (t >= 19 && t < 22) {
 				refill(1, false);
 				clock.setClock(21.99);
-				message = "Wave 2 incoming";
+				message = "Horde: more come now";
 			} else if (t >= 22 || t < 1) {
 				if (t >= 22) clock.setClock(0.99, clock.day + 1);
 				else clock.setClock(0.99);
 				refill(2, false);
-				message = "Wave 3 incoming";
+				message = "Horde: the worst of the night comes now";
 			} else {
 				// wave 3 is already pouring (01:00-06:00): refill it, the hands stay where they are
 				refill(2, true);
 				moved = false;
-				message = "Wave 3 refilled";
+				message = "Horde: the worst of the night refilled";
 			}
 		}
 		// a move that happened (a refusal above waits for nothing)

@@ -69,7 +69,7 @@ export const INCOME_PROFILES = {
 	new: { paidDays: 0.4, bossesPerHour: 0, recordsPerHour: 0.15, lifeHours: 1.5 },
 	/** lives most nights, helps with a boss every other hour, a record of ~30 days after ~30 h */
 	average: { paidDays: 0.7, bossesPerHour: 0.5, recordsPerHour: 0.2, lifeHours: 4 },
-	/** nearly never misses a midnight, hunts bosses (they wake from world day 5, every 3 days), ~45 days in ~30 h */
+	/** nearly never misses a midnight, hunts bosses (they wake from world day 8, each every 8-12 days: IA-08), ~45 days in ~30 h */
 	strong: { paidDays: 0.95, bossesPerHour: 1.5, recordsPerHour: 0.3, lifeHours: 10 },
 } as const;
 export type IncomeProfileName = keyof typeof INCOME_PROFILES;

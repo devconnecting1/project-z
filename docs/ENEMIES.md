@@ -456,8 +456,8 @@ O chefe acorda a qualquer hora, como os outros, quando alguém chega à âncora.
 quase inútil; quem chega por trás bate de verdade. Alterna dois golpes telegrafados e chama reforços. Do dia 7 em diante, os
 saqueadores saem do acampamento dele, e o que eles roubaram fica no baú.
 
-**Onde e quando.** A **5ª âncora** (`BOSS5_X/Y/DAY` no `DESIGN`, fixa como as outras quatro), **dia 7** (entre o gigante,
-dia 5, e a rafflesia, dia 8), num quadrante sem chefe e a ≥ 6.000 u das outras âncoras e do nascimento — escolhida no PR
+**Onde e quando.** A **5ª âncora** (`BOSS5_X/Y/DAY` no `DESIGN`, fixa como as outras quatro), **dia 7** (antes do gigante,
+dia 8: rever com a IA-08 quando entrar), num quadrante sem chefe e a ≥ 6.000 u das outras âncoras e do nascimento — escolhida no PR
 com o `render:map` (candidato: o nordeste). O lote da âncora vira **`camp`** na geração, como as praças dos chefes viram
 `plaza`: um **posto de controle abandonado** com cerca de alambrado e duas aberturas de ≥ 112 u, tendas (as da feira),
 barris de óleo com fogo (luz de braseiro), sacos de areia (os mesmos do "bloqueio militar" do ROADMAP §3), uma picape parada
@@ -478,7 +478,7 @@ longe à noite) e sai o aviso de chefe (`Announce` BossSpawn, arg 5).
 | Troféu              | o baú abre (E, a revista de sempre): espingarda, munição de escopeta ×30, Steel ×4, Gunpowder ×6 (`BOSS_TROPHIES[5]`) e as pilhas que os saqueadores roubaram neste mundo |
 
 **Rendição.** Com 0 de HP ajoelha, larga a escopeta (1,5 s) e foge pela cerca sem poder ser atingido; a âncora volta em
-`BOSS_RESPAWN_DAY` (3) dias. "Ele voltou" explica o renascimento que os outros chefes têm sem motivo (P1). Conta como chefe
+8 a 12 dias (`BOSS_RETURN_MIN_DAYS`/`MAX`, IA-08). "Ele voltou" explica o renascimento que os outros chefes têm sem motivo (P1). Conta como chefe
 abatido para tudo o que conta chefe.
 
 **Estados.** Guarda (no acampamento, escudo à frente) → luta (alterna investida e escopeta; apita nos limiares) → rendido.
