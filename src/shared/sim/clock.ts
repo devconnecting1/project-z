@@ -154,6 +154,12 @@ export function secondsUntilHour(dayTime: number, hour: number): number {
 export const NIGHT_REAL_SECONDS = secondsUntilHour(NIGHTFALL_HOUR, DAY_BREAK_HOUR);
 
 /** real seconds left for tide `phase` (0..2) to pour, at `dayTime`; 0 once its stretch is over (or before it starts) */
+/** real seconds of a whole stretch of the tide (HORDE_PHASES[phase]) */
+export function hordeSpanSeconds(phase: number): number {
+	const p = HORDE_PHASES[phase];
+	return secondsUntilHour(p.from, p.to);
+}
+
 export function hordeSecondsLeft(phase: number, dayTime: number): number {
 	const p = HORDE_PHASES[phase];
 	const span = secondsUntilHour(p.from, p.to);
@@ -195,7 +201,8 @@ export function crossed(prev: number, cur: number, t: number): boolean {
 /** night wave `wave` (1–3) spawns at this time: wave 1 after 19h, wave 2 after 22h, wave 3 between 1h and 6h */
 export function waveActive(wave: number, dayTime: number): boolean {
 	if (wave === 1) return dayTime > 19;
-	if (wave === 2) return dayTime > 22;
+	// IA-07: the second stretch runs past midnight to 01:00 (HORDE_PHASES), so its queue is never cut off at 00:00
+	if (wave === 2) return dayTime > 22 || dayTime < 1;
 	return dayTime > 1 && dayTime < 6;
 }
 

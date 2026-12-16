@@ -8,7 +8,7 @@ import { MAX_BOSSES, MAX_ZOMBIES } from "shared/net/mpConfig";
 import * as Ctx from "shared/sim/ai/context";
 import * as Dir from "shared/sim/ai/director";
 import { seedHunt, spawnAlpha, takeKills } from "shared/sim/ai/zombieBrain";
-import { hordeSecondsLeft } from "shared/sim/clock";
+import { hordeSecondsLeft, hordeSpanSeconds } from "shared/sim/clock";
 import { inAnyVault } from "shared/sim/vault";
 
 /*
@@ -37,6 +37,12 @@ const SPAWN_CLEARANCE = 24;
  * stretch of the night is over (the spawns were blocked, an admin forced it) catches up at this pace, not in a burst.
  */
 const TIDE_MIN_EVERY = 0.25;
+/**
+ * IA-07: the share of a stretch the tide is planned over (from its start). Well under 1 so the first zombies come
+ * soon enough after dusk to keep the pressure on a survivor who hides (test:waves section 5), and so a spawn that finds no free spot
+ * (a cap, a wall, a survivor too close) is made up before the stretch ends, and the queue is empty at its end
+ */
+const TIDE_SLACK = 0.6;
 /** ambient walkers added per spawn tick (the original filled the whole quota in one alarm) */
 const AMBIENT_BATCH = 3;
 /** MP-09: nothing spawns within this of ANY survivor */
@@ -437,15 +443,18 @@ export class Population {
 	}
 
 	/**
-	 * IA-07: seconds between two spawns of the active queue, for one cluster, so the queue is empty when its stretch of
-	 * the night ends: what is left of the stretch, spread over what is left in the queue, the clusters sharing it
+	 * IA-07: seconds between two spawns of the active queue, for one cluster, so the queue is empty before its stretch
+	 * of the night ends: the time left to the stretch's deadline (TIDE_SLACK of it), spread over what is left in the
+	 * queue, the clusters sharing it
 	 * (each cluster spawns on its own timer). No active queue: the old interval, which spawns nothing anyway.
 	 */
 	private tideEvery(refs: Ctx.AiRefs, queues: Array<number>): number {
 		const i = this.activeWave(refs, queues);
 		if (i < 0) return DESIGN.ZOMBIE_WAVE_SPAWN_TIME;
 		const n = math.max(1, this.clusters.size());
-		return math.max(TIDE_MIN_EVERY, (hordeSecondsLeft(i, refs.clock.dayTime) * n) / queues[i]);
+		// a fixed deadline inside the stretch (not a share of what is left, which would never arrive)
+		const left = hordeSecondsLeft(i, refs.clock.dayTime) - hordeSpanSeconds(i) * (1 - TIDE_SLACK);
+		return math.max(TIDE_MIN_EVERY, (math.max(0, left) * n) / queues[i]);
 	}
 
 	private spawnWave(refs: Ctx.AiRefs, c: Cluster, st: ClusterState): void {
