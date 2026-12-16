@@ -3,7 +3,16 @@
 // a bank without an id plays nothing of ours: every event on it keeps its library take (DESIGN_RULES SND-01)
 
 export type AudioBank =
-	"ui" | "items" | "weapons" | "impacts" | "cues" | "weather" | "musicCombat" | "musicCombatHigh" | "musicBoss";
+	| "ui"
+	| "items"
+	| "weapons"
+	| "impacts"
+	| "cues"
+	| "weather"
+	| "combat"
+	| "musicCombat"
+	| "musicCombatHigh"
+	| "musicBoss";
 
 /** "rbxassetid://...", or "" until the bank is uploaded (or while the upload is not this bank's WAV) */
 export const AUDIO_BANK_IDS: Record<AudioBank, string> = {
@@ -13,6 +22,7 @@ export const AUDIO_BANK_IDS: Record<AudioBank, string> = {
 	impacts: "rbxassetid://120425295896895",
 	cues: "rbxassetid://116999881103368",
 	weather: "rbxassetid://102859863885306",
+	combat: "",
 	musicCombat: "",
 	musicCombatHigh: "",
 	musicBoss: "",
@@ -323,6 +333,60 @@ export const SYNTH_SOUNDS: Record<string, SynthSound> = {
 		volume: 0.5,
 		pitchMin: 0.92,
 		pitchMax: 1.05,
+	},
+	meleeHit: {
+		bank: "combat",
+		takes: [
+			{ startAt: 0.19, maxPlay: 0.28 },
+			{ startAt: 0.679, maxPlay: 0.28 },
+			{ startAt: 1.17, maxPlay: 0.28 },
+		],
+		volume: 0.34,
+		pitchMin: 0.92,
+		pitchMax: 1.08,
+	},
+	playerHurt: {
+		bank: "combat",
+		takes: [
+			{ startAt: 1.66, maxPlay: 0.321 },
+			{ startAt: 2.2, maxPlay: 0.321 },
+		],
+		volume: 0.4,
+		pitchMin: 0.97,
+		pitchMax: 1.03,
+	},
+	playerDeath: { bank: "combat", takes: [{ startAt: 2.73, maxPlay: 2.429 }], volume: 0.45, pitchMin: 1, pitchMax: 1 },
+	zombieDeath: {
+		bank: "combat",
+		takes: [
+			{ startAt: 5.37, maxPlay: 0.591 },
+			{ startAt: 6.17, maxPlay: 0.591 },
+			{ startAt: 6.97, maxPlay: 0.591 },
+		],
+		volume: 0.36,
+		pitchMin: 0.9,
+		pitchMax: 1.05,
+	},
+	debrisGlass: {
+		bank: "combat",
+		takes: [
+			{ startAt: 7.77, maxPlay: 0.623 },
+			{ startAt: 8.61, maxPlay: 0.625 },
+			{ startAt: 9.45, maxPlay: 0.592 },
+		],
+		volume: 0.28,
+		pitchMin: 0.95,
+		pitchMax: 1.08,
+	},
+	explosion: {
+		bank: "combat",
+		takes: [
+			{ startAt: 10.26, maxPlay: 1.982 },
+			{ startAt: 12.46, maxPlay: 1.98 },
+		],
+		volume: 0.55,
+		pitchMin: 0.92,
+		pitchMax: 1.06,
 	},
 	musicCombat: {
 		bank: "musicCombat",

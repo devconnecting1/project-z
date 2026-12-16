@@ -242,8 +242,11 @@ explosão, a `0,195`. Com os sliders no máximo: `0,45` e `0,55`.
   Voice_) saiu da horda; ficou só no `bossRoar`. A busca **filtrada pela conta ProSoundEffects** achou vozes humanas
   e de criatura nas categorias "Voices - Misc" / "Voices - Beasts" (tabela do P0-4 acima). A busca aberta continua
   devolvendo upload de usuário com origem em COD/Minecraft — rejeitados, como antes.
-- **C — dor do jogador.** `playerHurt` e `playerDeath` reaproveitam o `uuhhh.mp3` do engine com pitch
-  diferente. Passa, mas o ideal é um take humano próprio da biblioteca oficial. (Voz não se sintetiza: SND-02.)
+- **C — dor do jogador. Resolvida pelos nossos sons (SND-10, 2026-12-16).** `playerHurt` e `playerDeath`
+  reaproveitavam o `uuhhh.mp3` do engine com pitch diferente (e o `zombieDeath` também). O banco `combat` troca os
+  três por sinais sem voz (a dor: pancada e bipe; a morte: queda e tom que desce; o zumbi: corpo caindo), junto com
+  `meleeHit`, `debrisGlass` e `explosion`; as linhas do engine acima ficam como o som de antes, tocado sem o id do
+  banco (SND-01). (Voz não se sintetiza: SND-02.)
   Desde a auditoria, a dor só toca num **golpe** (≥ 1 HP num quadro, no máximo a cada 0,35 s): antes, veneno e fome
   a repetiam a cada quadro.
 - **D — slots vazios: `useInject` (a adrenalina).** **Resolvida pelos nossos sons**: o banco `impacts` tem a injeção

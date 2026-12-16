@@ -120,6 +120,14 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Sounds of the fight",
+				items: [
+					"A hit with a bat or a blade, glass breaking and explosions now have sounds made for the game, in the same style as the guns.",
+					"Taking damage and dying have short sounds of their own, and a zombie that dies falls to the ground with a thud, in place of the old 'oof' all three shared.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Boss health bars",
 				items: [
 					"Bosses now have a health bar: a big bar at the top of the screen with the boss's name and how much is left, and a thin bar over the boss in the street. The bar shows up when a boss is awake near you or coming for you, and goes away a few seconds after it is out of sight.",

@@ -57,6 +57,9 @@
  *   L.  THUNDER        (LUZ-05) a storm plays one thunderclap per clap of the schedule the server masks the horde's ears
  *                      with, at the strike's level; none in a plain rain or a clear day; a clock that jumps plays none;
  *                      the library's thunder without the bank's id, our three takes with it.
+ *   M.  COMBAT         (SND-10) the blunt hit, the survivor's hurt and death, the zombie's fall, glass and the blast: the
+ *                      library entry without the `combat` bank's id; with it, our takes, the library's role, no engine
+ *                      "oof" left, and a hurt cue shorter than the 0.35 s between two hurts.
  *
  * Pure Node (>= 18) + the project's TypeScript on the shared shims (tools/ui-shim.mjs).
  */
@@ -883,6 +886,7 @@ const askedOf = n => asked.filter(a => a === n).length;
 const isFlat = snd => snd.Parent?.ClassName !== "Attachment";
 const BANK_IDS = { ui: "rbxassetid://7001", items: "rbxassetid://7002", weapons: "rbxassetid://7003" };
 Object.assign(BANK_IDS, { impacts: "rbxassetid://7004", cues: "rbxassetid://7005", weather: "rbxassetid://7006" });
+BANK_IDS.combat = "rbxassetid://7007";
 Object.assign(BANK_IDS, {
 	musicCombat: "rbxassetid://7101",
 	musicCombatHigh: "rbxassetid://7102",
@@ -2130,6 +2134,71 @@ section(
 		} finally {
 			audio.play = spied;
 		}
+	},
+);
+
+// ================================================================ M. combat (SND-10)
+
+section(
+	"M. combate (SND-10): golpe, dor, morte, queda do zumbi, vidro e explosao sao nossos com o banco `combat`; sem id, a biblioteca",
+	() => {
+		const COMBAT = ["meleeHit", "playerHurt", "playerDeath", "zombieDeath", "debrisGlass", "explosion"];
+		banks(false);
+		check(
+			COMBAT.every(n => S.soundDef(n) === S.librarySoundDef(n)),
+			"sem id do banco `combat`: os seis tocam a entrada da biblioteca de antes (SND-01)",
+		);
+		const inBank = Object.entries(AA.SYNTH_SOUNDS)
+			.filter(([, g]) => g.bank === "combat")
+			.map(([n]) => n)
+			.sort();
+		check(
+			inBank.join() === [...COMBAT].sort().join(),
+			"o banco `combat` tem exatamente os seis (os bancos aprovados `weapons` e `impacts` nao mudam)",
+			inBank.join(", "),
+		);
+		banks(true);
+		const wrong = COMBAT.filter(n => {
+			const ours = S.soundDef(n);
+			const lib = S.librarySoundDef(n);
+			return !(
+				ours.id === BANK_IDS.combat &&
+				ours.source === "synth" &&
+				(ours.takes?.length ?? 0) >= 1 &&
+				ours.bus === lib.bus &&
+				ours.voices === lib.voices &&
+				ours.priority === lib.priority &&
+				ours.spatial === lib.spatial &&
+				ours.minGap === lib.minGap &&
+				ours.volume <= 0.6
+			);
+		});
+		check(
+			wrong.length === 0,
+			"com o banco no ar: os seis tocam os nossos takes, com o papel da biblioteca (barramento, vozes, prioridade, espacial, minGap), volume <= 0,6",
+			wrong.join(", "),
+		);
+		const oof = S.soundNames().filter(n => /uuhhh/.test(S.soundDef(n).id));
+		check(
+			oof.length === 0,
+			'nenhum evento toca mais o "oof" do motor (dor, morte e morte de zumbi)',
+			oof.join(", "),
+		);
+		const windows = ["playerHurt", "playerDeath", "zombieDeath"].map(n => JSON.stringify(S.soundDef(n).takes));
+		check(new Set(windows).size === 3, "dor, morte e morte de zumbi sao tres sons, nao o mesmo em outro tom");
+		const hurt = S.soundDef("playerHurt").takes ?? [];
+		check(
+			hurt.length === 2 && hurt.every(t => t.maxPlay <= 0.35),
+			"a dor dura menos que os 0,35 s entre duas dores (H9): um golpe nao atropela o outro",
+			hurt.map(t => t.maxPlay).join(", "),
+		);
+		const death = S.soundDef("playerDeath").takes ?? [];
+		check(
+			death.length === 1 && death[0].maxPlay >= 1.5,
+			"a morte e uma so, longa (a queda e o tom que desce, a mesma descida da musica de morte)",
+			death.map(t => t.maxPlay).join(", "),
+		);
+		banks(false);
 	},
 );
 

@@ -6,7 +6,7 @@ Pedido: "desenvolver soundtracks pro jogo: combate, tela inicial e o que fizer s
 
 - **Música:** só `bgmNight` (cama da noite, biblioteca do Roblox), três batimentos (HP baixo), os três avisos de horda e o aviso do amanhecer. **Dia: sem música, só ambiência** (regra do §1 da bíblia, mantida).
 - **Nossos (sintetizados):** UI, coletas, tiros, recarga, impactos, passos, vinhetas, batimento, trovão (6 bancos em `design/audio/banks/`).
-- **Biblioteca do Roblox (de terceiros):** zumbis, mordida, chefe, motor, portas, fogo, explosão, ambiência.
+- **Biblioteca do Roblox (de terceiros):** zumbis, mordida, chefe, motor, portas, fogo, ambiência (a explosão, o vidro, a dor e as mortes passaram a ser nossos: SND-10).
 - **Não existe:** música da tela inicial, do combate, do chefe, da loja, da morte; sons das máquinas (torreta, choque, bateria, baliza...), de cofre/arrombamento, de barricada, dos zumbis especiais, do cachorro e dos pets.
 
 ## 2. A trilha (original, sintetizada, sem licença de terceiros)
@@ -39,7 +39,7 @@ Regras de uso: o dia continua **sem música** (o chefe é a exceção: ele acord
 
 1. ✅ (2026-12-16) `tools/gen-music.mjs`: o gerador das faixas (tudo em código, determinístico, WAV em `design/audio/banks/music*.wav`, lista em `design/audio/music.json`), na página `docs/audio/preview.html`. Prontas: **`musicCombat`** (128 bpm, 45 s, duas camadas: `musicCombat` + `musicCombatHigh`) e **`musicBoss`** (140 bpm, 54,9 s). Faltam, nesta ordem: `musicTitle` (com uma camada de guizos só enquanto o tema de Natal estiver ligado, TEM-01), `musicDusk`, `musicDawn`, `musicDeath`, `musicNightCalm`.
 2. ✅ (2026-12-16) As faixas entram no manifest como bancos (`npm run audio:sfx` as lê de `music.json`), sobem pelo mesmo `upload-audio` e pelo job `assets` da `main`, e `GameMusic` liga combate e chefe (SND-09). Falta: o lobby ganhar `musicTitle`.
-3. Os sons que faltam, por grupo (§3), em novos bancos pequenos para não regravar os seis atuais.
+3. Os sons que faltam, por grupo (§3), em novos bancos pequenos para não regravar os atuais. ✅ (2026-12-16) O primeiro: o banco `combat` (SND-10) troca os sons genéricos do motor do combate (golpe que acerta, dor, morte, morte do zumbi, vidro, explosão) por sons nossos. Próximos, nesta ordem: golpe e quebra de barricada (madeira/ferro), passos por tipo de chão, alerta de munição baixa.
 4. `test:audio`: loudness e pico das faixas, loop contínuo (a emenda sem salto), nunca duas faixas em volume cheio juntas, 10 minutos sem Instance nova.
 
 Nada disso depende de PC: tudo roda na CI e sai no place da `main`.
