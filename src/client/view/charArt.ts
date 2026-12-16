@@ -50,17 +50,33 @@ const HUMANOID_HALF_WIDTH = 18;
 
 // ---------------------------------------------------------------- which groups are live
 
-/** the survivors' sheets, their Fill and Rim masks: A holds outfits 0-1, B outfits 2-3 (charSheets.survivorSheet) */
+/**
+ * the survivors' sheets, their Fill and Rim masks: two outfits per sheet (charSheets.survivorSheet), A holds outfits
+ * 0-1, B 2-3, ... K 20-21, L 22-23 (the Christmas outfits)
+ */
 const SURVIVOR_SHEETS: ReadonlyArray<readonly [WorldArtName, WorldArtName, WorldArtName]> = [
 	["survivorsA", "survivorsAFill", "survivorsARim"],
 	["survivorsB", "survivorsBFill", "survivorsBRim"],
+	["survivorsC", "survivorsCFill", "survivorsCRim"],
+	["survivorsD", "survivorsDFill", "survivorsDRim"],
+	["survivorsE", "survivorsEFill", "survivorsERim"],
+	["survivorsF", "survivorsFFill", "survivorsFRim"],
+	["survivorsG", "survivorsGFill", "survivorsGRim"],
+	["survivorsH", "survivorsHFill", "survivorsHRim"],
+	["survivorsI", "survivorsIFill", "survivorsIRim"],
+	["survivorsJ", "survivorsJFill", "survivorsJRim"],
+	["survivorsK", "survivorsKFill", "survivorsKRim"],
+	["survivorsL", "survivorsLFill", "survivorsLRim"],
 ];
 
-/** every sheet a survivor needs (each outfit's cells, their masks, the weapons), or the survivor is drawn flat */
-export function survivorArtLive(): boolean {
-	for (const names of SURVIVOR_SHEETS) {
-		for (const name of names) if (artId(name) === undefined) return false;
-	}
+/**
+ * Is the art of this outfit live: its own sheet and masks, and the weapons? Per outfit, so a sheet not uploaded yet
+ * (a new outfit's) draws only that outfit flat, and never takes the art away from everybody else (ART-01)
+ */
+export function survivorArtLive(outfit = 0): boolean {
+	const names = SURVIVOR_SHEETS[survivorSheet(outfit)];
+	if (names === undefined) return false;
+	for (const name of names) if (artId(name) === undefined) return false;
 	return artId("weapons") !== undefined;
 }
 

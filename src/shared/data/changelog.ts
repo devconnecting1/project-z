@@ -111,6 +111,15 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "A Christmas town",
+				items: [
+					"For the holidays the town is under snow: snow on the lawns, the long grass, the forest and the roofs, frost on the trees, string lights on many houses and decorated pine trees.",
+					"Snow falls where rain used to, and every snowfall brings a white haze with it, light on a calm day and thick in a blizzard, the way real snow does. It only changes what you see: the horde hears and sees you exactly as before.",
+					"Some walkers wear a Santa hat, and the bosses dressed up too. Spitters, exploders, chargers and jumpers look exactly as before, so you still know what is coming.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Boss health bars",
 				items: [
 					"Bosses now have a health bar: a big bar at the top of the screen with the boss's name and how much is left, and a thin bar over the boss in the street. The bar shows up when a boss is awake near you or coming for you, and goes away a few seconds after it is out of sight.",

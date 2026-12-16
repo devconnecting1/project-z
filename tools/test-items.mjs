@@ -5785,7 +5785,9 @@ section("G3. every costume: sold at the catalogue's price, once, and wearable (M
 	const s = Roblox.bootServer();
 	const pl = s.join(newUser(), "wardrobe");
 	const save = s.save(pl);
-	checkRows("ShopAction buyCostume charges exactly the price, marks it owned, refuses a second one", COSTUMES, c => {
+	// what is on sale (an earned outfit or a retired one is refused: test:shop checks that)
+	const onSale = COSTUMES.filter(c => c.retired !== true && c.unlockDay === undefined);
+	checkRows("ShopAction buyCostume charges exactly the price, marks it owned, refuses a second one", onSale, c => {
 		s.run(0.6);
 		save.money = c.price + 3;
 		const ok = s.shop(pl, { kind: "buyCostume", costumeId: c.id, price: 1 });

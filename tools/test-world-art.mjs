@@ -126,6 +126,10 @@ const ART_DIR = join(ROOT, "design", "world-art");
 const { SRC, require } = installShims({ seed: 7 });
 const gui = installFakeGui();
 
+// the goldens were drawn in the normal season: the Christmas map (TEM-03) dresses the ground, the trees, the horde and
+// the survivors in snow and caps, so every comparison here runs on the normal theme
+require(join(SRC, "shared/data/theme.ts")).setMapTheme("normal");
+
 const { COLORS, Z } = require(join(SRC, "shared/engine/colors.ts"));
 const { Camera } = require(join(SRC, "shared/engine/camera.ts"));
 const { Renderer } = require(join(SRC, "shared/engine/renderer.ts"));

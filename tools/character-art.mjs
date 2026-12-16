@@ -204,7 +204,7 @@ function cleanUp(owner, cell, list, at) {
 function fitSilhouette(owner, cell, like) {
 	for (let k = 0; k < owner.length; k++) if (owner[k] >= 0 && like[k] !== 1) owner[k] = -1;
 	const counts = new Map();
-	for (let again = true; again;) {
+	for (let again = true; again; ) {
 		again = false;
 		for (let j = 0; j < cell; j++) {
 			for (let i = 0; i < cell; i++) {
@@ -434,7 +434,7 @@ export function sheetSpecs() {
 		for (const s of steps) walkers.push({ parts: M.walkerParts(look, s), like: walkerLike(s) });
 	}
 
-	// two outfits per sheet (survivorsA: plain, Santa; survivorsB: Zombie, Cowboy)
+	// two outfits per sheet (survivorsA: plain, Santa; survivorsB: Zombie, Cowboy; C..K: the outfits of 2026-12-16)
 	const survivorSheets = [];
 	for (let sheet = 0; sheet < S.SURVIVOR_SHEETS; sheet++) {
 		const rows = [];
@@ -500,7 +500,7 @@ export function sheetSpecs() {
 }
 
 /** survivor sheets are named A, B, ... (charArt.ts SURVIVOR_SHEET_NAMES) */
-const SHEET_LETTERS = ["A", "B", "C", "D"];
+const SHEET_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"];
 
 const DESCRIPTIONS = {
 	survivorsA:
@@ -511,6 +511,41 @@ const DESCRIPTIONS = {
 		"survivors, Zombie costume and Cowboy: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)",
 	survivorsBFill: "survivorsB: white silhouettes of the same cells (tint: hit flash, poison)",
 	survivorsBRim: "survivorsB: white outlines of the same cells (tint: the red hit outline, LEG-02)",
+	survivorsC:
+		"survivors, Firefighter and Police: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)",
+	survivorsCFill: "survivorsC: white silhouettes of the same cells (tint: hit flash, poison)",
+	survivorsCRim: "survivorsC: white outlines of the same cells (tint: the red hit outline, LEG-02)",
+	survivorsD: "survivors, Medic and Mechanic: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)",
+	survivorsDFill: "survivorsD: white silhouettes of the same cells (tint: hit flash, poison)",
+	survivorsDRim: "survivorsD: white outlines of the same cells (tint: the red hit outline, LEG-02)",
+	survivorsE: "survivors, Soldier and Hazmat: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)",
+	survivorsEFill: "survivorsE: white silhouettes of the same cells (tint: hit flash, poison)",
+	survivorsERim: "survivorsE: white outlines of the same cells (tint: the red hit outline, LEG-02)",
+	survivorsF: "survivors, Hunter and Builder: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)",
+	survivorsFFill: "survivorsF: white silhouettes of the same cells (tint: hit flash, poison)",
+	survivorsFRim: "survivorsF: white outlines of the same cells (tint: the red hit outline, LEG-02)",
+	survivorsG: "survivors, Chef and Biker: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)",
+	survivorsGFill: "survivorsG: white silhouettes of the same cells (tint: hit flash, poison)",
+	survivorsGRim: "survivorsG: white outlines of the same cells (tint: the red hit outline, LEG-02)",
+	survivorsH:
+		"survivors, Scientist and Farmer: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)",
+	survivorsHFill: "survivorsH: white silhouettes of the same cells (tint: hit flash, poison)",
+	survivorsHRim: "survivorsH: white outlines of the same cells (tint: the red hit outline, LEG-02)",
+	survivorsI:
+		"survivors, Lumberjack and Mail carrier: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)",
+	survivorsIFill: "survivorsI: white silhouettes of the same cells (tint: hit flash, poison)",
+	survivorsIRim: "survivorsI: white outlines of the same cells (tint: the red hit outline, LEG-02)",
+	survivorsJ: "survivors, Prisoner and Pilot: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)",
+	survivorsJFill: "survivorsJ: white silhouettes of the same cells (tint: hit flash, poison)",
+	survivorsJRim: "survivorsJ: white outlines of the same cells (tint: the red hit outline, LEG-02)",
+	survivorsK:
+		"survivors, Wanderer (earned, day 15) and Veteran (earned, day 50): 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)",
+	survivorsKFill: "survivorsK: white silhouettes of the same cells (tint: hit flash, poison)",
+	survivorsKRim: "survivorsK: white outlines of the same cells (tint: the red hit outline, LEG-02)",
+	survivorsL:
+		"survivors, the Christmas outfits Elf and Holiday sweater (TEM-05): 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)",
+	survivorsLFill: "survivorsL: white silhouettes of the same cells (tint: hit flash, poison)",
+	survivorsLRim: "survivorsL: white outlines of the same cells (tint: the red hit outline, LEG-02)",
 	weapons: "weapons in hand: each melee weapon swung and held, then the guns and bows (ART-09)",
 	zombies:
 		"zombies: walker, spitter, exploder, charger, jumper x 3 strides; spitter wind-ups, jumper in the air, charger charging (ART-10)",

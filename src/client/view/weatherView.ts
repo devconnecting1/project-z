@@ -35,6 +35,7 @@ import { Rect, WorldData } from "shared/game/world";
 import { FOG_CLEAR_R, FOG_FULL_R, FOG_SCREEN_MAX, weatherHash } from "shared/sim/weather";
 import { artId, artSize } from "./worldArt";
 import { WORLD_TEXEL, WorldArtName } from "./worldArtAssets";
+import { isChristmas } from "shared/data/theme";
 
 /**
  * One puddle: the rectangle of its texture (x, y the centre, w x h in u, its top-left corner on the texel grid), which
@@ -127,6 +128,31 @@ for (let i = 0; i < STREAKS_STORM; i++) {
 	STREAK_V.push(weatherHash(i + 1, 2, 29));
 	STREAK_K.push(0.8 + 0.4 * weatherHash(i + 1, 3, 29));
 }
+
+/**
+ * The Christmas theme's snow (TEM-03): it is always snowing a little, and the day's rain falls as a heavier snow (a
+ * storm's as a blizzard, slanted by its wind) -- the same world-anchored places as the streaks, never more of them, so
+ * the pool the rain warmed is enough. Flakes drift side to side as they fall; none with Reduce Motion or with the
+ * Weather effects off, half on the Low tier, like the rain.
+ */
+const FLAKES_CALM = 60;
+/** a snowfall's flakes per rain streak it replaces */
+const FLAKES_PER_STREAK = 2;
+/** flakes: size (u), fall speed (u/s), sway (u) and its period (s), opacity */
+const FLAKE_SIZE = 6;
+const FLAKE_FALL = 110;
+const FLAKE_FALL_STORM = 260;
+const FLAKE_SWAY = 18;
+const FLAKE_SWAY_S = 2.6;
+const FLAKE_ALPHA = 0.85;
+/**
+ * The snow's haze (TEM-03), as a fog density (FOG_SCREEN_MAX × it opaque past FOG_FULL_R, clear around the survivor
+ * up to FOG_CLEAR_R): a light fall veils the far street, a snowfall (a rain day) hides it like a dawn fog's edge, a
+ * blizzard (a storm) is close to a day of fog. The clear core stays the same at every one: a body next to you reads.
+ */
+const SNOW_HAZE_CALM = 0.22;
+const SNOW_HAZE_FALL = 0.5;
+const SNOW_HAZE_BLIZZARD = 0.75;
 
 /** the flat puddle (no texture id): how dark the water and how bright the sheen at full wet */
 const PUDDLE_ALPHA = 0.5;
@@ -255,6 +281,7 @@ export class WeatherView {
 	private readonly water: SpriteOpts = { color: COLORS.puddle, zIndex: Z.wet, circle: true };
 	private readonly sheen: SpriteOpts = { color: COLORS.puddleSheen, zIndex: Z.wet, circle: true };
 	private readonly streak: SpriteOpts = { color: COLORS.rainStreak, zIndex: Z.rain, h: STREAK_W };
+	private readonly flake: SpriteOpts = { color: COLORS.white, zIndex: Z.rain, w: FLAKE_SIZE, h: FLAKE_SIZE };
 
 	/**
 	 * One frame of the weather's own easing (`dt` real seconds). The first call of a view settles at once: a survivor
@@ -313,7 +340,8 @@ export class WeatherView {
 	 */
 	drawPuddles(r: Renderer, cam: Camera, v: ViewRect, world: WorldData, f: WeatherFrame): void {
 		const wet = this.wet;
-		if (wet <= 0.02 || f.effects === false) return;
+		// at Christmas the rain is snow, and snow leaves no puddle (TEM-03)
+		if (wet <= 0.02 || f.effects === false || isChristmas()) return;
 		// placed at the town's load (`prepare`); a town that skipped it is placed here, once
 		this.prepare(world);
 		const puddles = this.puddles;
@@ -407,6 +435,10 @@ export class WeatherView {
 
 	/** the rain's streaks over the town (Z.rain); none with Reduce Motion, half on the Low tier */
 	drawRain(r: Renderer, cam: Camera, v: ViewRect, f: WeatherFrame): void {
+		if (isChristmas()) {
+			this.drawSnow(r, cam, v, f);
+			return;
+		}
 		const rain = this.rain;
 		if (rain <= 0.02 || f.reduceMotion || f.effects === false) return;
 		const storm = this.storm;
@@ -442,10 +474,48 @@ export class WeatherView {
 	}
 
 	/**
+	 * The Christmas snow (TEM-03) over the town (Z.rain): a light fall at all times, as heavy as the rain when it rains
+	 * (a storm's, faster and slanted); world-anchored like the streaks and drifting side to side.
+	 */
+	private drawSnow(r: Renderer, cam: Camera, v: ViewRect, f: WeatherFrame): void {
+		if (f.reduceMotion || f.effects === false) return;
+		const W = v.maxX - v.minX;
+		const H = v.maxY - v.minY;
+		if (!(W > 0 && H > 0)) return;
+		const storm = this.storm && this.rain > 0.02;
+		const area = math.min(1, (W * H * cam.zoom * cam.zoom) / REF_AREA);
+		// a flake is a dot, a streak a line: a snowfall draws twice the rain's count, but never more than the storm's
+		// hashed places -- the pool the rain warmed (poolWarmup.ts, Z.rain) is the snow's too
+		const heavy = (storm ? STREAKS_STORM : STREAKS_RAIN) * FLAKES_PER_STREAK * this.rain;
+		let n = math.ceil(math.max(FLAKES_CALM, heavy) * math.max(0.25, area));
+		if (f.low) n = math.ceil(n / 2);
+		if (n > STREAKS_STORM) n = STREAKS_STORM;
+		const fall = storm ? FLAKE_FALL_STORM : FLAKE_FALL;
+		const slant = storm ? STREAK_SLANT_STORM : 0;
+		const dx = math.sin(slant);
+		const dy = math.cos(slant);
+		const o = this.flake;
+		o.alpha = FLAKE_ALPHA;
+		for (let i = 0; i < n; i++) {
+			const u = STREAK_U[i];
+			const speed = fall * STREAK_K[i];
+			const sway = math.sin((f.clock / FLAKE_SWAY_S + u) * math.pi * 2) * FLAKE_SWAY;
+			const ax = u * W + dx * speed * f.clock + sway;
+			const ay = STREAK_V[i] * H + dy * speed * f.clock;
+			const x = v.minX + ((((ax - v.minX) % W) + W) % W);
+			const y = v.minY + ((((ay - v.minY) % H) + H) % H);
+			r.drawRect(cam, x, y, o);
+		}
+	}
+
+	/**
 	 * The fog over the town, thickening with distance from (x, y) -- the survivor -- in `parent` (the night's layer, one
 	 * ZIndex under the night's own map). `fog` is the clock's density; `low` the Graphics tier.
 	 */
 	drawFog(parent: GuiObject, cam: Camera, fog: number, x: number, y: number, low: boolean): void {
+		// at Christmas it always snows, and snow brings its haze (TEM-03): thin in the light fall, thicker when the day's
+		// rain falls as snow, thick in a blizzard -- never under the day's own fog, which it only tops up
+		if (isChristmas()) fog = math.max(fog, this.snowHaze());
 		const opacity = FOG_SCREEN_MAX * math.clamp(fog, 0, 1);
 		if (opacity <= 0.004) {
 			this.fogMap?.hide();
@@ -457,6 +527,16 @@ export class WeatherView {
 		clear.x = x;
 		clear.y = y;
 		map.update(cam, opacity, this.fogLights);
+	}
+
+	/**
+	 * Christmas (TEM-03): how thick the snow's haze is, as a fog density -- the light fall's, plus the rain's share of a
+	 * snowfall's or a blizzard's. The screen's only: the horde's eyes are the day's weather's, as they always were (rain
+	 * and storms already cut them, shared/sim/weather.ts), so a clear day with light snow stays a clear day for both.
+	 */
+	snowHaze(): number {
+		const heavy = this.storm ? SNOW_HAZE_BLIZZARD : SNOW_HAZE_FALL;
+		return SNOW_HAZE_CALM + (heavy - SNOW_HAZE_CALM) * math.clamp(this.rain, 0, 1);
 	}
 
 	/** the fog's light map, built the first time it is asked for (`warmFog`, or the first fog) */

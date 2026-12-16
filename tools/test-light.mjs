@@ -781,12 +781,22 @@ console.log("\n7) o clima (LUZ-05): a neblina e o relampago pelo mesmo LightMap,
 			worst <= 0.05 && sum / (1280 * 720) <= 0.01,
 			`max ${f4(worst)}, media ${f4(sum / (1280 * 720))}`,
 		);
-		// and a clear day hides the map (nothing drawn, nothing written)
+		// and a clear day hides the map (nothing drawn, nothing written) -- in the normal season: at Christmas it always
+		// snows, and the snow keeps its haze on (TEM-03)
+		const THEME = require(join(SRC, "shared/data/theme.ts"));
+		THEME.setMapTheme("normal");
 		const w0 = gui.stats.writes;
 		view.drawFog(host, cam, 0, 1040, 990, false);
 		const hidden = view.fogLayer().layer.Visible === false;
 		view.drawFog(host, cam, 0, 1040, 990, false);
 		check("sem neblina o mapa se esconde (e nao escreve mais nada)", hidden && gui.stats.writes - w0 <= 1);
+		THEME.setMapTheme("christmas");
+		view.drawFog(host, cam, 0, 1040, 990, false);
+		check(
+			"no Natal, sem neblina do dia, a neve ainda deixa a sua nevoa (TEM-03)",
+			view.fogLayer().layer.Visible !== false && view.snowHaze() > 0,
+			`nevoa ${f4(view.snowHaze())}`,
+		);
 	}
 
 	// ---- the lightning: the night's own map lifted, a few rewrites per strike, and a still night after it costs nothing

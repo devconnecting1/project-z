@@ -41,7 +41,7 @@
  * pad scroll the list.
  */
 import { GameContext } from "shared/game/context";
-import { PlayerSaveData, ownsEquip, ownsTitle } from "shared/game/save";
+import { PlayerSaveData, costumeListed, ownsEquip, ownsTitle } from "shared/game/save";
 import { COSTUMES } from "shared/data/shop";
 import { cosmeticSlotOf } from "shared/data/cosmetics";
 import { EquipSlot } from "shared/data/equips";
@@ -140,7 +140,7 @@ function costumeCounts(save: PlayerSaveData, slot: number): [number, number] {
 	let owned = 0;
 	let total = 0;
 	for (const c of COSTUMES) {
-		if (c.equipId < 0 || cosmeticSlotOf(c.equipId) !== slot) continue;
+		if (c.equipId < 0 || cosmeticSlotOf(c.equipId) !== slot || !costumeListed(save, c)) continue;
 		total++;
 		if (ownsEquip(save, c.equipId)) owned++;
 	}
