@@ -1744,7 +1744,9 @@ pack.close();
 	const { ownsEquip } = require(join(SRC, "shared/game/save.ts"));
 
 	const costume = name => COSTUMES.find(c => c.name === name);
-	const [SANTA, ZOMBIE, COWBOY, CAROLINA] = ["Santa", "Zombie", "Cowboy", "Carolina"].map(costume);
+	// the Zombie outfit is off sale and hidden from who never had it (2026-12-16): the Soldier is the outfit you cannot
+	// pay for yet
+	const [SANTA, SOLDIER, COWBOY, CAROLINA] = ["Santa", "Soldier", "Cowboy", "Carolina"].map(costume);
 	// a survivor with Santa's price and 10 coins of change (whatever docs/SHOP.md sets the prices to), the Cowboy bought
 	// and worn, and the Carolina of a pack (in the inventory only)
 	const START = SANTA.price + 10;
@@ -1785,6 +1787,14 @@ pack.close();
 	const deep = (root, name) => root?.GetDescendants().find(d => d.Name === name);
 	const page = i => deep(screen(), `Page${i}`);
 	const tile = (i, j) => deep(page(i), `Tile${j}`);
+	/** the outfits the page lists, in its order: the ones on sale, the earned ones, a retired one only if owned */
+	const OUTFITS = COSTUMES.filter(
+		c =>
+			c.equipId >= 0 &&
+			COS.cosmeticSlotOf(c.equipId) === COS.cosmeticSlotOf(COWBOY.equipId) &&
+			(c.retired !== true || save.costumes[c.id] === 1),
+	);
+	const outfitTile = c => tile(0, OUTFITS.indexOf(c));
 	const face = t => t.FindFirstChild("PlateFace")?.BackgroundColor3;
 	const locked = t => t.FindFirstChild("Lock")?.Visible === true;
 	const details = () => deep(screen(), "Details");
@@ -1855,7 +1865,11 @@ pack.close();
 		page(i)
 			.GetDescendants()
 			.filter(d => /^Tile\d+$/.test(d.Name)).length;
-	check("3 trajes e 6 pets", tilesOf(0) === 3 && tilesOf(1) === 6, `${tilesOf(0)} / ${tilesOf(1)}`);
+	check(
+		`${OUTFITS.length} trajes (sem o Zombie) e 6 pets`,
+		OUTFITS.length === 20 && tilesOf(0) === OUTFITS.length && tilesOf(1) === 6,
+		`${tilesOf(0)} / ${tilesOf(1)}`,
+	);
 	check("abre em Outfits", page(0).Visible && !page(1).Visible);
 	check(
 		"sem campo de busca",
@@ -1864,9 +1878,9 @@ pack.close();
 			.every(d => d.ClassName !== "TextBox"),
 	);
 
-	// the tiles: the Cowboy is worn (and selected, since it is what you wear); Santa and Zombie are locked
-	const santaTile = tile(0, 0);
-	const cowboyTile = tile(0, 2);
+	// the tiles: the Cowboy is worn (and selected, since it is what you wear); Santa and the Soldier are locked
+	const santaTile = outfitTile(SANTA);
+	const cowboyTile = outfitTile(COWBOY);
 	check("o traje vestido abre selecionado (azul em relevo)", sameColor(face(cowboyTile), THEME.tabActive));
 	check(
 		"Santa bloqueado: cadeado e preco em moedas",
@@ -1874,7 +1888,11 @@ pack.close();
 		deep(santaTile, "Amount")?.Text,
 	);
 	check("liso escuro para o que esta bloqueado e nao selecionado", sameColor(face(santaTile), SURFACE.section));
-	check("contagem na secao: 1 / 3", legend(deep(page(0), "Count")) === "1 / 3", legend(deep(page(0), "Count")));
+	check(
+		`contagem na secao: 1 / ${OUTFITS.length}`,
+		legend(deep(page(0), "Count")) === `1 / ${OUTFITS.length}`,
+		legend(deep(page(0), "Count")),
+	);
 	check(
 		"painel: nome, slot, estado e a acao",
 		title() === "Cowboy" &&
@@ -1933,7 +1951,7 @@ pack.close();
 		status() === "Owned" && action().Text === "Equip",
 		`${status()} / ${action().Text}`,
 	);
-	check("contagem: 2 / 3", legend(deep(page(0), "Count")) === "2 / 3");
+	check(`contagem: 2 / ${OUTFITS.length}`, legend(deep(page(0), "Count")) === `2 / ${OUTFITS.length}`);
 
 	r = phase("guarda-roupa: veste o Santa", () => click(action(), "Equip"));
 	check("vestir atualiza no lugar", zero(r), cost(r));
@@ -1948,11 +1966,11 @@ pack.close();
 
 	// too few coins (MON-06, the shop's rule): the button says how many are missing and is disabled -- the hollow
 	// outline it used to turn into read as another kind of button, not as "you cannot pay"
-	click(tile(0, 1), "Zombie");
+	click(outfitTile(SOLDIER), "Soldier");
 	check(
 		"sem moedas: a acao desabilita e diz quanto falta ('N more needed'), na chapa de sempre (sem contorno)",
 		action().GetAttribute("Disabled") === true &&
-			action().Text === `${ZOMBIE.price - save.money} more needed` &&
+			action().Text === `${SOLDIER.price - save.money} more needed` &&
 			action().GetAttribute("Variant") === "default",
 		`${action().Text}, ${action().GetAttribute("Variant")}`,
 	);
@@ -1961,10 +1979,10 @@ pack.close();
 		noteText().startsWith("Not enough coins") && noteText().includes(`${save.money}`),
 		noteText(),
 	);
-	click(action(), "Buy Zombie");
+	click(action(), "Buy Soldier");
 	check(
 		"o botao desabilitado nao pede nada ao servidor, e nada muda",
-		asked.length === 1 && save.costumes[ZOMBIE.id] === 0 && save.money === START - SANTA.price,
+		asked.length === 1 && save.costumes[SOLDIER.id] === 0 && save.money === START - SANTA.price,
 	);
 
 	// the Pets page

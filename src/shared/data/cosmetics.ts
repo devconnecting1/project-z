@@ -5,7 +5,9 @@
  * happens in a night (MON-01): no defence, no speed, no collision. What it changes is what everybody SEES, and it
  * goes in one of two slots, worn at the same time (decision of the owner, 2026-09-23):
  *
- *   OUTFIT  changes the body itself: Santa, Zombie, Cowboy
+ *   OUTFIT  changes the body itself: Santa, Cowboy and the outfits of 2026-12-16 (firefighter ... pilot, and the two
+ *           earned ones, Wanderer at day 15 and Veteran at day 50); the Zombie costume is retired from sale (the owner,
+ *           2026-12-16) but still drawn for anyone who owns it
  *   PET     a small companion that follows the survivor: the two pigeons, the eagle, the three dogs
  *
  * The split is by what each one IS in the game, read off its name and its shop entry: a costume you wear is an
@@ -26,9 +28,27 @@ export const OutfitLook = {
 	Santa: 1,
 	Zombie: 2,
 	Cowboy: 3,
+	Firefighter: 4,
+	Police: 5,
+	Medic: 6,
+	Mechanic: 7,
+	Soldier: 8,
+	Hazmat: 9,
+	Hunter: 10,
+	Builder: 11,
+	Chef: 12,
+	Biker: 13,
+	Scientist: 14,
+	Farmer: 15,
+	Lumberjack: 16,
+	MailCarrier: 17,
+	Prisoner: 18,
+	Pilot: 19,
+	Wanderer: 20,
+	Veteran: 21,
 } as const;
 export type OutfitLook = (typeof OutfitLook)[keyof typeof OutfitLook];
-export const OUTFIT_LOOK_MAX = 3;
+export const OUTFIT_LOOK_MAX = 21;
 
 /** which animal follows the survivor; 0 = none */
 export const PetLook = {
@@ -52,7 +72,30 @@ function equipIdOf(name: string): number {
 }
 
 /** EQUIPS id of each look, by look number (index 0 = none); resolved by NAME so a reorder of EQUIPS is harmless */
-const OUTFIT_EQUIP: Array<number> = [-1, equipIdOf("Santa"), equipIdOf("Zombie"), equipIdOf("Cowboy")];
+const OUTFIT_EQUIP: Array<number> = [
+	-1,
+	equipIdOf("Santa"),
+	equipIdOf("Zombie"),
+	equipIdOf("Cowboy"),
+	equipIdOf("Firefighter"),
+	equipIdOf("Police officer"),
+	equipIdOf("Medic"),
+	equipIdOf("Mechanic"),
+	equipIdOf("Soldier"),
+	equipIdOf("Hazmat"),
+	equipIdOf("Hunter"),
+	equipIdOf("Builder"),
+	equipIdOf("Chef"),
+	equipIdOf("Biker"),
+	equipIdOf("Scientist"),
+	equipIdOf("Farmer"),
+	equipIdOf("Lumberjack"),
+	equipIdOf("Mail carrier"),
+	equipIdOf("Prisoner"),
+	equipIdOf("Pilot"),
+	equipIdOf("Wanderer"),
+	equipIdOf("Veteran"),
+];
 const PET_EQUIP: Array<number> = [
 	-1,
 	equipIdOf("Pigeon"),

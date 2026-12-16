@@ -218,6 +218,56 @@ const PALETTES: Array<OutfitPalette> = [
 	},
 ];
 
+const rgb = (c: readonly [number, number, number]): Color3 => Color3.fromRGB(c[0], c[1], c[2]);
+
+/**
+ * The outfits of 2026-12-16 (OutfitLook 4..21) before their sheets are uploaded: the flat survivor in the outfit's
+ * colours -- body, its edge, the hands (a glove or the skin), the head or hat -- the same colours the pixel art
+ * bakes (tools/character-model.mjs), so the flat look and the art agree on who is who
+ */
+const MORE_PALETTES: ReadonlyArray<
+	[
+		number,
+		readonly [number, number, number],
+		readonly [number, number, number],
+		Color3,
+		readonly [number, number, number],
+	]
+> = [
+	[OutfitLook.Firefighter, [186, 150, 86], [236, 222, 96], Color3.fromRGB(46, 46, 50), [46, 44, 48]],
+	[OutfitLook.Police, [52, 66, 110], [36, 38, 46], COLORS.playerSkin, [40, 50, 88]],
+	[OutfitLook.Medic, [70, 152, 150], [44, 104, 104], Color3.fromRGB(224, 224, 214), [98, 180, 172]],
+	[OutfitLook.Mechanic, [96, 110, 132], [58, 62, 72], Color3.fromRGB(46, 46, 50), [58, 62, 72]],
+	[OutfitLook.Soldier, [100, 110, 66], [76, 84, 50], Color3.fromRGB(46, 46, 50), [90, 100, 60]],
+	[OutfitLook.Hazmat, [228, 198, 56], [44, 58, 66], Color3.fromRGB(46, 46, 50), [228, 198, 56]],
+	[OutfitLook.Hunter, [108, 106, 72], [226, 126, 42], COLORS.playerSkin, [226, 126, 42]],
+	[OutfitLook.Builder, [122, 124, 130], [190, 222, 64], Color3.fromRGB(46, 46, 50), [238, 198, 44]],
+	[OutfitLook.Chef, [238, 236, 228], [150, 148, 140], COLORS.playerSkin, [248, 248, 242]],
+	[OutfitLook.Biker, [44, 42, 46], [170, 176, 184], Color3.fromRGB(46, 46, 50), [46, 66, 128]],
+	[OutfitLook.Scientist, [232, 236, 238], [150, 156, 160], COLORS.playerSkin, [62, 46, 38]],
+	[OutfitLook.Farmer, [72, 100, 150], [228, 224, 212], COLORS.playerSkin, [222, 192, 112]],
+	[OutfitLook.Lumberjack, [56, 112, 62], [32, 40, 34], COLORS.playerSkin, [38, 38, 44]],
+	[OutfitLook.MailCarrier, [152, 188, 214], [128, 92, 56], COLORS.playerSkin, [40, 54, 96]],
+	[OutfitLook.Prisoner, [228, 142, 48], [240, 236, 224], COLORS.playerSkin, [96, 80, 64]],
+	[OutfitLook.Pilot, [112, 76, 46], [226, 210, 176], Color3.fromRGB(92, 64, 40), [92, 64, 40]],
+	[OutfitLook.Wanderer, [172, 150, 112], [124, 96, 64], Color3.fromRGB(46, 46, 50), [172, 150, 112]],
+	[OutfitLook.Veteran, [36, 36, 42], [224, 180, 66], Color3.fromRGB(46, 46, 50), [52, 56, 60]],
+];
+for (const [look, body, edge, hands, head] of MORE_PALETTES) {
+	const b = rgb(body);
+	const h = rgb(head);
+	PALETTES[look] = {
+		body: b,
+		edge: rgb(edge),
+		edgeThick: 2,
+		boots: b.Lerp(BLACK, 0.55),
+		hands,
+		head: h,
+		headEdge: h.Lerp(BLACK, 0.4),
+		flashTo: COLORS.uiRed,
+	};
+}
+
 /** the palette of an OutfitLook; anything unknown draws the plain survivor */
 export function outfitPalette(outfit: number): OutfitPalette {
 	return PALETTES[outfit] ?? PLAIN;

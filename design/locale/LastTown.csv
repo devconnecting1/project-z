@@ -173,6 +173,24 @@ watch the tutorial?"
 ,cosmetic outfit name: a Santa Claus costume,,Santa
 ,"cosmetic outfit name: a zombie costume, not the enemy",,Zombie
 ,cosmetic outfit name: a cowboy costume,,Cowboy
+,cosmetic outfit name: a firefighter's uniform,,Firefighter
+,cosmetic outfit name: a paramedic's uniform,,Medic
+,cosmetic outfit name: a car mechanic's overalls,,Mechanic
+,cosmetic outfit name: a soldier's combat uniform,,Soldier
+,cosmetic outfit name: a hazmat (chemical protection) suit,,Hazmat
+,cosmetic outfit name: a hunter's camouflage outfit,,Hunter
+,cosmetic outfit name: a motorcyclist's leather outfit,,Biker
+,cosmetic outfit name: a lab coat,,Scientist
+,cosmetic outfit name: a farmer's overalls,,Farmer
+,cosmetic outfit name: a lumberjack's plaid shirt,,Lumberjack
+,cosmetic outfit name: a postal worker's uniform,,Mail carrier
+,cosmetic outfit name: an orange prison jumpsuit,,Prisoner
+,cosmetic outfit name: an airline pilot's uniform,,Pilot
+,"cosmetic outfit name: a ragged traveller's outfit, earned at day 15",,Wanderer
+,cosmetic outfit name: a police officer's uniform,,Police officer
+,"cosmetic outfit name: a battle-worn outfit, earned at day 50 (not a war veteran)",,Veteran
+,"wardrobe status of a locked outfit, followed by a number: ""Live to day 15""",,Live to day
+,,,Earned by surviving that many days in one life. It is never sold.
 ,,,Golden axe
 ,,,Golden katana
 ,skill name: more maximum HP,,Health

@@ -697,7 +697,10 @@ section("14) posse no servidor: o cliente nunca declara o que possui");
 section("15) os dois slots: quem vai onde, equipar pelo servidor, e o New game");
 {
 	for (const c of COSTUMES) {
-		const want = ["Santa", "Zombie", "Cowboy"].includes(c.name) ? EquipSlot.Outfit : EquipSlot.Pet;
+		// the six pets are the animals; every other costume (Santa, Cowboy, the 2026-12-16 outfits) is worn
+		const want = ["Pigeon", "White pigeon", "Eagle", "Carolina", "Malamute", "Doberman"].includes(c.name)
+			? EquipSlot.Pet
+			: EquipSlot.Outfit;
 		checkEq(
 			SAVE.equipSlotOf(c.equipId),
 			want,

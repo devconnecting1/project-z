@@ -5,7 +5,7 @@ import { EQUIPS, EquipSlot } from "shared/data/equips";
 import { USABLES } from "shared/data/usables";
 import { ETC_ITEMS } from "shared/data/etcItems";
 import { ItemKind } from "shared/data/kinds";
-import { COSTUMES, ECONOMY, SHOP_PACKS, costumeForEquip, petOfPack } from "shared/data/shop";
+import { COSTUMES, CostumeDef, ECONOMY, SHOP_PACKS, costumeForEquip, petOfPack } from "shared/data/shop";
 import { OutfitLook, PetLook, cosmeticSlotOf, outfitLookOfEquip, petLookOfEquip } from "shared/data/cosmetics";
 import { TITLES, TITLE_STAT_COUNT, titleStatIsBits, titleStatMax, titleToWire, unionBits } from "shared/data/titles";
 import { PlayStat, STAT_COUNT, statIsStamp, statMax } from "shared/data/stats";
@@ -816,7 +816,15 @@ export function heldWeaponOf(save: PlayerSaveData): number {
 }
 
 export function ownsCostume(save: PlayerSaveData, costumeId: number): boolean {
+	// an earned outfit is owned by the record itself (the server's `bestDay`), never bought (MON-04)
+	const unlock = COSTUMES[costumeId]?.unlockDay;
+	if (unlock !== undefined && save.bestDay >= unlock) return true;
 	return (save.costumes[costumeId] ?? 0) > 0;
+}
+
+/** a retired costume (the Zombie) is listed in the wardrobe and counted only by whoever already owns it (MON-04) */
+export function costumeListed(save: PlayerSaveData, c: CostumeDef): boolean {
+	return c.retired !== true || ownsCostume(save, c.id);
 }
 
 /** equipment in the inventory, or a cosmetic permanently unlocked by a costume */

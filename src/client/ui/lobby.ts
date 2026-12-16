@@ -1,5 +1,5 @@
 import { GameContext } from "shared/game/context";
-import { ownsEquip, outfitLookOf, petLookOf, totalPendingPacks } from "shared/game/save";
+import { costumeListed, ownsEquip, outfitLookOf, petLookOf, totalPendingPacks } from "shared/game/save";
 import { COSTUMES, REBIRTH_FREE_ATTR } from "shared/data/shop";
 import { cosmeticSlotOf, PetLook } from "shared/data/cosmetics";
 import { newestUpdate } from "shared/data/changelog";
@@ -502,7 +502,7 @@ class MenuPage {
 		let owned = 0;
 		let total = 0;
 		for (const c of COSTUMES) {
-			if (c.equipId < 0 || cosmeticSlotOf(c.equipId) === 0) continue;
+			if (c.equipId < 0 || cosmeticSlotOf(c.equipId) === 0 || !costumeListed(this.ctx.save, c)) continue;
 			total++;
 			if (ownsEquip(this.ctx.save, c.equipId)) owned++;
 		}

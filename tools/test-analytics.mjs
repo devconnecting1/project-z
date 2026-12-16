@@ -1688,7 +1688,10 @@ section("10) the Shop funnel: opened by the client, its buy asked for and bought
 	s.enter(a);
 	s.run(1.2);
 	s.viewShop(a, 1);
-	const byPrice = COSTUMES.map((c, i) => [c.price, i]).sort((x, y) => x[0] - y[0]);
+	// only what is on sale: an earned outfit (a day reached) or a retired one is refused, not bought (2026-12-16)
+	const byPrice = COSTUMES.map((c, i) => [c.price, i])
+		.filter(([, i]) => COSTUMES[i].retired !== true && COSTUMES[i].unlockDay === undefined)
+		.sort((x, y) => x[0] - y[0]);
 	const [cheap, other] = [byPrice[0][1], byPrice[1][1]];
 	const r1 = s.shop(a, { kind: "buyCostume", costumeId: cheap });
 	const r2 = s.shop(a, { kind: "buyCostume", costumeId: other });

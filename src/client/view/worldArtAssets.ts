@@ -145,6 +145,33 @@ export type WorldArtName =
 	| "survivorsB"
 	| "survivorsBFill"
 	| "survivorsBRim"
+	| "survivorsC"
+	| "survivorsCFill"
+	| "survivorsCRim"
+	| "survivorsD"
+	| "survivorsDFill"
+	| "survivorsDRim"
+	| "survivorsE"
+	| "survivorsEFill"
+	| "survivorsERim"
+	| "survivorsF"
+	| "survivorsFFill"
+	| "survivorsFRim"
+	| "survivorsG"
+	| "survivorsGFill"
+	| "survivorsGRim"
+	| "survivorsH"
+	| "survivorsHFill"
+	| "survivorsHRim"
+	| "survivorsI"
+	| "survivorsIFill"
+	| "survivorsIRim"
+	| "survivorsJ"
+	| "survivorsJFill"
+	| "survivorsJRim"
+	| "survivorsK"
+	| "survivorsKFill"
+	| "survivorsKRim"
 	| "weapons"
 	| "zombies"
 	| "zombiesFill"
@@ -430,6 +457,60 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	survivorsBFill: { id: "rbxassetid://92058722843827", w: 640, h: 800 },
 	/** mask: survivorsB: white outlines of the same cells (tint: the red hit outline, LEG-02) */
 	survivorsBRim: { id: "rbxassetid://92758259132092", w: 640, h: 800 },
+	/** sheet: survivors, Firefighter and Police: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
+	survivorsC: { id: "", w: 640, h: 800 },
+	/** mask: survivorsC: white silhouettes of the same cells (tint: hit flash, poison) */
+	survivorsCFill: { id: "", w: 640, h: 800 },
+	/** mask: survivorsC: white outlines of the same cells (tint: the red hit outline, LEG-02) */
+	survivorsCRim: { id: "", w: 640, h: 800 },
+	/** sheet: survivors, Medic and Mechanic: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
+	survivorsD: { id: "", w: 640, h: 800 },
+	/** mask: survivorsD: white silhouettes of the same cells (tint: hit flash, poison) */
+	survivorsDFill: { id: "", w: 640, h: 800 },
+	/** mask: survivorsD: white outlines of the same cells (tint: the red hit outline, LEG-02) */
+	survivorsDRim: { id: "", w: 640, h: 800 },
+	/** sheet: survivors, Soldier and Hazmat: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
+	survivorsE: { id: "", w: 640, h: 800 },
+	/** mask: survivorsE: white silhouettes of the same cells (tint: hit flash, poison) */
+	survivorsEFill: { id: "", w: 640, h: 800 },
+	/** mask: survivorsE: white outlines of the same cells (tint: the red hit outline, LEG-02) */
+	survivorsERim: { id: "", w: 640, h: 800 },
+	/** sheet: survivors, Hunter and Builder: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
+	survivorsF: { id: "", w: 640, h: 800 },
+	/** mask: survivorsF: white silhouettes of the same cells (tint: hit flash, poison) */
+	survivorsFFill: { id: "", w: 640, h: 800 },
+	/** mask: survivorsF: white outlines of the same cells (tint: the red hit outline, LEG-02) */
+	survivorsFRim: { id: "", w: 640, h: 800 },
+	/** sheet: survivors, Chef and Biker: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
+	survivorsG: { id: "", w: 640, h: 800 },
+	/** mask: survivorsG: white silhouettes of the same cells (tint: hit flash, poison) */
+	survivorsGFill: { id: "", w: 640, h: 800 },
+	/** mask: survivorsG: white outlines of the same cells (tint: the red hit outline, LEG-02) */
+	survivorsGRim: { id: "", w: 640, h: 800 },
+	/** sheet: survivors, Scientist and Farmer: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
+	survivorsH: { id: "", w: 640, h: 800 },
+	/** mask: survivorsH: white silhouettes of the same cells (tint: hit flash, poison) */
+	survivorsHFill: { id: "", w: 640, h: 800 },
+	/** mask: survivorsH: white outlines of the same cells (tint: the red hit outline, LEG-02) */
+	survivorsHRim: { id: "", w: 640, h: 800 },
+	/** sheet: survivors, Lumberjack and Mail carrier: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
+	survivorsI: { id: "", w: 640, h: 800 },
+	/** mask: survivorsI: white silhouettes of the same cells (tint: hit flash, poison) */
+	survivorsIFill: { id: "", w: 640, h: 800 },
+	/** mask: survivorsI: white outlines of the same cells (tint: the red hit outline, LEG-02) */
+	survivorsIRim: { id: "", w: 640, h: 800 },
+	/** sheet: survivors, Prisoner and Pilot: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
+	survivorsJ: { id: "", w: 640, h: 800 },
+	/** mask: survivorsJ: white silhouettes of the same cells (tint: hit flash, poison) */
+	survivorsJFill: { id: "", w: 640, h: 800 },
+	/** mask: survivorsJ: white outlines of the same cells (tint: the red hit outline, LEG-02) */
+	survivorsJRim: { id: "", w: 640, h: 800 },
+	/** sheet: survivors, Wanderer (earned, day 15) and Veteran (earned, day 50): 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
+	survivorsK: { id: "", w: 640, h: 800 },
+	/** mask: survivorsK: white silhouettes of the same cells (tint: hit flash, poison) */
+	survivorsKFill: { id: "", w: 640, h: 800 },
+	/** mask: survivorsK: white outlines of the same cells (tint: the red hit outline, LEG-02) */
+	survivorsKRim: { id: "", w: 640, h: 800 },
 	/** sheet: weapons in hand: each melee weapon swung and held, then the guns and bows (ART-09) */
 	weapons: { id: "rbxassetid://86084023102062", w: 768, h: 840 },
 	/** sheet: zombies: walker, spitter, exploder, charger, jumper x 3 strides; spitter wind-ups, jumper in the air, charger charging (ART-10) */
@@ -613,6 +694,33 @@ export const WORLD_ART_NAMES: Array<WorldArtName> = [
 	"survivorsB",
 	"survivorsBFill",
 	"survivorsBRim",
+	"survivorsC",
+	"survivorsCFill",
+	"survivorsCRim",
+	"survivorsD",
+	"survivorsDFill",
+	"survivorsDRim",
+	"survivorsE",
+	"survivorsEFill",
+	"survivorsERim",
+	"survivorsF",
+	"survivorsFFill",
+	"survivorsFRim",
+	"survivorsG",
+	"survivorsGFill",
+	"survivorsGRim",
+	"survivorsH",
+	"survivorsHFill",
+	"survivorsHRim",
+	"survivorsI",
+	"survivorsIFill",
+	"survivorsIRim",
+	"survivorsJ",
+	"survivorsJFill",
+	"survivorsJRim",
+	"survivorsK",
+	"survivorsKFill",
+	"survivorsKRim",
 	"weapons",
 	"zombies",
 	"zombiesFill",

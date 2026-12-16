@@ -50,7 +50,7 @@ export function rowStep(row: number): number {
 // ---------------------------------------------------------------- survivors
 
 /** OutfitLook 0..3 (shared/data/cosmetics.ts) */
-export const OUTFITS = 4;
+export const OUTFITS = 22;
 /** texels per cell: a downed survivor lying full length, a long gun's support hand, the cowboy's brim */
 export const SURVIVOR_CELL = 20;
 

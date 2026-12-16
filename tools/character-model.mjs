@@ -99,8 +99,8 @@ const SIDES = [-1, 1];
 
 // ================================================================ survivors
 
-/** OutfitLook (shared/data/cosmetics.ts): 0 plain, 1 Santa, 2 Zombie, 3 Cowboy */
-export const OUTFITS = 4;
+/** OutfitLook (shared/data/cosmetics.ts): 0 plain, 1 Santa, 2 Zombie, 3 Cowboy, 4..21 the outfits of 2026-12-16 */
+export const OUTFITS = 22;
 
 const SKIN = charRamp(226, 184, 146);
 /**
@@ -143,6 +143,426 @@ const OUTFIT = [
 	{ torso: COWBOY_SHIRT, sleeve: COWBOY_SHIRT, cuff: undefined, hand: SKIN, boots: COWBOY_BOOTS },
 ];
 
+// ---------------------------------------------------------------- the outfits of 2026-12-16 (OutfitLook 4..21)
+// A job in town the night the town fell, each told from above by ONE shape or colour: a hat's outline, a tank or a
+// bag on the back, a vest or bands on the torso (MON-02, MON-04). No red on a survivor body: red is damage (LEG-02).
+// Every one keeps the survivor's read: hands on the weapon, something worn on the back or on top (P3, LEG-03).
+
+const BADGE = charRamp(224, 180, 66);
+const GLOVE = charRamp(46, 46, 50);
+const DARK_BOOTS = charRamp(44, 40, 40);
+const LENS = charRamp(150, 196, 214);
+
+const FF_COAT = charRamp(222, 186, 100);
+const FF_BAND = charRamp(228, 232, 234);
+const FF_HELMET = charRamp(232, 230, 222);
+const TANK = charRamp(176, 182, 190);
+const POL_SHIRT = charRamp(66, 104, 180);
+const POL_VEST = charRamp(36, 38, 46);
+const POL_CAP = charRamp(56, 86, 156);
+const MED_SCRUB = charRamp(206, 120, 160);
+const MED_CAP = charRamp(230, 156, 188);
+const MED_BAG = charRamp(224, 224, 214);
+const MECH = charRamp(134, 150, 176);
+const MECH_CAP = charRamp(70, 96, 150);
+const MECH_RAG = charRamp(214, 146, 60);
+const SOLD = charRamp(154, 158, 150);
+const SOLD_VEST = charRamp(108, 114, 108);
+const SOLD_HELM = charRamp(128, 134, 126);
+const HAZ = charRamp(228, 198, 56);
+const HAZ_VISOR = charRamp(44, 58, 66);
+const CAMO = charRamp(108, 106, 72);
+const CAMO_BLOT = charRamp(70, 80, 50);
+const HUNT_ORANGE = charRamp(226, 126, 42);
+const TEE = charRamp(122, 124, 130);
+const HIVIS = charRamp(190, 222, 64);
+const REFLECT = charRamp(236, 236, 230);
+const HARD_HAT = charRamp(238, 198, 44);
+const CHEF = charRamp(238, 236, 228);
+const BUTTON = charRamp(60, 60, 66);
+const TOQUE = charRamp(248, 248, 242);
+const LEATHER = charRamp(44, 42, 46);
+const ZIP = charRamp(170, 176, 184);
+const BANDANA = charRamp(214, 212, 204);
+const LAB = charRamp(232, 236, 238);
+const PEN = charRamp(60, 90, 170);
+const DENIM = charRamp(72, 100, 150);
+const WHITE_TEE = charRamp(228, 224, 212);
+const STRAW = charRamp(222, 192, 112);
+const STRAW_BAND = charRamp(120, 90, 50);
+const PLAID = charRamp(200, 150, 52);
+const PLAID_DARK = charRamp(32, 40, 34);
+const MAIL_SHIRT = charRamp(152, 188, 214);
+const MAIL_CAP = charRamp(60, 86, 148);
+const SATCHEL = charRamp(128, 92, 56);
+const STRAP = charRamp(96, 68, 40);
+const JUMPSUIT = charRamp(228, 142, 48);
+const PATCH_WHITE = charRamp(240, 236, 224);
+const BUZZ = charRamp(96, 80, 64);
+const BOMBER = charRamp(112, 76, 46);
+const FUR = charRamp(226, 210, 176);
+const AVIATOR = charRamp(92, 64, 40);
+const PONCHO = charRamp(208, 196, 170);
+const PONCHO_STRIPE = charRamp(124, 96, 64);
+const SCARF = charRamp(132, 92, 60);
+const TRENCH = charRamp(44, 58, 104);
+const MASK = charRamp(52, 56, 60);
+const FILTER = charRamp(84, 88, 96);
+const MASK_LENS = charRamp(110, 150, 140);
+
+/** a flat back pack, as the plain survivor's but in the outfit's colour */
+const backPack = (p, ramp, flap) => {
+	p.box(-11, 0, 8, 18, ramp, 4, { round: 3, lift: true });
+	if (flap !== undefined) p.box(-13.5, 0, 3, 13, flap, 5, { round: 1, flat: true });
+};
+/** an air tank on the back: a long rounded cylinder (firefighter, hazmat) */
+const backTank = p => {
+	p.box(-11, 0, 8, 16, TANK, 4, { round: 4, lift: true, dome: 1 });
+	p.box(-11, 0, 8, 2, GLOVE, 5, { flat: true });
+};
+/** a face from above: hair on the crown, the brow at the front */
+const bareHead = (p, hair) => {
+	p.oval(1.5, 0, 17, 17, hair, 10, { lift: true });
+	p.oval(8, 0, 4, 8, SKIN, 11, { detail: true, dome: 0.5 });
+};
+
+/**
+ * OutfitLook 4..21: { look, torso, sleeve, cuff, hand, boots, legs (downed), crown (downed head), crownSize, body(p),
+ * head(p) } -- body draws what is worn on the torso and the back (layers 3..5), head what is on top (9..12)
+ */
+const MORE = {
+	4: {
+		look: "Firefighter",
+		...{ torso: FF_COAT, sleeve: FF_COAT, cuff: FF_BAND, hand: GLOVE, boots: DARK_BOOTS, legs: FF_COAT },
+		crown: FF_HELMET,
+		crownSize: 19,
+		body: p => {
+			// the reflective bands across the coat and the air tank: the shape no other survivor has
+			p.box(3, 0, 2.5, 28, FF_BAND, 3, { flat: true });
+			p.box(-3, 0, 2.5, 28, FF_BAND, 3, { flat: true });
+			backTank(p);
+		},
+		head: p => {
+			// the helmet's long back brim, then its dome, then the badge at the front
+			p.oval(-1, 0, 22, 19, FF_HELMET, 10, { lift: true, dome: 0.5, ring: true });
+			p.oval(2, 0, 14, 14, FF_HELMET, 11, { dome: 0.9 });
+			p.box(8, 0, 3, 5, FF_BAND, 12, { round: 1, detail: true });
+		},
+	},
+	5: {
+		look: "Police",
+		...{ torso: POL_SHIRT, sleeve: POL_SHIRT, cuff: undefined, hand: SKIN, boots: DARK_BOOTS, legs: POL_VEST },
+		crown: POL_CAP,
+		crownSize: 17,
+		body: p => {
+			// a dark vest over the blue shirt (the shirt still shows around it), the badge, a radio, the pack on the back
+			p.box(1, 0, 11, 17, POL_VEST, 3, { round: 4, dome: 0.7 });
+			backPack(p, POL_SHIRT, POL_VEST);
+			p.box(3, 6, 3, 3, BADGE, 4, { round: 1, flat: true, detail: true });
+			p.box(-4, -9, 4, 4, POL_VEST, 4, { round: 1, lift: true });
+		},
+		head: p => {
+			// the peaked cap: a round top and a black visor ahead of it
+			p.oval(1, 0, 16, 16, POL_CAP, 10, { lift: true, dome: 0.6, ring: true });
+			p.oval(8, 0, 6, 13, POL_VEST, 11, { dome: 0.3 });
+			p.box(1, 0, 3, 3, BADGE, 12, { round: 1, detail: true });
+		},
+	},
+	6: {
+		look: "Medic",
+		...{ torso: MED_SCRUB, sleeve: MED_SCRUB, cuff: undefined, hand: MED_BAG, boots: MED_BAG, legs: MED_SCRUB },
+		crown: MED_CAP,
+		crownSize: 16,
+		body: p => {
+			// pink scrubs (teal was the colour of the fifth zombie), a white kit bag with a band (no red cross: LEG-02)
+			p.box(-11, 0, 8, 16, MED_BAG, 4, { round: 3, lift: true });
+			p.box(-11, 0, 8, 3, MED_SCRUB, 5, { flat: true });
+			p.box(3, 8, 4, 4, MED_CAP, 3, { round: 1, flat: true, detail: true });
+		},
+		head: p => {
+			// the scrub cap, tied at the back
+			p.oval(1, 0, 16, 16, MED_CAP, 10, { lift: true, dome: 0.7, ring: true });
+			p.limb(-6, 0, -10, 2.5, 3, MED_CAP, 11);
+		},
+	},
+	7: {
+		look: "Mechanic",
+		...{ torso: MECH, sleeve: MECH, cuff: undefined, hand: GLOVE, boots: BOOTS, legs: MECH },
+		crown: MECH_CAP,
+		crownSize: 16,
+		body: p => {
+			// the coverall's chest pocket with a rag hanging out, and the tool bag on the back
+			p.box(3, 7, 5, 5, MECH_CAP, 3, { round: 1, flat: true });
+			p.box(4, 9, 3, 3, MECH_RAG, 4, { round: 1, flat: true, detail: true });
+			backPack(p, MECH_RAG, MECH_CAP);
+		},
+		head: p => {
+			// a cap with its brim forward
+			p.oval(1, 0, 16, 16, MECH_CAP, 10, { lift: true, dome: 0.6, ring: true });
+			p.oval(8, 0, 6, 12, MECH_CAP, 11, { dome: 0.2 });
+		},
+	},
+	8: {
+		look: "Soldier",
+		...{ torso: SOLD, sleeve: SOLD, cuff: undefined, hand: GLOVE, boots: DARK_BOOTS, legs: SOLD },
+		crown: SOLD_HELM,
+		crownSize: 19,
+		body: p => {
+			// urban grey camo (olive sat on the lawn and near the walker's green), the plate carrier and the field pack
+			p.box(0, 0, 14, 24, SOLD_VEST, 3, { round: 4, dome: 0.6 });
+			for (const l of [-6, 0, 6]) p.box(4, l, 3.5, 4.5, SOLD, 4, { round: 1, flat: true });
+			backPack(p, SOLD_VEST, SOLD);
+		},
+		head: p => {
+			// the round helmet: a rim wider than the head, the dome on it
+			p.oval(1, 0, 19, 19, SOLD_HELM, 10, { lift: true, dome: 0.5, ring: true });
+			p.oval(0.5, 0, 14, 14, SOLD_HELM, 11, { dome: 1 });
+		},
+	},
+	9: {
+		look: "Hazmat",
+		...{ torso: HAZ, sleeve: HAZ, cuff: GLOVE, hand: GLOVE, boots: DARK_BOOTS, legs: HAZ },
+		crown: HAZ,
+		crownSize: 18,
+		body: p => {
+			// a whole yellow suit, its seam down the front, and the tank on the back
+			p.box(4, 0, 2, 24, HAZ_VISOR, 3, { flat: true });
+			backTank(p);
+		},
+		head: p => {
+			// the hood, with the dark visor across the front: the one survivor with no face
+			p.oval(1, 0, 18, 18, HAZ, 10, { lift: true, dome: 0.8, ring: true });
+			p.box(6.5, 0, 4.5, 12, HAZ_VISOR, 11, { round: 2, dome: 0.4 });
+		},
+	},
+	10: {
+		look: "Hunter",
+		...{ torso: CAMO, sleeve: CAMO, cuff: undefined, hand: SKIN, boots: BOOTS, legs: CAMO_BLOT },
+		crown: HUNT_ORANGE,
+		crownSize: 16,
+		body: p => {
+			// camouflage under a blaze-orange vest: the hunter is meant to be seen by other hunters
+			p.box(2, -6, 5, 5, CAMO_BLOT, 3, { round: 2, flat: true });
+			p.box(-3, 7, 5, 4, CAMO_BLOT, 3, { round: 2, flat: true });
+			for (const side of SIDES) p.box(0, side * 9, 13, 9, HUNT_ORANGE, 3, { round: 3, dome: 0.6 });
+			backPack(p, CAMO_BLOT, undefined);
+		},
+		head: p => {
+			p.oval(1, 0, 16, 16, HUNT_ORANGE, 10, { lift: true, dome: 0.6, ring: true });
+			p.oval(8, 0, 6, 12, HUNT_ORANGE, 11, { dome: 0.2 });
+		},
+	},
+	11: {
+		look: "Builder",
+		...{ torso: TEE, sleeve: TEE, cuff: undefined, hand: GLOVE, boots: BOOTS, legs: DENIM },
+		crown: HARD_HAT,
+		crownSize: 18,
+		body: p => {
+			// the hi-vis vest with its silver stripes, and a work pack on the back
+			for (const side of SIDES) p.box(0, side * 8.5, 14, 11, HIVIS, 3, { round: 3, dome: 0.6 });
+			for (const side of SIDES) p.box(1, side * 8.5, 2, 11, REFLECT, 4, { flat: true });
+			backPack(p, STRAW_BAND, DENIM);
+		},
+		head: p => {
+			// the hard hat: a brim, the dome, and the ridge along it
+			p.oval(1, 0, 19, 18, HARD_HAT, 10, { lift: true, dome: 0.5, ring: true });
+			p.oval(1, 0, 14, 13, HARD_HAT, 11, { dome: 1 });
+			p.box(1, 0, 13, 2.5, HARD_HAT, 12, { round: 1, dome: 0.3 });
+		},
+	},
+	12: {
+		look: "Chef",
+		...{ torso: CHEF, sleeve: CHEF, cuff: undefined, hand: SKIN, boots: DARK_BOOTS, legs: BUTTON },
+		crown: TOQUE,
+		crownSize: 20,
+		body: p => {
+			// the double-breasted jacket: two rows of buttons
+			for (const l of [-3, 3])
+				for (const f of [-3, 1, 5]) p.box(f, l, 2, 2, BUTTON, 3, { round: 1, flat: true, detail: true });
+			backPack(p, PACK, PACK_FLAP);
+		},
+		head: p => {
+			// the tall puffed toque from above: a wide round cloud, the biggest white on any survivor
+			p.oval(0, 0, 20, 20, TOQUE, 10, { lift: true, dome: 0.9, ring: true });
+			for (const [f, l] of [
+				[3, 4],
+				[3, -4],
+				[-3, 4],
+				[-3, -4],
+			])
+				p.oval(f, l, 8, 8, TOQUE, 11, { dome: 1 });
+		},
+	},
+	13: {
+		look: "Biker",
+		...{ torso: LEATHER, sleeve: LEATHER, cuff: undefined, hand: GLOVE, boots: DARK_BOOTS, legs: DENIM },
+		crown: BANDANA,
+		crownSize: 17,
+		body: p => {
+			// the leather jacket: an off-centre zip and a studded collar
+			p.limb(5, -4, -6, 2, 1.8, ZIP, 3, { flat: true });
+			for (const l of [-10, -6, 6, 10]) p.box(5, l, 2, 2, ZIP, 4, { round: 1, flat: true, detail: true });
+			backPack(p, SATCHEL, STRAP);
+		},
+		head: p => {
+			// a pale bandana over the hair (the jacket is black: the head is what reads), its knot and tails at the back
+			p.oval(1.5, 0, 17, 17, BANDANA, 10, { lift: true, dome: 0.7, ring: true });
+			p.limb(-6, 0, -11, -3, 3, BANDANA, 11);
+			p.limb(-6, 0, -11, 3, 3, BANDANA, 11);
+		},
+	},
+	14: {
+		look: "Scientist",
+		...{ torso: LAB, sleeve: LAB, cuff: undefined, hand: SKIN, boots: BOOTS, legs: BUTTON },
+		crown: HAIR,
+		crownSize: 17,
+		body: p => {
+			// the lab coat: its collar, a pen in the pocket, and the long tails behind
+			for (const side of SIDES) p.limb(6, side * 2, 2, side * 8, 2.5, TEE, 3, { flat: true });
+			p.box(3, 8, 2, 4, PEN, 4, { round: 1, flat: true, detail: true });
+			backPack(p, GLOVE, PEN);
+			p.box(-10, 0, 6, 26, LAB, 1, { round: 3 });
+		},
+		head: p => {
+			// hair, and the safety goggles pushed up on it
+			bareHead(p, HAIR);
+			p.box(3, 0, 4, 14, GLOVE, 12, { round: 2, flat: true });
+			for (const side of SIDES) p.oval(3, side * 3.5, 4, 5, LENS, 13, { detail: true });
+		},
+	},
+	15: {
+		look: "Farmer",
+		...{ torso: WHITE_TEE, sleeve: WHITE_TEE, cuff: undefined, hand: SKIN, boots: BOOTS, legs: DENIM },
+		crown: STRAW,
+		crownSize: 21,
+		body: p => {
+			// denim overalls over a white tee: the bib and both straps
+			p.box(1, 0, 10, 14, DENIM, 3, { round: 2, dome: 0.5 });
+			for (const side of SIDES) p.box(-1, side * 6, 14, 3, DENIM, 3, { flat: true });
+			p.box(-5, 0, 6, 22, DENIM, 3, { round: 2, flat: true });
+			p.oval(-12, 3, 11, 14, STRAW, 4, { lift: true, dome: 0.9 });
+		},
+		head: p => {
+			// a small straw hat: a brim and a banded crown
+			p.oval(1, 0, 21, 21, STRAW, 10, { lift: true, dome: 0.4, ring: true });
+			p.oval(0.5, 0, 12, 11, STRAW_BAND, 11, { dome: 0.4 });
+			p.oval(0.5, 0, 9, 8, STRAW, 12, { dome: 0.9 });
+		},
+	},
+	16: {
+		look: "Lumberjack",
+		...{ torso: PLAID, sleeve: PLAID, cuff: PLAID_DARK, hand: SKIN, boots: BOOTS, legs: DENIM },
+		crown: PLAID,
+		crownSize: 17,
+		body: p => {
+			// the yellow-and-black buffalo plaid: dark bars across and along it (green would sit on the lawn and the walker)
+			for (const f of [-4, 3]) p.box(f, 0, 2, 28, PLAID_DARK, 3, { flat: true });
+			for (const l of [-7, 7]) p.box(0, l, 14, 2, PLAID_DARK, 3, { flat: true });
+			backPack(p, STRAW, STRAW_BAND);
+		},
+		head: p => {
+			// the beanie in the plaid's yellow, its folded rim dark
+			p.oval(1.5, 0, 17, 17, PLAID, 10, { lift: true, dome: 0.8, ring: true });
+			p.oval(7, 0, 5, 14, PLAID_DARK, 11, { dome: 0.3 });
+		},
+	},
+	17: {
+		look: "Mail carrier",
+		...{ torso: MAIL_SHIRT, sleeve: MAIL_SHIRT, cuff: undefined, hand: SKIN, boots: DARK_BOOTS, legs: MAIL_CAP },
+		crown: MAIL_CAP,
+		crownSize: 16,
+		body: p => {
+			// the mail bag on one hip, its strap across the chest
+			p.limb(5, -12, -5, 11, 2.5, STRAP, 3, { flat: true });
+			p.box(-6, 13, 12, 7, SATCHEL, 4, { round: 2, lift: true });
+			p.box(-6, 13, 4, 7, STRAP, 5, { flat: true });
+		},
+		head: p => {
+			p.oval(1, 0, 16, 16, MAIL_CAP, 10, { lift: true, dome: 0.6, ring: true });
+			p.oval(8, 0, 6, 12, MAIL_CAP, 11, { dome: 0.2 });
+		},
+	},
+	18: {
+		look: "Prisoner",
+		...{ torso: JUMPSUIT, sleeve: JUMPSUIT, cuff: undefined, hand: SKIN, boots: MED_BAG, legs: JUMPSUIT },
+		crown: BUZZ,
+		crownSize: 15,
+		body: p => {
+			// the bright jumpsuit, a number patch on the shoulder and a white laundry sack on the back
+			p.oval(-12, 3, 11, 14, PATCH_WHITE, 4, { lift: true, dome: 0.9 });
+			p.box(3, -7, 3, 4, PATCH_WHITE, 3, { round: 1, flat: true, detail: true });
+		},
+		head: p => {
+			// a buzz cut: the smallest head of all, skin showing through
+			p.oval(1.5, 0, 15, 15, SKIN, 10, { lift: true, ring: true });
+			p.oval(0, 0, 12, 13, BUZZ, 11, { dome: 0.6 });
+		},
+	},
+	19: {
+		look: "Pilot",
+		...{ torso: BOMBER, sleeve: BOMBER, cuff: FUR, hand: AVIATOR, boots: BOOTS, legs: DENIM },
+		crown: AVIATOR,
+		crownSize: 17,
+		body: p => {
+			// the bomber jacket's fur collar around the neck
+			p.box(5, 0, 5, 22, FUR, 3, { round: 2.5, dome: 0.8 });
+			backPack(p, AVIATOR, undefined);
+		},
+		head: p => {
+			// the leather flying cap with its ear flaps, and the goggles over the brow
+			p.oval(1.5, 0, 17, 17, AVIATOR, 10, { lift: true, dome: 0.7, ring: true });
+			for (const side of SIDES) p.box(0, side * 7.5, 7, 4, AVIATOR, 11, { round: 2 });
+			p.box(5, 0, 3, 14, GLOVE, 12, { round: 1, flat: true });
+			for (const side of SIDES) p.oval(5.5, side * 3.5, 4.5, 5, LENS, 13, { detail: true });
+		},
+	},
+	20: {
+		look: "Wanderer",
+		...{ torso: PONCHO, sleeve: PONCHO, cuff: PONCHO_STRIPE, hand: GLOVE, boots: BOOTS, legs: PONCHO_STRIPE },
+		crown: PONCHO,
+		crownSize: 18,
+		body: p => {
+			// earned at day 15: a dusty poncho wider than the shoulders, striped at the hem, a scarf at the neck
+			p.box(0, 0, 18, 34, PONCHO, 3, { round: 8, dome: 0.7 });
+			for (const side of SIDES) p.box(0, side * 15, 16, 2, PONCHO_STRIPE, 4, { flat: true });
+			p.box(5, 0, 5, 16, SCARF, 4, { round: 2.5, dome: 0.7 });
+			p.box(-11, 0, 8, 14, SCARF, 4, { round: 3, lift: true });
+		},
+		head: p => {
+			// the hood up, goggles on it
+			p.oval(0.5, 0, 18, 18, PONCHO, 10, { lift: true, dome: 0.7, ring: true });
+			p.box(5, 0, 3, 14, GLOVE, 11, { round: 1, flat: true });
+			for (const side of SIDES) p.oval(5.5, side * 3.5, 4.5, 5, LENS, 12, { detail: true });
+		},
+	},
+	21: {
+		look: "Veteran",
+		...{ torso: TRENCH, sleeve: TRENCH, cuff: BADGE, hand: GLOVE, boots: DARK_BOOTS, legs: TRENCH },
+		crown: MASK,
+		crownSize: 17,
+		body: p => {
+			// earned at day 50: a navy greatcoat with gold buttons and belt buckle, its tails long behind, a field pack
+			p.box(-10, 0, 7, 28, TRENCH, 1, { round: 3 });
+			p.box(-1, 0, 2, 28, FILTER, 3, { flat: true });
+			p.box(-1, 0, 3, 4, BADGE, 4, { round: 1, flat: true, detail: true });
+			for (const f of [-5, 4])
+				for (const l of [-4, 4]) p.box(f, l, 2, 2, BADGE, 4, { round: 1, flat: true, detail: true });
+			p.box(-11, 0, 8, 26, FUR, 4, { round: 4, lift: true });
+			for (const side of SIDES) p.box(-11, side * 6, 9, 2.5, STRAP, 5, { flat: true });
+		},
+		head: p => {
+			// the gas mask: two round lenses and the filter ahead of the face
+			p.oval(1.5, 0, 17, 17, MASK, 10, { lift: true, dome: 0.7, ring: true });
+			for (const side of SIDES) p.oval(5, side * 4, 5, 5, MASK_LENS, 11, { detail: true });
+			p.oval(9, 0, 5, 6, FILTER, 12, { lift: true, detail: true });
+		},
+	},
+};
+for (let o = 4; o < OUTFITS; o++) {
+	if (MORE[o] === undefined) throw new Error(`character-model: OutfitLook ${o} has no look`);
+	OUTFIT[o] = MORE[o];
+}
+
 /** the torso's depth along the heading and its width across it (fill), and where the arms leave it */
 const TORSO_W = 16;
 const TORSO_H = 30;
@@ -179,6 +599,8 @@ export function survivorParts(outfit, hands, step) {
 		for (const side of SIDES) p.box(-1, side * 8.5, 13, 11, COWBOY_VEST, 3, { round: 3.5, dome: 0.7 });
 		p.box(-11, 0, 8, 26, COWBOY_ROLL, 4, { round: 4, lift: true });
 		for (const side of SIDES) p.box(-11, side * 6, 9, 2.5, COWBOY_STRAP, 5, { flat: true });
+	} else if (MORE[outfit] !== undefined) {
+		MORE[outfit].body(p);
 	} else {
 		// plain: the blue work jacket with a patch on one shoulder (it has seen a few days out here), and the
 		// backpack -- the survivor's signature from above: no zombie carries one (P3)
@@ -223,6 +645,8 @@ function head(p, outfit) {
 		// a green-painted face under a shock of dark hair: the costume's head, not a zombie's bare scalp
 		p.oval(1.5, 0, 16, 16, COSTUME_SKIN, 10, { lift: true, ring: true });
 		p.oval(-1.5, 0, 10, 14, COSTUME_HAIR, 11, { dome: 0.7 });
+	} else if (MORE[outfit] !== undefined) {
+		MORE[outfit].head(p);
 	} else {
 		p.oval(1.5, 0, 17, 17, HAIR, 10, { lift: true });
 		// the brow at the front of the head: which way they look, even with nothing in their hands
@@ -237,8 +661,10 @@ function head(p, outfit) {
 export function downedParts(outfit, drag) {
 	const p = new Parts();
 	const o = OUTFIT[outfit] ?? OUTFIT[0];
-	const head = [HAIR, SANTA_RED, COSTUME_SKIN, COWBOY_HAT][outfit] ?? HAIR;
-	const legs = [charRamp(62, 70, 90), SANTA_RED, COSTUME_TORN, charRamp(78, 84, 104)][outfit] ?? JACKET;
+	const head = [HAIR, SANTA_RED, COSTUME_SKIN, COWBOY_HAT][outfit] ?? MORE[outfit]?.crown ?? HAIR;
+	const legs =
+		[charRamp(62, 70, 90), SANTA_RED, COSTUME_TORN, charRamp(78, 84, 104)][outfit] ?? MORE[outfit]?.legs ?? JACKET;
+	const headSize = outfit === 3 ? 19 : Math.min(MORE[outfit]?.crownSize ?? 15, 19);
 	for (const side of SIDES) {
 		p.limb(-8, side * 5, -20 + drag * 3 * side, side * 7, 8, legs, 0);
 		p.box(-23 + drag * 3 * side, side * 7, 6, 7.5, o.boots, 1, { round: 2 });
@@ -250,7 +676,7 @@ export function downedParts(outfit, drag) {
 	if (outfit === 0) p.box(-3, 0, 12, 12, PACK, 4, { round: 3, lift: true });
 	if (outfit === 1) p.oval(-3, 2, 12, 13, SANTA_SACK, 4, { lift: true });
 	if (outfit === 3) p.box(-5, 0, 7, 17, COWBOY_ROLL, 4, { round: 3.5, lift: true });
-	p.oval(15, 0, outfit === 3 ? 19 : 15, outfit === 3 ? 19 : 15, head, 5, { lift: true });
+	p.oval(15, 0, headSize, headSize, head, 5, { lift: true });
 	if (outfit === 1) p.oval(13, 0, 17, 17, SANTA_FUR, 4, { lift: true });
 	return p.list;
 }

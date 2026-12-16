@@ -23,7 +23,7 @@
  * Pure: no Instances, no services, so tools/test-save.mjs drives it directly, and tools/test-body.mjs through the
  * real ShopAction remote of a booted server.
  */
-import { COSTUMES } from "shared/data/shop";
+import { COSTUMES, costumeOnSale } from "shared/data/shop";
 import { cosmeticSlotOf } from "shared/data/cosmetics";
 import { PlayerSaveData } from "shared/game/save";
 import { ShopActionReason } from "shared/net/net";
@@ -50,6 +50,8 @@ export function buyCostume(save: PlayerSaveData, costumeId: unknown): CostumePur
 	if (!isIndex(costumeId, COSTUMES.size())) return { ok: false, reason: "invalid" };
 	const costume = COSTUMES[costumeId];
 	if (costume.equipId < 0 || cosmeticSlotOf(costume.equipId) === 0) return { ok: false, reason: "invalid" };
+	// a retired outfit is not sold any more, and an earned one is never sold: only lived days unlock it
+	if (!costumeOnSale(costume)) return { ok: false, reason: "invalid" };
 	const price = priceOf(costumeId);
 	if (price === undefined) return { ok: false, reason: "invalid" };
 	if ((save.costumes[costumeId] ?? 0) > 0) return { ok: false, reason: "owned" };

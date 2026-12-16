@@ -225,12 +225,7 @@
 			"kind": "slice",
 			"w": 12,
 			"h": 12,
-			"slice": [
-				4,
-				4,
-				8,
-				8
-			],
+			"slice": [4, 4, 8, 8],
 			"description": "pitched roof rim: drip edge and fascia"
 		},
 		{
@@ -239,12 +234,7 @@
 			"kind": "slice",
 			"w": 12,
 			"h": 12,
-			"slice": [
-				4,
-				4,
-				8,
-				8
-			],
+			"slice": [4, 4, 8, 8],
 			"description": "flat roof rim: parapet, coping, inner face"
 		},
 		{
@@ -253,12 +243,7 @@
 			"kind": "slice",
 			"w": 16,
 			"h": 16,
-			"slice": [
-				6,
-				6,
-				10,
-				10
-			],
+			"slice": [6, 6, 10, 10],
 			"description": "soft rectangular drop shadow"
 		},
 		{
@@ -1003,12 +988,7 @@
 			"kind": "slice",
 			"w": 7,
 			"h": 7,
-			"slice": [
-				3,
-				3,
-				4,
-				4
-			],
+			"slice": [3, 3, 4, 4],
 			"description": "an interior wall's outline (its centre, tinted) and the shadow at its foot"
 		},
 		{
@@ -1058,6 +1038,222 @@
 			"w": 640,
 			"h": 800,
 			"description": "survivorsB: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsC",
+			"file": "survivorsC.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Firefighter and Police: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsCFill",
+			"file": "survivorsCFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsC: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsCRim",
+			"file": "survivorsCRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsC: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsD",
+			"file": "survivorsD.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Medic and Mechanic: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsDFill",
+			"file": "survivorsDFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsD: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsDRim",
+			"file": "survivorsDRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsD: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsE",
+			"file": "survivorsE.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Soldier and Hazmat: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsEFill",
+			"file": "survivorsEFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsE: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsERim",
+			"file": "survivorsERim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsE: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsF",
+			"file": "survivorsF.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Hunter and Builder: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsFFill",
+			"file": "survivorsFFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsF: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsFRim",
+			"file": "survivorsFRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsF: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsG",
+			"file": "survivorsG.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Chef and Biker: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsGFill",
+			"file": "survivorsGFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsG: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsGRim",
+			"file": "survivorsGRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsG: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsH",
+			"file": "survivorsH.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Scientist and Farmer: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsHFill",
+			"file": "survivorsHFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsH: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsHRim",
+			"file": "survivorsHRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsH: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsI",
+			"file": "survivorsI.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Lumberjack and Mail carrier: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsIFill",
+			"file": "survivorsIFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsI: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsIRim",
+			"file": "survivorsIRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsI: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsJ",
+			"file": "survivorsJ.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Prisoner and Pilot: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsJFill",
+			"file": "survivorsJFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsJ: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsJRim",
+			"file": "survivorsJRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsJ: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsK",
+			"file": "survivorsK.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Wanderer (earned, day 15) and Veteran (earned, day 50): 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsKFill",
+			"file": "survivorsKFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsK: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsKRim",
+			"file": "survivorsKRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsK: white outlines of the same cells (tint: the red hit outline, LEG-02)"
 		},
 		{
 			"name": "weapons",

@@ -69,6 +69,8 @@ import { installUiShims } from "./ui-shim.mjs";
 const SELF = fileURLToPath(import.meta.url);
 const VERBOSE = process.argv.includes("--verbose");
 const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+/** the wardrobe lists a retired costume (the Zombie) only to whoever owns it (client/ui/wardrobe.ts costumesIn) */
+const listed = (save, c) => c.retired !== true || (save?.costumes?.[c.id] ?? 0) > 0;
 /** "1,234" -> 1234 (widgets.ts fmtInt); undefined when the text holds no number */
 const num = text => {
 	const m = /-?\d[\d,]*/.exec(String(text ?? ""));
@@ -165,7 +167,9 @@ function runUi(inPath, outPath) {
 			deep(root, "Tabs")?.FindFirstChild(`Tab${pi}`)?.Activated.Fire();
 			flush();
 			const page = deep(root, `Page${pi}`);
-			const items = COSTUMES.filter(c => c.equipId >= 0 && COS.cosmeticSlotOf(c.equipId) === pages[pi]);
+			const items = COSTUMES.filter(
+				c => c.equipId >= 0 && COS.cosmeticSlotOf(c.equipId) === pages[pi] && listed(save, c),
+			);
 			for (let j = 0; j < items.length; j++) {
 				const tile = deep(page, `Tile${j}`);
 				const lock = tile?.FindFirstChild("Lock")?.Visible === true;
@@ -266,6 +270,8 @@ function robuxUi(input, d) {
 	POP.toast = (_ctx, text, kind) => toasts.push({ text, kind });
 	// what Roblox answers THIS player for each product (Roblox Plus: less than the tier's price); unknown: the read fails
 	const RP = require(join(SRC, "shared/data/robuxProducts.ts"));
+	// the product ids the server side configured (a costume still at 0 in the data has one in the test)
+	Object.assign(RP.ROBUX_PRODUCT_IDS, input.productIds ?? {});
 	game.GetService("MarketplaceService").GetProductInfoAsync = (productId, infoType) => {
 		const c = RP.costumeOfProduct(productId);
 		const price = input.playerPrices[c];
@@ -317,7 +323,9 @@ function robuxUi(input, d) {
 		const details = () => deep(root, "Details");
 		const pick = id => {
 			for (let pi = 0; pi < pages.length; pi++) {
-				const items = COSTUMES.filter(c => c.equipId >= 0 && COS.cosmeticSlotOf(c.equipId) === pages[pi]);
+				const items = COSTUMES.filter(
+					c => c.equipId >= 0 && COS.cosmeticSlotOf(c.equipId) === pages[pi] && listed(save, c),
+				);
 				const j = items.findIndex(c => c.id === id);
 				if (j < 0) continue;
 				deep(root, "Tabs")?.FindFirstChild(`Tab${pi}`)?.Activated.Fire();
@@ -952,6 +960,9 @@ function main() {
 	const { LANG_TABLE } = require(join(SRC, "shared/data/lang.ts"));
 	const read = rel => readFileSync(join(ROOT, rel), "utf8");
 	const costume = name => COSTUMES.find(c => c.name === name);
+	// what can be bought (MON-04, 2026-12-16): not the retired Zombie, nor the two outfits earned by the record
+	const SOLD = COSTUMES.filter(SHOP.costumeOnSale);
+	const EARNED = COSTUMES.filter(c => c.unlockDay !== undefined);
 	const packNamed = name => SHOP_PACKS.find(p => p.name === name);
 	const nameOf = (kind, index) => {
 		const tables = [
@@ -1120,7 +1131,7 @@ function main() {
 		check(n < avg && avg < s, "a new player earns less than an average one, who earns less than a strong one");
 		// every product in its band
 		const out = [];
-		for (const x of [...SHOP_PACKS, ...COSTUMES]) {
+		for (const x of [...SHOP_PACKS, ...SOLD]) {
 			const band = PRICE_TIERS[x.tier];
 			const h = hours(x.price);
 			if (band === undefined || !(h >= band.min && h <= band.max))
@@ -1146,7 +1157,7 @@ function main() {
 			"a cosmetic kept for good is common, rare or top; a pack is a starter, a supply or a rental",
 		);
 		// the tiers are ordered: each cosmetic tier costs more than every cosmetic of the one below
-		const byTier = tier => COSTUMES.filter(c => c.tier === tier).map(c => c.price);
+		const byTier = tier => SOLD.filter(c => c.tier === tier).map(c => c.price);
 		check(
 			byTier("common").length > 0 &&
 				byTier("rare").length > 0 &&
@@ -1222,14 +1233,14 @@ function main() {
 		}
 		// Robux (MON-07 as amended): the same cosmetic, at the Robux its coin price's hours of play are worth
 		const band = ECONOMY_TARGETS.robuxPerHour;
-		const robuxOut = COSTUMES.filter(c => {
+		const robuxOut = SOLD.filter(c => {
 			const r = SHOP.ROBUX_TIER_PRICE[c.tier];
 			return r === undefined || !(r / hours(c.price) >= band.min && r / hours(c.price) <= band.max);
 		});
 		check(
 			robuxOut.length === 0,
 			`every costume's Robux price is ${band.min}-${band.max} Robux per hour of average play its coin price asks`,
-			COSTUMES.map(
+			SOLD.map(
 				c =>
 					`${c.name} ${SHOP.ROBUX_TIER_PRICE[c.tier]}: ${(SHOP.ROBUX_TIER_PRICE[c.tier] / hours(c.price)).toFixed(1)}/h`,
 			).join(", "),
@@ -1390,7 +1401,7 @@ function main() {
 		// ---- costumes: charged the catalogue's price, owned, refused a second time
 		s.exit(buyer);
 		const costumeSinks0 = s.economy(buyer.UserId).filter(r => r.flow === "Sink").length;
-		for (const c of COSTUMES) {
+		for (const c of SOLD) {
 			s.run(0.6);
 			save.money = c.price + 3;
 			const r = s.shop(buyer, { kind: "buyCostume", costumeId: c.id, price: 1 });
@@ -1400,7 +1411,7 @@ function main() {
 			charged.costumes[c.id].again = again.reason;
 			charged.costumes[c.id].after = save.money;
 		}
-		const costumeBad = COSTUMES.filter(c => {
+		const costumeBad = SOLD.filter(c => {
 			const x = charged.costumes[c.id];
 			return !(
 				x.ok &&
@@ -1416,13 +1427,32 @@ function main() {
 			"every costume: the answer's price and the coins taken are the catalogue's (a `price: 1` is never read), it is owned, and a second purchase is refused as owned for nothing",
 			costumeBad.map(c => `${c.name} ${JSON.stringify(charged.costumes[c.id])}`).join("; "),
 		);
+		// the retired Zombie and the two earned outfits are never sold: refused as invalid, nothing taken, nothing owned
+		const notSold = COSTUMES.filter(c => !SHOP.costumeOnSale(c));
+		const notSoldBad = notSold.filter(c => {
+			s.run(0.6);
+			save.money = 5000;
+			const r = s.shop(buyer, { kind: "buyCostume", costumeId: c.id });
+			return !(
+				r.ok === false &&
+				r.reason === "invalid" &&
+				save.money === 5000 &&
+				(save.costumes[c.id] ?? 0) === 0
+			);
+		});
+		save.money = 3;
+		check(
+			notSold.length === 3 && notSoldBad.length === 0,
+			"the retired Zombie and the outfits earned at day 15 and day 50 cannot be bought: refused, nothing taken",
+			`${notSold.map(c => c.name).join(", ")}; bad: ${notSoldBad.map(c => c.name).join(", ")}`,
+		);
 		const costumeSinks = s
 			.economy(buyer.UserId)
 			.filter(r => r.flow === "Sink")
 			.slice(costumeSinks0);
 		check(
-			costumeSinks.length === COSTUMES.length &&
-				COSTUMES.every(
+			costumeSinks.length === SOLD.length &&
+				SOLD.every(
 					(c, i) =>
 						costumeSinks[i]?.sku === c.name &&
 						costumeSinks[i].amount === c.price &&
@@ -1564,7 +1594,7 @@ function main() {
 		check(
 			stored !== undefined &&
 				stored.money === save.money &&
-				COSTUMES.every(c => stored.costumes[c.id] === 1) &&
+				SOLD.every(c => stored.costumes[c.id] === 1) &&
 				stored.equipOutfit === cowboy.equipId &&
 				stored.equipPet === eagle.equipId,
 			"the purchases are in the DataStore within the event-save delay: the coins left, every costume, what is worn",
@@ -1619,7 +1649,7 @@ function main() {
 		const left = s.stored(buyer.UserId);
 		results.leftMoney = left?.money;
 		check(
-			left !== undefined && COSTUMES.every(c => left.costumes[c.id] === 1),
+			left !== undefined && SOLD.every(c => left.costumes[c.id] === 1),
 			"leaving writes the save with everything bought",
 		);
 
@@ -1632,9 +1662,9 @@ function main() {
 		s.storeSave(crasherId, base);
 		const crasher = s.join(crasherId, "crasher");
 		const cs = s.save(crasher);
-		const zombie = costume("Zombie");
-		cs.money = zombie.price + 7;
-		const crashBuy = s.shop(crasher, { kind: "buyCostume", costumeId: zombie.id });
+		const soldier = costume("Soldier");
+		cs.money = soldier.price + 7;
+		const crashBuy = s.shop(crasher, { kind: "buyCostume", costumeId: soldier.id });
 		results.crash = { id: crasherId, bought: crashBuy.ok };
 		// the process dies here: no BindToClose, no leave, no timers of it ever run again
 		timers.length = 0;
@@ -1653,7 +1683,7 @@ function main() {
 		const save = ack?.save;
 		results.owned = clone(save);
 		check(
-			ack?.status === "ok" && COSTUMES.every(c => save.costumes[c.id] === 1) && save.money === results.leftMoney,
+			ack?.status === "ok" && SOLD.every(c => save.costumes[c.id] === 1) && save.money === results.leftMoney,
 			"a rejoin on a new server loads every costume owned and the coins as they were left",
 			`${ack?.status}, money ${save?.money}`,
 		);
@@ -1665,9 +1695,9 @@ function main() {
 		s.run(0.3);
 		const cs = s.save(crasher);
 		check(
-			results.crash.bought && cs.money === 500 && cs.costumes[costume("Zombie").id] === 0,
+			results.crash.bought && cs.money === 500 && cs.costumes[costume("Soldier").id] === 0,
 			"the crashed server's purchase never landed: the next server has the coins AND no costume (never one alone)",
-			`money ${cs.money}, zombie ${cs.costumes[costume("Zombie").id]}`,
+			`money ${cs.money}, soldier ${cs.costumes[costume("Soldier").id]}`,
 		);
 		globalThis.__second = s;
 	});
@@ -1815,7 +1845,7 @@ function main() {
 		);
 		// ---- costumes: the tile's price = the details' price = the Buy = the coins taken
 		const tiles = shown.wardrobeRich.filter(t => t.id !== undefined);
-		const tileBad = COSTUMES.filter(c => {
+		const tileBad = SOLD.filter(c => {
 			const t = tiles.find(x => x.id === c.id);
 			const x = charged.costumes[c.id];
 			return !(
@@ -1829,13 +1859,29 @@ function main() {
 			);
 		});
 		check(
-			tiles.length === COSTUMES.length && tileBad.length === 0,
+			tiles.length === SOLD.length + EARNED.length && tileBad.length === 0,
 			"every wardrobe tile, its price line and its Buy show the price the server takes",
 			tileBad.map(c => `${c.name}: ${JSON.stringify(tiles.find(x => x.id === c.id))}`).join("; "),
 		);
+		const earnedBad = EARNED.filter(c => {
+			const t = tiles.find(x => x.id === c.id);
+			return !(
+				t &&
+				t.lock &&
+				t.amount === undefined &&
+				t.status === `Live to day ${c.unlockDay}` &&
+				t.action === "Locked" &&
+				t.actionDisabled
+			);
+		});
+		check(
+			EARNED.length === 2 && earnedBad.length === 0 && !tiles.some(t => t.id === costume("Zombie").id),
+			"the two earned outfits show the day that unlocks them and no price, locked; the retired Zombie is not listed to a new player",
+			earnedBad.map(c => `${c.name}: ${JSON.stringify(tiles.find(x => x.id === c.id))}`).join("; "),
+		);
 		const brokeTiles = shown.wardrobeBroke.filter(t => t.id !== undefined);
 		check(
-			COSTUMES.every(c => {
+			SOLD.every(c => {
 				const t = brokeTiles.find(x => x.id === c.id);
 				return t && t.action === `${c.price} more needed` && t.actionDisabled;
 			}),
@@ -1888,7 +1934,7 @@ function main() {
 		const owned = shown.wardrobeOwned.filter(t => t.id !== undefined);
 		const cowboy = costume("Cowboy");
 		const eagle = costume("Eagle");
-		const ownBad = COSTUMES.filter(c => {
+		const ownBad = SOLD.filter(c => {
 			const t = owned.find(x => x.id === c.id);
 			const worn = c.id === cowboy.id || c.id === eagle.id;
 			return !(
@@ -1904,17 +1950,19 @@ function main() {
 			ownBad.map(c => `${c.name}: ${JSON.stringify(owned.find(x => x.id === c.id))}`).join("; "),
 		);
 		const counts = shown.wardrobeOwned.filter(t => t.page !== undefined).map(t => t.count);
-		const outfits = COSTUMES.filter(c => COS.cosmeticSlotOf(c.equipId) === 4).length;
-		const pets = COSTUMES.length - outfits;
+		// everything on sale is bought; the two earned outfits wait for the record, and the retired Zombie is not listed
+		const inSlot = (list, slot) => list.filter(c => COS.cosmeticSlotOf(c.equipId) === slot).length;
+		const shownList = COSTUMES.filter(c => c.retired !== true);
 		check(
-			counts[0] === `${outfits} / ${outfits}` && counts[1] === `${pets} / ${pets}`,
-			"…its counts are full",
+			counts[0] === `${inSlot(SOLD, 4)} / ${inSlot(shownList, 4)}` &&
+				counts[1] === `${inSlot(SOLD, 5)} / ${inSlot(shownList, 5)}`,
+			"…its counts are every outfit and pet on sale, of all that are listed",
 			counts.join(", "),
 		);
 		check(
-			shown.lobbyOwned === `${COSTUMES.length} / ${COSTUMES.length}` &&
-				shown.lobbyFresh === `0 / ${COSTUMES.length}`,
-			"the lobby's Wardrobe plate counts the collection: 0 before, all after",
+			shown.lobbyOwned === `${SOLD.length} / ${shownList.length}` &&
+				shown.lobbyFresh === `0 / ${shownList.length}`,
+			"the lobby's Wardrobe plate counts the collection: 0 before, everything on sale after",
 			`${shown.lobbyFresh} -> ${shown.lobbyOwned}`,
 		);
 		const petCards = SHOP_PACKS.filter(p => SHOP.petOfPack(p) >= 0).map(p => shown.shopOwned.cards[p.id]);
@@ -1980,10 +2028,15 @@ function main() {
 			const names = Object.keys(RP.ROBUX_PRODUCT_IDS).sort();
 			const ids = Object.values(RP.ROBUX_PRODUCT_IDS).filter(v => v !== 0);
 			check(
-				JSON.stringify(names) === JSON.stringify(COSTUMES.map(c => c.name).sort()) &&
+				JSON.stringify(names) ===
+					JSON.stringify(
+						COSTUMES.filter(c => c.unlockDay === undefined)
+							.map(c => c.name)
+							.sort(),
+					) &&
 					Object.values(RP.ROBUX_PRODUCT_IDS).every(v => v === 0 || (Number.isInteger(v) && v > 0)) &&
 					[...new Set(ids)].length === ids.length,
-				"ROBUX_PRODUCT_IDS: one entry per costume by name, 0 or a product id, no id twice",
+				"ROBUX_PRODUCT_IDS: one entry per costume by name (none for the two earned outfits), 0 or a product id, no id twice",
 				names.join(", "),
 			);
 			// docs/SHOP.md's products table (what the owner creates): every costume, at its tier's price
@@ -1992,13 +2045,15 @@ function main() {
 				const cells = line.split("|").map(c => c.trim());
 				if (cells.length >= 6 && cells[1].startsWith("Last Town — ")) rows.set(cells[1].slice(12), cells);
 			}
-			const docBad = COSTUMES.filter(c => {
+			// the products: every costume on sale, and the retired Zombie's (it keeps paying old receipts)
+			const products = COSTUMES.filter(c => c.unlockDay === undefined);
+			const docBad = products.filter(c => {
 				const row = rows.get(c.name);
 				return row === undefined || num(row[2]) !== SHOP.ROBUX_TIER_PRICE[c.tier] || row[3] !== c.tier;
 			});
 			check(
-				[...rows.keys()].length === COSTUMES.length && docBad.length === 0,
-				"docs/SHOP.md lists the 9 developer products, each at its tier's Robux price",
+				[...rows.keys()].length === products.length && docBad.length === 0,
+				"docs/SHOP.md lists the developer products, each at its tier's Robux price",
 				docBad.map(c => c.name).join(", "),
 			);
 			check(!/Nenhum produto em Robux/.test(read("docs/SHOP.md")), "…and no longer says there is none");
@@ -2031,7 +2086,7 @@ function main() {
 				ProductPurchaseChannel: IN_GAME,
 			});
 			const santa = costume("Santa");
-			const zombie = costume("Zombie");
+			const soldier = costume("Soldier");
 			const eagle = costume("Eagle");
 			const carolina = costume("Carolina");
 			const doberman = costume("Doberman");
@@ -2120,7 +2175,7 @@ function main() {
 			/** what GetProductInfo said when the offer was made (a price changes later in this section) */
 			const confirmed = new Map(COSTUMES.map(c => [c.id, market.prices.get(productOf(c)).price]));
 			const offer = RP.decodeRobuxOffer(offerText);
-			const sold = COSTUMES.filter(c => c !== doberman && c !== white);
+			const sold = SOLD.filter(c => c !== doberman && c !== white);
 			check(
 				sold.every(c => offer.get(c.id) === priceOf(c)) && [...offer].length === sold.length,
 				"the offer on Net is every costume whose product Roblox confirms at its tier's price (49 / 149 / 349)",
@@ -2166,7 +2221,7 @@ function main() {
 			bs.money = santa.price + 1;
 			s.run(0.6);
 			const race = s.shop(buyer, { kind: "buyCostume", costumeId: santa.id });
-			const second = ask(zombie);
+			const second = ask(soldier);
 			check(
 				race.reason === "pending" &&
 					bs.money === santa.price + 1 &&
@@ -2197,10 +2252,10 @@ function main() {
 				`${lateCoins.reason}, ${[...pendingOf(buyer)]}`,
 			);
 			// another costume may be prompted meanwhile, and confirmed too
-			const zPrompt = ask(zombie);
-			market.PromptProductPurchaseFinished.Fire(buyerId, productOf(zombie), true);
+			const zPrompt = ask(soldier);
+			market.PromptProductPurchaseFinished.Fire(buyerId, productOf(soldier), true);
 			check(
-				zPrompt.ok && pendingOf(buyer).has(zombie.id) && pendingOf(buyer).has(santa.id),
+				zPrompt.ok && pendingOf(buyer).has(soldier.id) && pendingOf(buyer).has(santa.id),
 				"another costume's prompt still opens, and its confirmed payment is held too",
 			);
 
@@ -2223,8 +2278,8 @@ function main() {
 				"Santa's receipt: PurchaseGranted, the costume is theirs, no coin moved",
 			);
 			check(
-				!pendingOf(buyer).has(santa.id) && pendingOf(buyer).has(zombie.id),
-				"…it releases Santa's hold only: the Zombie's confirmed payment stays held",
+				!pendingOf(buyer).has(santa.id) && pendingOf(buyer).has(soldier.id),
+				"…it releases Santa's hold only: the Soldier's confirmed payment stays held",
 				[...pendingOf(buyer)].join(","),
 			);
 			check(
@@ -2263,42 +2318,42 @@ function main() {
 			check(ask(santa).reason === "owned", "and See Price for it now: owned");
 
 			// ---- the DataStore failing: NotProcessedYet, and granted once when Roblox asks again after it
-			const zombieEvents = () => robuxEvents().filter(r => r.fields?.CustomField02 === "Tier - top");
+			const soldierEvents = () => robuxEvents().filter(r => r.fields?.CustomField02 === "Tier - top");
 			s.saveStore().fail.update = 1e9;
-			const r2 = market.ProcessReceipt(receipt(buyerId, zombie, "R-ZOMBIE-1"));
+			const r2 = market.ProcessReceipt(receipt(buyerId, soldier, "R-SOLDIER-1"));
 			const st2 = s.stored(buyerId);
 			check(
 				r2 === LATER &&
-					bs.costumes[zombie.id] === 1 &&
-					st2.costumes[zombie.id] === 0 &&
-					countP(st2.robuxReceipts, "R-ZOMBIE-1") === 0 &&
-					zombieEvents().length === 0,
+					bs.costumes[soldier.id] === 1 &&
+					st2.costumes[soldier.id] === 0 &&
+					countP(st2.robuxReceipts, "R-SOLDIER-1") === 0 &&
+					soldierEvents().length === 0,
 				"the DataStore failing: NotProcessedYet -- the costume stays in the session, the store has neither it nor the PurchaseId, no event",
 			);
 			s.saveStore().fail.update = 0;
 			// the cadence writes again on its own (the grant marked the session dirty): that write carries the grant, and
 			// the event goes out with it -- not only if Roblox asks again (review of the Robux work, L5)
-			const tEvent = s.runUntil(() => zombieEvents().length > 0, 120);
+			const tEvent = s.runUntil(() => soldierEvents().length > 0, 120);
 			const stLanded = s.stored(buyerId);
 			check(
 				tEvent >= 0 &&
-					zombieEvents().length === 1 &&
-					zombieEvents()[0].name === "RobuxPurchase" &&
-					zombieEvents()[0].value === priceOf(zombie) &&
-					hasReceipt(stLanded.robuxReceipts, zombie, "R-ZOMBIE-1"),
+					soldierEvents().length === 1 &&
+					soldierEvents()[0].name === "RobuxPurchase" &&
+					soldierEvents()[0].value === priceOf(soldier) &&
+					hasReceipt(stLanded.robuxReceipts, soldier, "R-SOLDIER-1"),
 				"…the next write of the session that lands carries it, and its RobuxPurchase goes out then, once",
 				`after ${tEvent.toFixed(1)} s`,
 			);
-			const r2b = market.ProcessReceipt(receipt(buyerId, zombie, "R-ZOMBIE-1"));
+			const r2b = market.ProcessReceipt(receipt(buyerId, soldier, "R-SOLDIER-1"));
 			const st3 = s.stored(buyerId);
 			check(
 				r2b === GRANTED &&
-					st3.costumes[zombie.id] === 1 &&
-					hasReceipt(st3.robuxReceipts, zombie, "R-ZOMBIE-1") &&
-					countP(bs.robuxReceipts, "R-ZOMBIE-1") === 1 &&
-					zombieEvents().length === 1 &&
-					!pendingOf(buyer).has(zombie.id),
-				"…Roblox asks again: PurchaseGranted, granted once, no second event, and the Zombie's hold is gone",
+					st3.costumes[soldier.id] === 1 &&
+					hasReceipt(st3.robuxReceipts, soldier, "R-SOLDIER-1") &&
+					countP(bs.robuxReceipts, "R-SOLDIER-1") === 1 &&
+					soldierEvents().length === 1 &&
+					!pendingOf(buyer).has(soldier.id),
+				"…Roblox asks again: PurchaseGranted, granted once, no second event, and the Soldier's hold is gone",
 			);
 
 			// ---- nothing for a receipt that is nobody's here, of an unknown product, or junk
@@ -2349,7 +2404,7 @@ function main() {
 			const ownedByReport = COSTUMES.filter(c => bs.costumes[c.id] === 1).map(c => c.name);
 			check(
 				bs.costumes[eagle.id] === 0 && countP(bs.robuxReceipts, "FAKE") === 0 && ownedByReport.length === 3,
-				"a report claiming a receipt and every costume moves neither (Carolina, Santa, Zombie stay the only ones)",
+				"a report claiming a receipt and every costume moves neither (Carolina, Santa, Soldier stay the only ones)",
 				ownedByReport.join(", "),
 			);
 
@@ -2434,7 +2489,7 @@ function main() {
 				reset?.ok === true &&
 					bs.money === ECONOMY.STARTING_COINS &&
 					bs.costumes[santa.id] === 1 &&
-					bs.costumes[zombie.id] === 1 &&
+					bs.costumes[soldier.id] === 1 &&
 					bs.costumes[eagle.id] === 1 &&
 					bs.robuxReceipts.length === receiptsBefore &&
 					receiptsBefore === kept + 2,
@@ -2455,9 +2510,9 @@ function main() {
 			check(
 				s2.loadAck(back)?.status === "ok" &&
 					bs2.costumes[santa.id] === 1 &&
-					bs2.costumes[zombie.id] === 1 &&
+					bs2.costumes[soldier.id] === 1 &&
 					hasReceipt(bs2.robuxReceipts, santa, "R-SANTA-1"),
-				"another server: Santa and Zombie are still theirs, with their receipts",
+				"another server: Santa and Soldier are still theirs, with their receipts",
 			);
 			const late = market.ProcessReceipt(receipt(buyerId, santa, "R-SANTA-1"));
 			check(
@@ -2648,10 +2703,10 @@ function main() {
 
 			// ---- the real wardrobe with that offer
 			if (results.owned === undefined) throw new Error("section 4 did not leave the owned save");
-			// what Roblox answers THIS player: a Roblox Plus price (10% off) for each offered costume but the Zombie, whose
+			// what Roblox answers THIS player: a Roblox Plus price (10% off) for each offered costume but the Soldier, whose
 			// read fails -- no number is shown for it until Roblox says one
 			const playerPrices = {};
-			for (const c of COSTUMES) if (c !== zombie) playerPrices[c.id] = Math.floor(priceOf(c) * 0.9);
+			for (const c of COSTUMES) if (c !== soldier) playerPrices[c.id] = Math.floor(priceOf(c) * 0.9);
 			const shown = uiRun({
 				mode: "robux",
 				fresh: results.robuxFresh,
@@ -2659,11 +2714,12 @@ function main() {
 				offer: offerText,
 				target: santa.id,
 				playerPrices,
+				productIds: Object.fromEntries(COSTUMES.map(c => [c.name, productOf(c)])),
 			});
 			results.robuxUi = shown;
-			const unequip = shown.owned.find(t => t.id === costume("Cowboy").id)?.action;
-			const plainBuy = shown.rich.find(t => t.id === doberman.id)?.action;
-			const richBad = COSTUMES.filter(c => {
+			const unequip = shown.owned.find(t => t?.id === costume("Cowboy").id)?.action;
+			const plainBuy = shown.rich.find(t => t?.id === doberman.id)?.action;
+			const richBad = SOLD.filter(c => {
 				const t = shown.rich.find(x => x?.id === c.id);
 				if (t === undefined) return true;
 				const r = offer.get(c.id);
@@ -2715,11 +2771,11 @@ function main() {
 				brokeBad.map(c => c.name).join(", "),
 			);
 			check(
-				shown.owned.every(t => !t.robux.visible && !t.coin.visible),
+				shown.owned.every(t => t === null || (!t.robux.visible && !t.coin.visible)),
 				"a costume already yours shows no Robux button (nor a coin Buy)",
 			);
 			check(
-				shown.none.every(t => !t.robux.visible && !t.coin.visible && t.action.visible),
+				shown.none.every(t => t === null || (!t.robux.visible && !t.coin.visible && t.action.visible)),
 				"no offer on Net: the wardrobe is exactly the coin one, no Robux anywhere",
 			);
 			check(
