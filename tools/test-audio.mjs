@@ -201,12 +201,22 @@ section(
 			"o motor e o jato sao loops com a sua janela estavel (LoopRegion)",
 		);
 		const empties = Object.entries(SOUNDS)
-			.filter(([, d]) => d.id === "")
+			.filter(([, d]) => d.id === "" && d.category !== "music")
 			.map(([n]) => n);
 		check(
 			empties.join() === "useInject",
 			"um slot vazio so, o da injecao (adrenalina): silencio de proposito",
 			empties.join(", "),
+		);
+		// the soundtrack's own tracks (SND-09) have no library entry: until their bank has an id they are empty slots,
+		// and music.ts keeps the night bed instead
+		const tracks = Object.entries(SOUNDS)
+			.filter(([, d]) => d.category === "music" && d.id === "")
+			.map(([n]) => n);
+		check(
+			tracks.every(n => SOUNDS[n].bus === "bgm" && SOUNDS[n].loop === true),
+			`as ${tracks.length} faixas da trilha sem biblioteca sao loops no grupo de musica (SND-09)`,
+			tracks.join(", "),
 		);
 		const credits = readFileSync(join(ROOT, "design", "audio-credits.md"), "utf8");
 		const ids = Object.values(SOUNDS)
@@ -873,6 +883,11 @@ const askedOf = n => asked.filter(a => a === n).length;
 const isFlat = snd => snd.Parent?.ClassName !== "Attachment";
 const BANK_IDS = { ui: "rbxassetid://7001", items: "rbxassetid://7002", weapons: "rbxassetid://7003" };
 Object.assign(BANK_IDS, { impacts: "rbxassetid://7004", cues: "rbxassetid://7005", weather: "rbxassetid://7006" });
+Object.assign(BANK_IDS, {
+	musicCombat: "rbxassetid://7101",
+	musicCombatHigh: "rbxassetid://7102",
+	musicBoss: "rbxassetid://7103",
+});
 /** hands every bank an id (as an upload would), or takes them all away */
 function banks(on) {
 	for (const b of Object.keys(AA.AUDIO_BANK_IDS)) AA.AUDIO_BANK_IDS[b] = on ? BANK_IDS[b] : "";
@@ -963,7 +978,7 @@ section(
 			`os ${synthNames.length} eventos sintetizados existem no catalogo (cada um com a sua entrada de biblioteca)`,
 			synthNames.filter(n => S.SOUNDS[n] === undefined).join(", "),
 		);
-		const noFallback = synthNames.filter(n => S.SOUNDS[n].id === "");
+		const noFallback = synthNames.filter(n => S.SOUNDS[n].id === "" && S.SOUNDS[n].category !== "music");
 		check(
 			noFallback.join() === "useInject",
 			"e so a injecao nao tinha som na biblioteca: o nosso banco e o primeiro a preenche-la",
@@ -1167,6 +1182,62 @@ section("H7. o batimento nao vai-e-vem em cima do limiar (histerese)", () => {
 	music.stop();
 	advance(3);
 });
+
+section(
+	"H15. trilha: combate a noite, chefe a qualquer hora, o dia sem musica; sem id, o leito da noite fica (SND-09)",
+	() => {
+		const night = { isNight: true, dayTime: 22, hpRatio: 1, dead: false, dt: 1 / 60 };
+		const day = { isNight: false, dayTime: 12, hpRatio: 1, dead: false, dt: 1 / 60 };
+		banks(false);
+		const plain = new GameMusic();
+		check(
+			plain.pickBed({ ...night, chasing: 10 }) === "bgmNight" &&
+				plain.pickBed({ ...day, bossNear: true }) === "ambDay",
+			"sem id aprovado nos bancos da trilha: a perseguicao e o chefe nao trocam nada (nunca um leito mudo)",
+		);
+		banks(true);
+		const m = new GameMusic();
+		check(m.pickBed({ ...night, chasing: 2 }) === "bgmNight", "dois zumbis atras de voce: ainda a noite");
+		check(m.pickBed({ ...night, chasing: 3 }) === "musicCombat", "tres perseguindo, a noite: entra o combate");
+		let bed = "musicCombat";
+		for (let t = 0; t < 5.5; t += 1 / 60) bed = m.pickBed({ ...night, chasing: 0 });
+		check(bed === "musicCombat", "5,5 s sem ninguem perseguindo: o combate ainda segura (a luta respira)");
+		for (let t = 0; t < 1; t += 1 / 60) bed = m.pickBed({ ...night, chasing: 0 });
+		check(bed === "bgmNight", "depois de 6 s sem perseguicao: volta o leito da noite");
+		check(m.pickBed({ ...day, chasing: 12 }) === "ambDay", "de dia, nem com doze atras: o dia fica sem musica");
+		check(
+			m.pickBed({ ...day, bossNear: true }) === "musicBoss" &&
+				m.pickBed({ ...night, chasing: 9, bossNear: true }) === "musicBoss",
+			"um chefe vivo perto: a musica do chefe, de dia tambem, e passa na frente do combate",
+		);
+		check(m.pickBed({ ...night, dead: true, chasing: 9, bossNear: true }) === "bgmNight", "morto: nada de combate");
+		// the second stem: in sync from the first frame, only its level moves
+		const g = new GameMusic();
+		for (let f = 0; f < 60; f++) {
+			g.update({ ...night, chasing: 4 });
+			frame(1 / 60);
+		}
+		check(
+			g.highLevel === 0 && g.high.playing() === "musicCombatHigh",
+			"quatro atras: a segunda camada ja toca, em silencio, no compasso",
+		);
+		for (let f = 0; f < 200; f++) {
+			g.update({ ...night, chasing: 9 });
+			frame(1 / 60);
+		}
+		check(near(g.highLevel, 1), "nove atras: a melodia entra em 2,5 s, sem recomecar a faixa");
+		for (let f = 0; f < 200; f++) {
+			g.update({ ...night, chasing: 4, hpRatio: 0.4 });
+			frame(1 / 60);
+		}
+		check(near(g.highLevel, 1), "menos de metade da vida: a melodia fica");
+		g.stop();
+		plain.stop();
+		m.stop();
+		advance(3);
+		banks(false);
+	},
+);
 
 section("H8. os sons do PROPRIO sobrevivente sao centrados; os do mundo, espaciais", () => {
 	const ga = new GameAudio();
@@ -1748,6 +1819,33 @@ section(
 	},
 );
 
+// ================================================================ J2. the soundtrack (SND-09)
+
+section(
+	"J2. a trilha: cada faixa commitada e a do gerador, loop sem emenda, -16 LUFS, pico <= -1 dBTP (SND-09)",
+	() => {
+		const r = spawnSync(process.execPath, [join(ROOT, "tools", "gen-music.mjs"), "--check"], { encoding: "utf8" });
+		check(
+			r.status === 0,
+			"npm run audio:music -- --check: as faixas em design/audio/banks sao as do gerador (deterministico)",
+			(r.stdout + r.stderr).trim().split("\n").slice(-2).join(" | "),
+		);
+		const list = JSON.parse(readFileSync(join(ROOT, "design", "audio", "music.json"), "utf8"));
+		const loud = list.filter(t => t.truePeak > -1 + 1e-9 || t.lufs > -16 + 0.3);
+		check(
+			list.length >= 3 && loud.length === 0,
+			`as ${list.length} faixas: pico real <= -1 dBTP e nenhuma acima de -16 LUFS integrados`,
+			loud.map(t => `${t.name} ${t.lufs} LUFS ${t.truePeak} dBTP`).join(", "),
+		);
+		const lens = Object.fromEntries(list.map(t => [t.name, t.seconds]));
+		check(
+			lens.musicCombat === lens.musicCombatHigh,
+			"as duas camadas do combate tem a mesma duracao: tocam juntas e ficam no compasso",
+			`${lens.musicCombat} / ${lens.musicCombatHigh}`,
+		);
+	},
+);
+
 function statSize(file) {
 	return readFileSync(join(ROOT, "design", "audio", file)).length;
 }
@@ -1757,6 +1855,10 @@ function statSize(file) {
 section(
 	"K. npm run cloud -- upload-audio: dry run sem chave; so os bancos novos ou alterados, como Audio audio/wav",
 	() => {
+		// the sound banks and the soundtrack's tracks (SND-09): upload-audio sends every bank of the manifest
+		const ALL_BANKS = JSON.parse(readFileSync(join(ROOT, "design", "audio", "manifest.json"), "utf8")).banks.map(
+			b => b.name,
+		);
 		const dry = spawnSync(process.execPath, [join(ROOT, "tools", "cloud.mjs"), "upload-audio", "--dry-run"], {
 			encoding: "utf8",
 			env: Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith("ROBLOX_"))),
@@ -1764,8 +1866,8 @@ section(
 		check(
 			dry.status === 0 &&
 				/nenhuma chave foi lida/.test(dry.stdout) &&
-				new RegExp(`${SFX.BANKS.length} bancos de som`).test(dry.stdout),
-			`--dry-run lista os ${SFX.BANKS.length} bancos sem ler chave nenhuma`,
+				new RegExp(`${ALL_BANKS.length} bancos de som`).test(dry.stdout),
+			`--dry-run lista os ${ALL_BANKS.length} bancos sem ler chave nenhuma`,
 			(dry.stdout || dry.stderr).split("\n")[0],
 		);
 		const tmp = mkdtempSync(join(tmpdir(), "pz-audio-"));
@@ -1773,7 +1875,9 @@ section(
 			const dir = join(tmp, "audio");
 			mkdirSync(join(dir, "banks"), { recursive: true });
 			copyFileSync(join(ROOT, "design", "audio", "manifest.json"), join(dir, "manifest.json"));
-			for (const b of SFX.BANKS)
+			if (existsSync(join(ROOT, "design", "audio", "music.json")))
+				copyFileSync(join(ROOT, "design", "audio", "music.json"), join(dir, "music.json"));
+			for (const b of ALL_BANKS)
 				copyFileSync(join(ROOT, "design", "audio", "banks", `${b}.wav`), join(dir, "banks", `${b}.wav`));
 			const envFile = join(tmp, "fake.env");
 			writeFileSync(envFile, "ROBLOX_API_KEY=sk-test-never-print\nROBLOX_CREATOR_USER_ID=4242\n");
@@ -1823,21 +1927,21 @@ section(
 			const ts = readFileSync(tsOut, "utf8");
 			check(
 				first.status === 0 &&
-					first.uploads.length === SFX.BANKS.length &&
+					first.uploads.length === ALL_BANKS.length &&
 					first.uploads.every(
 						u => u.assetType === "Audio" && u.contentType === "audio/wav" && u.creator.userId === "4242",
 					),
-				`a primeira vez: os ${SFX.BANKS.length} bancos sobem como Audio, audio/wav, do criador do .env`,
+				`a primeira vez: os ${ALL_BANKS.length} bancos sobem como Audio, audio/wav, do criador do .env`,
 				first.status === 0
 					? first.uploads.map(u => u.displayName).join(", ")
 					: first.out.trim().split("\n").slice(-2).join(" | "),
 			);
 			check(
-				SFX.BANKS.every(
+				ALL_BANKS.every(
 					b =>
 						/^rbxassetid:\/\/\d+$/.test(assets.ids?.[b] ?? "") &&
 						assets.sha1?.[b] === first.uploads.find(u => u.displayName.endsWith(b))?.sha1,
-				) && SFX.BANKS.every(b => ts.includes(assets.ids[b])),
+				) && ALL_BANKS.every(b => ts.includes(assets.ids[b])),
 				"assets.json guarda id e sha1 de cada banco, e o audioAssets.ts gerado ja tem os ids",
 			);
 			check(!/sk-test-never-print/.test(first.out), "a chave nunca aparece na saida");
@@ -1886,7 +1990,7 @@ section(
 			};
 			const owned = JSON.parse(JSON.stringify(before));
 			owned.sha1.cues = assets.sha1.cues;
-			owned.creator = Object.fromEntries(SFX.BANKS.map(b => [b, "user:4242"]));
+			owned.creator = Object.fromEntries(ALL_BANKS.map(b => [b, "user:4242"]));
 			owned.creator.items = "user:111";
 			delete owned.creator.weapons;
 			const withOwner = regen({ ...owned, owner: "user:4242" });

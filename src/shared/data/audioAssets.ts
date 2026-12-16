@@ -2,7 +2,16 @@
 // banks: design/audio/manifest.json, asset ids: design/audio/assets.json (npm run cloud -- upload-audio)
 // a bank without an id plays nothing of ours: every event on it keeps its library take (DESIGN_RULES SND-01)
 
-export type AudioBank = "ui" | "items" | "weapons" | "impacts" | "cues" | "weather";
+export type AudioBank =
+	| "ui"
+	| "items"
+	| "weapons"
+	| "impacts"
+	| "cues"
+	| "weather"
+	| "musicCombat"
+	| "musicCombatHigh"
+	| "musicBoss";
 
 /** "rbxassetid://...", or "" until the bank is uploaded (or while the upload is not this bank's WAV) */
 export const AUDIO_BANK_IDS: Record<AudioBank, string> = {
@@ -12,6 +21,9 @@ export const AUDIO_BANK_IDS: Record<AudioBank, string> = {
 	impacts: "rbxassetid://120425295896895",
 	cues: "rbxassetid://116999881103368",
 	weather: "rbxassetid://102859863885306",
+	musicCombat: "",
+	musicCombatHigh: "",
+	musicBoss: "",
 };
 
 /** one take: a window of its bank, in seconds */
@@ -319,5 +331,32 @@ export const SYNTH_SOUNDS: Record<string, SynthSound> = {
 		volume: 0.5,
 		pitchMin: 0.92,
 		pitchMax: 1.05,
+	},
+	musicCombat: {
+		bank: "musicCombat",
+		takes: [{ startAt: 0, maxPlay: 45 }],
+		volume: 0.42,
+		pitchMin: 1,
+		pitchMax: 1,
+		loopStart: 0,
+		loopEnd: 45,
+	},
+	musicCombatHigh: {
+		bank: "musicCombatHigh",
+		takes: [{ startAt: 0, maxPlay: 45 }],
+		volume: 0.42,
+		pitchMin: 1,
+		pitchMax: 1,
+		loopStart: 0,
+		loopEnd: 45,
+	},
+	musicBoss: {
+		bank: "musicBoss",
+		takes: [{ startAt: 0, maxPlay: 54.857156 }],
+		volume: 0.45,
+		pitchMin: 1,
+		pitchMax: 1,
+		loopStart: 0,
+		loopEnd: 54.857156,
 	},
 };

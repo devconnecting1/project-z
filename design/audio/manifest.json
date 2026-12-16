@@ -55,6 +55,27 @@
 			"file": "banks/weather.wav",
 			"seconds": 12.727,
 			"sha1": "e898ce7b59260fa9f38408cd3c12398d19ece60a"
+		},
+		{
+			"name": "musicCombat",
+			"file": "banks/musicCombat.wav",
+			"seconds": 45,
+			"sha1": "b9b85a6cc4fd0d2f4b44316a6e003aeb991bf7e4",
+			"music": true
+		},
+		{
+			"name": "musicCombatHigh",
+			"file": "banks/musicCombatHigh.wav",
+			"seconds": 45,
+			"sha1": "f9f6ad1226b3e1ef4aaa48d808bfe60459d30b49",
+			"music": true
+		},
+		{
+			"name": "musicBoss",
+			"file": "banks/musicBoss.wav",
+			"seconds": 54.857,
+			"sha1": "360c4ec5ba287a3822f213f12505869111321a4e",
+			"music": true
 		}
 	],
 	"sounds": {
@@ -1296,6 +1317,78 @@
 					"brightness": 0
 				}
 			]
+		},
+		"musicCombat": {
+			"bank": "musicCombat",
+			"category": "music",
+			"target": -16,
+			"volume": 0.42,
+			"pitchMin": 1,
+			"pitchMax": 1,
+			"why": "combat, first layer: bass pulse in eighths, kick and hats, a dark pad (A minor, 128 bpm)",
+			"takes": [
+				{
+					"startAt": 0,
+					"maxPlay": 45
+				}
+			],
+			"metrics": [
+				{
+					"seconds": 45,
+					"lufs": -19.8,
+					"truePeak": -2.8
+				}
+			],
+			"loopStart": 0,
+			"loopEnd": 45
+		},
+		"musicCombatHigh": {
+			"bank": "musicCombatHigh",
+			"category": "music",
+			"target": -16,
+			"volume": 0.42,
+			"pitchMin": 1,
+			"pitchMax": 1,
+			"why": "combat, second layer in sync: the melody, the snare and a fast arpeggio",
+			"takes": [
+				{
+					"startAt": 0,
+					"maxPlay": 45
+				}
+			],
+			"metrics": [
+				{
+					"seconds": 45,
+					"lufs": -22.7,
+					"truePeak": -7.5
+				}
+			],
+			"loopStart": 0,
+			"loopEnd": 45
+		},
+		"musicBoss": {
+			"bank": "musicBoss",
+			"category": "music",
+			"target": -16,
+			"volume": 0.45,
+			"pitchMin": 1,
+			"pitchMax": 1,
+			"why": "boss: a galloping saw bass, four on the floor, a falling motif on the tritone (140 bpm)",
+			"takes": [
+				{
+					"startAt": 0,
+					"maxPlay": 54.857156
+				}
+			],
+			"metrics": [
+				{
+					"seconds": 54.857156,
+					"lufs": -16.8,
+					"truePeak": -1.05
+				}
+			],
+			"loopStart": 0,
+			"loopEnd": 54.857156
 		}
 	}
 }

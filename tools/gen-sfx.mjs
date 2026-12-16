@@ -485,6 +485,9 @@ export const TARGETS = {
 	thunder: -16,
 };
 
+/** a soundtrack's loudness (integrated, LUFS; tools/gen-music.mjs finishes every track to it) */
+export const MUSIC_TARGET = -16;
+
 /** the most a take's peaks are pushed down to reach its loudness (dB): a transient keeps its snap */
 export const MAX_LIMIT = 6;
 
@@ -1816,11 +1819,30 @@ function previewHtml(manifest, banks) {
 		}
 		rows.push("</tbody></table>");
 	}
-	const audios = BANKS.map(b => {
-		const file = manifest.banks.find(x => x.name === b).file;
-		const rel = relative(dirname(PREVIEW), join(AUDIO_DIR, file)).split("\\").join("/");
-		return `<audio id="bank-${b}" preload="auto" src="${rel}"></audio>`;
-	}).join("\n");
+	const tracks = manifest.banks.filter(b => b.music === true);
+	if (tracks.length > 0) {
+		rows.push("<h2>music <small>design/audio/banks/music*.wav (tools/gen-music.mjs)</small></h2>");
+		rows.push(
+			"<table><thead><tr><th>Track</th><th>Play</th><th>Loudness</th><th>What it is</th></tr></thead><tbody>",
+		);
+		for (const b of tracks) {
+			const s = manifest.sounds[b.name];
+			const m = s.metrics[0];
+			rows.push(
+				`<tr><td><code>${esc(b.name)}</code><br><small>music · vol ${s.volume}</small></td><td class="takes"><button data-bank="${b.name}" data-start="0" data-len="${b.seconds}" data-loop="true" title="play (loops)"><span>${b.seconds.toFixed(1)} s</span></button></td><td><small>${m.lufs.toFixed(1)} LUFS integrated<br>peak ${m.truePeak.toFixed(1)} dBTP</small></td><td>${esc(s.why)}</td></tr>`,
+			);
+		}
+		rows.push("</tbody></table>");
+	}
+	const audios = manifest.banks
+		.map(x => x.name)
+		.map(b => {
+			const file = manifest.banks.find(x => x.name === b).file;
+			const rel = relative(dirname(PREVIEW), join(AUDIO_DIR, file)).split("\\").join("/");
+			const music = manifest.banks.find(x => x.name === b).music === true;
+			return `<audio id="bank-${b}" preload="${music ? "none" : "auto"}" src="${rel}"></audio>`;
+		})
+		.join("\n");
 	return `<!doctype html>
 <html lang="en">
 <head>
@@ -1903,7 +1925,10 @@ function readmeMd(manifest) {
 	L.push("## Events");
 	L.push("");
 	L.push("Loudness is each take's momentary max (ITU-R BS.1770, 400 ms, LUFS); the true peak is 4× oversampled. The");
-	L.push("mix level is the loudness plus the catalogue's base volume (in dB) before the Settings sliders.");
+	L.push(
+		"mix level is the loudness plus the catalogue's base volume (in dB) before the Settings sliders. A music track",
+	);
+	L.push("(`tools/gen-music.mjs`) is measured as its integrated loudness instead: it plays for minutes, not 400 ms.");
 	L.push("");
 	L.push("| Event | Bank | Takes | Loudness (LUFS) | Peak (dBTP) | Mix level | Why it fits |");
 	L.push("| ----- | ---- | ----- | --------------- | ----------- | --------- | ----------- |");
@@ -1931,7 +1956,40 @@ function readmeMd(manifest) {
 
 // ---------------------------------------------------------------- entry
 
+/**
+ * The soundtrack (tools/gen-music.mjs, SND-09): each track is its own bank, listed in design/audio/music.json, and one
+ * event that loops over the whole file. The WAVs are the music generator's (it checks them with `--check`); this only
+ * hashes them and puts them in the manifest, so upload-audio sends them like any bank and audioAssets.ts gets their
+ * windows.
+ */
+export function musicTracks() {
+	const path = join(AUDIO_DIR, "music.json");
+	if (!existsSync(path)) return [];
+	return JSON.parse(readFileSync(path, "utf8")).map(t => {
+		// only design/audio/banks/<name>.wav, as cloud.mjs reads it
+		if (!/^\w+$/.test(String(t.name)) || t.file !== `banks/${t.name}.wav`) throw new Error(`music.json: ${t.name}`);
+		return { ...t, bytes: readFileSync(join(AUDIO_DIR, t.file)) };
+	});
+}
+
 function manifestOf(sounds, bankBytes) {
+	const music = musicTracks();
+	const all = { ...sounds };
+	for (const t of music) {
+		all[t.name] = {
+			bank: t.name,
+			category: "music",
+			target: MUSIC_TARGET,
+			volume: t.volume,
+			pitchMin: 1,
+			pitchMax: 1,
+			why: t.why,
+			takes: [{ startAt: 0, maxPlay: t.seconds }],
+			metrics: [{ seconds: t.seconds, lufs: t.lufs, truePeak: t.truePeak }],
+			loopStart: 0,
+			loopEnd: t.seconds,
+		};
+	}
 	return {
 		generator: "tools/gen-sfx.mjs",
 		sampleRate: SR,
@@ -1944,8 +2002,16 @@ function manifestOf(sounds, bankBytes) {
 			file: `banks/${b}.wav`,
 			seconds: round3((bankBytes[b].length - 44) / 2 / SR),
 			sha1: sha1(bankBytes[b]),
-		})),
-		sounds,
+		})).concat(
+			music.map(t => ({
+				name: t.name,
+				file: t.file,
+				seconds: round3((t.bytes.length - 44) / 2 / SR),
+				sha1: sha1(t.bytes),
+				music: true,
+			})),
+		),
+		sounds: all,
 	};
 }
 
