@@ -8,6 +8,7 @@ import { MAX_BOSSES, MAX_ZOMBIES } from "shared/net/mpConfig";
 import * as Ctx from "shared/sim/ai/context";
 import * as Dir from "shared/sim/ai/director";
 import { seedHunt, spawnAlpha, takeKills } from "shared/sim/ai/zombieBrain";
+import { hordeSecondsLeft } from "shared/sim/clock";
 import { inAnyVault } from "shared/sim/vault";
 
 /*
@@ -15,8 +16,9 @@ import { inAnyVault } from "shared/sim/vault";
  *
  * On top of the original's day table (sys_spawn_time_light: a fixed quota per day and nothing else) sits the
  * pacing director (shared/sim/ai/director.ts). It only scales the AMBIENT quota and the spawn intervals inside
- * its own limits; the 19h/22h/1h wave queues are the original's, untouched — a relief paces a wave, it never
- * shortens it.
+ * its own limits; the night's three queues are the original's, promised at dusk — a relief paces the tide, it never
+ * shortens it. They pour as one tide (IA-07): each queue evenly across its stretch of the night (clock.ts
+ * HORDE_PHASES), never all at once at 19:00, 22:00 and 01:00 as the original's waves did.
  *
  * F2 makes it multiplayer without punishing the group. Survivors standing within CLUSTER_RADIUS of each other
  * form a CLUSTER, and a cluster of k gets S(k) = 1 + 0.5·(k − 1) times the horde: six together face 3.5× the
@@ -30,6 +32,11 @@ import { inAnyVault } from "shared/sim/vault";
 const SPECIAL_TYPES: Array<number> = [2, 3, 4, 5];
 /** free radius required around a spawn point (original: 40×40 box free of solids) */
 const SPAWN_CLEARANCE = 24;
+/**
+ * IA-07: the tide never pours faster than this (seconds between two spawns of one cluster). A queue still full when its
+ * stretch of the night is over (the spawns were blocked, an admin forced it) catches up at this pace, not in a burst.
+ */
+const TIDE_MIN_EVERY = 0.25;
 /** ambient walkers added per spawn tick (the original filled the whole quota in one alarm) */
 const AMBIENT_BATCH = 3;
 /** MP-09: nothing spawns within this of ANY survivor */
@@ -429,6 +436,18 @@ export class Population {
 		return -1;
 	}
 
+	/**
+	 * IA-07: seconds between two spawns of the active queue, for one cluster, so the queue is empty when its stretch of
+	 * the night ends: what is left of the stretch, spread over what is left in the queue, the clusters sharing it
+	 * (each cluster spawns on its own timer). No active queue: the old interval, which spawns nothing anyway.
+	 */
+	private tideEvery(refs: Ctx.AiRefs, queues: Array<number>): number {
+		const i = this.activeWave(refs, queues);
+		if (i < 0) return DESIGN.ZOMBIE_WAVE_SPAWN_TIME;
+		const n = math.max(1, this.clusters.size());
+		return math.max(TIDE_MIN_EVERY, (hordeSecondsLeft(i, refs.clock.dayTime) * n) / queues[i]);
+	}
+
 	private spawnWave(refs: Ctx.AiRefs, c: Cluster, st: ClusterState): void {
 		// §3.5: the cluster's ceiling of walkers on the tide is 40·S(k)
 		if (c.walkers >= DESIGN.ZOMBIE_NUMBER_MAX * c.scale) return;
@@ -652,7 +671,8 @@ export class Population {
 			// the director stretches the intervals instead of touching the queues: a relief makes the town
 			// fill up slowly, a build-up makes it fill up faster, and the night still delivers every zombie
 			const ambientEvery = DESIGN.ZOMBIE_SPAWN_TIME / dir.ambientScale;
-			const waveEvery = DESIGN.ZOMBIE_WAVE_SPAWN_TIME / dir.waveScale;
+			const waveEvery = this.tideEvery(refs, refs.clock.waveQueues) / dir.waveScale;
+			const specialWaveEvery = this.tideEvery(refs, refs.clock.specialWaveQueues) / dir.waveScale;
 			st.ambientTimer += dt;
 			if (st.ambientTimer >= ambientEvery) {
 				st.ambientTimer = 0;
@@ -676,7 +696,7 @@ export class Population {
 				this.spawnWave(refs, c, st);
 			}
 			st.specialWaveTimer += dt;
-			if (st.specialWaveTimer >= waveEvery) {
+			if (st.specialWaveTimer >= specialWaveEvery) {
 				st.specialWaveTimer = 0;
 				this.spawnSpecialWave(refs, c, st);
 			}

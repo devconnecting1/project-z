@@ -458,12 +458,9 @@ section(`2) a client on a lossy link tracks the server (${SOAK_DAYS} game day(s)
 		missed.length > 0 ? `missed ${missed.join(", ")}` : `${hoursSeen.size} hour slots visited`,
 	);
 
+	// IA-07: the night has no "Wave" text any more; the horde is one tide until daybreak
 	const waveTexts = announced.filter(a => a.text.startsWith("Wave")).map(a => a.text);
-	check(
-		"each wave was announced once per night",
-		waveTexts.length === 3 * (server.day - 5),
-		waveTexts.join(", ") || "none",
-	);
+	check("no wave is announced at night (IA-07)", waveTexts.length === 0, waveTexts.join(", ") || "none");
 	check(
 		"the waves the client shows are the server's",
 		client.wave3Active === server.wave3Active && client.wave1Active === server.wave1Active,
@@ -556,17 +553,11 @@ section("3) the night's queues: filled once, poured on time, delivered whole (§
 
 	const texts = announcements.map(a => a.text);
 	check(
-		"the night announces Wave 1, Wave 2, Wave 3, Good morning — in that order",
-		texts.join(" | ") === "Wave 1 | Wave 2 | Wave 3 | Good morning",
+		"the night announces only Good morning (IA-07: no waves on the screen)",
+		texts.join(" | ") === "Good morning",
 		texts.join(" | "),
 	);
-	check(
-		"and the Announce delta carries the wave number",
-		announcements[0].msg === AnnounceKind.Wave &&
-			announcements[0].arg === 1 &&
-			announcements[2].arg === 3 &&
-			announcements[3].msg === AnnounceKind.Morning,
-	);
+	check("and it travels as a Morning", announcements.length === 1 && announcements[0].msg === AnnounceKind.Morning);
 
 	const promisedWalkers = pop.wave1 + pop.wave2 + pop.wave3;
 	const promisedSpecials = pop.specialWave1 + pop.specialWave2 + pop.specialWave3;

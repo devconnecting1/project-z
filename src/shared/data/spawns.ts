@@ -238,38 +238,62 @@ export interface DayPopulation {
 	specialWave3: number;
 }
 
+/**
+ * Per survivor group, by the world's day (tiers: days 0-1, 2-3, 4-9, 10-19, 20+). The owner's request of 2026-12-16
+ * (IA-07): about 1.5x the old numbers, and the three night queues no longer burst at 19:00 / 22:00 / 01:00 but pour as
+ * one tide that thickens toward the small hours (shared/sim/ai/population.ts `tideEvery`). The server cap (MAX_ZOMBIES
+ * 150) and the snapshot cap stay as they were, so a full night still fits a phone.
+ */
 export const DAY_POPULATION: Array<DayPopulation> = [
-	{ ambient: 5, ambientSpecial: 0, wave1: 3, wave2: 3, wave3: 6, specialWave1: 0, specialWave2: 0, specialWave3: 0 },
-	{ ambient: 8, ambientSpecial: 0, wave1: 5, wave2: 5, wave3: 10, specialWave1: 0, specialWave2: 0, specialWave3: 0 },
 	{
-		ambient: 10,
-		ambientSpecial: 2,
-		wave1: 12,
-		wave2: 12,
-		wave3: 20,
-		specialWave1: 2,
-		specialWave2: 2,
-		specialWave3: 2,
+		ambient: 8,
+		ambientSpecial: 0,
+		wave1: 5,
+		wave2: 5,
+		wave3: 10,
+		specialWave1: 0,
+		specialWave2: 0,
+		specialWave3: 0,
 	},
 	{
 		ambient: 12,
-		ambientSpecial: 2,
-		wave1: 20,
-		wave2: 20,
-		wave3: 40,
+		ambientSpecial: 0,
+		wave1: 8,
+		wave2: 8,
+		wave3: 16,
+		specialWave1: 0,
+		specialWave2: 0,
+		specialWave3: 0,
+	},
+	{
+		ambient: 15,
+		ambientSpecial: 3,
+		wave1: 18,
+		wave2: 18,
+		wave3: 30,
 		specialWave1: 3,
 		specialWave2: 3,
 		specialWave3: 3,
 	},
 	{
-		ambient: 14,
+		ambient: 18,
 		ambientSpecial: 3,
 		wave1: 30,
 		wave2: 30,
-		wave3: 50,
-		specialWave1: 4,
-		specialWave2: 4,
-		specialWave3: 4,
+		wave3: 60,
+		specialWave1: 5,
+		specialWave2: 5,
+		specialWave3: 5,
+	},
+	{
+		ambient: 22,
+		ambientSpecial: 5,
+		wave1: 50,
+		wave2: 50,
+		wave3: 100,
+		specialWave1: 6,
+		specialWave2: 6,
+		specialWave3: 6,
 	},
 ];
 

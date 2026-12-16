@@ -22,12 +22,23 @@ export interface ClockAnnouncement {
 	morning: boolean;
 }
 
-/** in the order they are announced when one step passes several (a long frame) */
-export const CLOCK_ANNOUNCEMENTS: ReadonlyArray<ClockAnnouncement> = [
-	{ hour: 19, text: "Wave 1", morning: false },
-	{ hour: 22, text: "Wave 2", morning: false },
-	{ hour: 1, text: "Wave 3", morning: false },
-	{ hour: 7, text: "Good morning", morning: true },
+/**
+ * In the order they are announced when one step passes several (a long frame). Only the morning: the night has no
+ * waves on the screen any more (IA-07, the owner's request of 2026-12-16) -- the horde comes as one tide that thickens
+ * until dawn, and the sky's countdown ("Night in", "Daybreak in") is the only clock the player needs.
+ */
+export const CLOCK_ANNOUNCEMENTS: ReadonlyArray<ClockAnnouncement> = [{ hour: 7, text: "Good morning", morning: true }];
+
+/**
+ * The night's tide (IA-07). The night's horde is still promised at dusk in three queues (the original's table,
+ * shared/data/spawns.ts: early night, late night, small hours), but each queue POURS EVENLY across its stretch of the
+ * night instead of all at once at 19:00, 22:00 and 01:00: the first from nightfall to 22:00, the second to 01:00, the
+ * third -- the biggest -- to 05:00, so the worst is the small hours and the last hour before dawn is the survivors'.
+ */
+export const HORDE_PHASES: ReadonlyArray<{ from: number; to: number }> = [
+	{ from: 19, to: 22 },
+	{ from: 22, to: 1 },
+	{ from: 1, to: 5 },
 ];
 
 /**
@@ -38,7 +49,7 @@ export const CLOCK_ANNOUNCEMENTS: ReadonlyArray<ClockAnnouncement> = [
 export const DAY_BREAK_HOUR = 6;
 
 /**
- * The hour the night falls, and the horde with it (wave 1, CLOCK_ANNOUNCEMENTS): where `isNightAt` turns true. The
+ * The hour the night falls, and the horde with it (the tide, HORDE_PHASES): where `isNightAt` turns true. The
  * HUD's sky counts down to it by day ("Night in 2:10", client/ui/hudSky.ts).
  */
 export const NIGHTFALL_HOUR = 19;
@@ -141,6 +152,14 @@ export function secondsUntilHour(dayTime: number, hour: number): number {
 
 /** real seconds of one whole night, 19:00 → 06:00 at night speed (~3.6 min) — MP-21's price for a death */
 export const NIGHT_REAL_SECONDS = secondsUntilHour(NIGHTFALL_HOUR, DAY_BREAK_HOUR);
+
+/** real seconds left for tide `phase` (0..2) to pour, at `dayTime`; 0 once its stretch is over (or before it starts) */
+export function hordeSecondsLeft(phase: number, dayTime: number): number {
+	const p = HORDE_PHASES[phase];
+	const span = secondsUntilHour(p.from, p.to);
+	const gone = secondsUntilHour(p.from, dayTime);
+	return math.max(0, span - gone);
+}
 
 /** real seconds of one whole day, 06:00 → 19:00 at day speed (~6.4 min): the HUD's sky crosses it once */
 export const DAY_REAL_SECONDS = secondsUntilHour(DAY_BREAK_HOUR, NIGHTFALL_HOUR);

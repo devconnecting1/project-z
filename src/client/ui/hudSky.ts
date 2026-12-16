@@ -7,7 +7,7 @@
  *   .-------------------------------.        touch:   a plate in the top corner, under Menu and Bag -- the thumbs
  *   |          .  .  O  .           |                 own the bottom (hudConsole.ts placeTouchSky)
  *   |      .    the sun, or the moon .  |
- *   | ~       travels the arc      ! |    <- red pips: where the horde comes (nightfall by day; the three waves at night);
+ *   | ~       travels the arc      ! |    <- a red pip by day: the horde comes at nightfall;
  *   |                               |       top left, the weather when there is some (LUZ-05): rain, storm, fog
  *   |_______________________________|    <- the horizon
  *   |            Day 5              |    <- the WORLD's day (MP-20), ExtraBold
@@ -20,8 +20,8 @@
  *    from 19:00 to 06:00. Its place is the share of the phase gone by in REAL seconds (shared/sim/clock.ts
  *    `secondsUntilHour`), which is also the share in game hours, since each phase runs at one speed. The dots it has
  *    passed go dim: what is left of the day is the bright part of the path.
- *  - the pips are the horde's schedule (clock.ts CLOCK_ANNOUNCEMENTS / `waveActive`): by day one, at the sunset end --
- *    the horde comes at nightfall; at night the three waves (19:00, 22:00, 01:00), dimmed once they have started.
+ *  - the pip is the horde's schedule: by day one, at the sunset end --
+ *    the horde comes at nightfall; at night none, since the horde is one tide until daybreak (IA-07).
  *  - the countdown is `secondsUntilHour` to NIGHTFALL_HOUR by day and DAY_BREAK_HOUR at night, written by the dawn
  *    wait's own `countdown` (M:SS, never negative) and, at night, in its words ("Daybreak in", MP-21), with the number
  *    in the item card's yellow (STAT.value, the numbers' voice): a game hour is not a real minute, and the countdown is
@@ -41,7 +41,6 @@
  * steps (every ~2 s by day), a dot or a pip repaints when it is passed, the countdown once a second.
  */
 import {
-	CLOCK_ANNOUNCEMENTS,
 	DAY_BREAK_HOUR,
 	DAY_REAL_SECONDS,
 	NIGHTFALL_HOUR,
@@ -240,12 +239,11 @@ const PLATE_INSET = 4;
 export const SKY_STACK_W = STACK.w;
 export const SKY_STACK_H = STACK.h;
 
-/** the horde's hours (the night's waves), as shares of the night gone by when each starts */
-const WAVE_SHARES: Array<number> = [];
-for (const a of CLOCK_ANNOUNCEMENTS) {
-	if (a.morning) continue;
-	WAVE_SHARES.push(1 - secondsUntilHour(a.hour, DAY_BREAK_HOUR) / NIGHT_REAL_SECONDS);
-}
+/**
+ * One pip, by day only, at the sunset end: the horde comes at nightfall. At night there is nothing to mark -- the horde
+ * is a tide that keeps coming until daybreak (IA-07), not three waves at set hours.
+ */
+const PIP_COUNT = 1;
 
 /** what the sky reads from the HUD's state (a HudState is one) */
 export interface SkyState {
@@ -299,7 +297,6 @@ export class HudSky {
 	private minute = -2;
 	private night: boolean | undefined;
 	private passed = -1;
-	private pipsPassed = -1;
 	private bodyX = math.huge;
 	private bodyY = math.huge;
 	private seconds = -1;
@@ -322,7 +319,7 @@ export class HudSky {
 			});
 			this.dots.push(d);
 		}
-		for (let i = 0; i < WAVE_SHARES.size(); i++) {
+		for (let i = 0; i < PIP_COUNT; i++) {
 			const p = W.makeFrame(groove, `Pip${i + 1}`, 0, 0, g.pip, g.pip, STAT.penalty, { zIndex: z + 1 });
 			p.AnchorPoint = new Vector2(0.5, 0.5);
 			p.Visible = false;
@@ -428,15 +425,13 @@ export class HudSky {
 			this.night = night;
 			this.sun.Visible = !night;
 			this.moon.Visible = night;
-			// by day one pip at the sunset end (the horde comes at nightfall); at night one per wave
+			// by day one pip at the sunset end (the horde comes at nightfall); at night none, the tide has no hours
 			for (let i = 0; i < this.pips.size(); i++) {
 				const pip = this.pips[i];
-				const share = night ? WAVE_SHARES[i] : 1;
-				const [x, y] = this.arc(share);
+				const [x, y] = this.arc(1);
 				pip.Position = UDim2.fromScale(x / g.w, y / g.h);
-				pip.Visible = night || i === 0;
+				pip.Visible = !night && i === 0;
 			}
-			this.pipsPassed = -1;
 			this.passed = -1;
 			this.seconds = -1;
 		}
@@ -457,16 +452,6 @@ export class HudSky {
 			for (let i = 0; i < this.dots.size(); i++) {
 				const c = i < passed ? SURFACE.section : SURFACE.line;
 				if (this.dots[i].BackgroundColor3 !== c) this.dots[i].BackgroundColor3 = c;
-			}
-		}
-		// a wave that has started is no longer ahead
-		let pipsPassed = 0;
-		if (night) for (const share of WAVE_SHARES) if (f >= share - 1e-6) pipsPassed++;
-		if (pipsPassed !== this.pipsPassed) {
-			this.pipsPassed = pipsPassed;
-			for (let i = 0; i < this.pips.size(); i++) {
-				const c = i < pipsPassed ? SURFACE.section : STAT.penalty;
-				if (this.pips[i].BackgroundColor3 !== c) this.pips[i].BackgroundColor3 = c;
 			}
 		}
 

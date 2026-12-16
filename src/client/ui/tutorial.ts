@@ -138,7 +138,7 @@ const SURVIVAL_TIPS = [
 	"Fire keeps the night lit and cooks what you find — 10 wood makes a campfire, no workbench needed.",
 	"Houses are looted once with E; their shelves refill after half a day.",
 	"Hunger drains all day: eat before it empties, not after.",
-	"Waves come at 19:00, 22:00 and 01:00. Be somewhere you chose.",
+	"The horde comes all night, worst after 01:00. Be somewhere you chose.",
 ].join("#");
 
 /** the longest column decides where the notes, the tips and the footer land (nothing is a magic number) */

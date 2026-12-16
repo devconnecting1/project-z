@@ -583,7 +583,7 @@ If nobody is left standing, a new town begins at day 1."
 ,,,Killed by a boss.
 ,,,You fell.
 ,,,Tip:
-,,,"Waves come at 19:00, 22:00 and 01:00. Get behind a door."
+,,,At night the horde keeps coming. Get behind a door.
 ,,,Your light lets them see you from farther away.
 ,,,Gunfire carries a whole street. A blade stays quiet.
 ,,,A steel barricade blocks their sight. Wood does not.
@@ -610,7 +610,7 @@ If nobody is left standing, a new town begins at day 1."
 Fire keeps the night lit and cooks what you find — 10 wood makes a campfire, no workbench needed.
 Houses are looted once with E; their shelves refill after half a day.
 Hunger drains all day: eat before it empties, not after.
-Waves come at 19:00, 22:00 and 01:00. Be somewhere you chose."
+The horde comes all night, worst after 01:00. Be somewhere you chose."
 ,weapon type label shown on the item card,,Rifle
 ,weapon type label shown on the item card,,Machine gun
 ,weapon type label shown on the item card,,Shotgun
@@ -1299,7 +1299,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Zombies and bosses
 ,,,"Five kinds of zombie (walker, spitter, exploder, charger, jumper) and four bosses (the giant, the hedgehog, the centipede and the rafflesia), each with its own silhouette and its own way to attack."
 ,,,"Zombies see, hear and remember: sight with a cone and a range that the dark and the weather shorten, hearing by what you do (a shot, running, building, breaking glass), and four states you can read on the zombie itself: a blue dot when it is idle, a gold question mark when it is suspicious or searching, a red exclamation mark when it is chasing you."
-,,,"Waves come every night, around the survivors and never on top of them, and they scale with the number of survivors who are close together."
+,,,"At night the horde keeps coming until dawn, thicker after 01:00, around the survivors and never on top of them, and it grows with the number of survivors who are close together."
 ,,,Survival and crafting
 ,,,"Weapons from a knife to a machine gun, bows, a flamethrower and a stun gun; ammunition, reloading and a hotbar on the keys 1 to 5."
 ,,,"Loot every building (shared by everyone on the server, back after 12 game hours), cook food, craft, and use skills that you level up."

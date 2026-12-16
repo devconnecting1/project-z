@@ -1257,7 +1257,7 @@ section("5) the clock tools move the SERVER's clock for everybody, pay no skippe
 	res = t.tool(t.admin, { op: "wave" });
 	verify(
 		"wave at noon: wave 1 at 18:59",
-		res.ok && Math.abs(c.dayTime - 18.99) < 1e-6 && res.message === "Wave 1 incoming",
+		res.ok && Math.abs(c.dayTime - 18.99) < 1e-6 && res.message === "Horde: the first tide comes now",
 		res.message,
 	);
 	hands();
@@ -1266,7 +1266,7 @@ section("5) the clock tools move the SERVER's clock for everybody, pay no skippe
 	res = t.tool(t.admin, { op: "wave" });
 	verify(
 		"wave at 20:00: wave 2 at 21:59",
-		res.ok && Math.abs(c.dayTime - 21.99) < 1e-6 && res.message === "Wave 2 incoming",
+		res.ok && Math.abs(c.dayTime - 21.99) < 1e-6 && res.message === "Horde: more come now",
 		res.message,
 	);
 	const d2 = c.day;
@@ -1287,7 +1287,10 @@ section("5) the clock tools move the SERVER's clock for everybody, pay no skippe
 	res = t.tool(t.admin, { op: "wave" });
 	verify(
 		"wave at 03:00: wave 3 refilled, the hands stay",
-		res.ok && Math.abs(c.dayTime - t3) < 1e-6 && c.waveQueues[2] > 0 && res.message === "Wave 3 refilled",
+		res.ok &&
+			Math.abs(c.dayTime - t3) < 1e-6 &&
+			c.waveQueues[2] > 0 &&
+			res.message === "Horde: the worst of the night refilled",
 		`${res.message} ${c.dayTime}`,
 	);
 	// a slider dragged: three DIFFERENT sets are three lines (a line keeps what it says: L3 of the review)

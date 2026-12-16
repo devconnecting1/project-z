@@ -247,7 +247,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				items: [
 					"Five kinds of zombie (walker, spitter, exploder, charger, jumper) and four bosses (the giant, the hedgehog, the centipede and the rafflesia), each with its own silhouette and its own way to attack.",
 					"Zombies see, hear and remember: sight with a cone and a range that the dark and the weather shorten, hearing by what you do (a shot, running, building, breaking glass), and four states you can read on the zombie itself: a blue dot when it is idle, a gold question mark when it is suspicious or searching, a red exclamation mark when it is chasing you.",
-					"Waves come every night, around the survivors and never on top of them, and they scale with the number of survivors who are close together.",
+					"At night the horde keeps coming until dawn, thicker after 01:00, around the survivors and never on top of them, and it grows with the number of survivors who are close together.",
 				],
 			},
 			{
