@@ -186,11 +186,6 @@ const rect = () => {
 };
 /** the zoom level (0 = 1x) the world container is at */
 const levelNow = () => Math.round(rect().w / (CAM.fitScale(space()) * world.width)) - 1;
-/** walks the zoom buttons to a level (0 = 1x): the screen remembers the level it was left at */
-const goLevel = n => {
-	while (levelNow() < n) press("ZoomIn");
-	while (levelNow() > n) press("ZoomOut");
-};
 /** the world point under a screen point, read from the container */
 const under = (sx, sy) => {
 	const r = rect();
@@ -433,31 +428,12 @@ console.log("\n3c) os gestos: arrastar, a roda, a pinca, as teclas, o controle, 
 		KeyCode: Enum.KeyCode.Unknown,
 		Position: V3(x, y),
 	});
-	const levelBtn = () => ({
-		plus: find("ZoomIn").GetAttribute("Disabled"),
-		minus: find("ZoomOut").GetAttribute("Disabled"),
-	});
-	// the buttons: + and - walk the four steps, and are dead at the ends
-	press("ZoomOut");
-	check("- desce a 1x e o mapa mostra a cidade toda", levelNow() === 0, `${levelNow() + 1}x`);
-	check("a 1x o - esta desligado e o + ligado", levelBtn().minus === true && levelBtn().plus === false);
-	const full = rect();
+	// no zoom (owner, 2026-12-16): the map stays at 2x, with no + / - to press
 	check(
-		"a 1x a cidade inteira cabe na tela, no meio",
-		full.w <= VW + 1e-6 &&
-			full.h <= VH + 1e-6 &&
-			near(full.x + full.w / 2, VW / 2, 1) &&
-			near(full.y + full.h / 2, VH / 2, 1),
+		"o mapa fica a 2x, sem botao de + ou de - (o zoom e fixo)",
+		levelNow() === 1 && find("ZoomIn") === undefined && find("ZoomOut") === undefined,
+		`${levelNow() + 1}x`,
 	);
-	press("ZoomOut");
-	check("o - desligado nao faz nada", levelNow() === 0);
-	press("ZoomIn");
-	press("ZoomIn");
-	press("ZoomIn");
-	check("+ sobe a 4x e para ali", levelNow() === 3, `${levelNow() + 1}x`);
-	check("a 4x o + esta desligado e o - ligado", levelBtn().plus === true && levelBtn().minus === false);
-	press("ZoomIn");
-	check("o + desligado nao faz nada", levelNow() === 3);
 	// ---- the drag, by mouse, over the middle of the town where nothing clamps
 	press("Center");
 	const centred = rect();
@@ -494,78 +470,40 @@ console.log("\n3c) os gestos: arrastar, a roda, a pinca, as teclas, o controle, 
 		near(r2.x - r1.x, -50, 1) && near(r2.y - r1.y, 60, 1),
 		`${(r2.x - r1.x).toFixed(1)}, ${(r2.y - r1.y).toFixed(1)}`,
 	);
-	// ---- the wheel: one step about the cursor, never two within WHEEL_GAP
-	goLevel(1);
+	// ---- the wheel and the pinch: the zoom is fixed, the map stays as it is
 	press("Center");
-	check("a 2x para a roda", levelNow() === 1);
-	const cursor = [333, 222];
-	UIS.GetMouseLocation = () => new Vector2(cursor[0], cursor[1]);
-	const wp = under(cursor[0], cursor[1]);
-	ui.setClock(ui.getClock() + 1);
-	UIS.InputChanged.Fire(
-		{ UserInputType: Enum.UserInputType.MouseWheel, KeyCode: Enum.KeyCode.Unknown, Position: V3(0, 0, 1) },
-		false,
-	);
-	const back = under(cursor[0], cursor[1]);
-	// (the container sits on a whole pixel: the point is kept to within a pixel of the screen)
-	const px1 = 1.5 / CAM.scaleAt(space(), 2);
-	check(
-		"a roda para cima sobe um passo e o ponto sob o cursor fica sob o cursor",
-		levelNow() === 2 && near(back[0], wp[0], px1) && near(back[1], wp[1], px1),
-		`${levelNow() + 1}x, desvio ${Math.abs(back[0] - wp[0]).toFixed(1)} u`,
-	);
-	UIS.InputChanged.Fire(
-		{ UserInputType: Enum.UserInputType.MouseWheel, KeyCode: Enum.KeyCode.Unknown, Position: V3(0, 0, 1) },
-		false,
-	);
-	check("uma roda que gira de uma vez so da um passo (o intervalo)", levelNow() === 2);
-	ui.setClock(ui.getClock() + 1);
-	UIS.InputChanged.Fire(
-		{ UserInputType: Enum.UserInputType.MouseWheel, KeyCode: Enum.KeyCode.Unknown, Position: V3(0, 0, -1) },
-		false,
-	);
-	check("para baixo, um passo de volta", levelNow() === 1);
-	ui.setClock(ui.getClock() + 1);
-	UIS.InputChanged.Fire(
-		{ UserInputType: Enum.UserInputType.MouseWheel, KeyCode: Enum.KeyCode.Unknown, Position: V3(0, 0, 1) },
-		true,
-	);
-	check("uma roda que o Roblox ja usou (uma lista, o chat) nao mexe no mapa", levelNow() === 1);
-	// ---- the pinch: two fingers, one step each time they have spread or closed by PINCH_STEP, about their midpoint
-	goLevel(1);
-	press("Center");
+	const still = rect();
+	const same = () => {
+		const r = rect();
+		return levelNow() === 1 && near(r.x, still.x, 1e-6) && near(r.y, still.y, 1e-6) && near(r.w, still.w, 1e-6);
+	};
+	UIS.GetMouseLocation = () => new Vector2(333, 222);
+	for (const z of [1, -1]) {
+		ui.setClock(ui.getClock() + 1);
+		UIS.InputChanged.Fire(
+			{ UserInputType: Enum.UserInputType.MouseWheel, KeyCode: Enum.KeyCode.Unknown, Position: V3(0, 0, z) },
+			false,
+		);
+	}
+	check("a roda do mouse nao mexe no mapa (sem zoom)", same());
 	const a = mkTouch(500, 300);
 	const b = mkTouch(600, 300);
 	surface.InputBegan.Fire(a);
 	surface.InputBegan.Fire(b);
-	// the fingers' midpoint, in the screen's coordinates (a finger's Position is under the Roblox bar: + its 58 px)
-	const wpPinch = under(550, 300 + 58);
-	b.Position = V3(620, 300);
-	UIS.InputChanged.Fire(b, false);
-	check("uma pinca que abriu so um pouco (1,2x) nao troca de passo", levelNow() === 1);
 	b.Position = V3(650, 300);
 	UIS.InputChanged.Fire(b, false);
-	// the content follows the midpoint of the fingers (550 -> 575) and the step is taken about where they are now
-	const afterPinch = under(575, 300 + 58);
-	check(
-		"abrir os dedos 1,5x sobe um passo; o ponto que estava sob os dedos continua sob eles",
-		levelNow() === 2 && near(afterPinch[0], wpPinch[0], 40) && near(afterPinch[1], wpPinch[1], 40),
-		`${levelNow() + 1}x`,
-	);
+	const pinched = levelNow();
 	a.Position = V3(530, 300);
 	b.Position = V3(570, 300);
 	UIS.InputChanged.Fire(a, false);
 	UIS.InputChanged.Fire(b, false);
-	check("fechar os dedos desce um passo", levelNow() === 1, `${levelNow() + 1}x`);
 	UIS.InputEnded.Fire(a, false);
 	UIS.InputEnded.Fire(b, false);
+	check("abrir ou fechar os dedos nao troca o zoom", pinched === 1 && levelNow() === 1, `${levelNow() + 1}x`);
 	// ---- keys
 	UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Keyboard, KeyCode: Enum.KeyCode.Equals }, false);
-	check("a tecla + sobe um passo", levelNow() === 2);
 	UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Keyboard, KeyCode: Enum.KeyCode.Minus }, false);
-	check("a tecla - desce um passo", levelNow() === 1);
-	UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Keyboard, KeyCode: Enum.KeyCode.Equals }, true);
-	check("uma tecla que o Roblox ja usou (digitando no chat) nao mexe no mapa", levelNow() === 1);
+	check("as teclas + e - nao trocam o zoom", levelNow() === 1);
 	press("Center");
 	r1 = rect();
 	const kd = { UserInputType: Enum.UserInputType.Keyboard, KeyCode: Enum.KeyCode.D };
@@ -601,9 +539,8 @@ console.log("\n3c) os gestos: arrastar, a roda, a pinca, as teclas, o controle, 
 	RS.RenderStepped.Fire(0.1);
 	check("e a zona morta o para", near(rect().y, r2.y, 1e-6));
 	UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Gamepad1, KeyCode: Enum.KeyCode.ButtonR2 }, false);
-	check("R2 sobe um passo", levelNow() === 2);
 	UIS.InputBegan.Fire({ UserInputType: Enum.UserInputType.Gamepad1, KeyCode: Enum.KeyCode.ButtonL2 }, false);
-	check("L2 desce um passo", levelNow() === 1);
+	check("R2 e L2 nao trocam o zoom", levelNow() === 1);
 	UIS.InputChanged.Fire(
 		{ UserInputType: Enum.UserInputType.Gamepad1, KeyCode: Enum.KeyCode.Thumbstick2, Position: V3(1, 0) },
 		false,
@@ -623,12 +560,11 @@ console.log("\n3c) os gestos: arrastar, a roda, a pinca, as teclas, o controle, 
 			t.Position = V3(300 + (i % 40), 300 - (i % 30));
 			UIS.InputChanged.Fire(t, false);
 			UIS.InputEnded.Fire(t, false);
-			if (i % 25 === 0) press(i % 50 === 0 ? "ZoomIn" : "ZoomOut");
 			if (i % 40 === 0) press("Center");
 			if (i % 10 === 0) RS.RenderStepped.Fire(0.1);
 		}
 	});
-	check("300 gestos (arrastos, passos, Center, quadros) nao criam nem destroem Instance", zero(churn), cost(churn));
+	check("300 gestos (arrastos, Center, quadros) nao criam nem destroem Instance", zero(churn), cost(churn));
 	// the renderer's writes while dragging: the container, never the town
 	const one = measure(() => {
 		const t = mkTouch(300, 300);
@@ -661,15 +597,12 @@ console.log("\n3c) os gestos: arrastar, a roda, a pinca, as teclas, o controle, 
 }
 
 // ---------------------------------------------------------------- 3d. what is drawn at each level
-console.log(
-	"\n3d) o que se desenha: arvores so de 2x, nada de sombra no toque, fichas e nomes do mesmo tamanho em todo zoom\n",
-);
+console.log("\n3d) o que se desenha: as arvores a 2x, nada de sombra no toque, as fichas e nenhum nome de bairro\n");
 {
 	setViewport(VW, VH, 58, 160);
 	here = [px, py];
 	const c = showWorldMap(ctx, world, feed);
 	flush();
-	goLevel(1);
 	const trees = find("Trees");
 	const treeFrames = trees.GetChildren().filter(t => t.Name === "Tree").length;
 	const solidTrees = world.solids.filter(x => x.kind === "tree" && x.removed !== true).length;
@@ -678,87 +611,17 @@ console.log(
 		treeFrames === solidTrees,
 		`${treeFrames} de ${solidTrees}`,
 	);
-	press("ZoomOut");
-	check("a 1x as arvores nao se desenham (uma escrita: a camada some)", levelNow() === 0 && trees.Visible === false);
-	press("ZoomIn");
-	check("a 2x elas voltam (so uma escrita de Visible)", levelNow() === 1 && trees.Visible === true);
-	const flip = measure(() => {
-		press("ZoomOut");
-		press("ZoomIn");
-	});
-	check("ir e voltar de 1x a 2x nao cria nada", zero(flip), cost(flip));
-	// the sizes of the names and the chips do not change with the zoom, nor where they stand in the world
+	check("a 2x, o nivel do mapa, as arvores aparecem", levelNow() === 1 && trees.Visible === true);
+	// the chips are drawn; the districts' names are not (owner, 2026-12-16: no names on the map, "pra nao atrapalhar
+	// visualmente")
 	const chips = () => all("Chip");
-	const pills = () => all("District");
-	const sig = () =>
-		chips()
-			.map(
-				f =>
-					`${f.Size.X.Offset}x${f.Size.Y.Offset}@${f.Position.X.Scale.toFixed(6)},${f.Position.Y.Scale.toFixed(6)}`,
-			)
-			.join("|");
-	const sizes = () =>
-		pills()
-			.map(f => `${f.Size.X.Offset}x${f.Size.Y.Offset}`)
-			.join("|");
 	const model = MM.buildMapModel(world);
 	const haveChips = model.landmarks.filter(l => CHIPS.some(k => k.kind === l.kind)).length;
 	check(
-		"uma ficha para cada marco do modelo, nove nomes de bairro",
-		chips().length === haveChips && pills().length === 9,
-		`${chips().length} fichas`,
+		"uma ficha para cada marco do modelo, e nenhum nome de bairro no mapa",
+		chips().length === haveChips && all("District").length === 0,
+		`${chips().length} fichas, ${all("District").length} nomes`,
 	);
-	const sigs = new Set();
-	const sizeSigs = new Set();
-	let clear = true;
-	let worst = "";
-	const sp = space();
-	for (let level = 0; level <= 3; level++) {
-		while (levelNow() < level) press("ZoomIn");
-		while (levelNow() > level) press("ZoomOut");
-		sigs.add(sig());
-		sizeSigs.add(sizes());
-		const k = CAM.scaleAt(sp, level);
-		// a name never sits under a chip, at any zoom: its rect against every chip's, in screen px
-		for (const p of pills()) {
-			const name = p.FindFirstChild("Name").Text;
-			const d = model.districts.find(q => q.name === name);
-			const w = p.Size.X.Offset;
-			const h = p.Size.Y.Offset;
-			const off = p.Position.Y.Offset;
-			for (const lm of model.landmarks) {
-				const cx = (lm.x - d.x) * k;
-				const cy = (lm.y - d.y) * k;
-				const half = chips()[0].Size.X.Offset / 2;
-				if (Math.abs(cx) < w / 2 + half && Math.abs(cy - off) < h / 2 + half) {
-					clear = false;
-					worst = `${name} sob ${lm.kind} a ${level + 1}x`;
-				}
-			}
-		}
-	}
-	check(
-		"as fichas tem o mesmo tamanho e o mesmo lugar no mundo em todo zoom, e os nomes o mesmo tamanho",
-		sigs.size() === 1 && sizeSigs.size() === 1,
-		`${sigs.size()} / ${sizeSigs.size()} assinaturas`,
-	);
-	check("nome de bairro nunca fica embaixo de uma ficha, a 1x, 2x, 3x e 4x", clear, worst);
-	// ...nor under the survivor's marker: standing on Downtown's anchor, its name steps off at every zoom
-	{
-		const dtn = model.districts.find(d => d.name === MM.DOWNTOWN_NAME);
-		here = [dtn.x, dtn.y];
-		RS.RenderStepped.Fire(0.2);
-		let off = true;
-		for (let level = 0; level <= 3; level++) {
-			goLevel(level);
-			const p = pills().find(q => q.FindFirstChild("Name").Text === MM.DOWNTOWN_NAME);
-			const half = chips()[0].Size.X.Offset / 2;
-			if (Math.abs(p.Position.Y.Offset) < p.Size.Y.Offset / 2 + half) off = false;
-		}
-		check("o nome do bairro onde voce esta sai de baixo do seu marcador, a 1x, 2x, 3x e 4x", off);
-		here = [px, py];
-		RS.RenderStepped.Fire(0.2);
-	}
 	check(
 		"as fichas sao para o polegar e para o olho: ao menos 22 px, a letra ao menos 11 px",
 		chips().every(f => f.Size.X.Offset >= 22 && f.Size.Y.Offset >= 22) &&
@@ -766,14 +629,6 @@ console.log(
 				f =>
 					(f.FindFirstChild("Letter")?.FindFirstChildOfClass("UITextSizeConstraint")?.MaxTextSize ?? 0) >= 11,
 			),
-	);
-	check(
-		"os nomes de bairro tem ao menos 20 px de altura e texto de 11 px, sem contorno, na pastilha do tema",
-		pills().every(
-			f =>
-				f.Size.Y.Offset >= 20 &&
-				(f.FindFirstChild("Name")?.FindFirstChildOfClass("UITextSizeConstraint")?.MaxTextSize ?? 0) >= 11,
-		),
 	);
 	c();
 	flush();
@@ -838,7 +693,7 @@ console.log(
 		[1365, 567, 58, 160, "1365 x 567"],
 		[1360, 435, 58, 160, "1360 x 435"],
 	];
-	const names = ["Close", "ZoomIn", "ZoomOut", "Center", "LegendButton"];
+	const names = ["Close", "Center", "LegendButton"];
 	for (const [vw, vh, bar, buttons, tag] of SCREENS) {
 		setViewport(vw, vh, bar, buttons);
 		const c = showWorldMap(ctx, world, feed);
@@ -935,22 +790,10 @@ console.log(
 	c = showWorldMap(ctx, world, feed);
 	flush();
 	check("com o controle, o foco abre no X", GS.SelectedObject === find("Close"), String(GS.SelectedObject?.Name));
-	const zin = find("ZoomIn");
-	const zout = find("ZoomOut");
 	check(
-		"a fileira de baixo se anda com a cruz: Legend, Center, -, +",
+		"a fileira de baixo se anda com a cruz: Legend, Center",
 		find("LegendButton").NextSelectionRight === find("Center") &&
-			find("Center").NextSelectionRight === zout &&
-			zout.NextSelectionRight === zin &&
-			zin.NextSelectionLeft === zout,
-	);
-	goLevel(2);
-	GS.SelectedObject = zin;
-	press("ZoomIn");
-	check(
-		"o + desligado no ultimo passo nao deixa o controle sem foco: ele passa para o -",
-		GS.SelectedObject === zout,
-		String(GS.SelectedObject?.Name),
+			find("Center").NextSelectionLeft === find("LegendButton"),
 	);
 	// B (the back stack) closes it exactly as its X does
 	const back = require(join(SRC, "client/ui/backStack.ts")).closeTopScreen;
