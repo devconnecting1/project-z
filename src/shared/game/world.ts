@@ -1044,19 +1044,43 @@ interface RoadSpan {
 	avenue: boolean;
 }
 
-/** Evenly spaced roads with seeded jitter; the middle one is the avenue. */
+/**
+ * The blocks are no longer all the same (the owner, 2026-12-16, docs/TOWN_LAYOUT.md L1: "quarteirões de tamanhos muito
+ * diferentes. Pequenos e densos no centro, grandes na periferia"): a block's width along this axis grows with how
+ * many blocks it is from the avenue, from `LOT_NEAR` beside it to `LOT_FAR` at the forest, with a seeded wobble of
+ * `LOT_WOBBLE` each, then every block is scaled by the same factor so the streets still fill the map exactly.
+ */
+const LOT_NEAR = 1152;
+const LOT_FAR = 2688;
+const LOT_WOBBLE = 0.1;
+/** the mean block the street count is chosen for (between LOT_NEAR and LOT_FAR, nearer the small end: the curve) */
+const LOT_MEAN = 1856;
+
+/** Streets far apart on the outskirts and close together downtown; the middle one is the avenue. */
 function layoutRoads(total: number, rng: TownRng): Array<RoadSpan> {
 	const inner = total - TOWN.BORDER * 2;
-	const n = math.max(1, math.floor((inner - TOWN.LOT_TARGET) / (TOWN.LOT_TARGET + TOWN.ROAD_W) + 0.5));
+	const n = math.max(1, math.floor((inner - LOT_MEAN) / (LOT_MEAN + TOWN.ROAD_W) + 0.5));
 	const avenue = math.floor((n + 1) / 2);
-	const lot = (inner - (n - 1) * TOWN.ROAD_W - TOWN.AVENUE_W) / (n + 1);
+	// lot k (0..n) lies between road k and road k+1 (1-based roads); lots avenue-1 and avenue touch the avenue
+	let far = 1;
+	for (let k = 0; k <= n; k++) far = math.max(far, k < avenue ? avenue - 1 - k : k - avenue);
+	const want: Array<number> = [];
+	let sum = 0;
+	for (let k = 0; k <= n; k++) {
+		const d = (k < avenue ? avenue - 1 - k : k - avenue) / far;
+		const size = (LOT_NEAR + (LOT_FAR - LOT_NEAR) * d * d) * (1 + rng.range(-LOT_WOBBLE, LOT_WOBBLE));
+		want.push(size);
+		sum += size;
+	}
+	const scale = (inner - (n - 1) * TOWN.ROAD_W - TOWN.AVENUE_W) / sum;
 	const spans: Array<RoadSpan> = [];
 	let pos = TOWN.BORDER;
 	for (let i = 1; i <= n; i++) {
-		pos += lot;
+		pos += want[i - 1] * scale;
 		const size = i === avenue ? TOWN.AVENUE_W : TOWN.ROAD_W;
-		spans.push({ start: snap8(pos + rng.range(-TOWN.ROAD_JITTER, TOWN.ROAD_JITTER)), size, avenue: i === avenue });
-		pos += size;
+		const start = snap8(pos);
+		spans.push({ start, size, avenue: i === avenue });
+		pos = start + size;
 	}
 	return spans;
 }
