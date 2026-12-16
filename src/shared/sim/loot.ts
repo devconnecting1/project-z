@@ -38,7 +38,7 @@ import { chance, choose, rndInt } from "shared/engine/rng";
 import type { PlayerSaveData } from "shared/game/save";
 import { Solid, treeHash } from "shared/game/world";
 import { TREE_SPECIES, treeSpecies } from "shared/data/trees";
-import { isYardContainer } from "./interactQuery";
+import { isMapItem, isYardContainer } from "./interactQuery";
 
 /** one thing a roll produced (the shape a building's `lootItems` holds) */
 export interface LootDrop {
@@ -219,8 +219,24 @@ export function mapItemStock(s: Solid, seed: number, cycle: number): number {
  * in view, is what it costs.
  */
 export function mapItemSpent(s: Solid, seed: number): boolean {
+	// a tree is never empty from the start (min 3, emptyPercent 0): no hash for the many trees in view, every frame
+	if (s.spent === undefined && s.kind === "tree") return false;
 	return s.spent ?? mapItemStock(s, seed, 0) === 0;
 }
+
+/** E's test for "ran out" (interactQuery `nearestUsableSolid`): a tree, car or bin of this town that holds nothing now */
+export function spentSolidTest(world: { townSeed?: number }): (s: Solid) => boolean {
+	const seed = world.townSeed ?? 0;
+	let test = spentTests.get(seed);
+	if (test === undefined) {
+		test = (s: Solid): boolean => isMapItem(s) && mapItemSpent(s, seed);
+		spentTests.set(seed, test);
+	}
+	return test;
+}
+
+/** one test per town seed: E asks every frame, and a closure each time would be garbage each time */
+const spentTests = new Map<number, (s: Solid) => boolean>();
 
 /**
  * The first time anybody touches a fixture (the SERVER's, or the offline client's): its stock is set from the seed, and one that

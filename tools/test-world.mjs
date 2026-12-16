@@ -4087,8 +4087,9 @@ section(
 	{
 		const box = emptyWorld();
 		box.townSeed = 4242;
-		const at = want => {
-			for (let x = 1000; x < 9000; x += 7) {
+		// the two cars stand well apart (an empty car comes LAST for E, ITM-10: a full one within reach would take the press)
+		const at = (want, from = 1000) => {
+			for (let x = from; x < 9000; x += 7) {
 				const probe = { x, y: 1000, w: 90, h: 50, tags: "car", kind: "car" };
 				if (LOOT.mapItemStock(probe, 4242, 0) === want) return x;
 			}
@@ -4107,7 +4108,7 @@ section(
 				tags: "car",
 			});
 		const emptyCar = mk(at(0));
-		const fullCar = mk(at(1) + 400 > 7000 ? at(1) : at(1));
+		const fullCar = mk(at(1, 2000));
 		const bsim = newSim(box);
 		const p = addPlayer(bsim, 0, emptyCar.x - 20, emptyCar.y + 25);
 		let seq = 0;

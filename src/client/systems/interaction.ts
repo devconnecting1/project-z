@@ -15,6 +15,7 @@ import {
 	rollMapItemDrop,
 	rollYardLoot,
 	thiefFind,
+	spentSolidTest,
 	touchMapItem,
 } from "shared/sim/loot";
 import {
@@ -468,7 +469,7 @@ export function interactHint(refs: GameRefs, by: PlayerState = refs.player): str
 	// build mode: the press is the build's (client/systems/build.ts takes it first), and it cancels
 	if (refs.pendingPlace >= 0) return BUILD_HINT;
 	// the server's query, full stacks passed over (ITM-07): a full stack never hides the door or the search behind it
-	const target = interactTarget(refs.world, by.x, by.y, noRoomIn(refs.save));
+	const target = interactTarget(refs.world, by.x, by.y, noRoomIn(refs.save), spentSolidTest(refs.world));
 	if (target !== undefined) return hintFor(refs, target);
 	// EDI-18, LEG-01: nothing else to do here, and a pane at hand -- the pill says what the press does, and that it is
 	// loud (the crash the street hears); only a press made under it breaks glass (`tryInteract`)
@@ -496,7 +497,7 @@ export class Interaction {
 		// mounted, E gets off -- and that, like getting on, is the server's (server/sim/vehicles.ts)
 		if (refs.pendingPlace >= 0 || by.ride !== undefined) return;
 		// what the hint named and what the server will pick: full stacks passed over (ITM-07)
-		const target = interactTarget(refs.world, by.x, by.y, noRoomIn(refs.save));
+		const target = interactTarget(refs.world, by.x, by.y, noRoomIn(refs.save), spentSolidTest(refs.world));
 		if (target === undefined) {
 			// EDI-18: nothing else to do here and a pane at hand (the pill said "E: Break window"): this press is for the
 			// glass. Online it says so on its command (HeldBit.Glass, carried with the edge: client/net/commands.ts) and the

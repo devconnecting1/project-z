@@ -34,7 +34,7 @@ import {
 	SOLID_REACH,
 } from "shared/sim/interactQuery";
 import { noRoomIn } from "shared/sim/pickupRule";
-import { mapItemSpent } from "shared/sim/loot";
+import { mapItemSpent, spentSolidTest } from "shared/sim/loot";
 import { segmentClear } from "shared/game/physics";
 import { buildingAt, isBlocking, querySolids, Solid, WorldData } from "shared/game/world";
 import { PlayerSaveData } from "shared/game/save";
@@ -237,7 +237,7 @@ export class ServerInteraction {
 		if (ctx.glass === true) return this.window(ctx);
 		// ITM-07: an item this save has no room for is passed over, so a full stack does not hide the door, the search
 		// or the repair behind it (review of 1186a83, M1); the client's hint passes the same check
-		const target = interactTarget(this.world, p.x, p.y, noRoomIn(ctx.save));
+		const target = interactTarget(this.world, p.x, p.y, noRoomIn(ctx.save), spentSolidTest(this.world));
 		if (target === undefined) {
 			// nothing else in reach: say why the item did not come (spends no cooldown, changes nothing)
 			const full = nearestGroundItem(this.world, p.x, p.y);

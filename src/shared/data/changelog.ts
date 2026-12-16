@@ -103,6 +103,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				items: [
 					"Trees, cars and bins no longer give loot for ever. A tree holds 3 to 6 pieces of wood (an axe or a saw takes 2 or 3 at a time), a car or a bin gets one search, and some start empty already.",
 					"When one runs out it is empty for everybody on the server: a bare trunk, a car with its door open and the window broken, a bin tipped over. Touching it says Nothing left instead of wasting a swing.",
+					"Shooting a car only shakes it: its one search is yours to take, not something a stray bullet can use up. An empty tree, car or bin never steals the E button from a door, a fire or a barricade next to it.",
 					"They fill up again after a while: a bin after half a day, a car after a day and a tree after two days of game time. If you emptied one, go and look for another.",
 				],
 			},

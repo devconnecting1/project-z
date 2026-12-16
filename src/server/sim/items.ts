@@ -631,6 +631,11 @@ export class ServerItems {
 	 * generation would mean rolling 140 buildings nobody will ever walk into. A gas station's pump islands are
 	 * containers too (EDI-16) and roll the same way, from their own table.
 	 */
+	/** the world's hour, even with nobody in town (the first blow on a fixture after the empty hours starts its clock from NOW) */
+	setHours(hours: number): void {
+		this.hours = hours;
+	}
+
 	rollNearby(players: ReadonlyArray<{ x: number; y: number }>, hours: number, dt: number): void {
 		this.hours = hours;
 		this.sweep -= dt;

@@ -201,11 +201,18 @@ export function nearestGroundItem(
  * vehicle (VEI-05) yields to any door in reach: it is passable and can be ridden from anywhere around it, a door only
  * from its threshold -- a bike left in a doorway must not take the door's E (review of 5874cfa).
  */
-export function nearestUsableSolid(world: WorldData, x: number, y: number): Solid | undefined {
+export function nearestUsableSolid(
+	world: WorldData,
+	x: number,
+	y: number,
+	spent?: (s: Solid) => boolean,
+): Solid | undefined {
 	let best: Solid | undefined;
 	let bestD = SOLID_REACH;
 	let door: Solid | undefined;
 	let doorD = DOOR_REACH;
+	let spentBest: Solid | undefined;
+	let spentD = SOLID_REACH;
 	for (const s of querySolids(
 		world,
 		x - INTERACT_RADIUS,
@@ -214,6 +221,9 @@ export function nearestUsableSolid(world: WorldData, x: number, y: number): Soli
 		y + INTERACT_RADIUS,
 	)) {
 		if (s.kind === "building" || (s.passable === true && !isVehicle(s))) continue;
+		// a tree, car or bin that ran out (ITM-10) comes LAST: any other thing in reach (a door, the fire, a barricade to repair)
+		// takes the press first, and only when there is nothing else does E land on it, to say "Nothing left"
+		const isSpent = spent !== undefined && spent(s);
 		// a building's own walls and furniture do nothing on E: standing by the pharmacy shelves must search the
 		// pharmacy, not "use" the shelf (a wall within reach used to swallow the search the same way)
 		if (s.parentId !== undefined) continue;
@@ -229,13 +239,20 @@ export function nearestUsableSolid(world: WorldData, x: number, y: number): Soli
 			doorD = d;
 			door = s;
 		}
+		if (isSpent) {
+			if (d < limit && d < spentD) {
+				spentD = d;
+				spentBest = s;
+			}
+			continue;
+		}
 		if (d < limit && d < bestD) {
 			bestD = d;
 			best = s;
 		}
 	}
 	if (best !== undefined && door !== undefined && isVehicle(best)) return door;
-	return best;
+	return best ?? spentBest;
 }
 
 /**
@@ -357,16 +374,20 @@ export function nearestIntactWindow(world: WorldData, x: number, y: number, reac
 	return best;
 }
 
-/** `skip`: ground items E passes over (see `nearestGroundItem`). Never a window's glass (see InteractTarget). */
+/**
+ * `skip`: ground items E passes over (see `nearestGroundItem`); `spent`: the trees, cars and bins that ran out (ITM-10, loot.ts
+ * `spentSolidTest`), passed over the same way. Never a window's glass (see InteractTarget).
+ */
 export function interactTarget(
 	world: WorldData,
 	x: number,
 	y: number,
 	skip?: (it: GroundItem) => boolean,
+	spent?: (s: Solid) => boolean,
 ): InteractTarget | undefined {
 	const item = nearestGroundItem(world, x, y, skip);
 	if (item !== undefined) return { kind: "item", item };
-	const s = nearestUsableSolid(world, x, y);
+	const s = nearestUsableSolid(world, x, y, spent);
 	if (s !== undefined) {
 		// ridden (server/sim/vehicles.ts), or repaired once broken (the "solid" path, VEI-05) -- after the loot of the
 		// building you stand in: a bike parked indoors must not hide the search
