@@ -1,6 +1,7 @@
 import { getDayPopulation } from "shared/data/spawns";
 import { zombieDef } from "shared/data/zombies";
-import { BossState, ZombieType, bossHitRadius, createBoss, createZombie } from "shared/game/entities";
+import { BossState, ZombieType, bossHitRadius, createBoss, createCreature, createZombie } from "shared/game/entities";
+import { isCreature } from "shared/data/creatures";
 import type { PlayerState } from "shared/game/player";
 import { PLAYER_RADIUS, circleBlocked } from "shared/game/physics";
 import { GroundItem, removeSolid, spawnGroundItem } from "shared/game/world";
@@ -332,7 +333,10 @@ export function startAdminWorld(deps: AdminWorldDeps): AdminWorldTools {
 				b.unpaid = true;
 				horde.bossRoster.list.push(b);
 			} else {
-				const z = createZombie(info.type as ZombieType, at.x, at.y, day, false);
+				// a non-zombie (types 6..10) is born whole by its own constructor (docs/ENEMIES.md §2.1)
+				const z = isCreature(info.type)
+					? createCreature(info.type as ZombieType, at.x, at.y, day, false)
+					: createZombie(info.type as ZombieType, at.x, at.y, day, false);
 				if (z.type === 1) W.shapeWalker(z, op.spawn, day);
 				z.unpaid = true;
 				// anti-ESP (§4.3): born at the alpha its spot already has, like the population's own spawns

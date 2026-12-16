@@ -26,13 +26,29 @@ import { ItemGroup, isAmmoEtcId, itemGroupSize, itemMax } from "./ops";
  */
 
 export type SpawnKind =
-	"walker" | "fast" | "big" | "spitter" | "exploder" | "charger" | "jumper" | "boss1" | "boss2" | "boss3" | "boss4";
+	| "walker"
+	| "fast"
+	| "big"
+	| "spitter"
+	| "exploder"
+	| "charger"
+	| "jumper"
+	| "boss1"
+	| "boss2"
+	| "boss3"
+	| "boss4"
+	// the five non-zombies (docs/ENEMIES.md §2.9): spawnable by an admin on any server, to test, before they open
+	| "dog"
+	| "crow"
+	| "rats"
+	| "raider"
+	| "spider";
 
 export interface SpawnKindInfo {
 	kind: SpawnKind;
 	label: string;
 	boss: boolean;
-	/** ZombieType (1..5) of a zombie, or the boss type (1..4) of a boss */
+	/** ZombieType of a body on the zombie path (1..5 a zombie, 6..10 a non-zombie), or the boss type (1..4) of a boss */
 	type: number;
 }
 
@@ -48,6 +64,11 @@ export const SPAWN_KINDS: Array<SpawnKindInfo> = [
 	{ kind: "boss2", label: "Boss 2 · Rafflesia", boss: true, type: 2 },
 	{ kind: "boss3", label: "Boss 3 · Giant", boss: true, type: 3 },
 	{ kind: "boss4", label: "Boss 4 · Hedgehog", boss: true, type: 4 },
+	{ kind: "dog", label: "Feral dog", boss: false, type: 6 },
+	{ kind: "crow", label: "Crow", boss: false, type: 7 },
+	{ kind: "rats", label: "Rat swarm", boss: false, type: 8 },
+	{ kind: "raider", label: "Raider", boss: false, type: 9 },
+	{ kind: "spider", label: "Giant spider", boss: false, type: 10 },
 ];
 
 export function spawnKindInfo(kind: unknown): SpawnKindInfo | undefined {

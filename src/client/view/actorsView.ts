@@ -19,7 +19,10 @@
  * Nothing here allocates per frame after the warm-up: one `ZombieState` per netId, one `BossState` per boss,
  * reused until the body stops arriving.
  */
-import { BossState, ZombieState, ZombieType, zombieRadius } from "shared/game/entities";
+import { BossState, DOG_ALPHA_SCALE, ZombieState, ZombieType, zombieRadius } from "shared/game/entities";
+import { CreatureType, isCreature } from "shared/data/creatures";
+import { mirrorCreature } from "shared/net/creatureWire";
+import { drawCreature } from "./creatureView";
 import { Camera, ViewRect } from "shared/engine/camera";
 import { circleInView, mix, part } from "./drawKit";
 import { drawZombie } from "./humanoidView";
@@ -214,7 +217,7 @@ export class ActorsView {
 	private fillZombie(z: ZombieState, rz: RemoteZombie, dt: number): void {
 		const flags = rz.flags;
 		z.type = rz.type as ZombieType;
-		z.special = rz.type !== 1;
+		z.special = rz.type >= 2 && rz.type <= 5;
 		z.x = rz.x;
 		z.y = rz.y;
 		// the wire carries the heading the server DREW with (`angleSlow`), so both fields are that one
@@ -250,6 +253,15 @@ export class ActorsView {
 		z.hp = lit ? 0 : 1;
 		const burning = z.fuse !== undefined && z.fuse > 0 ? z.fuse : FUSE_TIME;
 		z.fuse = lit ? math.max(FUSE_MIN, burning - dt) : -1;
+		if (isCreature(rz.type)) {
+			// a non-zombie (note 28): bits 3-6 and the extra byte are its own, and bit 5 is its surrender, not a fuse
+			z.special = false;
+			z.scale = rz.big && rz.type === CreatureType.Dog ? DOG_ALPHA_SCALE : 1;
+			mirrorCreature(z, flags, rz.extra, rz.big);
+		} else if (z.routed === true) {
+			// a body of a pooled id is never a surrendered non-zombie twice (netIds are reused after 2 s, §4.4)
+			z.routed = false;
+		}
 	}
 
 	private bossFor(netId: number, bossType: number): BossState {
@@ -340,6 +352,11 @@ export class ActorsView {
 	drawZombies(r: Renderer, cam: Camera, v: ViewRect, refs: GameRefs, opts: ActorDrawOpts): void {
 		const up = cam.screenDirToWorld(0, -1);
 		for (const zb of refs.zombies) {
+			// the five non-zombies have bodies of their own (client/view/creatureView.ts)
+			if (isCreature(zb.type)) {
+				drawCreature(r, cam, v, zb, opts.clock, opts.shadow);
+				continue;
+			}
 			const rad = zombieRadius(zb);
 			if (!circleInView(zb.x, zb.y, rad * 3.5 + 40, v)) continue;
 			const alpha = clamp(zb.alpha, 0, 1);

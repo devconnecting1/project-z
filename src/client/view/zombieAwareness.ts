@@ -278,6 +278,8 @@ export class AwarenessMarks {
 				m.t += dt;
 			}
 			m.seen = this.frame;
+			// a surrendered non-zombie (docs/ENEMIES.md §2.2) is no threat any more: no mark over it
+			if (z.routed === true) continue;
 			let alpha = math.clamp(z.alpha, 0, 1);
 			if (alpha <= 0.02) continue;
 			const rad = zombieRadius(z);

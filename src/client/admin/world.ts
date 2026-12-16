@@ -2,7 +2,8 @@ import { DESIGN, TOWN } from "shared/engine/constants";
 import { BuildingType } from "shared/data/buildings";
 import { getDayPopulation } from "shared/data/spawns";
 import { zombieDef } from "shared/data/zombies";
-import { BossState, bossHitRadius, createBoss, createZombie, ZombieType } from "shared/game/entities";
+import { BossState, bossHitRadius, createBoss, createCreature, createZombie, ZombieType } from "shared/game/entities";
+import { isCreature } from "shared/data/creatures";
 import { circleBlocked, PLAYER_RADIUS } from "shared/game/physics";
 import { currentWeapon } from "shared/game/player";
 import { addSolid, querySolids, removeSolid, Solid, spawnGroundItem, WorldData } from "shared/game/world";
@@ -301,7 +302,11 @@ export class LocalAdminWorld implements AdminWorld {
 			if (boss !== undefined) {
 				refs.bosses.push(createBoss(boss, at.x, at.y));
 			} else {
-				const z = createZombie((info?.type ?? 1) as ZombieType, at.x, at.y, day, false);
+				const zType = (info?.type ?? 1) as ZombieType;
+				// a non-zombie (types 6..10) is born whole by its own constructor (docs/ENEMIES.md §2.1)
+				const z = isCreature(zType)
+					? createCreature(zType, at.x, at.y, day, false)
+					: createZombie(zType, at.x, at.y, day, false);
 				if (z.type === 1) WO.shapeWalker(z, kind, day);
 				z.detect = chase;
 				z.detectShow = chase ? 1 : 0;
