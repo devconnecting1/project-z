@@ -73,6 +73,14 @@
  *     "saved" pushed once it is up, nothing Selectable, a tap sends it away, it goes by itself (a write in flight is
  *     waited for, capped), nothing moves, 20 dawns and 600 frames create no Instance; the level-up line says
  *     "Level 5 · +1 skill point · Backpack › Skills"; main.client.ts wires all of it.
+ *  12. the boss bar (DESIGN_RULES UI-24, client/ui/hudBoss.ts + client/view/bossPlate.ts): who it shows (a boss awake within
+ *     900 u, or heading for the survivor within 1500; the one already on it; the nearest of two; the id that comes back
+ *     is another boss), its name and "82%" (the wire carries a fraction: no maximum), the fill in the boss colour sliding
+ *     to its value (jumping with Reduce Motion), at the top centre with the banner, the dawn card and the feed moved down
+ *     under it and back after 3 s, the death of a boss close by (it empties), nothing built before the first boss, 600
+ *     frames without an Instance, no contour on its text, only theme tokens, no input; on touch it narrows off the
+ *     corner and covers no thumb (844 x 390, 1120 x 630, 390 x 844); and the thin bar over the boss (one per boss,
+ *     hung from its top, hidden off screen, destroyed 3 s after it leaves the list). Pictures: tools/render-bossbar.mjs.
  *
  * Pure Node (>= 18) plus the project's TypeScript.
  */
@@ -3522,6 +3530,427 @@ console.log("\n11) o cartao do amanhecer (BEM-04) e o level-up que diz o que deu
 		);
 	}
 	hud.unmount();
+	flush();
+}
+
+// ---------------------------------------------------------------- 12) the boss bar (UI-24)
+
+console.log("\n12) a barra do chefe (UI-24): o chefe mais perto, no topo, sem criar nada por quadro\n");
+{
+	const HB = require(join(SRC, "client/ui/hudBoss.ts"));
+	const BP = require(join(SRC, "client/view/bossPlate.ts"));
+	const { Camera } = require(join(SRC, "shared/engine/camera.ts"));
+	const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
+	const { bossHitRadius } = require(join(SRC, "shared/game/entities.ts"));
+	const gs = service("GuiService");
+	/** a boss as the client's mirror holds it (client/view/actorsView.ts fillBoss): hp a fraction, hpMax 1 */
+	const boss = (over = {}) => ({
+		id: 1,
+		type: 3,
+		x: 700,
+		y: 0,
+		hp: 1,
+		hpMax: 1,
+		hpRecover: 0,
+		damage: 0,
+		exp: 0,
+		moveSpeed: 0,
+		angle: Math.PI,
+		attackCd: 0,
+		dead: false,
+		hitFlash: 0,
+		...over,
+	});
+
+	// (a) who the bar shows: the pure rule
+	const pick = (list, keep) => HB.pickBoss(list, 0, 0, keep?.id, keep?.type)?.id;
+	check(
+		`o alcance: um chefe a menos de ${HB.BOSS_BAR_NEAR} u (onde ele acorda: DESIGN.BOSS_LENGTH) poe a barra; a 1000 u e de costas, nao`,
+		HB.BOSS_BAR_NEAR === DESIGN.BOSS_LENGTH &&
+			pick([boss({ x: 890 })]) === 1 &&
+			pick([boss({ x: 1000, angle: 0 })]) === undefined,
+	);
+	check(
+		"o chefe que PERSEGUE (de frente para o sobrevivente) poe a barra de mais longe, ate " +
+			HB.BOSS_BAR_KEEP +
+			" u; alem disso, nunca",
+		pick([boss({ x: 1000 })]) === 1 &&
+			pick([boss({ x: 1400 })]) === 1 &&
+			pick([boss({ x: 1500 })]) === undefined &&
+			pick([boss({ x: 1200, angle: Math.PI / 2 })]) === undefined,
+	);
+	check(
+		"o chefe que ja esta na barra a mantem, de costas, ate " + HB.BOSS_BAR_KEEP + " u; um chefe morto nunca a poe",
+		pick([boss({ x: 1200, angle: 0 })], { id: 1, type: 3 }) === 1 &&
+			pick([boss({ x: 1200, angle: 0 })], { id: 1, type: 4 }) === undefined &&
+			pick([boss({ x: 300, dead: true })]) === undefined,
+	);
+	check(
+		"dois chefes acordados: o MAIS PERTO; o id de um chefe que volta a jogo e outro tipo nao herda a barra",
+		pick([boss({ id: 1, x: 800 }), boss({ id: 2, type: 2, x: 400 })]) === 2 &&
+			pick([boss({ id: 1, x: 800 }), boss({ id: 2, type: 2, x: 400 })], { id: 1, type: 3 }) === 2,
+	);
+	check(
+		"a vida e a fracao do proprio maximo (o fio manda 0..1, hpMax 1; a simulacao manda hp / hpMax), nunca fora de 0..1",
+		HB.bossRatio(boss({ hp: 0.5 })) === 0.5 &&
+			HB.bossRatio(boss({ hp: 3000, hpMax: 10000 })) === 0.3 &&
+			HB.bossRatio(boss({ hp: -4 })) === 0 &&
+			HB.bossRatio(boss({ hp: 9, hpMax: 0 })) === 0,
+	);
+	check(
+		"cada tipo tem nome na lang.ts (Centipede, Rafflesia, Giant, Hedgehog)",
+		HB.BOSS_NAMES.join() === "Centipede,Rafflesia,Giant,Hedgehog" &&
+			HB.BOSS_NAMES.every(n => require(join(SRC, "shared/data/lang.ts")).LANG_TABLE.includes(n)),
+	);
+
+	// (b) on the desktop HUD
+	hud.unmount?.();
+	setViewport(1365, 567, 58, 160);
+	uis.TouchEnabled = false;
+	uis.MouseEnabled = true;
+	uis.GetLastInputType = () => Enum.UserInputType.MouseMovement;
+	uis.PreferredInput = undefined;
+	ctx.phase = "playing";
+	const hud12 = new Hud(ctx);
+	hud12.mount();
+	hud12.update(state());
+	const box = () => deep(hudRoot(), "BossBarBox");
+	const cardOf = () => deep(box(), "BossBarCard");
+	const up = () => cardOf()?.Visible === true;
+	const msgs = () => deep(hudRoot(), "Messages");
+	const frame12 = (list, x = 0, y = 0) => {
+		setClock(getClock() + 1 / 60);
+		hud12.updateBosses(list, x, y);
+	};
+	check(
+		"antes do primeiro chefe a barra nem existe: montar a HUD nao paga nada por ela (so a caixa ancorada)",
+		box() !== undefined &&
+			cardOf() === undefined &&
+			box()
+				.GetChildren()
+				.filter(c => c.IsA("GuiObject")).length === 0,
+	);
+	const idle = phase("barra do chefe: 120 quadros sem chefe", () => {
+		for (let i = 0; i < 120; i++) frame12([]);
+	});
+	check("sem chefe nada se cria nem se escreve", zero(idle) && idle.writes === 0, cost(idle));
+
+	const b1 = boss({ x: 700 });
+	const first = phase("barra do chefe: o primeiro (constroi)", () => frame12([b1]));
+	layoutGame(ui, ctx);
+	const label = n => deep(cardOf(), n)?.Text;
+	check(
+		'o chefe a 700 u poe a barra: "Giant" e "100%", o preenchimento inteiro, na cor do chefe (GAME.rare)',
+		up() &&
+			label("BossName") === "Giant" &&
+			label("BossPct") === "100%" &&
+			deep(deep(cardOf(), "BossHealth"), "Fill").Size.X.Scale === 1 &&
+			sameColor(deep(deep(cardOf(), "BossHealth"), "Fill").BackgroundColor3, GAME.rare) &&
+			first.created > 0,
+		cost(first),
+	);
+	const bossRect = () => rectOf(cardOf());
+	const bannerRect = () => rectOf(deep(hudRoot(), "BannerBox"));
+	const feedRect = () => rectOf(deep(hudRoot(), "Feed"));
+	{
+		const bar = bossRect();
+		const bn = bannerRect();
+		const fd = feedRect();
+		const v = measure ? ctx.viewW : 1365;
+		void v;
+		check(
+			"a barra fica no topo, no centro, e o banner e o feed descem por baixo dela, sem cobri-la (a caixa do banner comeca onde a barra termina)",
+			bar.w > 0 &&
+				Math.abs(bar.x + bar.w / 2 - 1365 / 2) <= 1 &&
+				bn.y >= bar.y + bar.h - 0.5 &&
+				fd.y >= bn.y + bn.h - 0.5 &&
+				bar.y >= 58 - 0.5,
+			`barra ${Math.round(bar.x)},${Math.round(bar.y)} ${Math.round(bar.w)}x${Math.round(bar.h)}; banner a partir de ${Math.round(bn.y)}; feed a partir de ${Math.round(fd.y)}`,
+		);
+	}
+	// no HP bar over the world needs a chart: the messages' frame went down by one write and comes back by one
+	const downY = msgs().Position.Y.Offset;
+	check(
+		"as mensagens descem enquanto a barra esta de pe (uma escrita, no quadro das mensagens)",
+		downY > 0,
+		`${downY} px`,
+	);
+
+	// (c) health: the fill eases, the text is the target, a steady boss writes nothing
+	b1.hp = 0.5;
+	frame12([b1]);
+	const fill = () => deep(deep(cardOf(), "BossHealth"), "Fill");
+	check(
+		'a vida cai para 50%: o texto diz "50%" na hora, o preenchimento escorrega (ainda acima de 50% no 1o quadro) e chega',
+		label("BossPct") === "50%" && fill().Size.X.Scale > 0.5 && fill().Size.X.Scale < 1,
+		`${fill().Size.X.Scale.toFixed(3)}`,
+	);
+	for (let i = 0; i < 90; i++) frame12([b1]);
+	check("...e em 1,5 s o preenchimento esta em 50%", Math.abs(fill().Size.X.Scale - 0.5) <= 1 / 256);
+	const steady = phase("barra do chefe: 300 quadros com o chefe parado", () => {
+		for (let i = 0; i < 300; i++) frame12([b1]);
+	});
+	check("um chefe parado nao cria Instance e nao escreve nada", zero(steady) && steady.writes === 0, cost(steady));
+	gs.ReducedMotionEnabled = true;
+	flush();
+	b1.hp = 0.2;
+	frame12([b1]);
+	check(
+		"Reduzir Movimento: o preenchimento pula para 20% no mesmo quadro (nada escorrega)",
+		Math.abs(fill().Size.X.Scale - 0.2) <= 1 / 256 && label("BossPct") === "20%",
+		`${fill().Size.X.Scale.toFixed(3)}`,
+	);
+	gs.ReducedMotionEnabled = false;
+	flush();
+
+	// (d) the mesh: the horde's boss on the move, the wire's quantisation, 600 frames create nothing
+	const moving = phase("barra do chefe: 600 quadros com a vida e a posicao mudando", () => {
+		for (let i = 0; i < 600; i++) {
+			b1.x = 600 + 200 * Math.sin(i / 40);
+			b1.y = 100 * Math.cos(i / 30);
+			b1.hp = 0.2 + 0.6 * Math.abs(Math.sin(i / 90));
+			frame12([b1]);
+		}
+	});
+	check("600 quadros com a vida e a posicao mudando nao criam nem destroem Instance", zero(moving), cost(moving));
+
+	// (e) leaving: out of range keeps the bar BOSS_BAR_LINGER_S with the last health, then takes it and the messages' shift
+	b1.hp = 0.6;
+	b1.x = 700;
+	frame12([b1]);
+	b1.x = 2500;
+	const t0 = getClock();
+	frame12([b1]);
+	check("o chefe sai de alcance (2500 u): a barra fica, com a ultima vida", up() && label("BossPct") === "60%");
+	setClock(t0 + 2.9);
+	frame12([b1]);
+	check("...2,9 s depois ainda esta la", up());
+	setClock(t0 + 3.1);
+	frame12([b1]);
+	layoutGame(ui, ctx);
+	check(
+		"...3,1 s depois some, e as mensagens voltam ao lugar (nenhuma Instance destruida)",
+		!up() && msgs().Position.Y.Offset === 0 && !hud12.bossBarView().isShown(),
+		`${msgs().Position.Y.Offset}`,
+	);
+	// back in range: it comes up again without building anything
+	const again = phase("barra do chefe: volta a aparecer (nada novo)", () => {
+		b1.x = 800;
+		frame12([b1]);
+	});
+	check("o chefe volta a 800 u: a barra volta, sem criar Instance", up() && zero(again), cost(again));
+
+	// (f) a boss that dies close: the bar empties, stays 3 s, goes
+	const t1 = getClock();
+	frame12([]);
+	check(
+		"o chefe some da lista de perto (morreu): a barra esvazia, diz 0% e fica 3 s",
+		up() && label("BossPct") === "0%" && hud12.bossBarView().wasDefeated(),
+	);
+	for (let i = 0; i < 36; i++) {
+		setClock(t1 + i / 60);
+		frame12([]);
+	}
+	check(
+		"...esvaziada em 0,6 s",
+		fill().Size.X.Scale <= 0.02 || fill().Visible === false,
+		`${fill().Size.X.Scale.toFixed(3)}`,
+	);
+	setClock(t1 + 3.2);
+	frame12([]);
+	check("...e some depois dos 3 s", !up() && msgs().Position.Y.Offset === 0);
+
+	// (g) two bosses: the nearer one; and the other when it is nearer
+	const far = boss({ id: 1, type: 3, x: 800 });
+	const near = boss({ id: 2, type: 2, x: 300, angle: 0 });
+	frame12([far, near]);
+	check(
+		"dois chefes: a barra e do mais perto (Rafflesia)",
+		label("BossName") === "Rafflesia" && label("BossPct") === "100%",
+	);
+	near.x = 1000;
+	near.angle = 0;
+	far.x = 600;
+	frame12([far, near]);
+	check("...e passa para o outro quando ele fica mais perto (Giant)", label("BossName") === "Giant");
+
+	// (h) UI-04 and the theme: no contour on any text, every colour a token of the theme
+	{
+		frame12([far]);
+		const texts = deepAll(cardOf(), "BossName").concat(deepAll(cardOf(), "BossPct"));
+		const strokes = cardOf()
+			.GetDescendants()
+			.filter(d => d.IsA("UIStroke") && d.Parent?.IsA("TextLabel"));
+		check(
+			"nenhum texto da barra tem contorno (UI-04): sem UIStroke em texto, TextStrokeTransparency 1",
+			texts.length === 2 && strokes.length === 0 && texts.every(t => t.TextStrokeTransparency === 1),
+		);
+		const tokens = new Set();
+		for (const t of [THEME, SURFACE, GAME, STAT, BAR])
+			for (const c of Object.values(t)) if (c?.R !== undefined) tokens.add(`${c.R},${c.G},${c.B}`);
+		const painted = cardOf()
+			.GetDescendants()
+			.filter(d => d.IsA("GuiObject") && d.BackgroundTransparency < 1)
+			.map(d => d.BackgroundColor3)
+			.filter(c => c !== undefined);
+		check(
+			"toda cor pintada na barra e um token do tema (UI-01: nenhuma cor solta)",
+			painted.length >= 4 && painted.every(c => tokens.has(`${c.R},${c.G},${c.B}`)),
+			`${painted.length} pintadas`,
+		);
+		// the bar takes no input: nothing in it is Active, and nothing in it is Selectable
+		const sinks = cardOf()
+			.GetDescendants()
+			.filter(d => d.IsA("GuiObject") && (d.Active === true || d.Selectable === true));
+		check(
+			"a barra nao pega clique nem foco do controle (UI-06, UI-09): nada Active, nada Selectable",
+			cardOf().Active !== true && sinks.length === 0,
+		);
+	}
+
+	// (i) the rest of the HUD does not know it is there: the console, the prompt, and the banner at its place when it is down
+	frame12([]);
+	setClock(getClock() + 4);
+	frame12([]);
+	hud12.unmount();
+	flush();
+
+	// (j) touch: narrowed off the corner like the banner, and never over the thumbs
+	for (const [vw, vh, bar, label2] of [
+		[844, 390, 36, "844x390"],
+		[1120, 630, 36, "1120x630"],
+		[390, 844, 47, "390x844 (retrato)"],
+	]) {
+		uis.TouchEnabled = true;
+		uis.MouseEnabled = false;
+		uis.GetLastInputType = () => Enum.UserInputType.Touch;
+		setViewport(vw, vh, bar, vw);
+		ctx.phase = "playing";
+		const th = new Hud(ctx);
+		th.mount();
+		th.update(state());
+		const walk = (list, n) => {
+			setClock(getClock() + 1 / 60);
+			th.updateBosses(list, 0, 0);
+			void n;
+		};
+		const idleW = th.messageWidths();
+		walk([boss({ x: 600 })], 0);
+		layoutGame(ui, ctx);
+		const cardRect = rectOf(deep(hudRoot(), "BossBarCard"));
+		const corner = ["ChipSlot", "SkyPlate", "BagBtn", "MenuBtn", "QuickDeck"]
+			.map(n => [n, deep(hudRoot(), n)])
+			.filter(([, f]) => f !== undefined && shown(f))
+			.map(([n, f]) => [n, rectOf(f)]);
+		const overlapR = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+		const L = boot.getTouchLayout();
+		const thumbs = [
+			circle(L.move.homeX, L.move.homeY, L.move.baseR),
+			circle(L.aim.homeX, L.aim.homeY, L.aim.baseR),
+			circle(L.use.x, L.use.y, Math.max(L.use.r, MIN_TOUCH_PX / 2)),
+		];
+		const asRect = r => [r.x, r.y, r.x + r.w, r.y + r.h];
+		const bn = rectOf(deep(hudRoot(), "BannerBox"));
+		const fd = rectOf(deep(hudRoot(), "Feed"));
+		check(
+			`${label2} toque: a barra cobre nenhum controle do canto (chip, relogio, Bag, Menu) nem os polegares, e o banner e o feed descem sem cobrir o canto`,
+			cardRect.w >= HB.BOSS_BAR_MIN_W * 0.3 &&
+				corner.length >= 2 &&
+				corner.every(([, r]) => !overlapR(cardRect, r)) &&
+				thumbs.every(t => !overlaps(asRect(cardRect), t)),
+			`barra ${fmt(asRect(cardRect))} ${corner.map(([n]) => n).join(",")}`,
+		);
+		// the messages, narrowed for the corner (messageWidths), lower now: a banner at rest (82 of its 110 units) and the
+		// feed's four lines (154 of its 176) still clear of the corner's controls (the pop's first 0.3 s is not rest)
+		const [bw, fw] = th.messageWidths();
+		const band = (rect, widthUnits, share) => {
+			const s = Math.min(vw / 1120, vh / 630) * 1;
+			const half = (widthUnits * s) / 2;
+			return [vw / 2 - half, rect.y, vw / 2 + half, rect.y + rect.h * share];
+		};
+		const bannerBand = band(bn, bw, 82 / 110);
+		const feedBand = band(fd, fw, 154 / 176);
+		const controls = corner.filter(([n]) => n !== "QuickDeck");
+		check(
+			`${label2} toque: com a barra de pe o banner (em repouso) e o feed continuam fora dos controles do canto, e nao ficam mais largos que antes`,
+			controls.every(([, r]) => !overlaps(bannerBand, asRect(r)) && !overlaps(feedBand, asRect(r))) &&
+				bw <= idleW[0] + 0.001 &&
+				bw >= 280 - 0.001,
+			`faixa ${fmt(bannerBand)}; largura ${Math.round(bw)} (antes ${Math.round(idleW[0])}); canto ${controls.map(([n, r]) => n + fmt(asRect(r))).join(" ")}`,
+		);
+		const churn = phase(`barra do chefe no toque ${label2}: 120 quadros`, () => {
+			for (let i = 0; i < 120; i++) walk([boss({ x: 600 + i })], i);
+		});
+		check(`${label2} toque: 120 quadros com a barra nao criam Instance`, zero(churn), cost(churn));
+		th.unmount();
+		flush();
+	}
+
+	// (k) the thin bar over the boss in the world (client/view/bossPlate.ts): the ally plate's bar in the boss's colour
+	{
+		uis.TouchEnabled = false;
+		uis.MouseEnabled = true;
+		uis.GetLastInputType = () => Enum.UserInputType.MouseMovement;
+		setViewport(1365, 567, 58, 160);
+		const layer = new Instance("Frame");
+		layer.Size = UDim2.fromScale(1, 1);
+		layer.Parent = ctx.hudLayer;
+		const cam = new Camera();
+		cam.setView?.(1365, 567);
+		const view = { minX: -2000, minY: -2000, maxX: 2000, maxY: 2000 };
+		const plates = new BP.BossPlates();
+		const bs = boss({ id: 7, type: 3, x: 100, y: 50, hp: 0.4 });
+		const built = phase("barra sobre o chefe: a primeira (constroi)", () =>
+			plates.update(layer, 85, cam, view, [bs], 1),
+		);
+		const track = () => layer.GetDescendants().find(d => d.Name === "Health");
+		const fillW = () => layer.GetDescendants().find(d => d.Name === "Fill");
+		check(
+			"a barra fina sobre o chefe e a do aliado: uma Instance por chefe (trilho + preenchimento) na cor do chefe, sem texto",
+			plates.count() === 1 &&
+				track() !== undefined &&
+				sameColor(fillW().BackgroundColor3, GAME.rare) &&
+				Math.abs(fillW().Size.X.Scale - 0.4) <= 1 / 64 &&
+				layer.GetDescendants().filter(d => d.IsA("TextLabel")).length === 0 &&
+				built.created > 0,
+			cost(built),
+		);
+		const hang = track().Position.Y.Offset;
+		const body = cam.worldToScreen(bs.x, bs.y);
+		check(
+			"ela pende do topo do chefe (acima do corpo, no centro dele)",
+			hang < body.y - bossHitRadius(bs) * cam.zoom + 1 &&
+				Math.abs(track().Position.X.Offset - Math.round(body.x)) <= 1,
+			`${hang} acima de ${Math.round(body.y)}`,
+		);
+		const wire = phase("barra sobre o chefe: 600 quadros com o chefe andando e apanhando", () => {
+			for (let i = 0; i < 600; i++) {
+				bs.x = 100 + i;
+				bs.hp = 0.4 + 0.5 * Math.abs(Math.sin(i / 50));
+				plates.update(layer, 85, cam, view, [bs], 1 + i / 60);
+			}
+		});
+		check("600 quadros nao criam nem destroem Instance", zero(wire), cost(wire));
+		const still = phase("barra sobre o chefe: parado nao escreve", () => {
+			for (let i = 0; i < 60; i++) plates.update(layer, 85, cam, view, [bs], 20 + i / 60);
+		});
+		check("um chefe parado: nenhuma escrita", still.writes === 0, cost(still));
+		const out = { minX: 5000, minY: 5000, maxX: 6000, maxY: 6000 };
+		plates.update(layer, 85, cam, out, [bs], 21);
+		check(
+			"fora da tela a barra se esconde (a Instance fica)",
+			layer.FindFirstChild("Boss_7")?.Visible === false && plates.count() === 1,
+		);
+		plates.update(layer, 85, cam, view, [], 22);
+		check("o chefe saiu da lista: a barra espera 3 s e e destruida", plates.count() === 1);
+		plates.update(layer, 85, cam, view, [], 25.5);
+		check(
+			"...passados os 3 s, a barra e destruida",
+			plates.count() === 0 && layer.FindFirstChild("Boss_7") === undefined,
+		);
+		plates.destroy();
+		layer.Destroy();
+	}
 	flush();
 }
 

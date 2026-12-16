@@ -1096,6 +1096,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Drone charging
 ,,,Pick up
 ,pickup prompt: you're already carrying the max of this item,,full
+,"prompt by an empty tree, car or bin: it fills again later (no key)",,Nothing left
 ,,,Pick something up
 ,,,"Walk over food, ammo and materials. For weapons and gear, press use."
 ,,,Siphon Oil

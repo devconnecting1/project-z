@@ -31,6 +31,7 @@ import { clamp } from "shared/engine/vec2";
 import type { FloorKind } from "shared/game/interiors";
 import { SIGN_ART } from "shared/data/buildingSigns";
 import { TREE_SPECIES, treeLook, treeSpecies } from "shared/data/trees";
+import { mapItemSpent } from "shared/sim/loot";
 import {
 	DoorSide,
 	GroundRect,
@@ -204,6 +205,8 @@ const CAR_TRIM: Array<WorldArtName> = ["carTrim0", "carTrim1", "carTrim2", "carT
 const CAR_DAMAGE: Array<WorldArtName> = ["carDamage0", "carDamage1", "carDamage2", "carDamage3"];
 const CAR_WRECK: Array<WorldArtName> = ["carWreck0", "carWreck1", "carWreck2", "carWreck3"];
 const LITTER: Array<WorldArtName> = ["litter0", "litter1", "litter2"];
+/** an emptied bin lies on its side: a quarter turn less a little (radians; ITM-10) */
+const BIN_TIPPED = 1.35;
 const BLOOD: Array<WorldArtName> = ["blood0", "blood1"];
 const OIL: Array<WorldArtName> = ["oil0", "oil1"];
 const CRACK: Array<WorldArtName> = ["crack0", "crack1"];
@@ -366,6 +369,8 @@ export class WorldView {
 	/** the electric builds' own drawing (the match's view sets it; the lobby's town has no builds) */
 	machines?: MachineDrawer;
 	private readonly queryBuf: Array<Solid> = [];
+	/** the town's seed (`WorldData.townSeed`): what tells a tree, car or bin that was empty from the start (ITM-10) */
+	private seed = 0;
 	private readonly shadow: ShadowFn;
 	/** a pitched roof's colour in full sun, half light and shade (built once per building, not per frame) */
 	private readonly roofShades = new Map<Solid, Array<Color3>>();
@@ -662,6 +667,7 @@ export class WorldView {
 		const y0 = v.minY - 140;
 		const x1 = v.maxX + 140;
 		const y1 = v.maxY + 140;
+		this.seed = world.townSeed ?? 0;
 		queryTown(world, x0, y0, x1, y1, list);
 		this.interior.useWorld(world);
 		let open = false;
@@ -1008,14 +1014,17 @@ export class WorldView {
 		if (!circleInView(cx, cy, rad + 24, v)) return;
 		const a = s.canopyAlpha ?? 1;
 		const leaf = s.tint ?? COLORS.treeLeaf;
+		const spent = mapItemSpent(s, this.seed);
 		const so = this.shadow(cx, cy, 18);
-		r.drawCircle(cam, cx + so.x, cy + so.y, rad * 1.8, { color: BLACK, alpha: 0.22, zIndex: Z.shadow });
+		// an empty tree (ITM-10) is its trunk: no crown, so no crown's shadow
+		if (!spent) r.drawCircle(cam, cx + so.x, cy + so.y, rad * 1.8, { color: BLACK, alpha: 0.22, zIndex: Z.shadow });
 		r.drawCircle(cam, cx, cy, s.w, {
 			color: COLORS.treeTrunk,
 			stroke: COLORS.treeTrunk.Lerp(BLACK, 0.4),
 			strokeThickness: 2,
 			zIndex: Z.structure,
 		});
+		if (spent) return;
 		r.drawCircle(cam, cx, cy, rad * 2, {
 			color: leaf,
 			alpha: a,
@@ -1098,6 +1107,8 @@ export class WorldView {
 				zIndex: Z.structure + 2,
 			});
 		}
+		// searched out (ITM-10): the driver's door left open, as on the cars the town abandoned
+		if (mapItemSpent(s, this.seed)) this.drawOpenDoor(r, cam, cx, cy, a, L, W, paint);
 	}
 
 	/**
@@ -1431,10 +1442,13 @@ export class WorldView {
 		const sh = this.shake(s);
 		const cx = s.x + s.w / 2 + sh.x;
 		const cy = s.y + s.h / 2 + sh.y;
+		// emptied (ITM-10): the bin lies on its side
+		const tip = mapItemSpent(s, this.seed) ? BIN_TIPPED : 0;
 		const so = this.shadow(cx, cy, 7);
 		r.drawRect(cam, cx + so.x, cy + so.y, {
 			w: s.w,
 			h: s.h,
+			rotation: tip,
 			color: BLACK,
 			alpha: 0.3,
 			cornerRadius: 6,
@@ -1443,6 +1457,7 @@ export class WorldView {
 		r.drawRect(cam, cx, cy, {
 			w: s.w,
 			h: s.h,
+			rotation: tip,
 			color: COLORS.trashBin,
 			cornerRadius: 6,
 			stroke: COLORS.trashBin.Lerp(BLACK, 0.5),
@@ -1452,6 +1467,7 @@ export class WorldView {
 		r.drawRect(cam, cx, cy, {
 			w: s.w - 8,
 			h: s.h - 8,
+			rotation: tip,
 			color: COLORS.trashLid,
 			cornerRadius: 5,
 			zIndex: Z.structure + 1,
@@ -1459,6 +1475,7 @@ export class WorldView {
 		r.drawRect(cam, cx, cy, {
 			w: 14,
 			h: 4,
+			rotation: tip,
 			color: COLORS.trashBin.Lerp(BLACK, 0.4),
 			zIndex: Z.structure + 2,
 		});
@@ -2107,11 +2124,16 @@ export class WorldView {
 		if (!circleInView(cx, cy, rad + sp.lift + 8, v)) return true;
 		const a = sp.low ? 1 : (s.canopyAlpha ?? 1);
 		const d = rad * 2;
+		// an empty tree (ITM-10): its trunk and nothing else, no crown and no crown's shadow; an empty shrub (no trunk) stands
+		// dry, in the trunk's brown and without its light
+		const spent = mapItemSpent(s, this.seed);
 		const so = this.shadow(cx, cy, sp.lift);
-		const shadow = cellOpts(atlas, d, d, Z.shadow, cell[0], cell[1], cell[2]);
-		shadow.imageTint = BLACK;
-		shadow.alpha = 0.26;
-		r.drawRect(cam, cx + so.x, cy + so.y, shadow);
+		if (!spent || sp.low) {
+			const shadow = cellOpts(atlas, d, d, Z.shadow, cell[0], cell[1], cell[2]);
+			shadow.imageTint = BLACK;
+			shadow.alpha = 0.26;
+			r.drawRect(cam, cx + so.x, cy + so.y, shadow);
+		}
 		if (!sp.low) {
 			const trunk = cellOpts(
 				atlas,
@@ -2125,11 +2147,13 @@ export class WorldView {
 			trunk.imageTint = COLORS.treeTrunk;
 			r.drawRect(cam, cx, cy, trunk);
 		}
+		if (spent && !sp.low) return true;
 		const z = sp.low ? Z_SHRUB : Z.canopy;
 		const crown = cellOpts(atlas, d, d, z, cell[0], cell[1], cell[2]);
-		crown.imageTint = s.tint ?? COLORS.treeLeaf;
+		crown.imageTint = spent ? COLORS.treeTrunk : (s.tint ?? COLORS.treeLeaf);
 		crown.alpha = a;
 		r.drawRect(cam, cx, cy, crown);
+		if (spent) return true;
 		const shade = cellOpts(atlas, d, d, z + 1, cell[0], cell[1] + TREE_BAND_H, cell[2]);
 		shade.alpha = a;
 		r.drawRect(cam, cx, cy, shade);
@@ -2160,6 +2184,11 @@ export class WorldView {
 			state = CAR_BURNT;
 		} else if (roll < 0.08) {
 			state = CAR_BROKEN;
+		}
+		// searched out (ITM-10): the driver's door open and the glass gone, as the abandoned ones were left
+		if (mapItemSpent(s, this.seed)) {
+			door = true;
+			if (state === CAR_INTACT) state = CAR_BROKEN;
 		}
 		const wreck = artId(CAR_WRECK[style]);
 		const damage = artId(CAR_DAMAGE[style]);
@@ -2214,37 +2243,48 @@ export class WorldView {
 		if (state === CAR_BROKEN && damage !== undefined) {
 			part(r, cam, cx, cy, a, 0, 0, artOpts(damage, L, W, Z.structure + 2));
 		}
-		if (door) {
-			// the driver's door (left, -lat), hinged at its front edge and swung out ~55°
-			const hingeF = L * 0.1;
-			const hingeL = -W / 2 + 3;
-			const open = 0.95;
-			const len = 46;
-			const df = -math.cos(open);
-			const dl = -math.sin(open);
-			part(r, cam, cx, cy, a, hingeF - len / 2, hingeL + 5, {
-				w: len - 6,
-				h: 8,
-				color: DOOR_GAP,
-				zIndex: Z.structure + 2,
-			});
-			const fx = math.cos(a);
-			const fy = math.sin(a);
-			const pf = hingeF + (df * len) / 2;
-			const pl = hingeL + (dl * len) / 2;
-			r.drawRect(cam, cx + fx * pf - fy * pl, cy + fy * pf + fx * pl, {
-				w: len,
-				h: 8,
-				rotation: a + math.atan2(dl, df),
-				color: paint,
-				stroke: BLACK,
-				strokeAlpha: 0.6,
-				strokeThickness: 1.5,
-				zIndex: Z.structure + 3,
-			});
-		}
+		if (door) this.drawOpenDoor(r, cam, cx, cy, a, L, W, paint);
 		if (filling) this.drawHose(r, cam, cx, cy, a, L, W);
 		return true;
+	}
+
+	/** the driver's door (left, -lat), hinged at its front edge and swung out ~55°: a car left open, or searched out (ITM-10) */
+	private drawOpenDoor(
+		r: Renderer,
+		cam: Camera,
+		cx: number,
+		cy: number,
+		a: number,
+		L: number,
+		W: number,
+		paint: Color3,
+	): void {
+		const hingeF = L * 0.1;
+		const hingeL = -W / 2 + 3;
+		const open = 0.95;
+		const len = 46;
+		const df = -math.cos(open);
+		const dl = -math.sin(open);
+		part(r, cam, cx, cy, a, hingeF - len / 2, hingeL + 5, {
+			w: len - 6,
+			h: 8,
+			color: DOOR_GAP,
+			zIndex: Z.structure + 2,
+		});
+		const fx = math.cos(a);
+		const fy = math.sin(a);
+		const pf = hingeF + (df * len) / 2;
+		const pl = hingeL + (dl * len) / 2;
+		r.drawRect(cam, cx + fx * pf - fy * pl, cy + fy * pf + fx * pl, {
+			w: len,
+			h: 8,
+			rotation: a + math.atan2(dl, df),
+			color: paint,
+			stroke: BLACK,
+			strokeAlpha: 0.6,
+			strokeThickness: 1.5,
+			zIndex: Z.structure + 3,
+		});
 	}
 
 	/**
@@ -2290,7 +2330,9 @@ export class WorldView {
 		const cx = s.x + s.w / 2 + sh.x;
 		const cy = s.y + s.h / 2 + sh.y;
 		const h = hash01(s.x, s.y, 31);
-		if (h < 0.5) {
+		// emptied (ITM-10): the bin lies on its side and its litter is out, whatever half of the bins have spilled
+		const spent = mapItemSpent(s, this.seed);
+		if (spent || h < 0.5) {
 			const litter = artId(LITTER[math.floor(hash01(s.x, s.y, 32) * 3) % 3]);
 			if (litter !== undefined) {
 				const side = h < 0.25 ? -1 : 1;
@@ -2310,7 +2352,9 @@ export class WorldView {
 			o.alpha = 0.4;
 			r.drawRect(cam, cx + so.x, cy + so.y, o);
 		}
-		r.drawRect(cam, cx, cy, artOpts(id, s.w, s.h, Z.structure));
+		const body = artOpts(id, s.w, s.h, Z.structure);
+		if (spent) body.rotation = BIN_TIPPED;
+		r.drawRect(cam, cx, cy, body);
 		return true;
 	}
 }

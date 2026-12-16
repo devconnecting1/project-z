@@ -651,6 +651,8 @@ function pushHud(): void {
 	// the compass or the GPS in hand (E2): the needle to the camp, or the map of the streets around you
 	// ...around where this screen looks from: your survivor, or the ally you watch (MP-28)
 	hud.updateNav(refs.world, loop.lookX(), loop.lookY(), save);
+	// the boss that is on you (UI-24): its name and what is left of it, at the top centre -- from where this screen looks
+	hud.updateBosses(refs.bosses, loop.lookX(), loop.lookY());
 	// no "E: ..." prompt for a survivor who cannot act: a screen over the run, or dead (UI-06: the loop, and this,
 	// now run behind the MP-21 wait for daybreak too)
 	const held =

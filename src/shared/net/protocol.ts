@@ -214,6 +214,17 @@
  *     word on whom this client's interest is centred: the reason Following / Moved comes with a slot, Stopped / Alive /
  *     Nobody with SLOT_NONE, and any other pairing is malformed. The interest itself is the target's (server/net/
  *     replication.ts `viewOf`): the rings, the roofs, the dark and the ground items around the ally, never more.
+ * 28. (ITM-10, the finite tree, car and bin) No new message and no byte more: the DoorSet of EDI-18's window glass is read
+ *     one more way. For a TREE, a CAR or a BIN (shared/sim/interactQuery.ts `isMapItem`; the mirror tells them from a door
+ *     and a window by what the id names) `Open` says it is EMPTY -- nothing left to shake out or search for anyone -- and a
+ *     DoorSet without it that it filled again. Global, idempotent, 6 B, and only on a CHANGE: the take that emptied it and,
+ *     game hours later (spawns.ts MAP_ITEM_STOCK), the refill (server/sim/items.ts `tellSpent` / `refillSpent`). The FIRST
+ *     fill never travels: a fixture's stock is drawn from the town's seed and its own place with integers only
+ *     (shared/sim/loot.ts `mapItemStock`: `WorldData.townSeed`, the same on the server and every client), so a client
+ *     already knows which cars and bins were empty from the start (`mapItemSpent`). A newcomer's WorldInit carries the state of
+ *     every fixture the server has TOUCHED (server/net/replication.ts `welcomeWorld`), empty or filled again, and nothing for
+ *     the rest. The stock itself (how many pieces are left) never leaves the server. C→S nothing: a blow or an E on an
+ *     empty one is refused ("empty"), and the HUD already said "Nothing left".
  */
 import {
 	NetReader,

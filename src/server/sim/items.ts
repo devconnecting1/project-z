@@ -51,14 +51,17 @@ import { addItem } from "shared/sim/inventory";
 import {
 	isContainer,
 	lootRespawnHours,
+	mapItemSpent,
+	refillMapItem,
 	rollBuildingLoot,
 	rollMapItemDrop,
 	rollYardLoot,
 	thiefFind,
+	touchMapItem,
 } from "shared/sim/loot";
 import { edgeDist, isMapItem, isYardContainer } from "shared/sim/interactQuery";
 import { GROUND_ITEM_CAP, GROUND_ITEM_LIFE_S, ITEM_INTEREST, ITEM_NEWS_S } from "shared/net/mpConfig";
-import { WorldEv, WItemAdd } from "shared/net/protocol";
+import { SolidState, WorldEv, WItemAdd } from "shared/net/protocol";
 import {
 	GroundItem,
 	queryGroundItems,
@@ -138,6 +141,14 @@ export class ServerItems {
 	private readonly visible?: (slot: number, x: number, y: number) => boolean;
 	/** seconds of cooldown left per tree/car/bin, keyed by the solid (the original's `hitCooldowns`) */
 	private readonly cooldowns = new Map<Solid, number>();
+	/**
+	 * the trees, cars and bins that are empty and whose refill clock is running (ITM-10): swept every LOOT_SWEEP_S and filled
+	 * again when their game hour comes, near a survivor or not -- the clients hear it (`DoorSet` with Open cleared)
+	 */
+	private readonly spentItems = new Set<Solid>();
+	private readonly refilling = new Array<Solid>();
+	/** the world clock in game hours as of the last `rollNearby` (every tick): what a hit's refill and clock are read from */
+	private hours = 0;
 	private sweep = 0;
 	private readonly scratch = new Array<Solid>();
 	/**
@@ -621,9 +632,11 @@ export class ServerItems {
 	 * containers too (EDI-16) and roll the same way, from their own table.
 	 */
 	rollNearby(players: ReadonlyArray<{ x: number; y: number }>, hours: number, dt: number): void {
+		this.hours = hours;
 		this.sweep -= dt;
 		if (this.sweep > 0) return;
 		this.sweep = LOOT_SWEEP_S;
+		this.refillSpent(hours);
 		for (const p of players) {
 			const found = querySolids(
 				this.world,
@@ -675,13 +688,47 @@ export class ServerItems {
 	 */
 	hitMapItem(s: Solid, choppingTool: boolean, fromX: number, fromY: number): boolean {
 		if (!isMapItem(s) || s.removed === true) return false;
+		const seed = this.world.townSeed ?? 0;
+		// empty (ITM-10): nothing to shake out and nothing to shake -- no cooldown, no flinch. An empty-from-the-start one
+		// is noted the first time somebody tries it, and its refill clock starts then
+		if (mapItemSpent(s, seed)) {
+			if (s.stock === undefined) {
+				touchMapItem(s, seed, this.hours);
+				this.spentItems.add(s);
+			}
+			return false;
+		}
 		if (this.cooldownOf(s) > 0) return false;
 		this.cooldowns.set(s, MAP_ITEM_COOLDOWN);
 		s.hitShake = 0.25;
-		const drop = rollMapItemDrop(s, choppingTool);
-		if (drop === undefined) return false;
-		this.spill(s, fromX, fromY, drop.kind, drop.index, drop.count);
-		return true;
+		const drops = rollMapItemDrop(s, choppingTool, seed, this.hours);
+		// the take that emptied it: every client is told, once (the same DoorSet a broken pane is, with Open set)
+		if (s.spent === true) this.tellSpent(s);
+		for (const d of drops) this.spill(s, fromX, fromY, d.kind, d.index, d.count);
+		return drops.size() > 0;
+	}
+
+	/** a tree, car or bin ran out: its refill clock is running, and everybody hears it (protocol.ts note 28) */
+	private tellSpent(s: Solid): void {
+		this.spentItems.add(s);
+		this.out.queue({ t: WorldEv.DoorSet, id: s.id, state: SolidState.Open });
+	}
+
+	/** the emptied trees, cars and bins whose game hour has come fill again, and everybody hears it */
+	private refillSpent(hours: number): void {
+		if (this.spentItems.size() === 0) return;
+		const due = this.refilling;
+		due.clear();
+		const seed = this.world.townSeed ?? 0;
+		for (const s of this.spentItems) {
+			if (s.removed === true) due.push(s);
+			else if (refillMapItem(s, seed, hours)) due.push(s);
+		}
+		for (const s of due) {
+			this.spentItems.delete(s);
+			if (s.removed !== true) this.out.queue({ t: WorldEv.DoorSet, id: s.id, state: 0 });
+		}
+		due.clear();
 	}
 
 	/** decays the per-solid cooldowns and drops the entries of solids that no longer exist */
