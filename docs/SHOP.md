@@ -84,7 +84,7 @@ jogo for público, o painel Economy do Creator Hub dá as fontes "Day survived",
 - **Novo:** morre na maioria das noites nas ondas 1 e 2 (antes da meia-noite, então aquele dia não paga), não chega
   perto de chefe, alcança o dia 5 nas primeiras ~7 h.
 - **Médio:** vive a maioria das noites, ajuda num chefe a cada duas horas, recorde de ~30 dias em ~30 h.
-- **Forte:** quase nunca perde uma meia-noite, caça chefes (acordam do dia 5 do mundo, a cada 3 dias), ~45 dias em ~30 h.
+- **Forte:** quase nunca perde uma meia-noite, caça chefes (acordam do dia 8 do mundo, cada um a cada 8 a 12 dias: IA-08), ~45 dias em ~30 h.
 - **Uma vida** (`lifeHours`): as horas de jogo do dia 1 de uma vida até o New game ou o fim da cidade (MP-22: todos
   caídos e ninguém pagando). É quanto dura o pet de um pacote (o `resetRun` o leva), e é contra ela que o pacote se
   preça.

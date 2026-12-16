@@ -54,17 +54,20 @@ export const DESIGN = {
 
 	// bosses
 	BOSS_LENGTH: 900,
-	BOSS_RESPAWN_DAY: 3,
-	BOSS1_DAY: 10,
+	// IA-08 (owner, 2026-12-16): each boss comes back 8 to 12 world days after it last woke (drawn each time), and the
+	// four first wake on four different days from day 8: the Giant 8, the Rafflesia 9, the Centipede 11, the Hedgehog 12
+	BOSS_RETURN_MIN_DAYS: 8,
+	BOSS_RETURN_MAX_DAYS: 12,
+	BOSS1_DAY: 11,
 	BOSS1_X: 3328,
 	BOSS1_Y: 3584,
-	BOSS2_DAY: 8,
+	BOSS2_DAY: 9,
 	BOSS2_X: 3840,
 	BOSS2_Y: 10624,
-	BOSS3_DAY: 5,
+	BOSS3_DAY: 8,
 	BOSS3_X: 24960,
 	BOSS3_Y: 20096,
-	BOSS4_DAY: 10,
+	BOSS4_DAY: 12,
 	BOSS4_X: 23168,
 	BOSS4_Y: 13824,
 

@@ -614,6 +614,10 @@ export class Population {
 		const day = refs.clock.day;
 		for (const anchor of refs.world.bossAnchors) {
 			if (day < anchor.nextDay) continue;
+			// IA-08: one of each at a time -- a boss still standing is not woken a second time at its own square
+			let standing = false;
+			for (const b of refs.bosses) if (b.unpaid !== true && b.type === anchor.type) standing = true;
+			if (standing) continue;
 			let near = false;
 			let party = 0;
 			for (const p of refs.players) {
@@ -628,7 +632,8 @@ export class Population {
 			b.hp *= scale;
 			b.hpMax *= scale;
 			refs.bosses.push(b);
-			anchor.nextDay = day + DESIGN.BOSS_RESPAWN_DAY;
+			// IA-08: it comes back 8 to 12 days later, a new draw each time (never on a fixed rhythm a player can wait out)
+			anchor.nextDay = day + rndInt(DESIGN.BOSS_RETURN_MIN_DAYS, DESIGN.BOSS_RETURN_MAX_DAYS);
 			break;
 		}
 	}

@@ -58,7 +58,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"15 blocks across and 12 down: 180 blocks, with 14 north-south roads and 11 east-west roads, and the two avenues still crossing downtown. A typical town has about 300 to 330 buildings, 240 to 280 of them houses, about 1,700 trees and about 350 to 410 cars.",
 					"Districts have names. Downtown is where the two avenues cross, and the eight areas around it are named from a list of 16 small-town names that is dealt out differently in every world (Maple Heights, Oak Park, Riverside, Cedar Grove, Elm Hollow, Pine Ridge, Lakeview, Hillcrest, Willow Creek, Brookfield, Fairview, Sunset Park, Harbor Row, Birch Hollow, Redwood Flats, Stone Gate). Everybody on a server sees the same names.",
 					"Parks: 9 to 15, each with a playground and some with a court and picnic tables. Schools: 3 to 5. Hospitals: 3 to 5, on the avenues. Gas stations: 4 to 6. Fire stations: 2 or 3, three blocks apart. Main Street is longer, with room for twice as many shops. Still one per town, because they are landmarks: the bank and its vault, the town hall, the college, the street market, the public parking lot and the construction site.",
-					"The four boss plazas moved in proportion to the bigger map, in the same four corners and with the same bosses, days and rewards.",
+					"The four boss plazas moved in proportion to the bigger map, in the same four corners and with the same bosses and rewards.",
 				],
 			},
 			{
@@ -248,6 +248,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Five kinds of zombie (walker, spitter, exploder, charger, jumper) and four bosses (the giant, the hedgehog, the centipede and the rafflesia), each with its own silhouette and its own way to attack.",
 					"Zombies see, hear and remember: sight with a cone and a range that the dark and the weather shorten, hearing by what you do (a shot, running, building, breaking glass), and four states you can read on the zombie itself: a blue dot when it is idle, a gold question mark when it is suspicious or searching, a red exclamation mark when it is chasing you.",
 					"At night the horde keeps coming until dawn, thicker after 01:00, around the survivors and never on top of them, and it grows with the number of survivors who are close together.",
+					"The bosses wake from day 8, each on a different day, and each one comes back 8 to 12 days after it last woke, never two of the same kind at once.",
 				],
 			},
 			{

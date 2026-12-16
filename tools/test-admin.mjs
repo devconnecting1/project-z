@@ -2646,6 +2646,18 @@ section("25) review L5: an admin's bosses do not keep the town's asleep, and eac
 	h.population.population.spawnBoss(h.refs);
 	const natural = h.bossRoster.list.filter(b => b.unpaid !== true).length;
 	verify("P-L5: the town's boss still wakes beside two admin bosses", natural === 1, `${natural} natural`);
+	// IA-08: it comes back 8 to 12 days later, and never a second one of its type while it stands
+	const { DESIGN: D } = require(join(SRC, "shared/engine/constants.ts"));
+	const back = anchor.nextDay - t.s.sim.clock.day;
+	verify(
+		`IA-08: the anchor comes back ${D.BOSS_RETURN_MIN_DAYS}-${D.BOSS_RETURN_MAX_DAYS} days after it woke`,
+		back >= D.BOSS_RETURN_MIN_DAYS && back <= D.BOSS_RETURN_MAX_DAYS,
+		`${back} days`,
+	);
+	anchor.nextDay = 0;
+	h.population.population.spawnBoss(h.refs);
+	const twice = h.bossRoster.list.filter(b => b.unpaid !== true).length;
+	verify("IA-08: a boss still standing is not woken a second time at its square", twice === 1, `${twice} natural`);
 	res = t.tool(t.admin, { op: "spawn", spawn: "boss2", count: 1, x: bat.x, y: bat.y, chase: false });
 	verify("...and a third admin boss is still refused", !res.ok && /admin bosses/.test(res.error), res.error);
 	const snap = lastSnapOf(t.s, t.admin);
