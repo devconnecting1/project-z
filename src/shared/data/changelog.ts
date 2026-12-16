@@ -101,6 +101,15 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				],
 			},
 			{
+				kind: "changed",
+				title: "Windows you can read from the street",
+				items: [
+					"Every outside window is drawn as a real window now: a light frame with a bar down the middle, a stone sill on the ground and glass that catches the sky, where it used to be a thin strip of dark glass.",
+					"A broken window keeps its frame, with the dark room behind it, teeth of glass still stuck in the frame and broken glass on the ground below, so you can tell at a glance which windows the horde can climb straight through.",
+					"Some windows have a curtain drawn behind the glass or a cracked pane, a few days after the outbreak. None has boards drawn on it: boards on a window are always a barricade someone built.",
+				],
+			},
+			{
 				kind: "new",
 				title: "Boss health bars",
 				items: [

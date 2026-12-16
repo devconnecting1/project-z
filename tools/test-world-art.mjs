@@ -13,7 +13,9 @@
  *      hashes to tools/golden/world-flat.json, recorded from the flat drawing of e097eb3 (the commit before the
  *      art) and re-recorded on purpose only when the flat drawing changes: the storefront signs (ART-07) replaced
  *      the rooftop emblems in downtown, school, gas and overview; the window glass (EDI-18) put the open frames'
- *      marks and shards on the windows born broken (with none born broken, every scene was the old golden's). A
+ *      marks and shards on the windows born broken (with none born broken, every scene was the old golden's). The window seen
+ *      from outside as a window (ART-19: frame, sill, glass or the hole and its teeth) re-recorded every scene and
+ *      the interiors' golden. A
  *      second digest per scene, with the signage hook stubbed out, still equals 8725b0b's with its emblem stubbed
  *      out: the signs are the only change. And not one
  *      sprite shows an image.
@@ -4630,14 +4632,19 @@ section("14) window glass (EDI-18): intact and broken read apart from the street
 			"flat, roof on: three shards of glass on the ground outside every open frame, nothing on the ground under glass",
 			`${broken.map(chipsOut).join(",")} shards outside the open frames`,
 		);
-		const mark = (o, col) => around(cs, o, 30, c => c[7] === Z.roof + 2 && colour(c) === col).length;
-		const stubs = o => around(cs, o, 40, c => c[7] === Z.roof + 3 && colour(c) === GLASS).length;
+		// the window from outside (ART-19): its frame and sill, then the glass or the hole, the teeth of glass left in a
+		// broken one, and the mullion over either
+		const FRAME = key(COLORS.windowFrame);
+		const PANE = key(COLORS.carGlass.Lerp(COLORS.glassCold, 0.18));
+		const at = (o, z, col) => around(cs, o, 50, c => c[7] === z && colour(c) === col).length;
 		check(
-			every(intact, o => mark(o, DARK) === 1 && stubs(o) === 0) &&
-				every(broken, o => mark(o, HOLE) === 1 && stubs(o) === 2),
-			"flat, roof on: on the roof's edge, glass is the dark glass it always was, an open frame the darker hole with two stubs of glass",
+			every(panes, o => at(o, Z.roof + 2, FRAME) === 1 && at(o, Z.roof + 4, FRAME) === 1) &&
+				every(intact, o => at(o, Z.roof + 3, PANE) === 1 && at(o, Z.roof + 4, GLASS) === 0) &&
+				every(broken, o => at(o, Z.roof + 3, HOLE) === 1 && at(o, Z.roof + 4, GLASS) === 6),
+			"flat, roof on: every window from the street is a frame with its mullion; glass in it, or the hole with six teeth of glass left in a broken one (ART-19)",
 			`${intact.length} + ${broken.length} windows`,
 		);
+		void DARK;
 		const glass = rgb255(COLORS.glassCold);
 		const hole = rgb255(COLORS.carGlass.Lerp(Color3.fromRGB(0, 0, 0), 0.55));
 		check(
@@ -4695,10 +4702,15 @@ section("14) window glass (EDI-18): intact and broken read apart from the street
 			cs.filter(c => nearI(c, o, 60) && c[2] === ZS && cellIs(c, shardsCell(o)) && outsideI(c, o) === out).length;
 		const roofOn = imageCalls(undefined);
 		const cs = frameCalls(ALL.ids, undefined);
-		const glintRoof = o => around(cs, o, 40, c => c[7] === Z.roof + 3 && colour(c) !== GLASS).length;
+		// the reflection on the glass from outside (ART-19): two or three light texels more than the flat town draws
+		const LIGHT = key(COLORS.glassCold.Lerp(COLORS.white, 0.7));
+		const flatCs = frameCalls({}, undefined);
+		const lights = (list, o) =>
+			list.filter(c => near(c, o, 50) && c[7] === Z.roof + 4 && colour(c) === LIGHT).length;
+		const glintRoof = o => lights(cs, o) - lights(flatCs, o);
 		check(
-			every(broken, o => shardsAt(roofOn, o, true) === 1) &&
-				every(intact, o => glintRoof(o) === 1 && shardsAt(roofOn, o, true) === 0),
+			every(broken, o => shardsAt(roofOn, o, true) === 1 && glintRoof(o) === 0) &&
+				every(intact, o => (glintRoof(o) === 2 || glintRoof(o) === 3) && shardsAt(roofOn, o, true) === 0),
 			"art, roof on: the atlas's broken glass outside every open frame, a glint on the roof's edge over the glass",
 			`${broken.map(o => shardsAt(roofOn, o, true)).join(",")} outside the open frames`,
 		);
