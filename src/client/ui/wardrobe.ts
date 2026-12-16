@@ -1,6 +1,16 @@
 import { GameContext } from "shared/game/context";
-import { equippedIn, outfitLookOf, ownsCostume, ownsEquip, ownsTitle, petLookOf, titleWireOf } from "shared/game/save";
-import { COSTUMES, CostumeDef } from "shared/data/shop";
+import {
+	PlayerSaveData,
+	costumeListed,
+	equippedIn,
+	outfitLookOf,
+	ownsCostume,
+	ownsEquip,
+	ownsTitle,
+	petLookOf,
+	titleWireOf,
+} from "shared/game/save";
+import { COSTUMES, CostumeDef, costumeOnSale } from "shared/data/shop";
 import { EquipSlot } from "shared/data/equips";
 import { cosmeticSlotOf, outfitLookOfEquip, petLookOfEquip } from "shared/data/cosmetics";
 import {
@@ -193,9 +203,12 @@ interface Page {
 	count: Frame;
 }
 
-/** the costumes of one cosmetic slot, in catalogue order (MON-04: a row that fits no slot is never offered) */
-function costumesIn(slot: number): Array<CostumeDef> {
-	return COSTUMES.filter(c => c.equipId >= 0 && cosmeticSlotOf(c.equipId) === slot);
+/**
+ * the costumes of one cosmetic slot, in catalogue order (MON-04: a row that fits no slot is never offered). A retired
+ * one (the Zombie outfit) is listed only to whoever owns it; an earned one is always listed, with the day that unlocks it
+ */
+function costumesIn(slot: number, save: PlayerSaveData): Array<CostumeDef> {
+	return COSTUMES.filter(c => c.equipId >= 0 && cosmeticSlotOf(c.equipId) === slot && costumeListed(save, c));
 }
 
 /** a tile's state: worn now, yours, or locked (the SERVER's ownership, as the last wallet / LoadAck mirrored it) */
@@ -569,7 +582,7 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 		["Pets", EquipSlot.Pet, "pet"],
 	];
 	for (const [key, slot, subject] of PAGE_DEFS) {
-		const items = costumesIn(slot);
+		const items = costumesIn(slot, ctx.save);
 		if (items.size() === 0) continue;
 		const index = pages.size();
 		const rows = math.ceil(items.size() / COLS);
@@ -875,7 +888,9 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 				const c = page.items[j];
 				const state = tileState(ctx, c, page.slot);
 				if (state !== "locked") owned++;
-				page.tiles[j].update(state, j === page.selected, state === "locked" ? c.price : undefined);
+				// an earned outfit has no price: its tile shows the lock alone, and the details say the day
+				const shownPrice = state === "locked" && costumeOnSale(c) ? c.price : undefined;
+				page.tiles[j].update(state, j === page.selected, shownPrice);
 			}
 			Kit.setValueKey(page.count, `${owned} / ${page.items.size()}`);
 		}
@@ -887,6 +902,8 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 		const [page, c] = sel;
 		const state = tileState(ctx, c, page.slot);
 		const locked = state === "locked";
+		// earned by lived days, never sold: the record (`bestDay`, the server's) unlocks it, and nothing buys it
+		const earnedAt = locked ? c.unlockDay : undefined;
 		const affordable = save.money >= c.price;
 		if (details.title !== undefined) details.title.Text = tr(c.name);
 		Kit.setValueKey(slotKey, tr(page.slot === EquipSlot.Pet ? "PET" : "OUTFIT"));
@@ -900,15 +917,18 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 		// ...and the number is what THIS player pays (Roblox Plus, regional pricing), asked of Roblox: none while unknown
 		if (dual) askRobuxPrice(c.id);
 		const robuxPrice = dual ? robuxPriceShown(c.id) : undefined;
-		statusRow.label.Text = tr(locked && !pending ? "Price" : "Status");
+		statusRow.label.Text = tr(locked && !pending && earnedAt === undefined ? "Price" : "Status");
 		let status = tr("Owned");
 		if (locked) status = `${fmtInt(c.price)} ${tr("coins")}`;
+		if (earnedAt !== undefined) status = `${tr("Live to day")} ${earnedAt}`;
 		if (pending) status = tr("Pending");
 		else if (robuxPrice !== undefined) status = `${status}  ·  ${fmtInt(robuxPrice)} ${tr("Robux")}`;
 		else if (state === "equipped") status = tr("Equipped");
 		else if (fromPack) status = tr("From a pack");
 		Kit.setValueKey(statusKey, status);
-		if (pending && robuxRejoin().has(c.id)) {
+		if (earnedAt !== undefined) {
+			note.Text = tr("Earned by surviving that many days in one life. It is never sold.");
+		} else if (pending && robuxRejoin().has(c.id)) {
 			// Roblox asks about this receipt again only at the next join (the load failed, or the save could not be written)
 			note.Text = tr("Your Robux purchase is safe with Roblox. Rejoin to receive it.");
 		} else if (pending) {
@@ -928,6 +948,10 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 		if (locked && pending) {
 			// the quiet iron, disabled: nothing to buy until the payment on its way lands
 			action.Text = tr("Pending");
+			setButtonVariant(action, "secondary");
+			setButtonEnabled(action, false);
+		} else if (earnedAt !== undefined) {
+			action.Text = tr("Locked");
 			setButtonVariant(action, "secondary");
 			setButtonEnabled(action, false);
 		} else if (locked) {

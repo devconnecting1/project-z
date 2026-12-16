@@ -151,6 +151,11 @@ export function lookOfZombie(id: number): number {
 	return math.min(WALKER_LOOKS - 1, math.floor(unit(id, 1) * WALKER_LOOKS));
 }
 
+/** does this walker wear a Santa cap while the map theme is Christmas? (TEM-03: a share of them, by id, like its look) */
+export function wearsXmasCap(id: number, share: number): boolean {
+	return unit(id, 5) < share;
+}
+
 /** a walker's size is its type's radius times 1 +- this (a horde of copies is a stamp; 7% is a head's width at most) */
 export const SIZE_JITTER = 0.07;
 

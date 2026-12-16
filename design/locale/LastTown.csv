@@ -173,6 +173,26 @@ watch the tutorial?"
 ,cosmetic outfit name: a Santa Claus costume,,Santa
 ,"cosmetic outfit name: a zombie costume, not the enemy",,Zombie
 ,cosmetic outfit name: a cowboy costume,,Cowboy
+,cosmetic outfit name: a firefighter's uniform,,Firefighter
+,cosmetic outfit name: a paramedic's uniform,,Medic
+,cosmetic outfit name: a car mechanic's overalls,,Mechanic
+,cosmetic outfit name: a soldier's combat uniform,,Soldier
+,cosmetic outfit name: a hazmat (chemical protection) suit,,Hazmat
+,cosmetic outfit name: a hunter's camouflage outfit,,Hunter
+,cosmetic outfit name: a motorcyclist's leather outfit,,Biker
+,cosmetic outfit name: a lab coat,,Scientist
+,cosmetic outfit name: a farmer's overalls,,Farmer
+,cosmetic outfit name: a lumberjack's plaid shirt,,Lumberjack
+,cosmetic outfit name: a postal worker's uniform,,Mail carrier
+,cosmetic outfit name: an orange prison jumpsuit,,Prisoner
+,cosmetic outfit name: an airline pilot's uniform,,Pilot
+,"cosmetic outfit name: a ragged traveller's outfit, earned at day 15",,Wanderer
+,cosmetic outfit name: a police officer's uniform,,Police officer
+,"cosmetic outfit name: a battle-worn outfit, earned at day 50 (not a war veteran)",,Veteran
+,"cosmetic outfit name: a Christmas elf costume, sold only at Christmas",,Elf
+,"cosmetic outfit name: a knitted Christmas jumper, sold only at Christmas",,Holiday sweater
+,"wardrobe status of a locked outfit, followed by a number: ""Live to day 15""",,Live to day
+,,,Earned by surviving that many days in one life. It is never sold.
 ,,,Golden axe
 ,,,Golden katana
 ,skill name: more maximum HP,,Health
@@ -1246,6 +1266,10 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Sounds of the fight
 ,,,"A hit with a bat or a blade, glass breaking and explosions now have sounds made for the game, in the same style as the guns."
 ,,,"Taking damage and dying have short sounds of their own, and a zombie that dies falls to the ground with a thud, in place of the old 'oof' all three shared."
+,,,A Christmas town
+,,,"For the holidays the town is under snow: snow on the lawns, the long grass, the forest and the roofs, frost on the trees, string lights on many houses and decorated pine trees."
+,,,"Snow falls where rain used to, and every snowfall brings a white haze with it, light on a calm day and thick in a blizzard, the way real snow does. It only changes what you see: the horde hears and sees you exactly as before."
+,,,"Some walkers wear a Santa hat, and the bosses dressed up too. Spitters, exploders, chargers and jumpers look exactly as before, so you still know what is coming."
 ,,,Boss health bars
 ,,,"Bosses now have a health bar: a big bar at the top of the screen with the boss's name and how much is left, and a thin bar over the boss in the street. The bar shows up when a boss is awake near you or coming for you, and goes away a few seconds after it is out of sight."
 ,,,"Trees, cars and bins run out"

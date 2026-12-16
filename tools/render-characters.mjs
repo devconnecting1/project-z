@@ -255,12 +255,20 @@ const FACING_NAMES = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
 function sceneSurvivors() {
 	const zoom = 3;
 	const gap = 64;
-	const rows = [
-		["plain", OutfitLook.None],
-		["Santa", OutfitLook.Santa],
-		["Zombie costume", OutfitLook.Zombie],
-		["Cowboy", OutfitLook.Cowboy],
-	];
+	// `--outfits Santa,Elf,HolidaySweater` lines up those OutfitLook names instead (a new outfit's before / after)
+	const picked = argOf("outfits", undefined);
+	const rows =
+		picked !== undefined
+			? picked.split(",").map(n => {
+					if (OutfitLook[n] === undefined) throw new Error(`render-characters: no OutfitLook "${n}"`);
+					return [n, OutfitLook[n]];
+				})
+			: [
+					["plain", OutfitLook.None],
+					["Santa", OutfitLook.Santa],
+					["Zombie costume", OutfitLook.Zombie],
+					["Cowboy", OutfitLook.Cowboy],
+				];
 	const w = gap * FACINGS.length;
 	const h = gap * rows.length + 20;
 	const st = stage(w * zoom, h * zoom, zoom, LINEUP.x + w / 2, LINEUP.y + h / 2);

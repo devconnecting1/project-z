@@ -197,7 +197,7 @@ function holdWeapon(row: number, f: number, l: number, rel: number, grip: number
  * placement and the same sweep below, so the two can never disagree on where a blade is.
  */
 export function drawSurvivor(r: Renderer, cam: Camera, look: SurvivorLook, trail: SwingTrail): void {
-	const art = survivorArtLive();
+	const art = survivorArtLive(look.outfit);
 	if (look.downed || look.dead) {
 		trail.drawn = false;
 		drawDowned(r, cam, look, art);

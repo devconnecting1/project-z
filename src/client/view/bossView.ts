@@ -37,6 +37,8 @@ import {
 	stepRow,
 } from "./charSheets";
 import { artId } from "./worldArt";
+import { isChristmas } from "shared/data/theme";
+import { drawXmasBow, drawXmasCap } from "./xmasLooks";
 import { WORLD_TEXEL, WorldArtName } from "./worldArtAssets";
 
 const WHITE = COLORS.white;
@@ -169,6 +171,70 @@ export function drawBoss(
 	shadow: (x: number, y: number, len: number) => { x: number; y: number },
 ): void {
 	const flash = clamp(b.hitFlash ?? 0, 0, 1);
+	drawBossBody(r, cam, v, b, clock, shadow, flash);
+	if (flash <= 0 && isChristmas()) drawBossXmas(r, cam, v, b);
+}
+
+/**
+ * Christmas (TEM-03): a Santa cap on the centipede's head, the giant's and the hedgehog's, a red bow on the rafflesia.
+ * Over the body, a few sprites, nothing it is or does changes (TEM-02). Where the head is, as a share of the hit radius
+ * forward along the heading: the art's heads and the flat drawing's agree to within a few units.
+ */
+function drawBossXmas(r: Renderer, cam: Camera, v: ViewRect, b: BossState): void {
+	const rad = bossHitRadius(b);
+	if (b.type === 1) {
+		const bodyX = b.bodyX;
+		const bodyY = b.bodyY;
+		if (bodyX === undefined || bodyY === undefined || bodyX.size() === 0) return;
+		const a = bodyX.size() > 1 ? math.atan2(bodyY[0] - bodyY[1], bodyX[0] - bodyX[1]) : b.angle;
+		if (!circleInView(bodyX[0], bodyY[0], rad * 2, v)) return;
+		drawXmasCap(
+			r,
+			cam,
+			bodyX[0] - math.cos(a) * rad * 0.1,
+			bodyY[0] - math.sin(a) * rad * 0.1,
+			a,
+			rad * 0.45,
+			Z.boss + 4,
+			1,
+		);
+		return;
+	}
+	if (!circleInView(b.x, b.y, rad * 2, v)) return;
+	if (b.type === 2) {
+		drawXmasBow(r, cam, b.x, b.y, rad, Z.boss + 4, 1);
+		return;
+	}
+	const fwd = b.type === 3 ? XMAS_GIANT_HEAD : XMAS_HEDGEHOG_HEAD;
+	const size = b.type === 3 ? XMAS_GIANT_CAP : XMAS_HEDGEHOG_CAP;
+	drawXmasCap(
+		r,
+		cam,
+		b.x + math.cos(b.angle) * rad * fwd,
+		b.y + math.sin(b.angle) * rad * fwd,
+		b.angle,
+		rad * size,
+		Z.boss + 4,
+		1,
+	);
+}
+
+/** where the giant's and the hedgehog's heads are (share of the hit radius, forward) and how big a cap fits them */
+const XMAS_GIANT_HEAD = 0.12;
+const XMAS_GIANT_CAP = 0.3;
+const XMAS_HEDGEHOG_HEAD = 0.62;
+const XMAS_HEDGEHOG_CAP = 0.26;
+
+/** the boss itself: its pixel art when its sheet is live, otherwise the flat drawing of before, call for call */
+function drawBossBody(
+	r: Renderer,
+	cam: Camera,
+	v: ViewRect,
+	b: BossState,
+	clock: number,
+	shadow: (x: number, y: number, len: number) => { x: number; y: number },
+	flash: number,
+): void {
 	if (bossArtLive(b.type)) {
 		drawBossArt(r, cam, v, b, clock, shadow, flash);
 		return;

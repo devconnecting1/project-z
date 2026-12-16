@@ -535,7 +535,199 @@ function forest(size, base, seed) {
 	return t;
 }
 
+// ---------------------------------------------------------------- the Christmas theme (TEM-01, shared/data/theme.ts)
+
+/** fresh snow, a little blue in its shade so it never glares (LEG-03: the bodies on it must stay the brightest thing) */
+const SNOW = [226, 232, 238];
+const SNOW_LIT = [244, 247, 250];
+const SNOW_SHADE = [190, 202, 216];
+
+/**
+ * Snow over a lawn: soft drifts (lit on the top-left side of each swell, LUZ-01), a few sparkles, and -- on the long
+ * yard (`long`) -- the tops of the uncut grass poking through in clumps, so a yard nobody mowed still reads as one.
+ */
+function snowField(size, seed, { long = false } = {}) {
+	const t = new Tex(size, size, true);
+	const r = rng(seed);
+	const low = fbm(
+		size,
+		[
+			[4, 1],
+			[8, 0.6],
+			[16, 0.25],
+		],
+		seed,
+	);
+	const at = (x, y) => low[(((y % size) + size) % size) * size + (((x % size) + size) % size)];
+	for (let y = 0; y < size; y++) {
+		for (let x = 0; x < size; x++) {
+			const v = low[y * size + x];
+			// the slope toward the light: the swell's top-left face is lit, its bottom-right one in shade
+			// kept soft (TEM-04): a lawn of snow must stay one calm field the bodies read on, not a pattern
+			const slope = (at(x - 1, y - 1) - at(x + 1, y + 1)) * 4;
+			let c = v > 0 ? mix(SNOW, SNOW_LIT, Math.min(1, v * 0.4)) : mix(SNOW, SNOW_SHADE, Math.min(1, -v * 0.22));
+			c = slope > 0 ? mix(c, SNOW_LIT, Math.min(0.6, slope)) : mix(c, SNOW_SHADE, Math.min(0.35, -slope));
+			c = add(c, (r() - 0.5) * 3);
+			t.set(x, y, c);
+		}
+	}
+	for (let k = 0; k < size * size * 0.006; k++)
+		t.set(Math.floor(r() * size), Math.floor(r() * size), [255, 255, 255]);
+	if (long) {
+		const stem = mix(C.grassDark, [96, 88, 60], 0.35);
+		const head = mix([150, 140, 92], C.grassLight, 0.3);
+		for (let k = 0; k < 26; k++) {
+			const x = Math.floor(r() * size);
+			const y = Math.floor(r() * size);
+			const blades = 2 + Math.floor(r() * 3);
+			for (let b = 0; b < blades; b++) {
+				const bx = x + b - 1;
+				t.set(bx, y + 1, mix(SNOW_SHADE, stem, 0.5));
+				t.set(bx, y, stem);
+				if (r() < 0.6) t.set(bx + (r() < 0.5 ? 0 : 1), y - 1, head);
+			}
+		}
+	}
+	return t;
+}
+
+/** snow laid over a texture: on the lit side of everything (where it would settle), thinning in the hollows */
+function snowCover(src, seed, amount = 0.7) {
+	const t = new Tex(src.w, src.h, src.wrap);
+	const r = rng(seed);
+	const low = fbm(
+		src.w,
+		[
+			[4, 1],
+			[8, 0.5],
+		],
+		seed,
+	);
+	const lum = c => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+	for (let y = 0; y < src.h; y++) {
+		for (let x = 0; x < src.w; x++) {
+			const c = src.get(x, y);
+			if (c[3] <= 0) continue;
+			// a texel lighter than the one below-right faces the light: the snow sits there
+			const below = src.get(x + 1, y + 1);
+			const faces = below[3] > 0 ? (lum(c) - lum(below)) / 12 : 0.5;
+			const k = Math.max(0, Math.min(1, amount + faces * 0.5 + low[(y % src.w) * src.w + (x % src.w)] * 0.35));
+			let col = mix(c, k > 0.55 ? SNOW : SNOW_SHADE, Math.min(1, k * 1.1));
+			if (k > 0.85 && r() < 0.04) col = SNOW_LIT;
+			t.set(x, y, col, c[3]);
+		}
+	}
+	return t;
+}
+
 /** a board fence along x: planks with a post every half tile */
+/**
+ * Christmas (TEM-03): a string of lights along a house's eaves, one 16-texel repeat: a dark wire sagging between two
+ * clips, four bulbs (red, green, gold, blue) hanging off it, each with a lit highlight and a soft glow. Transparent
+ * around it, so the roof shows through. Static: no light source, nothing the horde reads (TEM-02).
+ */
+function xmasLights() {
+	const t = new Tex(16, 5);
+	const WIRE = [34, 40, 34];
+	const BULBS = [
+		[214, 52, 48],
+		[58, 168, 82],
+		[236, 190, 64],
+		[64, 120, 214],
+	];
+	// the wire: sags one texel between clips every 8 texels
+	for (let x = 0; x < 16; x++) {
+		const sag = x % 8 >= 2 && x % 8 <= 5 ? 2 : 1;
+		t.set(x, sag, WIRE);
+	}
+	for (let i = 0; i < 4; i++) {
+		const bx = i * 4 + 1;
+		const c = BULBS[i];
+		// glow under the bulb
+		for (const [dx, dy] of [
+			[-1, 2],
+			[2, 2],
+			[-1, 3],
+			[2, 3],
+			[0, 4],
+			[1, 4],
+		])
+			t.over(bx + dx, dy, c, 70);
+		t.set(bx, 2, c);
+		t.set(bx + 1, 2, add(c, -30));
+		t.set(bx, 3, add(c, -20));
+		t.set(bx + 1, 3, add(c, -45));
+		t.set(bx, 2, mix(c, [255, 255, 255], 0.55));
+	}
+	return t;
+}
+
+/**
+ * Christmas (TEM-03): a pine's decorations seen from above, laid over its crown at the crown's size: a gold garland
+ * in a ring, baubles in four colours scattered inside it, and a star at the top (the middle, from above).
+ * Transparent between them, so the crown and its frost show through.
+ */
+function xmasOrnaments() {
+	const N = 32;
+	const t = new Tex(N, N);
+	const c = (N - 1) / 2;
+	const GOLD = [232, 196, 82];
+	const BAUBLES = [
+		[208, 48, 52],
+		[236, 190, 64],
+		[64, 120, 214],
+		[190, 70, 170],
+		[226, 230, 236],
+	];
+	// the garland: two loose rings of gold beads
+	for (const rad of [9]) {
+		const steps = Math.round(rad * 5);
+		for (let k = 0; k < steps; k++) {
+			const a = (k / steps) * Math.PI * 2 + rad;
+			const x = c + Math.cos(a) * rad + Math.sin(a * 3) * 0.7;
+			const y = c + Math.sin(a) * rad + Math.cos(a * 3) * 0.7;
+			if (k % 3 === 0) t.set(x, y, GOLD);
+			else if (k % 3 === 1) t.over(x, y, add(GOLD, -50), 150);
+		}
+	}
+	// baubles: 2x2 balls with a highlight and a dark rim on the side away from the light (top left, LUZ-01)
+	const r = rng(311);
+	let placed = 0;
+	for (let tries = 0; tries < 400 && placed < 11; tries++) {
+		const a = r() * Math.PI * 2;
+		const d = 3.5 + r() * 9.5;
+		const x = Math.round(c + Math.cos(a) * d);
+		const y = Math.round(c + Math.sin(a) * d);
+		if (t.alpha(x, y) > 0 || t.alpha(x + 1, y + 1) > 0) continue;
+		const col = BAUBLES[placed % BAUBLES.length];
+		t.set(x, y, mix(col, [255, 255, 255], 0.5));
+		t.set(x + 1, y, col);
+		t.set(x, y + 1, col);
+		t.set(x + 1, y + 1, add(col, -60));
+		placed++;
+	}
+	// the star at the top
+	const STAR = [255, 222, 96];
+	for (const [dx, dy] of [
+		[0, -2],
+		[-2, 0],
+		[2, 0],
+		[0, 2],
+		[-1, -1],
+		[1, -1],
+		[-1, 1],
+		[1, 1],
+		[0, -1],
+		[-1, 0],
+		[1, 0],
+		[0, 1],
+	]) {
+		t.set(c + dx, c + dy, STAR);
+	}
+	t.set(c, c, [255, 250, 220]);
+	return t;
+}
+
 function fence(len, base, seed) {
 	const t = new Tex(len, 2, true);
 	const r = rng(seed);
@@ -1931,6 +2123,24 @@ function build() {
 	add_("kerbW", "tile", transpose(kerbN), "kerb on a road's west edge");
 	add_("kerbE", "tile", transpose(flipY(kerbN)), "kerb on a road's east edge");
 	add_("forest", "tile", forest(64, C.borderForest, 37), "the forest outside the town fence");
+	// the Christmas theme's ground (TEM-01): the same lawns, the long yard and the forest under snow; picked by
+	// client/view/seasonArt.ts while shared/data/theme.ts says "christmas", and never instead of the normal ones
+	add_("snow", "tile", snowField(64, 301), "Christmas: a lawn under fresh snow (drifts, sparkles)");
+	add_(
+		"snowLong",
+		"tile",
+		snowField(64, 302, { long: true }),
+		"Christmas: an unmowed yard under snow (grass poking through)",
+	);
+	add_(
+		"forestSnow",
+		"tile",
+		snowCover(forest(64, C.borderForest, 37), 303, 0.45),
+		"Christmas: the forest outside the town fence, snowed on",
+	);
+	add_("xmasLightsH", "tile", xmasLights(), "Christmas: a string of lights along x (house eaves)");
+	add_("xmasLightsV", "tile", transpose(xmasLights()), "Christmas: a string of lights along y (house eaves)");
+	add_("xmasOrnaments", "sprite", xmasOrnaments(), "Christmas: a pine's garland, baubles and star from above");
 	add_("fenceH", "tile", fence(16, C.fence, 38), "board fence along x");
 	add_("fenceV", "tile", transpose(fence(16, C.fence, 38)), "board fence along y");
 	add_("floorWood", "tile", planks(32, C.floorWood, 41), "house floors: boards");

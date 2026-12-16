@@ -140,6 +140,54 @@
 			"description": "the forest outside the town fence"
 		},
 		{
+			"name": "snow",
+			"file": "snow.png",
+			"kind": "tile",
+			"w": 64,
+			"h": 64,
+			"description": "Christmas: a lawn under fresh snow (drifts, sparkles)"
+		},
+		{
+			"name": "snowLong",
+			"file": "snowLong.png",
+			"kind": "tile",
+			"w": 64,
+			"h": 64,
+			"description": "Christmas: an unmowed yard under snow (grass poking through)"
+		},
+		{
+			"name": "forestSnow",
+			"file": "forestSnow.png",
+			"kind": "tile",
+			"w": 64,
+			"h": 64,
+			"description": "Christmas: the forest outside the town fence, snowed on"
+		},
+		{
+			"name": "xmasLightsH",
+			"file": "xmasLightsH.png",
+			"kind": "tile",
+			"w": 16,
+			"h": 5,
+			"description": "Christmas: a string of lights along x (house eaves)"
+		},
+		{
+			"name": "xmasLightsV",
+			"file": "xmasLightsV.png",
+			"kind": "tile",
+			"w": 5,
+			"h": 16,
+			"description": "Christmas: a string of lights along y (house eaves)"
+		},
+		{
+			"name": "xmasOrnaments",
+			"file": "xmasOrnaments.png",
+			"kind": "sprite",
+			"w": 32,
+			"h": 32,
+			"description": "Christmas: a pine's garland, baubles and star from above"
+		},
+		{
 			"name": "fenceH",
 			"file": "fenceH.png",
 			"kind": "tile",
@@ -1058,6 +1106,246 @@
 			"w": 640,
 			"h": 800,
 			"description": "survivorsB: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsC",
+			"file": "survivorsC.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Firefighter and Police: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsCFill",
+			"file": "survivorsCFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsC: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsCRim",
+			"file": "survivorsCRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsC: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsD",
+			"file": "survivorsD.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Medic and Mechanic: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsDFill",
+			"file": "survivorsDFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsD: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsDRim",
+			"file": "survivorsDRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsD: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsE",
+			"file": "survivorsE.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Soldier and Hazmat: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsEFill",
+			"file": "survivorsEFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsE: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsERim",
+			"file": "survivorsERim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsE: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsF",
+			"file": "survivorsF.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Hunter and Builder: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsFFill",
+			"file": "survivorsFFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsF: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsFRim",
+			"file": "survivorsFRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsF: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsG",
+			"file": "survivorsG.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Chef and Biker: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsGFill",
+			"file": "survivorsGFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsG: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsGRim",
+			"file": "survivorsGRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsG: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsH",
+			"file": "survivorsH.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Scientist and Farmer: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsHFill",
+			"file": "survivorsHFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsH: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsHRim",
+			"file": "survivorsHRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsH: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsI",
+			"file": "survivorsI.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Lumberjack and Mail carrier: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsIFill",
+			"file": "survivorsIFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsI: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsIRim",
+			"file": "survivorsIRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsI: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsJ",
+			"file": "survivorsJ.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Prisoner and Pilot: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsJFill",
+			"file": "survivorsJFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsJ: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsJRim",
+			"file": "survivorsJRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsJ: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsK",
+			"file": "survivorsK.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, Wanderer (earned, day 15) and Veteran (earned, day 50): 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsKFill",
+			"file": "survivorsKFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsK: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsKRim",
+			"file": "survivorsKRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsK: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
+			"name": "survivorsL",
+			"file": "survivorsL.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, the Christmas outfits Elf and Holiday sweater (TEM-05): 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsLFill",
+			"file": "survivorsLFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsL: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsLRim",
+			"file": "survivorsLRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsL: white outlines of the same cells (tint: the red hit outline, LEG-02)"
 		},
 		{
 			"name": "weapons",

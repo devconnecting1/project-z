@@ -13,7 +13,7 @@
  * (shared/data/shop.ts `ROBUX_TIER_PRICE`), and the server checks it against Roblox's own at boot
  * (server/save/robux.ts): a product whose price or sale state differs is not offered.
  */
-import { COSTUMES, ROBUX_TIER_PRICE } from "./shop";
+import { COSTUMES, ROBUX_TIER_PRICE, costumeOnSale } from "./shop";
 
 /**
  * The attribute on ReplicatedStorage.Net where the server publishes what it verified: "costumeId=price;…" (only the
@@ -44,13 +44,36 @@ export const ROBUX_PRODUCT_IDS: { [costumeName: string]: number } = {
 	Santa: 3714559574,
 	Cowboy: 3714559597,
 	Eagle: 3714559618,
+	// retired from sale (2026-12-16): its product stays so an old receipt still pays
 	Zombie: 3714559638,
+	// the outfits of 2026-12-16: 0 until the owner creates each product (docs/SHOP.md); coins only until then.
+	// The two earned outfits (Wanderer, Veteran) are never sold and have no product
+	Firefighter: 0,
+	"Police officer": 0,
+	Medic: 0,
+	Mechanic: 0,
+	Soldier: 0,
+	Hazmat: 0,
+	Hunter: 0,
+	Builder: 0,
+	Chef: 0,
+	Biker: 0,
+	Scientist: 0,
+	Farmer: 0,
+	Lumberjack: 0,
+	"Mail carrier": 0,
+	Prisoner: 0,
+	Pilot: 0,
+	// the Christmas outfits (TEM-05): 0 until the owner creates each product; coins only until then
+	Elf: 0,
+	"Holiday sweater": 0,
 };
 
 /** the Robux price of COSTUMES[costumeId] (its tier's), or undefined for none */
 export function robuxPriceOf(costumeId: number): number | undefined {
 	const c = COSTUMES[costumeId];
-	return c !== undefined ? ROBUX_TIER_PRICE[c.tier] : undefined;
+	// a retired or an earned outfit is never offered (its product, if any, stays on the list so an old receipt still pays)
+	return c !== undefined && costumeOnSale(c) ? ROBUX_TIER_PRICE[c.tier] : undefined;
 }
 
 function isProductId(v: unknown): v is number {

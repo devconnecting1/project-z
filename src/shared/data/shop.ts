@@ -4,6 +4,7 @@ import { EQUIPS } from "./equips";
 import { USABLES } from "./usables";
 import { ETC_ITEMS } from "./etcItems";
 import { petLookOfEquip } from "./cosmetics";
+import { MapTheme, mapTheme } from "./theme";
 import { DAY_REAL_SECONDS, NIGHT_REAL_SECONDS } from "shared/sim/clock";
 
 /*
@@ -292,10 +293,38 @@ export interface CostumeDef {
 	 * shared/data/cosmetics.ts `cosmeticSlotOf` (MON-04)
 	 */
 	equipId: number;
+	/**
+	 * Not sold any more (the owner, 2026-12-16: the Zombie costume). It keeps its id and its row, because a save's
+	 * `costumes` is indexed by it, and whoever owns it still wears it; the wardrobe lists it only to its owners.
+	 */
+	retired?: boolean;
+	/**
+	 * Never sold: owned once the survivor's record of days lived in one life (`bestDay`, counted by the server) reaches
+	 * this day (the owner, 2026-12-16: one outfit at day 15, one at day 50). `ownsCostume` reads it.
+	 */
+	unlockDay?: number;
+	/**
+	 * Sold only while the map wears this theme (shared/data/theme.ts, TEM-05: the Christmas outfits). Out of season it
+	 * leaves the wardrobe for whoever never bought it; whoever did keeps it and wears it all year.
+	 */
+	season?: MapTheme;
 }
 
 function costume(id: number, name: string, price: number, tier: PriceTier): CostumeDef {
 	return { id, name, price, tier, equipId: findIndex(ItemKind.Equip, name) };
+}
+
+function seasonal(id: number, name: string, price: number, tier: PriceTier, season: MapTheme): CostumeDef {
+	return { ...costume(id, name, price, tier), season };
+}
+
+function earned(id: number, name: string, unlockDay: number): CostumeDef {
+	return { id, name, price: 0, tier: "top", equipId: findIndex(ItemKind.Equip, name), unlockDay };
+}
+
+/** a costume the wardrobe sells (for coins, and for Robux where its product exists): not retired, not earned */
+export function costumeOnSale(c: CostumeDef): boolean {
+	return c.retired !== true && c.unlockDay === undefined && (c.season === undefined || c.season === mapTheme());
 }
 
 /** prices: docs/SHOP.md, "Por que cada preço" */
@@ -307,8 +336,33 @@ export const COSTUMES: Array<CostumeDef> = [
 	costume(4, "Malamute", 220, "rare"),
 	costume(5, "Doberman", 220, "rare"),
 	costume(6, "Santa", 250, "rare"),
-	costume(7, "Zombie", 600, "top"),
+	{ ...costume(7, "Zombie", 600, "top"), retired: true },
 	costume(8, "Cowboy", 250, "rare"),
+	// the outfits of 2026-12-16 (docs/SHOP.md "Roupas de 2026-12-16"): a job in town the night the town fell, each
+	// read from above by one shape or colour (MON-02). Uniforms with gear: rare; the plainest work clothes: common;
+	// the two full protective suits: top. The same prices as the outfits already sold, so the Robux band holds.
+	costume(9, "Firefighter", 250, "rare"),
+	costume(10, "Police officer", 250, "rare"),
+	costume(11, "Medic", 250, "rare"),
+	costume(12, "Mechanic", 90, "common"),
+	costume(13, "Soldier", 600, "top"),
+	costume(14, "Hazmat", 600, "top"),
+	costume(15, "Hunter", 250, "rare"),
+	costume(16, "Builder", 90, "common"),
+	costume(17, "Chef", 90, "common"),
+	costume(18, "Biker", 250, "rare"),
+	costume(19, "Scientist", 250, "rare"),
+	costume(20, "Farmer", 90, "common"),
+	costume(21, "Lumberjack", 90, "common"),
+	costume(22, "Mail carrier", 90, "common"),
+	costume(23, "Prisoner", 90, "common"),
+	costume(24, "Pilot", 250, "rare"),
+	// earned, never sold: a survivor who has lived 15 days in one life, then 50
+	earned(25, "Wanderer", 15),
+	earned(26, "Veteran", 50),
+	// Christmas (TEM-05): on sale only while the map is in its Christmas look, the same rare price as Santa
+	seasonal(27, "Elf", 250, "rare", "christmas"),
+	seasonal(28, "Holiday sweater", 250, "rare", "christmas"),
 ];
 
 /** costume that permanently unlocks the given deco equipment, if any */
