@@ -2273,7 +2273,7 @@ console.log(
 		camp: () => [cx + 700, cy + 500],
 	};
 	const LAYOUTS9 = [...SCREENS.map(s => [...s, false]), [844, 390, 36, 104, "celular 844 x 390 com toque", true]];
-	const CONTROLS = ["Close", "ZoomIn", "ZoomOut", "Center", "LegendButton", "Title"];
+	const CONTROLS = ["Close", "Center", "LegendButton", "Title"];
 	ctx.phase = "playing";
 	ctx.hudGui.Enabled = true;
 	ctx.screen.Enabled = true;

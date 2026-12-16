@@ -28,6 +28,8 @@ import { badgeWidth, makeFrame, makeLabel, setDesign, uiScale } from "./widgets"
 const DRAW_W = 1200;
 /** the trees are drawn from this level up (2x): at 1x they are 6 px specks of a thousand Frames */
 export const TREES_FROM = 1;
+/** the districts' names are not drawn on the map (UI-15, owner 2026-12-16) */
+export const SHOW_DISTRICT_NAMES = false;
 
 interface Pill {
 	frame: Frame;
@@ -196,7 +198,9 @@ export class MapStage {
 		const pillH = clampPx(15 * s, 20, 30);
 		const pillText = clampPx(11 * s, 11, 18);
 		this.chipPx = chip;
-		for (const d of this.model.districts) {
+		// no district names on the map (owner, 2026-12-16: "nao quero que mostre os nomes dos locais... pra nao atrapalhar
+		// visualmente"): the chips of the landmarks stay, the names do not draw
+		for (const d of SHOW_DISTRICT_NAMES ? this.model.districts : []) {
 			const text = this.tr(d.name);
 			const wDesign = badgeWidth(text, pillText / s, pillH / s);
 			const w = math.ceil(wDesign * s);
