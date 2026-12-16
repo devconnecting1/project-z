@@ -56,6 +56,7 @@ import { onLayoutChange, reducedMotion, setWorldTransparency } from "../ui/skin"
 import { THEME, TRANSPARENCY } from "../ui/theme";
 import { createSun, shadowOffset, updateSun } from "./drawKit";
 import { drawZombie } from "./humanoidView";
+import { sizeOfZombie } from "./zombieLooks";
 import * as Quality from "./quality";
 import { WorldView } from "./worldView";
 
@@ -598,7 +599,8 @@ export class TownFlyover {
 		const cam = this.cam;
 		const sc = WALKER_RADIUS / 18;
 		const so = this.shadowOpts;
-		for (const wk of this.walkers) {
+		for (let i = 0; i < this.walkers.size(); i++) {
+			const wk = this.walkers[i];
 			if (!wk.on) continue;
 			const out =
 				v !== undefined &&
@@ -608,7 +610,7 @@ export class TownFlyover {
 			so.alpha = 0.3;
 			so.zIndex = Z.actorShadow;
 			so.color = COLORS.shadow;
-			r.drawCircle(cam, wk.x + off.x, wk.y + off.y, WALKER_RADIUS * 2.1, so);
+			r.drawCircle(cam, wk.x + off.x, wk.y + off.y, WALKER_RADIUS * 2.1 * sizeOfZombie(i + 1), so);
 			// the same walker the horde draws: its pixel art once uploaded (ART-10), the flat humanoid otherwise
 			drawZombie(
 				r,
@@ -626,6 +628,8 @@ export class TownFlyover {
 				false,
 				false,
 				false,
+				// each idle walker is somebody (ART-18): the slot it walks in is its id, so it keeps its clothes all flight
+				i + 1,
 			);
 		}
 	}

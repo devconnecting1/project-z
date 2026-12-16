@@ -1,6 +1,6 @@
 /*
  * The characters' pixel art: survivors (each outfit, each grip, walking, swinging and downed, arms baked in), the
- * weapons in their hands, zombies (each type) and pets, rasterised from tools/character-model.mjs into the sprite
+ * weapons in their hands, zombies (each type, and the walker's eight looks: ART-18) and pets, rasterised from tools/character-model.mjs into the sprite
  * sheets laid out by src/client/view/charSheets.ts. Called by tools/gen-world-art.mjs, so the sheets go through the
  * town's pipeline: design/world-art/*.png, the manifest, `npm run cloud -- upload-art`, worldArtAssets.ts.
  *
@@ -196,6 +196,46 @@ function cleanUp(owner, cell, list, at) {
 }
 
 /**
+ * Makes `owner`'s silhouette exactly `like`'s (a texel mask, 1 = body): a texel the other drawing does not have is cleared,
+ * one it has and this drawing lost -- tracing a recoloured arm or a hair part can tip `cleanUp` the other way on a texel at
+ * the edge -- takes the part most of its neighbours belong to. This is how every look of the walker (ART-18) keeps the
+ * plain walker's silhouette to the texel, so that one pair of white masks (zombiesFill, zombiesRim) is every look's.
+ */
+function fitSilhouette(owner, cell, like) {
+	for (let k = 0; k < owner.length; k++) if (owner[k] >= 0 && like[k] !== 1) owner[k] = -1;
+	const counts = new Map();
+	for (let again = true; again;) {
+		again = false;
+		for (let j = 0; j < cell; j++) {
+			for (let i = 0; i < cell; i++) {
+				const k = j * cell + i;
+				if (owner[k] >= 0 || like[k] !== 1) continue;
+				counts.clear();
+				let best = -1;
+				let bestN = 0;
+				for (const [dx, dy] of RING) {
+					const x = i + dx;
+					const y = j + dy;
+					if (x < 0 || y < 0 || x >= cell || y >= cell) continue;
+					const q = owner[y * cell + x];
+					if (q < 0) continue;
+					const c = (counts.get(q) ?? 0) + 1;
+					counts.set(q, c);
+					if (c > bestN) {
+						bestN = c;
+						best = q;
+					}
+				}
+				if (best >= 0) {
+					owner[k] = best;
+					again = true;
+				}
+			}
+		}
+	}
+}
+
+/**
  * One cell: `parts` at screen heading `heading`, `cell` texels square, the body's centre on the cell's centre.
  * Returns the colour (RGBA bytes as floats) and the mask (0 empty, 1 body, 2 outline).
  */
@@ -258,6 +298,7 @@ export function rasterCell(parts, heading, cell, opts = {}) {
 	}
 	const at = (x, y) => (x < 0 || y < 0 || x >= cell || y >= cell ? -1 : owner[y * cell + x]);
 	cleanUp(owner, cell, list, at);
+	if (opts.like !== undefined) fitSilhouette(owner, cell, opts.like);
 	const out = new Float32Array(n * 4);
 	const mask = new Uint8Array(n);
 	for (let j = 0; j < cell; j++) {
@@ -379,6 +420,20 @@ export function sheetSpecs() {
 	zombies.push({ parts: M.zombieParts(5, 0, 0, true) });
 	for (const s of steps) zombies.push({ parts: M.zombieParts(4, s, 0, false, true) });
 
+	// the walker's ex-people (ART-18): every look at every stride, each cell the plain walker's silhouette to the texel
+	// (`like`: rasterCell fits it), so the plain walker's Fill / Rim cells are every look's masks
+	const plain = new Map();
+	const walkerLike = step => col => {
+		const key = step * 100 + col;
+		if (!plain.has(key))
+			plain.set(key, rasterCell(M.zombieParts(1, step), S.dirHeading(col), S.ZOMBIE_CELL, {}).mask);
+		return plain.get(key);
+	};
+	const walkers = [];
+	for (let look = 0; look < S.WALKER_LOOKS; look++) {
+		for (const s of steps) walkers.push({ parts: M.walkerParts(look, s), like: walkerLike(s) });
+	}
+
 	// two outfits per sheet (survivorsA: plain, Santa; survivorsB: Zombie, Cowboy)
 	const survivorSheets = [];
 	for (let sheet = 0; sheet < S.SURVIVOR_SHEETS; sheet++) {
@@ -424,6 +479,7 @@ export function sheetSpecs() {
 		if (rows.length !== want) throw new Error(`${name}: ${rows.length} rows, charSheets.ts says ${want}`);
 	};
 	check("zombies", zombies, S.ZOMBIE_ROWS);
+	check("walkers", walkers, S.WALKER_ROWS);
 	survivorSheets.forEach((rows, i) => check(`survivors ${i}`, rows, S.SURVIVOR_ROWS));
 	check("weapons", weapons, S.WEAPON_ROWS);
 	check("dogs", dogs, S.DOG_ROWS);
@@ -437,6 +493,7 @@ export function sheetSpecs() {
 		})),
 		{ name: "weapons", cell: S.WEAPON_CELL, rows: weapons, outline: "drop" },
 		{ name: "zombies", cell: S.ZOMBIE_CELL, rows: zombies, masks: true },
+		{ name: "zombiesB", cell: S.ZOMBIE_CELL, rows: walkers },
 		{ name: "dogs", cell: S.DOG_CELL, rows: dogs },
 		{ name: "birds", cell: S.BIRD_CELL, rows: birds },
 	];
@@ -457,6 +514,8 @@ const DESCRIPTIONS = {
 	weapons: "weapons in hand: each melee weapon swung and held, then the guns and bows (ART-09)",
 	zombies:
 		"zombies: walker, spitter, exploder, charger, jumper x 3 strides; spitter wind-ups, jumper in the air, charger charging (ART-10)",
+	zombiesB:
+		"walkers, the ex-people: 8 looks (office worker, nurse, police officer, firefighter, cook, hoodie, mechanic, t-shirt) x 3 strides, the plain walker's silhouette cell by cell, so zombiesFill / zombiesRim rows 0-2 are their masks (ART-18)",
 	zombiesFill: "zombies: white silhouettes of the same cells (tint: hit flash, lit fuse)",
 	zombiesRim: "zombies: white outlines of the same cells (tint: the hit outline, the lit fuse's yellow)",
 	dogs: "pets: Carolina, Malamute, Doberman x 3 trot strides + 3 tail wags (ART-11)",
@@ -478,7 +537,11 @@ export function characterArt(Tex) {
 		const rim = spec.masks === true ? new Tex(cols * cell, spec.rows.length * cell) : undefined;
 		spec.rows.forEach((row, ri) => {
 			for (let col = 0; col < cols; col++) {
-				const r = rasterCell(row.parts, S.dirHeading(col), cell, { ink: row.ink, outline: spec.outline });
+				const r = rasterCell(row.parts, S.dirHeading(col), cell, {
+					ink: row.ink,
+					outline: spec.outline,
+					like: row.like?.(col),
+				});
 				const b = cellBounds(r);
 				if (b.x0 < 1 || b.y0 < 1 || b.x1 > cell - 2 || b.y1 > cell - 2) {
 					throw new Error(

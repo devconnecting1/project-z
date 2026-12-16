@@ -1,7 +1,7 @@
 /*
  * The characters' pixel art at run time (docs/DESIGN_RULES.md ART-08..ART-11): the survivors, the horde and the pets
- * drawn from the sprite sheets tools/character-art.mjs bakes (design/world-art: survivorsA / B, weapons, zombies, dogs,
- * birds and the white Fill / Rim masks), laid out by client/view/charSheets.ts.
+ * drawn from the sprite sheets tools/character-art.mjs bakes (design/world-art: survivorsA / B, weapons, zombies, zombiesB
+ * -- the walker's eight looks, ART-18 --, dogs, birds and the white Fill / Rim masks), laid out by client/view/charSheets.ts.
  *
  * WHY SHEETS, AND NOT ROTATED SPRITES. Every pose is baked at CHAR_DIRS (32) screen headings, and a character sprite
  * is always drawn UNROTATED on screen, from the column of its heading (ImageRectOffset). A rotated Pixelated
@@ -36,10 +36,12 @@ import {
 	dirIndex,
 	dogRow,
 	survivorSheet,
+	walkerRow,
 	zombieRow,
 } from "./charSheets";
 import { artId } from "./worldArt";
 import { WORLD_TEXEL, WorldArtName } from "./worldArtAssets";
+import { TONE_TINTS } from "./zombieLooks";
 
 const WHITE = COLORS.white;
 
@@ -190,6 +192,12 @@ export function drawSurvivorCell(
  * draws the flat humanoid). The arguments are the flat drawing's (humanoidView.drawHumanoid): `sc` is its scale
  * (radius / 18, times the jumper's lift), `flash` 0..1 the hit flash, `windup` the spitter's 0..10; `air` is a
  * jumper in flight, `rush` a charger charging, `blink` the lit fuse's red beat (red body, yellow outline).
+ *
+ * A walker is somebody (ART-18): `look` (0..WALKER_LOOKS - 1, client/view/zombieLooks.ts `lookOfZombie`) dresses it from
+ * the zombiesB sheet -- the plain walker's cell, same silhouette, other clothes, hair and skin -- and `tone` (a
+ * TONE_TINTS index) tints the cell a shade, so a horde is not a row of copies. Both are -1 for none (the plain walker, as
+ * before). A look whose sheet has no id (not uploaded yet, still in moderation, or given up after a failed load) draws the
+ * plain walker, tone and all: the horde still varies in shade and size. The masks are the plain walker's whatever the look.
  */
 export function drawZombieArt(
 	r: Renderer,
@@ -207,13 +215,22 @@ export function drawZombieArt(
 	air: boolean,
 	rush: boolean,
 	blink: boolean,
+	look = -1,
+	tone = -1,
 ): boolean {
 	if (!zombieArtLive()) return false;
 	const k = kind >= 1 && kind <= 5 ? kind : 1;
 	const scale = (sc * HUMANOID_HALF_WIDTH) / ZOMBIE_BAKED_RADIUS[k];
-	const row = zombieRow(k, math.sin(phase), windup / 10, air, rush);
+	const step = math.sin(phase);
+	const row = zombieRow(k, step, windup / 10, air, rush);
 	const col = columnOf(cam, a);
-	drawCell(r, cam, artId("zombies") ?? "", ZOMBIE_CELL, col, row, x, y, scale, z, alpha, WHITE);
+	const dressed = k === 1 && look >= 0 ? artId("zombiesB") : undefined;
+	const tint = k === 1 && tone >= 0 ? TONE_TINTS[tone] : WHITE;
+	if (dressed !== undefined) {
+		drawCell(r, cam, dressed, ZOMBIE_CELL, col, walkerRow(look, step), x, y, scale, z, alpha, tint);
+	} else {
+		drawCell(r, cam, artId("zombies") ?? "", ZOMBIE_CELL, col, row, x, y, scale, z, alpha, tint);
+	}
 	if (blink) {
 		// the lit fuse: the flat drawing turns the body 80% red with a yellow outline, so does this
 		drawCell(
