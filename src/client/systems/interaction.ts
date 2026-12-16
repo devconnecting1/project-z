@@ -9,10 +9,14 @@ import {
 	isContainer,
 	lootRespawnHours,
 	mapItemLoot,
+	mapItemSpent,
+	refillMapItem,
 	rollBuildingLoot,
 	rollMapItemDrop,
 	rollYardLoot,
 	thiefFind,
+	spentSolidTest,
+	touchMapItem,
 } from "shared/sim/loot";
 import {
 	bodiesOverlapRect,
@@ -97,19 +101,35 @@ function spawnFromSolid(refs: GameRefs, by: PlayerState, s: Solid, kind: number,
 }
 
 /**
- * A melee/ranged hit lands on a map item (tree/car/trash). Own cooldown per solid
- * (DESIGN.MAP_ITEM_HIT_TIME); while on cooldown this is a no-op. Otherwise shakes the sprite and,
- * with DESIGN.MAP_ITEM_PERCENT% chance, drops loot from the object's table at `by`'s side.
+ * A melee/ranged hit lands on a map item (tree/car/trash). Own cooldown per solid (DESIGN.MAP_ITEM_HIT_TIME); while on
+ * cooldown this is a no-op. Otherwise shakes the sprite and takes a piece out of what the fixture still holds, at `by`'s
+ * side (shared/sim/loot.ts `rollMapItemDrop`, ITM-10: the server's `hitMapItem` rolls the very same, stock and all). An
+ * EMPTY one (`mapItemSpent`) gives nothing and does not even flinch; it fills again once its game hour has come.
  */
 export function hitMapItem(refs: GameRefs, s: Solid, choppingTool: boolean, by: PlayerState = refs.player): boolean {
+	if (mapItemLoot(s) === undefined) {
+		// not a fixture with a table: it flinches as it always did
+		const cd = hitCooldowns.get(s);
+		if (cd !== undefined && cd > 0) return false;
+		hitCooldowns.set(s, DESIGN.MAP_ITEM_HIT_TIME);
+		flinch(s, 0.25);
+		return true;
+	}
+	const seed = refs.world.townSeed ?? 0;
+	const hours = refs.daynight !== undefined ? worldHours(refs) : 0;
+	refillMapItem(s, seed, hours);
+	if (mapItemSpent(s, seed)) {
+		// empty from the start: its refill clock starts the first time somebody tries it, as the server's does
+		touchMapItem(s, seed, hours);
+		return false;
+	}
 	const cd = hitCooldowns.get(s);
 	if (cd !== undefined && cd > 0) return false;
 	hitCooldowns.set(s, DESIGN.MAP_ITEM_HIT_TIME);
 	flinch(s, 0.25);
-	// the shared table and roll (shared/sim/loot.ts): the server's hitMapItem rolls the very same
-	if (mapItemLoot(s) === undefined) return true;
-	const drop = rollMapItemDrop(s, choppingTool);
-	if (drop !== undefined) spawnFromSolid(refs, by, s, drop.kind, drop.index, drop.count);
+	for (const drop of rollMapItemDrop(s, choppingTool, seed, hours)) {
+		spawnFromSolid(refs, by, s, drop.kind, drop.index, drop.count);
+	}
 	return true;
 }
 
@@ -412,6 +432,8 @@ function hintFor(refs: GameRefs, target: InteractTarget): string | undefined {
 	}
 	if (target.kind === "mapItem") {
 		const s = target.solid;
+		// said, not promised (no "E:"): an empty tree, car or bin has nothing more to give until it fills again (ITM-10)
+		if (mapItemSpent(s, refs.world.townSeed ?? 0)) return langGet("Nothing left", refs.save.settings.langType);
 		if (s.kind === "tree") return "E: Shake tree";
 		return s.tags === "car" ? "E: Search car" : "E: Search trash";
 	}
@@ -447,7 +469,7 @@ export function interactHint(refs: GameRefs, by: PlayerState = refs.player): str
 	// build mode: the press is the build's (client/systems/build.ts takes it first), and it cancels
 	if (refs.pendingPlace >= 0) return BUILD_HINT;
 	// the server's query, full stacks passed over (ITM-07): a full stack never hides the door or the search behind it
-	const target = interactTarget(refs.world, by.x, by.y, noRoomIn(refs.save));
+	const target = interactTarget(refs.world, by.x, by.y, noRoomIn(refs.save), spentSolidTest(refs.world));
 	if (target !== undefined) return hintFor(refs, target);
 	// EDI-18, LEG-01: nothing else to do here, and a pane at hand -- the pill says what the press does, and that it is
 	// loud (the crash the street hears); only a press made under it breaks glass (`tryInteract`)
@@ -475,7 +497,7 @@ export class Interaction {
 		// mounted, E gets off -- and that, like getting on, is the server's (server/sim/vehicles.ts)
 		if (refs.pendingPlace >= 0 || by.ride !== undefined) return;
 		// what the hint named and what the server will pick: full stacks passed over (ITM-07)
-		const target = interactTarget(refs.world, by.x, by.y, noRoomIn(refs.save));
+		const target = interactTarget(refs.world, by.x, by.y, noRoomIn(refs.save), spentSolidTest(refs.world));
 		if (target === undefined) {
 			// EDI-18: nothing else to do here and a pane at hand (the pill said "E: Break window"): this press is for the
 			// glass. Online it says so on its command (HeldBit.Glass, carried with the edge: client/net/commands.ts) and the
@@ -495,6 +517,10 @@ export class Interaction {
 		}
 		// a press at a bank's vault door keeps the work going, as E held does (EDI-24: a touch screen taps)
 		if (target.kind === "door" && isVaultDoor(target.solid)) vaultSince = 0;
+		// an empty tree, car or bin (ITM-10): the press is the server's to refuse; the survivor is told at once
+		if (target.kind === "mapItem" && mapItemSpent(target.solid, refs.world.townSeed ?? 0)) {
+			fxMessage(refs, langGet("Nothing left", refs.save.settings.langType), by);
+		}
 		if (serverOwnsWorld()) {
 			// F3: the press is already on its way in the command's action edge, and the server picks the target itself.
 			// What it reached here is remembered, so the server's answer can be told for a pickup (./pickups.ts)

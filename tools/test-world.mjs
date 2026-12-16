@@ -54,6 +54,15 @@
  *      window with glass, nothing else stands on it; a pane is a way out for MP-24; the generated share; a newcomer's
  *      WorldInit names exactly the panes broken since generation and the client's mirror ends up with the server's.
  *
+ *  ab. FINITE TREES, CARS AND BINS (ITM-10): every one holds a stock drawn from the town's SEED and its own place (integers
+ *      only: the same on a second copy of the town, whatever the dice) -- a tree 3..6 pieces of wood (a shrub 1..2), a car
+ *      or a bin ONE search, 30% / 40% of them empty from the start, a refill never empty; the real server takes exactly the
+ *      stock out (the fruit only in the first take, an axe 2-3 a blow), tells everybody once when the last is gone (one
+ *      global DoorSet Open, protocol.ts note 28), gives nothing and flinches nothing from an empty one, and fills it again
+ *      after 48 h (tree) / 24 h (car) / 12 h (bin) with a DoorSet that clears Open; E on an empty one is refused and the
+ *      HUD says "Nothing left"; a newcomer's WorldInit names the fixtures the server touched and the mirror ends up with the
+ *      server's, the untouched ones derived from the seed; and the town's wood, before a base's worth is gone.
+ *
  * MP_PHASE is NOT changed (tools/test-net.mjs pins it): the simulation is built with `interactive: true`,
  * the switch `zombies: true` already uses for the horde.
  */
@@ -3830,6 +3839,411 @@ section("y2) ITM-09: a bicicleta da mochila e colocada e se monta (VEI-05: o vei
 	for (let i = 0; i < 40; i++) tick();
 	tick(P.packEdges(0, 0, 1, 0));
 	check(p.state.ride !== undefined, "E perto dela: o sobrevivente monta", `ride ${JSON.stringify(p.state.ride)}`);
+}
+
+section(
+	"ab) ITM-10: arvores, carros e lixeiras tem carga finita, sorteada da semente; o servidor guarda o esgotado, o cliente o ve, e volta depois de N horas",
+);
+{
+	const LOOT = require(join(SRC, "shared/sim/loot.ts"));
+	const TREES = require(join(SRC, "shared/data/trees.ts"));
+	const SPAWNS = require(join(SRC, "shared/data/spawns.ts"));
+	const Mirror = require(join(SRC, "client/net/worldMirror.ts"));
+	const CInter = require(join(SRC, "client/systems/interaction.ts"));
+	const { isMapItem } = require(join(SRC, "shared/sim/interactQuery.ts"));
+	const info = msg => console.log(`        ${msg}`);
+	const seed = DESIGN.TOWN_SEED;
+	const world = W.serverWorld(W.generateTown(seed));
+	const lowOf = s => TREES.TREE_SPECIES[TREES.treeSpecies(s.variant ?? 0)].low;
+	const trees = world.solids.filter(s => s.kind === "tree" && !lowOf(s));
+	const shrubs = world.solids.filter(s => s.kind === "tree" && lowOf(s));
+	const cars = world.solids.filter(s => s.tags === "car");
+	const bins = world.solids.filter(s => s.tags === "trash");
+	const stock0 = s => LOOT.mapItemStock(s, seed, 0);
+	const share = (list, n) => list.filter(s => stock0(s) === n).length / list.length;
+
+	// (a) the stock: drawn from the seed and the place, integers only
+	checkEq(world.townSeed, seed, "a cidade guarda a semente de que nasceu (WorldData.townSeed)");
+	const spread = [3, 4, 5, 6].map(n => share(trees, n));
+	check(
+		trees.length > 1000 &&
+			spread.every(x => x > 0.18 && x < 0.32) &&
+			trees.every(s => stock0(s) >= 3 && stock0(s) <= 6),
+		"uma arvore guarda de 3 a 6 pedacos de madeira, os quatro valores por igual",
+		`${trees.length} arvores: ${spread.map(x => `${(x * 100).toFixed(0)}%`).join(" ")}`,
+	);
+	check(
+		shrubs.length > 100 && shrubs.every(s => stock0(s) === 1 || stock0(s) === 2),
+		"um arbusto (a copa baixa, sem tronco) guarda 1 ou 2",
+		`${shrubs.length} arbustos`,
+	);
+	check(
+		cars.length > 300 && share(cars, 0) > 0.22 && share(cars, 0) < 0.36 && cars.every(s => stock0(s) <= 1),
+		"um carro tem UMA busca, e ~30% ja nascem vazios",
+		`${(share(cars, 0) * 100).toFixed(1)}% de ${cars.length}`,
+	);
+	check(
+		bins.length > 100 && share(bins, 0) > 0.3 && share(bins, 0) < 0.5 && bins.every(s => stock0(s) <= 1),
+		"uma lixeira tem UMA busca, e ~40% ja nascem vazias",
+		`${(share(bins, 0) * 100).toFixed(1)}% de ${bins.length}`,
+	);
+	const refills = [...cars.slice(0, 120), ...bins.slice(0, 80)];
+	check(
+		[1, 2, 3, 4].every(c => refills.every(s => LOOT.mapItemStock(s, seed, c) >= 1)),
+		"depois de esvaziado, o que enche de novo nunca vem vazio (so a primeira carga foi revirada por outros)",
+	);
+	// the same town on another machine: a second generation, and nothing of the dice
+	const twin = W.generateTown(seed);
+	const twinSolids = new Map(twin.solids.map(s => [s.id, s]));
+	setSeed(98765);
+	let same = 0;
+	let drawn = 0;
+	for (const s of world.solids) {
+		if (!isMapItem(s)) continue;
+		drawn += 1;
+		const t = twinSolids.get(s.id);
+		if (t !== undefined && LOOT.mapItemStock(t, twin.townSeed, 0) === LOOT.mapItemStock(s, seed, 0)) same += 1;
+	}
+	check(
+		drawn > 1500 && same === drawn,
+		"a cidade gerada de novo (outra maquina, outro sorteio) tem a mesma carga em cada arvore, carro e lixeira",
+		`${same}/${drawn}`,
+	);
+	check(
+		cars.slice(0, 50).every(s => LOOT.mapItemStock(s, seed + 1, 0) !== undefined) &&
+			cars.some(s => LOOT.mapItemStock(s, seed, 0) !== LOOT.mapItemStock(s, seed + 777, 0)),
+		"outra semente sorteia outra carga",
+	);
+
+	// (b) the numbers of a town, for the notes: what the wood is
+	const woodTrees = trees.reduce((n, s) => n + stock0(s), 0);
+	const woodShrubs = shrubs.reduce((n, s) => n + stock0(s), 0);
+	const binsWood = bins.filter(s => stock0(s) > 0).length;
+	const searches = cars.filter(s => stock0(s) > 0).length;
+	info(
+		`a cidade ${seed}: ${trees.length} arvores = ${woodTrees} de madeira, ${shrubs.length} arbustos = ${woodShrubs}, ${binsWood} lixeiras com 1 madeira, ${searches} carros com 1 sucata`,
+	);
+	const BASE = 250;
+	check(
+		woodTrees + woodShrubs >= 20 * BASE,
+		`ainda da para construir: so as arvores guardam 20 vezes a madeira de uma base inteira (${BASE}: 20 barricadas, uma porta, uma fogueira)`,
+		`${woodTrees + woodShrubs} de madeira`,
+	);
+
+	// (c) the REAL server's hits on a tree: exactly the stock, the fruit once, the flinch and the word to everybody
+	const sim = newSim(world);
+	const items = sim.items;
+	const pick = (list, n) => list.find(s => stock0(s) === n);
+	const taken = (from, kind, id) =>
+		world.items
+			.slice(from)
+			.filter(i => i.kind === kind && i.itemId === id)
+			.reduce((n, i) => n + i.count, 0);
+	const cadence = () => items.step(1);
+	items.rollNearby([], 100, 1);
+	drain(sim);
+	{
+		const tree = pick(trees, 5);
+		const from = world.items.length;
+		let hits = 0;
+		while (tree.spent !== true && hits < 20) {
+			hits += 1;
+			items.hitMapItem(tree, false, tree.x - 30, tree.y);
+			cadence();
+		}
+		const events = drain(sim).filter(e => e.ev.t === P.WorldEv.DoorSet);
+		check(
+			hits === 5 && taken(from, 4, 23) === 5 && tree.spent === true && tree.stock === 0,
+			"uma arvore de 5 com a faca: uma madeira por golpe, 5 golpes e acabou",
+			`${hits} golpes, ${taken(from, 4, 23)} de madeira`,
+		);
+		check(
+			events.length === 1 && events[0].ev.id === tree.id && events[0].ev.state === P.SolidState.Open,
+			"o golpe que a esvazia diz a todos UMA vez (DoorSet Open, nota 28)",
+			JSON.stringify(events.map(e => e.ev)),
+		);
+		tree.hitShake = 0;
+		const mark = world.items.length;
+		const again = items.hitMapItem(tree, false, tree.x - 30, tree.y);
+		check(
+			again === false &&
+				world.items.length === mark &&
+				tree.hitShake === 0 &&
+				items.cooldownOf(tree) === 0 &&
+				drain(sim).length === 0,
+			"vazia: nada cai, ela nem treme, nao conta recarga e nada vai para a rede",
+		);
+	}
+	{
+		const tree = pick(trees, 6);
+		const from = world.items.length;
+		let hits = 0;
+		setSeed(5);
+		while (tree.spent !== true && hits < 20) {
+			hits += 1;
+			items.hitMapItem(tree, true, tree.x - 30, tree.y);
+			cadence();
+		}
+		check(
+			taken(from, 4, 23) === 6 && hits >= 2 && hits <= 3,
+			"com um machado cada golpe leva 2 ou 3, e o ultimo so o que resta: 6 de madeira em 2 ou 3 golpes",
+			`${hits} golpes`,
+		);
+		drain(sim);
+	}
+	{
+		// the fruit hangs on the first harvest of a fill and never later; its chance is the table's
+		let fruitFirst = 0;
+		let fruitLater = 0;
+		let firsts = 0;
+		setSeed(11);
+		for (const t of trees.filter(s => stock0(s) === 6).slice(0, 220)) {
+			let first = true;
+			for (let i = 0; i < 6 && !LOOT.mapItemSpent(t, seed); i++) {
+				const drops = LOOT.rollMapItemDrop(t, false, seed, 0);
+				const fruit = drops.filter(d => d.kind === 3).length;
+				if (first) {
+					fruitFirst += fruit;
+					firsts += 1;
+				} else {
+					fruitLater += fruit;
+				}
+				first = false;
+			}
+		}
+		const rate = fruitFirst / (2 * firsts);
+		check(
+			fruitLater === 0 && rate > 0.06 && rate < 0.14,
+			"a fruta so vem na primeira colheita de uma carga, cada uma com a chance da tabela (10%)",
+			`${(rate * 100).toFixed(1)}% na primeira, ${fruitLater} depois`,
+		);
+	}
+
+	// (d) refill: each fixture on its own clock, near anybody or not, and the clients are told
+	{
+		const tree = pick(trees, 3);
+		const car = cars.find(s => stock0(s) === 1);
+		const bin = bins.find(s => stock0(s) === 1);
+		items.rollNearby([], 200, 1);
+		for (const f of [tree, car, bin]) {
+			let guard = 0;
+			while (f.spent !== true && guard++ < 10) {
+				items.hitMapItem(f, false, f.x - 30, f.y);
+				cadence();
+			}
+		}
+		const sets = drain(sim).filter(e => e.ev.t === P.WorldEv.DoorSet && e.ev.state === P.SolidState.Open);
+		checkEq(sets.length, 3, "a arvore, o carro e a lixeira esvaziados: tres avisos, um cada");
+		check(
+			tree.refillAt === 200 + SPAWNS.MAP_ITEM_STOCK.tree.refillHours &&
+				car.refillAt === 200 + SPAWNS.MAP_ITEM_STOCK.car.refillHours &&
+				bin.refillAt === 200 + SPAWNS.MAP_ITEM_STOCK.trash.refillHours &&
+				SPAWNS.MAP_ITEM_STOCK.tree.refillHours > SPAWNS.MAP_ITEM_STOCK.car.refillHours &&
+				SPAWNS.MAP_ITEM_STOCK.car.refillHours > SPAWNS.MAP_ITEM_STOCK.trash.refillHours,
+			"cada um com o seu relogio: a lixeira 12 h, o carro 24 h, a arvore 48 h (mais devagar)",
+		);
+		items.rollNearby([], 213, 1);
+		check(bin.spent === false && car.spent === true && tree.spent === true, "13 h depois so a lixeira encheu");
+		const afterBin = drain(sim).filter(e => e.ev.t === P.WorldEv.DoorSet);
+		check(
+			afterBin.length === 1 && afterBin[0].ev.id === bin.id && afterBin[0].ev.state === 0,
+			"...e todos ouvem: um DoorSet sem Open",
+		);
+		items.rollNearby([], 225, 1);
+		items.rollNearby([], 249, 1);
+		check(
+			car.spent === false && tree.spent === false && tree.stock >= 1 && tree.stock <= 6 && tree.stockCycle === 1,
+			"o carro enche as 24 h e a arvore as 48 h, com uma carga nova (ciclo 1)",
+		);
+		const from = world.items.length;
+		items.hitMapItem(car, false, car.x - 30, car.y);
+		check(taken(from, 4, 25) >= 1 && car.spent === true, "e o carro que encheu de novo se revista outra vez");
+		drain(sim);
+		// the empty-from-the-start: nothing to find, noted at the first try, back when its clock runs out
+		const bare = cars.find(s => stock0(s) === 0);
+		checkEq(
+			LOOT.mapItemSpent(bare, seed),
+			true,
+			"um carro que nasceu vazio ja e visto como vazio, sem ninguem ter tocado",
+		);
+		const mark = world.items.length;
+		items.rollNearby([], 300, 1);
+		// (the car searched again above fills again by now: that word is its, not this one's)
+		drain(sim);
+		const hit = items.hitMapItem(bare, false, bare.x - 30, bare.y);
+		check(
+			hit === false && world.items.length === mark && drain(sim).length === 0 && bare.refillAt === 324,
+			"a primeira tentativa nao acha nada, nao diz nada a ninguem (o cliente ja sabia) e comeca o relogio dele",
+		);
+		items.rollNearby([], 325, 1);
+		const back = drain(sim).filter(e => e.ev.t === P.WorldEv.DoorSet);
+		check(
+			bare.spent === false && back.length === 1 && back[0].ev.id === bare.id && back[0].ev.state === 0,
+			"vencido o relogio ele enche, e todos ouvem",
+		);
+	}
+
+	// (e) E on the real wire: an empty car is refused ("empty"), a full one gives its search
+	{
+		const box = emptyWorld();
+		box.townSeed = 4242;
+		// the two cars stand well apart (an empty car comes LAST for E, ITM-10: a full one within reach would take the press)
+		const at = (want, from = 1000) => {
+			for (let x = from; x < 9000; x += 7) {
+				const probe = { x, y: 1000, w: 90, h: 50, tags: "car", kind: "car" };
+				if (LOOT.mapItemStock(probe, 4242, 0) === want) return x;
+			}
+			return -1;
+		};
+		const mk = x =>
+			W.addSolid(box, {
+				kind: "car",
+				x,
+				y: 1000,
+				w: 90,
+				h: 50,
+				hp: 1,
+				hpMax: 1,
+				destructible: false,
+				tags: "car",
+			});
+		const emptyCar = mk(at(0));
+		const fullCar = mk(at(1, 2000));
+		const bsim = newSim(box);
+		const p = addPlayer(bsim, 0, emptyCar.x - 20, emptyCar.y + 25);
+		let seq = 0;
+		const press = () => {
+			seq += 1;
+			send(p, seq, 0, PRESS_E, seq / CFG.SIM_HZ);
+			return run(bsim, 1);
+		};
+		let seen = press();
+		check(
+			seen.some(o => o.outcome.kind === "refused" && o.outcome.why === "empty") &&
+				emptyCar.hitShake === undefined,
+			'E num carro vazio: o servidor recusa ("empty") e o carro nao treme',
+			JSON.stringify(seen.map(o => o.outcome.kind + ":" + (o.outcome.why ?? ""))),
+		);
+		p.state.x = fullCar.x - 20;
+		p.state.y = fullCar.y + 25;
+		for (let i = 0; i < 20; i++) bsim.step();
+		const before = box.items.length;
+		seen = press();
+		check(
+			seen.some(o => o.outcome.kind === "mapItem" && o.outcome.dropped === true) && box.items.length > before,
+			"E num carro com carga: a busca solta a sucata",
+			JSON.stringify(seen.map(o => o.outcome.kind)),
+		);
+		for (let i = 0; i < 60; i++) bsim.step();
+		seen = press();
+		check(
+			seen.some(o => o.outcome.kind === "refused" && o.outcome.why === "empty"),
+			"E de novo no mesmo carro: vazio, para todos",
+		);
+		// the client's HUD: "Nothing left" without a key, and the offline blow takes nothing either
+		const refs = { world: box, save: SAVE.defaultSave(), pendingPlace: -1, player: p.state, daynight: undefined };
+		const hint = CInter.interactHint(refs, p.state);
+		check(hint === "Nothing left", 'a HUD diz "Nothing left" (sem "E:": nao e promessa)', String(hint));
+		const offline = W.serverWorld(W.createWorld(4000, 4000));
+		offline.townSeed = 4242;
+		const car2 = W.addSolid(offline, {
+			kind: "car",
+			x: fullCar.x,
+			y: 1000,
+			w: 90,
+			h: 50,
+			hp: 1,
+			hpMax: 1,
+			destructible: false,
+			tags: "car",
+		});
+		const orefs = { world: offline, player: { x: car2.x - 30, y: car2.y }, daynight: undefined };
+		CInter.hitMapItem(orefs, car2, false, orefs.player);
+		const first = offline.items.length;
+		check(
+			first > 0 &&
+				car2.spent === true &&
+				CInter.hitMapItem(orefs, car2, false, orefs.player) === false &&
+				offline.items.length === first,
+			"o caminho do cliente sem servidor (o mesmo roll compartilhado) esvazia igual: uma busca e acabou",
+		);
+	}
+
+	// (f) the wire: a newcomer hears the fixtures the server touched, the mirror derives the rest, a reset clears them
+	{
+		const touched = world.solids.filter(s => s.stock !== undefined && isMapItem(s));
+		check(touched.length >= 8, "o servidor tocou algumas arvores, carros e lixeiras", `${touched.length}`);
+		drain(sim);
+		const sent = [];
+		const replicator = new Replicator(
+			sim,
+			{
+				snap: () => {},
+				fx: () => {},
+				world: (slot, packet) => sent.push({ slot, packet }),
+				worldAll: packet => sent.push({ slot: CFG.SLOT_NONE, packet }),
+			},
+			{ tick0Time: 0, mapHash: mapHashOf(world) },
+		);
+		const late = addPlayer(sim, 0, 3000, 3000);
+		replicator.welcome(late);
+		replicator.afterTick(1);
+		const got = [];
+		for (const x of sent.filter(m => m.slot === 0)) for (const e of P.decodeWorld(x.packet).events) got.push(e);
+		const byId = new Map(world.solids.map(s => [s.id, s]));
+		const sets = got.filter(e => e.t === P.WorldEv.DoorSet && isMapItem(byId.get(e.id) ?? {}));
+		checkEq(
+			sets
+				.map(e => e.id)
+				.sort((a, b) => a - b)
+				.join(","),
+			touched
+				.map(s => s.id)
+				.sort((a, b) => a - b)
+				.join(","),
+			"o WorldInit leva um DoorSet por arvore, carro ou lixeira TOCADO pelo servidor, e so eles",
+		);
+		const mirror = W.generateTown(seed);
+		Mirror.forgetMirrorIndex();
+		Mirror.resetMirror(mirror);
+		for (const e of got) if (Mirror.isMirrorEvent(e)) Mirror.applyMirrorEvent(mirror, e);
+		const mine = new Map(mirror.solids.map(s => [s.id, s]));
+		const wrong = world.solids.filter(
+			s => isMapItem(s) && LOOT.mapItemSpent(s, seed) !== LOOT.mapItemSpent(mine.get(s.id), mirror.townSeed),
+		);
+		checkEq(
+			wrong.length,
+			0,
+			"o espelho do cliente fica com cada arvore, carro e lixeira como o servidor (os intocados, da semente)",
+		);
+		const spentOne = touched.find(s => s.spent === true && stock0(s) > 0);
+		check(
+			spentOne !== undefined && mine.get(spentOne.id).spent === true && stock0(spentOne) > 0,
+			"um que o servidor esvaziou e que a semente dava cheio aparece vazio no cliente",
+		);
+		Mirror.resetMirror(mirror);
+		check(
+			mine.get(spentOne.id).spent === undefined &&
+				LOOT.mapItemSpent(mine.get(spentOne.id), mirror.townSeed) === (stock0(spentOne) === 0),
+			"um InitBegin novo devolve o espelho a cidade da semente (o esgotado volta a ser o que a semente dava)",
+		);
+		Mirror.forgetMirrorIndex();
+		const mapSets = {
+			tick: 1,
+			events: world.solids
+				.filter(isMapItem)
+				.map(s => ({ t: P.WorldEv.DoorSet, id: s.id, state: P.SolidState.Open })),
+		};
+		const enc = P.encodeWorld(mapSets);
+		const bytes = enc.packets.reduce((n, pk) => n + buffer.len(pk), 0);
+		info(
+			`todas as ${mapSets.events.length} arvores, carros e lixeiras esgotados: ${bytes} B de WorldInit (${enc.packets.length} pacote(s))`,
+		);
+		check(
+			enc.packets.length <= 2 && bytes < 20000,
+			"a cidade inteira esgotada cabe em dois lotes do WorldInit (o pior caso)",
+		);
+	}
 }
 
 if (failures > 0) {

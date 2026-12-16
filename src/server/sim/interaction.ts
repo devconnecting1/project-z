@@ -34,6 +34,7 @@ import {
 	SOLID_REACH,
 } from "shared/sim/interactQuery";
 import { noRoomIn } from "shared/sim/pickupRule";
+import { mapItemSpent, spentSolidTest } from "shared/sim/loot";
 import { segmentClear } from "shared/game/physics";
 import { buildingAt, isBlocking, querySolids, Solid, WorldData } from "shared/game/world";
 import { PlayerSaveData } from "shared/game/save";
@@ -236,7 +237,7 @@ export class ServerInteraction {
 		if (ctx.glass === true) return this.window(ctx);
 		// ITM-07: an item this save has no room for is passed over, so a full stack does not hide the door, the search
 		// or the repair behind it (review of 1186a83, M1); the client's hint passes the same check
-		const target = interactTarget(this.world, p.x, p.y, noRoomIn(ctx.save));
+		const target = interactTarget(this.world, p.x, p.y, noRoomIn(ctx.save), spentSolidTest(this.world));
 		if (target === undefined) {
 			// nothing else in reach: say why the item did not come (spends no cooldown, changes nothing)
 			const full = nearestGroundItem(this.world, p.x, p.y);
@@ -390,6 +391,12 @@ export class ServerInteraction {
 
 	private mapItem(ctx: InteractContext, s: Solid): InteractOutcome {
 		if (!this.inReach(ctx.state, s, SOLID_REACH)) return { kind: "refused", why: "range" };
+		// an empty tree, car or bin (ITM-10): nothing to shake or search, so nothing shakes; the survivor's HUD already says
+		// "Nothing left" (the same `mapItemSpent` answers it there)
+		if (mapItemSpent(s, this.world.townSeed ?? 0)) {
+			this.items.hitMapItem(s, false, ctx.state.x, ctx.state.y);
+			return { kind: "refused", why: "empty" };
+		}
 		if (this.items.cooldownOf(s) > 0) return { kind: "refused", why: "cooldown" };
 		const dropped = this.items.hitMapItem(s, false, ctx.state.x, ctx.state.y);
 		// §4.5 routes the shake "via Fx": it is cosmetic and self-correcting, so it does not need to be reliable

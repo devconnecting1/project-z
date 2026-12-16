@@ -838,9 +838,22 @@ export class ServerCombat {
 				landed = true;
 			} else if (h.solid !== undefined) {
 				kind = h.solid.kind === "car" || h.solid.kind === "tree" ? Net.HitKind.MapItem : Net.HitKind.Solid;
-				if (h.solid.kind === "car" && h.solid.tags === "car") this.hooks.chop?.(h.solid, false);
+				// a bullet only shakes the car: the search of a car, shared by the whole server, is E's and the melee's (ITM-10 --
+				// a shot at a zombie by the road must not use it up for everybody, and spill its parts on the asphalt)
+				if (h.solid.kind === "car" && h.solid.tags === "car") {
+					this.hooks.fx?.({
+						t: Net.FxType.SolidShake,
+						solidId: h.solid.id,
+						angle: math.atan2(h.y - sp.state.y, h.x - sp.state.x),
+						strength: 1,
+						x: h.x,
+						y: h.y,
+					});
+				}
 				// a pane stops the bullet and breaks (EDI-18): the pellets after it fly through the open frame
-				else if (windowIntact(h.solid)) this.hooks.glass?.(h.solid, false, 0);
+				else if (windowIntact(h.solid)) {
+					this.hooks.glass?.(h.solid, false, 0);
+				}
 			}
 			hits.push({ x: h.x, y: h.y, hit: kind });
 		}

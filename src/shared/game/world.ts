@@ -97,6 +97,22 @@ export interface Solid {
 	tags: string;
 	/** seconds of hit-shake left (tree/car/trash when struck); renderer offsets the sprite */
 	hitShake?: number;
+	/**
+	 * tree, car, bin (docs/DESIGN_RULES.md ITM-10): nothing left to take, for everybody. Undefined until the first look:
+	 * `mapItemSpent` (shared/sim/loot.ts) derives the first fill from the town's seed, so every client agrees with the server
+	 * about the ones that were empty from the start without a byte on the wire. After that the SERVER's word, as a `DoorSet`
+	 * with Open set (protocol.ts note 28), which the mirror lays here (client/net/worldMirror.ts).
+	 */
+	spent?: boolean;
+	/**
+	 * server and the offline client only (shared/sim/loot.ts `touchMapItem`): what is still to take from this tree, car or bin
+	 * (wood pieces / searches), the refill cycle it is in, whether its fruit is still to come (the first harvest of a fill),
+	 * and the game hour it fills again. Set by the first hit; never generated, never on the wire.
+	 */
+	stock?: number;
+	stockCycle?: number;
+	fresh?: boolean;
+	refillAt?: number;
 	/** true → ignored by collision (e.g. the building record whose walls are separate solids) */
 	passable?: boolean;
 	/**
@@ -396,6 +412,11 @@ export interface SolidGrid {
 }
 
 export interface WorldData {
+	/**
+	 * The seed this town was generated from (`generateTown`; 0 for a hand-made world): what draws the stock of every tree, car and
+	 * bin (ITM-10). The same on the server and every client, because it IS the seed.
+	 */
+	townSeed?: number;
 	solids: Array<Solid>;
 	items: Array<GroundItem>;
 	width: number;
@@ -3025,6 +3046,7 @@ function planInteriors(g: Gen): void {
 export function generateTown(seed = 0, pace?: () => void): WorldData {
 	const w = createWorld(DESIGN.WORLD_W, DESIGN.WORLD_H);
 	const townSeed = seed !== 0 ? seed : rndInt(1, 2147483646);
+	w.townSeed = townSeed;
 	const rng = new TownRng(townSeed);
 	const placer = new Placer(w);
 	const g: Gen = {

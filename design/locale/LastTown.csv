@@ -1096,6 +1096,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Drone charging
 ,,,Pick up
 ,pickup prompt: you're already carrying the max of this item,,full
+,"prompt by an empty tree, car or bin: it fills again later (no key)",,Nothing left
 ,,,Pick something up
 ,,,"Walk over food, ammo and materials. For weapons and gear, press use."
 ,,,Siphon Oil
@@ -1220,6 +1221,13 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"A new Rooms plate in the lobby. Create a room (public, friends only or private with a code) or join one: a room holds up to 8 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server."
 ,,,"When the countdown ends, the whole room travels together to a new town on a server of its own, at day 1 with a new life for everyone, and everybody starts at the same spot. Nobody else can join that town while you play, except a survivor of the room who dropped and comes back."
 ,,,"Rooms are still being tested, so the lobby shows them as In development for now."
+,,,Boss health bars
+,,,"Bosses now have a health bar: a big bar at the top of the screen with the boss's name and how much is left, and a thin bar over the boss in the street. The bar shows up when a boss is awake near you or coming for you, and goes away a few seconds after it is out of sight."
+,,,"Trees, cars and bins run out"
+,,,"Trees, cars and bins no longer give loot for ever. A tree holds 3 to 6 pieces of wood (an axe or a saw takes 2 or 3 at a time), a car or a bin gets one search, and some start empty already."
+,,,"When one runs out it is empty for everybody on the server: a bare trunk, a car with its door open and the window broken, a bin tipped over. Touching it says Nothing left instead of wasting a swing."
+,,,"Shooting a car only shakes it: its one search is yours to take, not something a stray bullet can use up. An empty tree, car or bin never steals the E button from a door, a fire or a barricade next to it."
+,,,"They fill up again after a while: a bin after half a day, a car after a day and a tree after two days of game time. If you emptied one, go and look for another."
 ,,,"When you fall and someone is still standing, the death screen is short and clear: Leave, Spectate, and Rebirth now when you have the coins. The line under You died tells when you wake at daybreak and how many survivors are still standing."
 ,,,"Spectate follows a survivor who is still standing: the camera goes to them and you see what they see, nothing more. The bar at the top says who it is and how long until daybreak. Switch who you watch with its arrows, or with the left and right keys, and leave when you like."
 ,,,"While you watch, your own health, hotbar and touch controls are hidden (they showed a fallen survivor's numbers over someone else's view), and the bar is slim: about the height of the top buttons on any screen. If the survivor you watch falls or leaves, the bar moves you to the next one. When nobody is left, the town falls as before. The menu and the shop stay open to you while you watch, and the town goes on behind them."

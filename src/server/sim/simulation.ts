@@ -1445,6 +1445,7 @@ export class ServerSimulation {
 		this.vehicles?.step(this.tickDt);
 		// the grid keeps running with nobody in town: the sun still charges the boxes (ELE-02)
 		this.power?.step(this.tickDt, this.tick);
+		items.setHours(gameHours(this.clock.day, this.clock.dayTime));
 		if (this.roster.size() === 0) return;
 		items.rollNearby(this.bodies, gameHours(this.clock.day, this.clock.dayTime), this.tickDt);
 		// ITM-07: the supplies under each survivor's body, by the E press's own checks; the save is dirty as after one

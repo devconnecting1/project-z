@@ -340,6 +340,7 @@ export const CONTEXT = {
 
 	// ground items and crafting proximity
 	full: "pickup prompt: you're already carrying the max of this item",
+	"Nothing left": "prompt by an empty tree, car or bin: it fills again later (no key)",
 	smelter: '"Near you" list item: a lit brazier/furnace (for smelting)',
 
 	// the lobby's Rooms window (client/ui/rooms.ts)
