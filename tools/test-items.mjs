@@ -5470,10 +5470,10 @@ function fakeRoblox() {
 				}
 				return pred() ? t : -1;
 			},
-			/** the world clock `seconds` of real time before daybreak (night runs at 1.2× TIME_SPEED) */
+			/** the world clock `seconds` of real time before daybreak (night runs at NIGHT_CLOCK_FACTOR× TIME_SPEED) */
 			nightLeft(seconds) {
 				const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
-				const hours = seconds * DESIGN.TIME_SPEED * 1.2;
+				const hours = seconds * DESIGN.TIME_SPEED * DESIGN.NIGHT_CLOCK_FACTOR;
 				server.sim.clock.setClock(6 - hours);
 			},
 			shutdown() {

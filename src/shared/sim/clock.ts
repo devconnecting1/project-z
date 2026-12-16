@@ -3,8 +3,8 @@
  * no random numbers: DayNight (client, F0) and the server's waves (F2) drive their own state with these rules, and a
  * client replays the server's clock between two Clock messages with them.
  *
- * Original speeds: the night runs 1.2× and the day 0.8× DESIGN.TIME_SPEED, i.e. a 605 s game day
- * (day 6h–19h 387 s + night 19h–6h 218 s).
+ * Speeds (IA-09): the day runs DAY_CLOCK_FACTOR (0.94×) and the night NIGHT_CLOCK_FACTOR (0.95×) DESIGN.TIME_SPEED,
+ * i.e. a ~605 s game day (day 6h–19h ~329 s + night 19h–6h ~276 s). The original was 0.8× / 1.2× (387 s + 218 s).
  */
 import { DESIGN } from "shared/engine/constants";
 
@@ -22,23 +22,34 @@ export interface ClockAnnouncement {
 	morning: boolean;
 }
 
-/** in the order they are announced when one step passes several (a long frame) */
-export const CLOCK_ANNOUNCEMENTS: ReadonlyArray<ClockAnnouncement> = [
-	{ hour: 19, text: "Wave 1", morning: false },
-	{ hour: 22, text: "Wave 2", morning: false },
-	{ hour: 1, text: "Wave 3", morning: false },
-	{ hour: 7, text: "Good morning", morning: true },
+/**
+ * In the order they are announced when one step passes several (a long frame). Only the morning: the night has no
+ * waves on the screen any more (IA-07, the owner's request of 2026-12-16) -- the horde comes as one tide that thickens
+ * until dawn, and the sky's countdown ("Night in", "Daybreak in") is the only clock the player needs.
+ */
+export const CLOCK_ANNOUNCEMENTS: ReadonlyArray<ClockAnnouncement> = [{ hour: 7, text: "Good morning", morning: true }];
+
+/**
+ * The night's tide (IA-07). The night's horde is still promised at dusk in three queues (the original's table,
+ * shared/data/spawns.ts: early night, late night, small hours), but each queue POURS EVENLY across its stretch of the
+ * night instead of all at once at 19:00, 22:00 and 01:00: the first from nightfall to 22:00, the second to 01:00, the
+ * third -- the biggest -- to 05:00, so the worst is the small hours and the last hour before dawn is the survivors'.
+ */
+export const HORDE_PHASES: ReadonlyArray<{ from: number; to: number }> = [
+	{ from: 19, to: 22 },
+	{ from: 22, to: 1 },
+	{ from: 1, to: 5 },
 ];
 
 /**
  * The hour the night ends (MP-21). It is 06:00 and not the 07:00 of "Good morning": 06:00 is where
- * `isNightAt` turns false and the clock goes back to day speed, so 19:00 → 06:00 is the 11 h at 1.2× the
+ * `isNightAt` turns false and the clock goes back to day speed, so 19:00 → 06:00 is the 11 h at NIGHT_CLOCK_FACTOR× the
  * rule prices the night at (~3.6 real minutes). A survivor who has to wait out the night waits for THIS.
  */
 export const DAY_BREAK_HOUR = 6;
 
 /**
- * The hour the night falls, and the horde with it (wave 1, CLOCK_ANNOUNCEMENTS): where `isNightAt` turns true. The
+ * The hour the night falls, and the horde with it (the tide, HORDE_PHASES): where `isNightAt` turns true. The
  * HUD's sky counts down to it by day ("Night in 2:10", client/ui/hudSky.ts).
  */
 export const NIGHTFALL_HOUR = 19;
@@ -50,7 +61,7 @@ export function isNightAt(dayTime: number): boolean {
 
 /** game hours per real second at this time of day */
 export function clockSpeed(dayTime: number): number {
-	return DESIGN.TIME_SPEED * (isNightAt(dayTime) ? 1.2 : 0.8);
+	return DESIGN.TIME_SPEED * (isNightAt(dayTime) ? DESIGN.NIGHT_CLOCK_FACTOR : DESIGN.DAY_CLOCK_FACTOR);
 }
 
 /**
@@ -61,7 +72,7 @@ export function clockSpeed(dayTime: number): number {
  * the clock depend on where the ticks happened to fall.
  */
 function forwardSpeed(dayTime: number): number {
-	return DESIGN.TIME_SPEED * (dayTime >= 19 || dayTime < 6 ? 1.2 : 0.8);
+	return DESIGN.TIME_SPEED * (dayTime >= 19 || dayTime < 6 ? DESIGN.NIGHT_CLOCK_FACTOR : DESIGN.DAY_CLOCK_FACTOR);
 }
 
 /** the next hour at which the speed changes, starting from `dayTime` in [0, 24); 30 = 06:00 of the next day */
@@ -142,6 +153,20 @@ export function secondsUntilHour(dayTime: number, hour: number): number {
 /** real seconds of one whole night, 19:00 → 06:00 at night speed (~3.6 min) — MP-21's price for a death */
 export const NIGHT_REAL_SECONDS = secondsUntilHour(NIGHTFALL_HOUR, DAY_BREAK_HOUR);
 
+/** real seconds left for tide `phase` (0..2) to pour, at `dayTime`; 0 once its stretch is over (or before it starts) */
+/** real seconds of a whole stretch of the tide (HORDE_PHASES[phase]) */
+export function hordeSpanSeconds(phase: number): number {
+	const p = HORDE_PHASES[phase];
+	return secondsUntilHour(p.from, p.to);
+}
+
+export function hordeSecondsLeft(phase: number, dayTime: number): number {
+	const p = HORDE_PHASES[phase];
+	const span = secondsUntilHour(p.from, p.to);
+	const gone = secondsUntilHour(p.from, dayTime);
+	return math.max(0, span - gone);
+}
+
 /** real seconds of one whole day, 06:00 → 19:00 at day speed (~6.4 min): the HUD's sky crosses it once */
 export const DAY_REAL_SECONDS = secondsUntilHour(DAY_BREAK_HOUR, NIGHTFALL_HOUR);
 
@@ -176,7 +201,8 @@ export function crossed(prev: number, cur: number, t: number): boolean {
 /** night wave `wave` (1–3) spawns at this time: wave 1 after 19h, wave 2 after 22h, wave 3 between 1h and 6h */
 export function waveActive(wave: number, dayTime: number): boolean {
 	if (wave === 1) return dayTime > 19;
-	if (wave === 2) return dayTime > 22;
+	// IA-07: the second stretch runs past midnight to 01:00 (HORDE_PHASES), so its queue is never cut off at 00:00
+	if (wave === 2) return dayTime > 22 || dayTime < 1;
 	return dayTime > 1 && dayTime < 6;
 }
 

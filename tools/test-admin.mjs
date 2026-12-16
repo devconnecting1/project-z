@@ -540,10 +540,10 @@ function bootServer({ privateServer = false } = {}) {
 			}
 			return pred() ? t : -1;
 		},
-		/** the world clock `seconds` of real time before daybreak (night runs at 1.2× TIME_SPEED) */
+		/** the world clock `seconds` of real time before daybreak (night runs at NIGHT_CLOCK_FACTOR× TIME_SPEED) */
 		nightLeft(seconds) {
 			const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
-			const hours = seconds * DESIGN.TIME_SPEED * 1.2;
+			const hours = seconds * DESIGN.TIME_SPEED * DESIGN.NIGHT_CLOCK_FACTOR;
 			server.sim.clock.setClock(6 - hours);
 		},
 		shutdown() {
@@ -1257,7 +1257,7 @@ section("5) the clock tools move the SERVER's clock for everybody, pay no skippe
 	res = t.tool(t.admin, { op: "wave" });
 	verify(
 		"wave at noon: wave 1 at 18:59",
-		res.ok && Math.abs(c.dayTime - 18.99) < 1e-6 && res.message === "Wave 1 incoming",
+		res.ok && Math.abs(c.dayTime - 18.99) < 1e-6 && res.message === "Horde: the first tide comes now",
 		res.message,
 	);
 	hands();
@@ -1266,7 +1266,7 @@ section("5) the clock tools move the SERVER's clock for everybody, pay no skippe
 	res = t.tool(t.admin, { op: "wave" });
 	verify(
 		"wave at 20:00: wave 2 at 21:59",
-		res.ok && Math.abs(c.dayTime - 21.99) < 1e-6 && res.message === "Wave 2 incoming",
+		res.ok && Math.abs(c.dayTime - 21.99) < 1e-6 && res.message === "Horde: more come now",
 		res.message,
 	);
 	const d2 = c.day;
@@ -1287,7 +1287,10 @@ section("5) the clock tools move the SERVER's clock for everybody, pay no skippe
 	res = t.tool(t.admin, { op: "wave" });
 	verify(
 		"wave at 03:00: wave 3 refilled, the hands stay",
-		res.ok && Math.abs(c.dayTime - t3) < 1e-6 && c.waveQueues[2] > 0 && res.message === "Wave 3 refilled",
+		res.ok &&
+			Math.abs(c.dayTime - t3) < 1e-6 &&
+			c.waveQueues[2] > 0 &&
+			res.message === "Horde: the worst of the night refilled",
 		`${res.message} ${c.dayTime}`,
 	);
 	// a slider dragged: three DIFFERENT sets are three lines (a line keeps what it says: L3 of the review)
@@ -2643,6 +2646,18 @@ section("25) review L5: an admin's bosses do not keep the town's asleep, and eac
 	h.population.population.spawnBoss(h.refs);
 	const natural = h.bossRoster.list.filter(b => b.unpaid !== true).length;
 	verify("P-L5: the town's boss still wakes beside two admin bosses", natural === 1, `${natural} natural`);
+	// IA-08: it comes back 8 to 12 days later, and never a second one of its type while it stands
+	const { DESIGN: D } = require(join(SRC, "shared/engine/constants.ts"));
+	const back = anchor.nextDay - t.s.sim.clock.day;
+	verify(
+		`IA-08: the anchor comes back ${D.BOSS_RETURN_MIN_DAYS}-${D.BOSS_RETURN_MAX_DAYS} days after it woke`,
+		back >= D.BOSS_RETURN_MIN_DAYS && back <= D.BOSS_RETURN_MAX_DAYS,
+		`${back} days`,
+	);
+	anchor.nextDay = 0;
+	h.population.population.spawnBoss(h.refs);
+	const twice = h.bossRoster.list.filter(b => b.unpaid !== true).length;
+	verify("IA-08: a boss still standing is not woken a second time at its square", twice === 1, `${twice} natural`);
 	res = t.tool(t.admin, { op: "spawn", spawn: "boss2", count: 1, x: bat.x, y: bat.y, chase: false });
 	verify("...and a third admin boss is still refused", !res.ok && /admin bosses/.test(res.error), res.error);
 	const snap = lastSnapOf(t.s, t.admin);

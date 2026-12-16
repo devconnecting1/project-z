@@ -10,7 +10,8 @@
  *
  * What does NOT change: the original's wave table (shared/data/spawns.ts, sys_spawn_time_light). The queues are
  * filled once, between 18:00 and 18:30, with exactly `pop.waveN` walkers and `pop.specialWaveN` specials, and
- * they pour from 19:00, 22:00 and 01:00. The F1 pacing director (shared/sim/ai/director.ts) still only stretches
+ * they pour as one tide through the night (IA-07: each evenly from 19:00, 22:00 and 01:00 to the end of its stretch,
+ * shared/sim/clock.ts HORDE_PHASES; no "Wave" on the screen any more). The F1 pacing director (shared/sim/ai/director.ts) still only stretches
  * the INTERVAL between two wave spawns, inside its own limits — a relief paces a wave, it never shortens one.
  * This module owns no spawn interval at all, so there is nothing here for the director to fight with.
  *
@@ -481,10 +482,10 @@ export class WorldClock implements AiClock {
 	}
 }
 
-/** CLOCK_ANNOUNCEMENTS carries the text; the wire carries an AnnounceKind and an argument (§4.5) */
-function announcementOf(hour: number, text: string): WorldAnnouncement {
-	if (hour === 19) return { msg: AnnounceKind.Wave, arg: 1, text };
-	if (hour === 22) return { msg: AnnounceKind.Wave, arg: 2, text };
-	if (hour === 1) return { msg: AnnounceKind.Wave, arg: 3, text };
+/**
+ * CLOCK_ANNOUNCEMENTS carries the text; the wire carries an AnnounceKind and an argument (§4.5). Only the morning is
+ * announced: the night's waves are no longer told on the screen (IA-07), and AnnounceKind.Wave stays on the wire unused.
+ */
+function announcementOf(_hour: number, text: string): WorldAnnouncement {
 	return { msg: AnnounceKind.Morning, arg: 0, text };
 }

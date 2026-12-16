@@ -1359,10 +1359,11 @@ section("H10. um chefe na borda da area de interesse nao ruge a cada volta; a vi
 		`${askedOf("bossRoar")} rugidos`,
 	);
 	asked.length = 0;
-	ga.onMessage("Wave 1");
+	// IA-07: the night has no wave announcements any more, the morning is the clock's one announcement
+	ga.onMessage("Good morning");
 	advance(2);
-	ga.onMessage("Wave 1");
-	check(askedOf("stingerWave1") === 1, "o mesmo anuncio duas vezes (uma reconexao): uma vinheta");
+	ga.onMessage("Good morning");
+	check(askedOf("stingerDawn") === 1, "o mesmo anuncio duas vezes (uma reconexao): uma vinheta");
 	ga.stopRun();
 	advance(0.5);
 });

@@ -594,10 +594,10 @@ function bootServer({ privateServer = false } = {}) {
 			}
 			return pred() ? t : -1;
 		},
-		/** the world clock `seconds` of real time before daybreak (night runs at 1.2× TIME_SPEED) */
+		/** the world clock `seconds` of real time before daybreak (night runs at NIGHT_CLOCK_FACTOR× TIME_SPEED) */
 		nightLeft(seconds) {
 			const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
-			const hours = seconds * DESIGN.TIME_SPEED * 1.2;
+			const hours = seconds * DESIGN.TIME_SPEED * DESIGN.NIGHT_CLOCK_FACTOR;
 			server.sim.clock.setClock(6 - hours);
 		},
 		/**
@@ -5184,7 +5184,9 @@ section("37) BEM: the dead survivor alone is told why (UI-13), and the dawn asks
 			s.nightLeft(1);
 			const t0 = clockNow;
 			const dawnAt = s.runUntil(() => s.sim.clock.dayTime >= 6 && s.sim.clock.dayTime < 12, 10, 0.25);
-			s.run(Cad.EVENT_SAVE_DELAY + 1.5, 0.25);
+			// the write is due EVENT_SAVE_DELAY s after daybreak and runs at the next event scan, so it lands within
+			// EVENT_SAVE_DELAY + EVENT_SCAN_S s (saveCadence.ts): where in the 1 s scan the dawn falls is not the test's to pin
+			s.run(Cad.EVENT_SAVE_DELAY + Cad.EVENT_SCAN_S + 0.5, 0.25);
 			const told = s.env.services.ReplicatedStorage.FindFirstChild("Net")
 				.FindFirstChild("SaveAck")
 				.sent.filter(e => e.to === p && e.args[0]?.store !== undefined)
@@ -5192,10 +5194,10 @@ section("37) BEM: the dead survivor alone is told why (UI-13), and the dawn asks
 			check(
 				dawnAt >= 0 &&
 					times.length === 1 &&
-					times[0] - t0 <= dawnAt + Cad.EVENT_SAVE_DELAY + 0.5 &&
+					times[0] - t0 <= dawnAt + Cad.EVENT_SAVE_DELAY + Cad.EVENT_SCAN_S &&
 					s.stored(u)?.settings?.bgm === 0.123 &&
 					told.includes("saved"),
-				`daybreak with the survivor standing: one write ${Cad.EVENT_SAVE_DELAY} s after it, and "saved" told (the dawn card's line)`,
+				`daybreak with the survivor standing: one write within ${Cad.EVENT_SAVE_DELAY + Cad.EVENT_SCAN_S} s of it, and "saved" told (the dawn card's line)`,
 				`${times.length} write(s) ${times.map(t => (t - t0).toFixed(2)).join(", ")} s in (dawn ${dawnAt} s); told ${JSON.stringify(told)}`,
 			);
 		} finally {

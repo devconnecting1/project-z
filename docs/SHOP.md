@@ -70,7 +70,7 @@ A coluna **Preço** é conferida linha a linha contra os dados pelo `test:shop` 
 
 Uma hora de jogo na cidade rende, com os números que o servidor paga (`coinsPerHour`), `3600 / 605,2` dias × a
 parte das meias-noites pagas × 3 moedas, mais os recordes × 10 e os chefes × 8. O dia de jogo tem **605,2 s reais**
-(06:00–19:00 a 0,8× e 19:00–06:00 a 1,2× `TIME_SPEED`, `shared/sim/clock.ts`; o teste integra o relógio do mundo e
+(06:00–19:00 a 0,94× e 19:00–06:00 a 0,95× `TIME_SPEED`, IA-09, `shared/sim/clock.ts`; o teste integra o relógio do mundo e
 confere). As suposições de cada perfil estão em `INCOME_PROFILES`, escritas para serem discutidas — e medidas: quando o
 jogo for público, o painel Economy do Creator Hub dá as fontes "Day survived", "Record milestone" e "Boss" por jogador
 (`docs/ANALYTICS.md`), e é com elas que o modelo se corrige.
@@ -84,7 +84,7 @@ jogo for público, o painel Economy do Creator Hub dá as fontes "Day survived",
 - **Novo:** morre na maioria das noites nas ondas 1 e 2 (antes da meia-noite, então aquele dia não paga), não chega
   perto de chefe, alcança o dia 5 nas primeiras ~7 h.
 - **Médio:** vive a maioria das noites, ajuda num chefe a cada duas horas, recorde de ~30 dias em ~30 h.
-- **Forte:** quase nunca perde uma meia-noite, caça chefes (acordam do dia 5 do mundo, a cada 3 dias), ~45 dias em ~30 h.
+- **Forte:** quase nunca perde uma meia-noite, caça chefes (acordam do dia 8 do mundo, cada um a cada 8 a 12 dias: IA-08), ~45 dias em ~30 h.
 - **Uma vida** (`lifeHours`): as horas de jogo do dia 1 de uma vida até o New game ou o fim da cidade (MP-22: todos
   caídos e ninguém pagando). É quanto dura o pet de um pacote (o `resetRun` o leva), e é contra ela que o pacote se
   preça.

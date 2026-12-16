@@ -3,15 +3,7 @@
 // a bank without an id plays nothing of ours: every event on it keeps its library take (DESIGN_RULES SND-01)
 
 export type AudioBank =
-	| "ui"
-	| "items"
-	| "weapons"
-	| "impacts"
-	| "cues"
-	| "weather"
-	| "musicCombat"
-	| "musicCombatHigh"
-	| "musicBoss";
+	"ui" | "items" | "weapons" | "impacts" | "cues" | "weather" | "musicCombat" | "musicCombatHigh" | "musicBoss";
 
 /** "rbxassetid://...", or "" until the bank is uploaded (or while the upload is not this bank's WAV) */
 export const AUDIO_BANK_IDS: Record<AudioBank, string> = {

@@ -132,8 +132,8 @@ export function deathCauseLine(note: DeathNote): string {
  * Each is a fact of this game -- where it comes from is on its line -- and says what to TRY, never what went wrong.
  */
 const TIPS_NIGHT: ReadonlyArray<string> = [
-	// shared/sim/clock.ts (the waves at 19:00, 22:00, 01:00) and IA-01 (a closed door bars their eyes)
-	"Waves come at 19:00, 22:00 and 01:00. Get behind a door.",
+	// shared/sim/clock.ts (the horde is one tide from 19:00 to daybreak, IA-07) and IA-01 (a closed door bars their eyes)
+	"At night the horde keeps coming. Get behind a door.",
 	// IA-01: the survivor's own light is seen 130 u past where it reaches; the dark shrinks their eyes
 	"Your light lets them see you from farther away.",
 	// IA-02: a gun is heard 800-1400 u away, a blade only by what it hits
