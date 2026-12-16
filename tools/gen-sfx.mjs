@@ -34,8 +34,8 @@
  *   Roblox takes WAV (Open Cloud Assets API: .mp3 / .ogg / .wav / .flac, <= 7 min, <= 20 MB, <= 48 kHz), but it
  *   COUNTS uploads: the Open Cloud guide lists 100 audio uploads a month for an ID-verified account and 10 for one
  *   that is not (docs: cloud/guides/usage-assets). Sixty takes as sixty files would spend a month's quota twice.
- *   So the takes are packed into six banks -- one WAV each, the takes 0.25 s of silence apart -- and the game plays
- *   a window of the bank (shared/data/sounds.ts `takes`, Sound.PlaybackRegion). Six uploads for the whole set; a
+ *   So the takes are packed into seven banks -- one WAV each, the takes 0.25 s of silence apart -- and the game plays
+ *   a window of the bank (shared/data/sounds.ts `takes`, Sound.PlaybackRegion). Seven uploads for the whole set; a
  *   change re-uploads only its bank.
  *
  * 32 kHz, 16-bit, mono: the sample rate of the 16-bit era, 16 kHz of bandwidth (plenty for these sounds, and part of
@@ -484,6 +484,9 @@ export const TARGETS = {
 	heart: -18,
 	thunder: -16,
 };
+
+/** a soundtrack's loudness (integrated, LUFS; tools/gen-music.mjs finishes every track to it) */
+export const MUSIC_TARGET = -16;
 
 /** the most a take's peaks are pushed down to reach its loudness (dB): a transient keeps its snap */
 export const MAX_LIMIT = 6;
@@ -1533,13 +1536,161 @@ export const SPEC = [
 		why: "Below 10 %: 128 bpm, the beats almost on top of each other.",
 		render: () => heartLoop(128),
 	},
+	// ---------------------------------------------------------------- combat: the bank that replaced the engine's stand-ins
+	{
+		name: "meleeHit",
+		bank: "combat",
+		category: "impact",
+		takes: 3,
+		volume: 0.34,
+		pitch: [0.92, 1.08],
+		why: "A blunt thwack: a bright 2 kHz snap, a 420 Hz knock, a body thump falling 150 to 60 Hz and a little crunch. Replaces the engine's hit.wav (SND-01).",
+		render: (rng, take) => {
+			const out = buf(0.24);
+			mix(out, shape(filt(noise(rng, 0.01), "bp", 2000 + take * 250, 1.6), envAD(0.0002, 0.0025)), 1.6);
+			mix(out, shape(filt(noise(rng, 0.12), "bp", 380 + take * 45, 2.2), envAD(0.0008, 0.022)), 2.2);
+			osc(out, { freq: sweep(150 + take * 10, 60, 0.03), amp: t => 0.9 * envAD(0.001, 0.04)(t) });
+			mix(out, filt(noise(rng, 0.05, envAD(0.001, 0.012), 0.35), "lp", 3200), 0.4, 0.006);
+			return saturate(out, 3.2);
+		},
+	},
+	{
+		name: "playerHurt",
+		bank: "combat",
+		category: "impact",
+		takes: 2,
+		volume: 0.4,
+		pitch: [0.97, 1.03],
+		why: "A hit taken, read at once: a dull body thump and a short falling square blip (a minor third down), no voice. Replaces the engine's 'oof' (SND-01, UI legibility).",
+		render: (rng, take) => {
+			const out = buf(0.28);
+			osc(out, { freq: sweep(120, 50, 0.03), amp: envAD(0.001, 0.05) });
+			mix(out, filt(noise(rng, 0.08, envAD(0.001, 0.02)), "lp", 900), 0.8);
+			const root = [64, 62][take];
+			mix(
+				out,
+				notes(
+					0.28,
+					[
+						[0.012, root, 0.06, 0.05, 0.55],
+						[0.07, root - 3, 0.12, 0.07, 0.5],
+					],
+					{ duty: 0.25, sq: 0.45, tri: 0.6, lp: 3200 },
+				),
+				0.8,
+			);
+			return saturate(out, 1.8);
+		},
+	},
+	{
+		name: "playerDeath",
+		bank: "combat",
+		category: "stinger",
+		volume: 0.45,
+		pitch: [1, 1],
+		why: "The fall: a heavy thud, then a detuned pair of tones sliding an octave down under a closing filter into a dark tail -- the same descent the death music starts with (SND-09).",
+		render: rng => {
+			const dur = 2.0;
+			const out = buf(dur);
+			osc(out, { freq: sweep(95, 35, 0.06), amp: t => 1.1 * envAD(0.001, 0.12)(t) });
+			mix(out, filt(noise(rng, 0.3, envAD(0.002, 0.07)), "lp", 500), 1.0);
+			const tone = buf(dur);
+			const f = t => hz(57) * Math.pow(2, -Math.min(1, t / 1.3));
+			const amp = t => (t < 0.08 ? 0 : 0.32 * envAD(0.05, 0.6)(t - 0.08));
+			osc(tone, { wave: "saw", freq: f, amp });
+			osc(tone, { wave: "saw", freq: t => f(t) * 1.006, amp });
+			osc(tone, { wave: "tri", freq: t => f(t) / 2, amp: t => 0.8 * amp(t) });
+			mix(out, filt(tone, "lp", sweep(2400, 300, 0.6), 0.9));
+			return reverb(saturate(out, 1.4), { size: 1.1, wet: 0.3, tail: 1.2 });
+		},
+	},
+	{
+		name: "zombieDeath",
+		bank: "combat",
+		category: "impact",
+		takes: 3,
+		volume: 0.36,
+		pitch: [0.9, 1.05],
+		why: "A wet splat, then the body dropping a beat later (a 70 Hz thud, a low crunch, grit scattering): the zombie falls, no voice. Replaces the engine's 'oof' (SND-01).",
+		render: (rng, take) => {
+			const out = buf(0.55);
+			const wet = filt(
+				noise(rng, 0.16, envAD(0.002, 0.04)),
+				"bp",
+				t => 420 + take * 35 + 120 * Math.sin(TAU * 10 * t),
+				2.4,
+			);
+			mix(out, wet, 1.3);
+			const at = [0.13, 0.17, 0.11][take];
+			osc(out, { freq: sweep(78, 38, 0.05), amp: t => (t < at ? 0 : 1.0 * envAD(0.002, 0.09)(t - at)) });
+			mix(out, filt(noise(rng, 0.2, envAD(0.002, 0.05)), "lp", 420), 1.1, at);
+			mix(out, filt(noise(rng, 0.16, envAD(0.004, 0.05), 0.18), "hp", 2200), 0.18, at + 0.01);
+			return saturate(out, 2.4);
+		},
+	},
+	{
+		name: "debrisGlass",
+		bank: "combat",
+		category: "impact",
+		takes: 3,
+		volume: 0.28,
+		pitch: [0.95, 1.08],
+		why: "A sharp crack, then shards: short high partials (2.5 to 7.5 kHz) scattered thinner and thinner over 0.4 s over a falling shimmer. Replaces the engine's glassbreak.wav (SND-01).",
+		render: (rng, take) => {
+			const dur = 0.6;
+			const out = buf(dur);
+			mix(out, shape(filt(noise(rng, 0.012), "hp", 3000), envAD(0.0002, 0.003)), 1.8);
+			mix(out, filt(filt(noise(rng, 0.3, envAD(0.002, 0.07)), "hp", 4000), "lp", 11000), 0.35);
+			const shards = 16 + take * 3;
+			for (let i = 0; i < shards; i++) {
+				const at = 0.004 + Math.pow(rng(), 1.8) * 0.42;
+				const f = 2500 + rng() * 5000;
+				const tau = 0.012 + rng() * 0.05;
+				const a = 0.25 * (1 - at / 0.5) * (0.5 + rng() * 0.5);
+				osc(out, { freq: f, amp: t => a * envAD(0.0004, tau)(t), at, dur: tau * 6 });
+				osc(out, { freq: f * 1.53, amp: t => 0.4 * a * envAD(0.0004, tau * 0.7)(t), at, dur: tau * 5 });
+			}
+			return out;
+		},
+	},
+	{
+		name: "explosion",
+		bank: "combat",
+		category: "shot",
+		takes: 2,
+		volume: 0.55,
+		pitch: [0.92, 1.06],
+		why: "A crack, a blast whose lowpass closes from 6 kHz to 250 Hz, a 55 Hz boom, a long rumble and debris crackle, in the street's reverb. Replaces the engine's impact_explosion_03 (SND-01).",
+		render: (rng, take) => {
+			const dur = 1.5;
+			const out = buf(dur);
+			mix(out, shape(filt(noise(rng, 0.006), "hp", 2000), envAD(0.0002, 0.0018)), 1.4);
+			mix(out, filt(noise(rng, dur, envAD(0.002, 0.18 + take * 0.04)), "lp", sweep(6000, 250, 0.14), 0.8), 1.3);
+			osc(out, { freq: sweep(70, 30, 0.35), amp: t => 1.2 * envAD(0.004, 0.35)(t) });
+			mix(out, filt(noise(rng, dur, envAD(0.03, 0.55)), "lp", 180), 1.4, 0.01);
+			mix(
+				out,
+				filt(
+					noise(rng, 0.9, t => envAD(0.05, 0.3)(t), 0.06),
+					"bp",
+					1500,
+					1.2,
+				),
+				0.5,
+				0.12,
+			);
+			return reverb(saturate(out, 2.6), { size: 1.25, wet: 0.28, tail: 1.2 });
+		},
+	},
 ];
 
 /**
  * `weather` (LUZ-05) is a bank of its own, after the five: the thunder came when `cues` already had an approved id, and a
- * sixth small upload for it leaves the stingers and the heartbeat on the take the owner already has.
+ * sixth small upload for it leaves the stingers and the heartbeat on the take the owner already has. `combat` (SND-10)
+ * is the seventh for the same reason: the blunt hit, the hurt and death cues, the zombie's fall, glass and the blast
+ * replace engine stand-ins without re-uploading `weapons` or `impacts`.
  */
-export const BANKS = ["ui", "items", "weapons", "impacts", "cues", "weather"];
+export const BANKS = ["ui", "items", "weapons", "impacts", "cues", "weather", "combat"];
 
 // ---------------------------------------------------------------- rendering
 
@@ -1816,11 +1967,30 @@ function previewHtml(manifest, banks) {
 		}
 		rows.push("</tbody></table>");
 	}
-	const audios = BANKS.map(b => {
-		const file = manifest.banks.find(x => x.name === b).file;
-		const rel = relative(dirname(PREVIEW), join(AUDIO_DIR, file)).split("\\").join("/");
-		return `<audio id="bank-${b}" preload="auto" src="${rel}"></audio>`;
-	}).join("\n");
+	const tracks = manifest.banks.filter(b => b.music === true);
+	if (tracks.length > 0) {
+		rows.push("<h2>music <small>design/audio/banks/music*.wav (tools/gen-music.mjs)</small></h2>");
+		rows.push(
+			"<table><thead><tr><th>Track</th><th>Play</th><th>Loudness</th><th>What it is</th></tr></thead><tbody>",
+		);
+		for (const b of tracks) {
+			const s = manifest.sounds[b.name];
+			const m = s.metrics[0];
+			rows.push(
+				`<tr><td><code>${esc(b.name)}</code><br><small>music · vol ${s.volume}</small></td><td class="takes"><button data-bank="${b.name}" data-start="0" data-len="${b.seconds}" data-loop="true" title="play (loops)"><span>${b.seconds.toFixed(1)} s</span></button></td><td><small>${m.lufs.toFixed(1)} LUFS integrated<br>peak ${m.truePeak.toFixed(1)} dBTP</small></td><td>${esc(s.why)}</td></tr>`,
+			);
+		}
+		rows.push("</tbody></table>");
+	}
+	const audios = manifest.banks
+		.map(x => x.name)
+		.map(b => {
+			const file = manifest.banks.find(x => x.name === b).file;
+			const rel = relative(dirname(PREVIEW), join(AUDIO_DIR, file)).split("\\").join("/");
+			const music = manifest.banks.find(x => x.name === b).music === true;
+			return `<audio id="bank-${b}" preload="${music ? "none" : "auto"}" src="${rel}"></audio>`;
+		})
+		.join("\n");
 	return `<!doctype html>
 <html lang="en">
 <head>
@@ -1903,7 +2073,10 @@ function readmeMd(manifest) {
 	L.push("## Events");
 	L.push("");
 	L.push("Loudness is each take's momentary max (ITU-R BS.1770, 400 ms, LUFS); the true peak is 4× oversampled. The");
-	L.push("mix level is the loudness plus the catalogue's base volume (in dB) before the Settings sliders.");
+	L.push(
+		"mix level is the loudness plus the catalogue's base volume (in dB) before the Settings sliders. A music track",
+	);
+	L.push("(`tools/gen-music.mjs`) is measured as its integrated loudness instead: it plays for minutes, not 400 ms.");
 	L.push("");
 	L.push("| Event | Bank | Takes | Loudness (LUFS) | Peak (dBTP) | Mix level | Why it fits |");
 	L.push("| ----- | ---- | ----- | --------------- | ----------- | --------- | ----------- |");
@@ -1931,7 +2104,40 @@ function readmeMd(manifest) {
 
 // ---------------------------------------------------------------- entry
 
+/**
+ * The soundtrack (tools/gen-music.mjs, SND-09): each track is its own bank, listed in design/audio/music.json, and one
+ * event that loops over the whole file. The WAVs are the music generator's (it checks them with `--check`); this only
+ * hashes them and puts them in the manifest, so upload-audio sends them like any bank and audioAssets.ts gets their
+ * windows.
+ */
+export function musicTracks() {
+	const path = join(AUDIO_DIR, "music.json");
+	if (!existsSync(path)) return [];
+	return JSON.parse(readFileSync(path, "utf8")).map(t => {
+		// only design/audio/banks/<name>.wav, as cloud.mjs reads it
+		if (!/^\w+$/.test(String(t.name)) || t.file !== `banks/${t.name}.wav`) throw new Error(`music.json: ${t.name}`);
+		return { ...t, bytes: readFileSync(join(AUDIO_DIR, t.file)) };
+	});
+}
+
 function manifestOf(sounds, bankBytes) {
+	const music = musicTracks();
+	const all = { ...sounds };
+	for (const t of music) {
+		all[t.name] = {
+			bank: t.name,
+			category: "music",
+			target: MUSIC_TARGET,
+			volume: t.volume,
+			pitchMin: 1,
+			pitchMax: 1,
+			why: t.why,
+			takes: [{ startAt: 0, maxPlay: t.seconds }],
+			metrics: [{ seconds: t.seconds, lufs: t.lufs, truePeak: t.truePeak }],
+			loopStart: 0,
+			loopEnd: t.seconds,
+		};
+	}
 	return {
 		generator: "tools/gen-sfx.mjs",
 		sampleRate: SR,
@@ -1944,8 +2150,16 @@ function manifestOf(sounds, bankBytes) {
 			file: `banks/${b}.wav`,
 			seconds: round3((bankBytes[b].length - 44) / 2 / SR),
 			sha1: sha1(bankBytes[b]),
-		})),
-		sounds,
+		})).concat(
+			music.map(t => ({
+				name: t.name,
+				file: t.file,
+				seconds: round3((t.bytes.length - 44) / 2 / SR),
+				sha1: sha1(t.bytes),
+				music: true,
+			})),
+		),
+		sounds: all,
 	};
 }
 

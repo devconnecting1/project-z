@@ -1099,7 +1099,7 @@ const AUDIO_DIR = process.env.PZ_AUDIO_DIR ?? join(ROOT, "design", "audio");
  *
  * The Assets API for audio (create.roblox.com, cloud/guides/usage-assets and audio/assets, read 2026-09-24): .mp3 /
  * .ogg / .wav / .flac (`audio/wav`), up to 7 minutes and 20 MB, <= 48 kHz, mono or stereo; audio cannot be UPDATED (a
- * changed bank is a new asset); and audio uploads are counted per month -- the reason the set is six banks, not
+ * changed bank is a new asset); and audio uploads are counted per month -- the reason the set is seven banks, not
  * sixty files. An upload is private to its creator: an experience owned by the same user or group plays it.
  */
 async function uploadAudio(flags) {

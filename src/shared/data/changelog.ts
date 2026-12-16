@@ -111,6 +111,23 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Music for the fight",
+				items: [
+					"Last Town has music of its own now, written for the game in the same 8-bit style as its sounds. When three or more zombies are chasing you at night, the night music turns into a fight theme, and it stays until no zombie has chased you for six seconds, so it does not stop and start in the middle of a fight.",
+					"The fight theme grows with the danger: with eight or more zombies on you, or with less than half of your health, a melody and a heavier beat come in on top, in time with it.",
+					"A boss close by has a theme of its own, by day too, and it plays over the fight theme. The day stays quiet, as before, with only the sounds of the town.",
+				],
+			},
+			{
+				kind: "new",
+				title: "Sounds of the fight",
+				items: [
+					"A hit with a bat or a blade, glass breaking and explosions now have sounds made for the game, in the same style as the guns.",
+					"Taking damage and dying have short sounds of their own, and a zombie that dies falls to the ground with a thud, in place of the old 'oof' all three shared.",
+				],
+			},
+			{
+				kind: "new",
 				title: "A Christmas town",
 				items: [
 					"For the holidays the town is under snow: snow on the lawns, the long grass, the forest and the roofs, frost on the trees, string lights on many houses and decorated pine trees.",

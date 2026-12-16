@@ -10,7 +10,15 @@
  *    at dawn. They ride the BGM bus and are capped well below the music, so nothing ever jumps out.
  *  - HEARTBEAT: below 35% HP, in three levels like the original (35% / 22% / 10%), crossfading between
  *    them. It stops as soon as the survivor heals back over the threshold, and while dead.
+ *  - COMBAT AND BOSS (our own tracks, tools/gen-music.mjs, DESIGN_RULES SND-09): at night, COMBAT_ENTER zombies chasing
+ *    the survivor within COMBAT_RANGE turn the night bed into the combat track, on the same channel (a crossfade, never
+ *    two beds at full volume); it goes back only after COMBAT_LEAVE seconds with none chasing, so a fight that breathes
+ *    does not flip the music. Its second stem runs in sync from the same frame and only changes volume: a crowd
+ *    (COMBAT_HIGH_ENTER) or the survivor under half HP brings the melody in. A living boss near beats all of it, by day
+ *    too: a boss wakes at any hour, and a boss fight in silence would read as nothing happening. The day's calm keeps no
+ *    music. A track whose bank has no approved id yet is an empty slot: the night bed simply stays.
  */
+import { isSilentSlot, SoundName, soundDef } from "shared/data/sounds";
 import { audio, AudioTrack } from "./audio";
 
 /** HP ratio at which each heartbeat level starts */
@@ -19,6 +27,23 @@ const HEART_L2 = 0.22;
 const HEART_L3 = 0.1;
 /** how far above its threshold the HP has to climb before a heartbeat level is left */
 export const HEART_HYSTERESIS = 0.03;
+
+/** zombies chasing the survivor (shared/sim/ai/memory.ts Aware 3), within COMBAT_RANGE, that start the combat music */
+export const COMBAT_ENTER = 3;
+/** world units around the survivor where a chasing zombie counts */
+export const COMBAT_RANGE = 700;
+/** seconds with no zombie chasing before the combat music goes back to the night bed */
+export const COMBAT_LEAVE = 6;
+/** zombies chasing that bring the second stem in, and how many it takes to send it away again */
+export const COMBAT_HIGH_ENTER = 8;
+export const COMBAT_HIGH_LEAVE = 5;
+/** HP ratio under which the second stem comes in, and over which it may leave */
+export const COMBAT_HIGH_HP = 0.5;
+export const COMBAT_HIGH_HP_LEAVE = 0.55;
+/** seconds the second stem takes to come in or go away (its volume, not a restart: it stays in sync) */
+export const COMBAT_HIGH_FADE = 2.5;
+/** world units around the survivor where a living boss starts the boss music */
+export const BOSS_RANGE = 1400;
 
 /** dawn bird layer: full between these hours, faded at the edges */
 const DAWN_FROM = 6;
@@ -31,6 +56,18 @@ export interface MusicState {
 	/** hp / hpMax of the local survivor */
 	hpRatio: number;
 	dead: boolean;
+	/** zombies chasing the survivor within COMBAT_RANGE (0 when left out) */
+	chasing?: number;
+	/** a living boss within BOSS_RANGE */
+	bossNear?: boolean;
+	/** seconds since the last update (0 when left out) */
+	dt?: number;
+}
+
+/** is our track `name` playable now (its bank has an approved, loaded id)? */
+function hasTrack(name: SoundName): boolean {
+	const def = soundDef(name);
+	return def !== undefined && !isSilentSlot(def);
 }
 
 /** 0..1 ramp of the dawn bird layer at this hour */
@@ -46,18 +83,28 @@ export class GameMusic {
 	private dawn: AudioTrack;
 	private heart: AudioTrack;
 	private heartLevel = 0;
+	/** the combat track's second stem: started with the first, only its volume moves */
+	private high: AudioTrack;
+	private inCombat = false;
+	/** seconds since a zombie last chased the survivor */
+	private calmFor = 0;
+	private highOn = false;
+	private highLevel = 0;
 
 	constructor() {
 		this.bed = audio.createTrack("bgm", 2.5, 3.5);
+		this.high = audio.createTrack("bgm", 2.5, 3.5);
 		this.dawn = audio.createTrack("bgm", 4, 4);
 		this.heart = audio.createTrack("bgm", 1.2, 1.5);
 	}
 
 	/** called every frame of a live run */
 	update(s: MusicState): void {
-		this.bed.set(s.isNight ? "bgmNight" : "ambDay");
+		const bed = this.pickBed(s);
+		this.bed.set(bed);
 		// dead: the world keeps breathing, but quietly (nothing is "playing" any more)
 		this.bed.setLevel(s.dead ? 0.35 : 1);
+		this.updateHigh(s, bed === "musicCombat");
 
 		const dawn = s.dead ? 0 : dawnLevel(s.dayTime);
 		if (dawn > 0.01) {
@@ -68,6 +115,44 @@ export class GameMusic {
 		}
 
 		this.updateHeartbeat(s);
+	}
+
+	/** what the bed channel plays now: the boss, the combat, or the hour's own bed (SND-09) */
+	pickBed(s: MusicState): SoundName {
+		const base: SoundName = s.isNight ? "bgmNight" : "ambDay";
+		if (s.dead) {
+			this.inCombat = false;
+			return base;
+		}
+		// the combat state: in with COMBAT_ENTER chasing at night, out after COMBAT_LEAVE seconds with none
+		const chasing = s.chasing ?? 0;
+		this.calmFor = chasing > 0 ? 0 : this.calmFor + (s.dt ?? 0);
+		if (!s.isNight) this.inCombat = false;
+		else if (chasing >= COMBAT_ENTER) this.inCombat = true;
+		else if (this.calmFor >= COMBAT_LEAVE) this.inCombat = false;
+		if (s.bossNear === true && hasTrack("musicBoss")) return "musicBoss";
+		if (this.inCombat && hasTrack("musicCombat")) return "musicCombat";
+		return base;
+	}
+
+	/**
+	 * The second stem of the combat track. It is set on the same frame as the first (so both start together and, being
+	 * one length, stay in sync) and stays playing while the combat lasts; only its level moves, over COMBAT_HIGH_FADE.
+	 */
+	private updateHigh(s: MusicState, combat: boolean): void {
+		if (!combat || !hasTrack("musicCombatHigh")) {
+			this.high.stop();
+			this.highOn = false;
+			this.highLevel = 0;
+			return;
+		}
+		const chasing = s.chasing ?? 0;
+		if (chasing >= COMBAT_HIGH_ENTER || s.hpRatio < COMBAT_HIGH_HP) this.highOn = true;
+		else if (chasing <= COMBAT_HIGH_LEAVE && s.hpRatio >= COMBAT_HIGH_HP_LEAVE) this.highOn = false;
+		const step = (s.dt ?? 0) / COMBAT_HIGH_FADE;
+		this.highLevel = this.highOn ? math.min(1, this.highLevel + step) : math.max(0, this.highLevel - step);
+		this.high.set("musicCombatHigh");
+		this.high.setLevel(this.highLevel);
 	}
 
 	/**
@@ -108,6 +193,11 @@ export class GameMusic {
 	/** back to the menus: nothing from the run keeps playing behind the UI */
 	stop(): void {
 		this.bed.stop();
+		this.high.stop();
+		this.inCombat = false;
+		this.calmFor = 0;
+		this.highOn = false;
+		this.highLevel = 0;
 		this.dawn.stop();
 		this.heart.stop();
 		this.heartLevel = 0;
