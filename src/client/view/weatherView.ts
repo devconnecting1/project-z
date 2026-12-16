@@ -135,7 +135,9 @@ for (let i = 0; i < STREAKS_STORM; i++) {
  * the pool the rain warmed is enough. Flakes drift side to side as they fall; none with Reduce Motion or with the
  * Weather effects off, half on the Low tier, like the rain.
  */
-const FLAKES_CALM = 40;
+const FLAKES_CALM = 60;
+/** a snowfall's flakes per rain streak it replaces */
+const FLAKES_PER_STREAK = 2;
 /** flakes: size (u), fall speed (u/s), sway (u) and its period (s), opacity */
 const FLAKE_SIZE = 6;
 const FLAKE_FALL = 110;
@@ -143,6 +145,14 @@ const FLAKE_FALL_STORM = 260;
 const FLAKE_SWAY = 18;
 const FLAKE_SWAY_S = 2.6;
 const FLAKE_ALPHA = 0.85;
+/**
+ * The snow's haze (TEM-03), as a fog density (FOG_SCREEN_MAX × it opaque past FOG_FULL_R, clear around the survivor
+ * up to FOG_CLEAR_R): a light fall veils the far street, a snowfall (a rain day) hides it like a dawn fog's edge, a
+ * blizzard (a storm) is close to a day of fog. The clear core stays the same at every one: a body next to you reads.
+ */
+const SNOW_HAZE_CALM = 0.22;
+const SNOW_HAZE_FALL = 0.5;
+const SNOW_HAZE_BLIZZARD = 0.75;
 
 /** the flat puddle (no texture id): how dark the water and how bright the sheen at full wet */
 const PUDDLE_ALPHA = 0.5;
@@ -474,21 +484,27 @@ export class WeatherView {
 		if (!(W > 0 && H > 0)) return;
 		const storm = this.storm && this.rain > 0.02;
 		const area = math.min(1, (W * H * cam.zoom * cam.zoom) / REF_AREA);
-		const heavy = (storm ? STREAKS_STORM : STREAKS_RAIN) * this.rain;
+		// snow falls thicker than rain streaks (a flake is a dot, a streak a line): twice the streaks' count at most
+		const heavy = (storm ? STREAKS_STORM : STREAKS_RAIN) * FLAKES_PER_STREAK * this.rain;
 		let n = math.ceil(math.max(FLAKES_CALM, heavy) * math.max(0.25, area));
 		if (f.low) n = math.ceil(n / 2);
-		if (n > STREAKS_STORM) n = STREAKS_STORM;
+		if (n > STREAKS_STORM * 2) n = STREAKS_STORM * 2;
 		const fall = storm ? FLAKE_FALL_STORM : FLAKE_FALL;
 		const slant = storm ? STREAK_SLANT_STORM : 0;
 		const dx = math.sin(slant);
 		const dy = math.cos(slant);
 		const o = this.flake;
 		o.alpha = FLAKE_ALPHA;
-		for (let i = 0; i < n; i++) {
-			const speed = fall * STREAK_K[i];
-			const sway = math.sin((f.clock / FLAKE_SWAY_S + STREAK_U[i]) * math.pi * 2) * FLAKE_SWAY;
-			const ax = STREAK_U[i] * W + dx * speed * f.clock + sway;
-			const ay = STREAK_V[i] * H + dy * speed * f.clock;
+		for (let k = 0; k < n; k++) {
+			// the second half reuses the streaks' places crossed over (u from v, v from another u): no new table
+			const i = k % STREAKS_STORM;
+			const second = k >= STREAKS_STORM;
+			const u = second ? STREAK_V[i] : STREAK_U[i];
+			const w = second ? STREAK_U[(i * 7 + 3) % STREAKS_STORM] : STREAK_V[i];
+			const speed = fall * STREAK_K[i] * (second ? 0.8 : 1);
+			const sway = math.sin((f.clock / FLAKE_SWAY_S + u) * math.pi * 2) * FLAKE_SWAY;
+			const ax = u * W + dx * speed * f.clock + sway;
+			const ay = w * H + dy * speed * f.clock;
 			const x = v.minX + ((((ax - v.minX) % W) + W) % W);
 			const y = v.minY + ((((ay - v.minY) % H) + H) % H);
 			r.drawRect(cam, x, y, o);
@@ -500,6 +516,9 @@ export class WeatherView {
 	 * ZIndex under the night's own map). `fog` is the clock's density; `low` the Graphics tier.
 	 */
 	drawFog(parent: GuiObject, cam: Camera, fog: number, x: number, y: number, low: boolean): void {
+		// at Christmas it always snows, and snow brings its haze (TEM-03): thin in the light fall, thicker when the day's
+		// rain falls as snow, thick in a blizzard -- never under the day's own fog, which it only tops up
+		if (isChristmas()) fog = math.max(fog, this.snowHaze());
 		const opacity = FOG_SCREEN_MAX * math.clamp(fog, 0, 1);
 		if (opacity <= 0.004) {
 			this.fogMap?.hide();
@@ -511,6 +530,16 @@ export class WeatherView {
 		clear.x = x;
 		clear.y = y;
 		map.update(cam, opacity, this.fogLights);
+	}
+
+	/**
+	 * Christmas (TEM-03): how thick the snow's haze is, as a fog density -- the light fall's, plus the rain's share of a
+	 * snowfall's or a blizzard's. The screen's only: the horde's eyes are the day's weather's, as they always were (rain
+	 * and storms already cut them, shared/sim/weather.ts), so a clear day with light snow stays a clear day for both.
+	 */
+	snowHaze(): number {
+		const heavy = this.storm ? SNOW_HAZE_BLIZZARD : SNOW_HAZE_FALL;
+		return SNOW_HAZE_CALM + (heavy - SNOW_HAZE_CALM) * math.clamp(this.rain, 0, 1);
 	}
 
 	/** the fog's light map, built the first time it is asked for (`warmFog`, or the first fog) */

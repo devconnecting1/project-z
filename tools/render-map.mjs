@@ -1426,7 +1426,8 @@ function drawScene(world, scene, opts) {
 	if (wx !== undefined && weatherRules !== undefined && !wx.legacy) {
 		darkness = weatherRules.weatherDark(wx.kind, scene.hour, false, wx.flash);
 	}
-	if (weather !== undefined && wx.fog > 0) {
+	// drawn whenever there is a weather: a Christmas checkout's snow brings its own haze (TEM-03), a fog of 0 draws nothing
+	if (weather !== undefined) {
 		const s = actors.survivor ?? { x: cam.x, y: cam.y };
 		weather.drawFog(dark, cam, wx.fog, s.x, s.y, false);
 	}

@@ -15,7 +15,17 @@ import { Renderer, SpriteOpts } from "shared/engine/renderer";
 import { clamp } from "shared/engine/vec2";
 import { drawZombieArt } from "./charArt";
 import { mix, part, quantize, SIDES } from "./drawKit";
-import { Hair, lookOfZombie, sizeOfZombie, TONE_DARKEN, toneOfZombie, WALKER_LOOK_TABLE } from "./zombieLooks";
+import {
+	Hair,
+	lookOfZombie,
+	sizeOfZombie,
+	TONE_DARKEN,
+	toneOfZombie,
+	WALKER_LOOK_TABLE,
+	wearsXmasCap,
+} from "./zombieLooks";
+import { isChristmas } from "shared/data/theme";
+import { drawXmasCap, XMAS_CAP_SHARE } from "./xmasLooks";
 
 const WHITE = COLORS.white;
 const BLACK = COLORS.shadow;
@@ -205,14 +215,18 @@ export function drawZombie(
 		tone = toneOfZombie(id);
 		scale = sc * sizeOfZombie(id);
 	}
-	if (drawZombieArt(r, cam, x, y, a, scale, kind, flash, alpha, phase, z, windup, air, rush, blink, look, tone)) {
-		return;
+	if (!drawZombieArt(r, cam, x, y, a, scale, kind, flash, alpha, phase, z, windup, air, rush, blink, look, tone)) {
+		let color = zombieColor(kind);
+		let outline: Color3 | undefined;
+		if (blink) {
+			color = mix(color, COLORS.uiRed, BLINK_RED);
+			outline = COLORS.uiYellow;
+		}
+		drawHumanoid(r, cam, x, y, a, scale, color, flash, alpha, phase, z, windup, outline, look, tone);
 	}
-	let color = zombieColor(kind);
-	let outline: Color3 | undefined;
-	if (blink) {
-		color = mix(color, COLORS.uiRed, BLINK_RED);
-		outline = COLORS.uiYellow;
+	// Christmas (TEM-03): a Santa cap on some of the walkers, never on a special type (their silhouettes are how a
+	// player tells them apart), and not while a hit flashes the body white
+	if (kind === 1 && id !== undefined && flash <= 0 && isChristmas() && wearsXmasCap(id, XMAS_CAP_SHARE)) {
+		drawXmasCap(r, cam, x + math.cos(a) * 2 * scale, y + math.sin(a) * 2 * scale, a, 10 * scale, z + 4, alpha);
 	}
-	drawHumanoid(r, cam, x, y, a, scale, color, flash, alpha, phase, z, windup, outline, look, tone);
 }
