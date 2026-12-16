@@ -68,6 +68,17 @@ const { WEAPONS, meleeReach } = require(join(SRC, "shared/data/weapons.ts"));
 const { PetLook, OutfitLook, petFlies } = require(join(SRC, "shared/data/cosmetics.ts"));
 const { ZOMBIES } = require(join(SRC, "shared/data/zombies.ts"));
 const PROP_ATLAS = require(join(SRC, "client/view/townPropAtlas.ts"));
+/** the walkers' looks (ART-18); a checkout from before them (--src, PZ_SRC) has none, and its walkers are all one */
+const LOOKS_MODULE = join(SRC, "client/view/zombieLooks.ts");
+const ZL = existsSync(LOOKS_MODULE) ? require(LOOKS_MODULE) : undefined;
+/** the first zombie id whose walker is look `look` (in tone `tone`, if given): the same person on every screen */
+function idOfLook(look, tone) {
+	if (ZL === undefined) return undefined;
+	for (let id = 1; id < 100000; id++) {
+		if (ZL.lookOfZombie(id) === look && (tone === undefined || ZL.toneOfZombie(id) === tone)) return id;
+	}
+	return undefined;
+}
 
 // ---------------------------------------------------------------- the art on (every texture is a local PNG)
 
@@ -997,6 +1008,8 @@ function drawZombieAt(st, z, shadow) {
 		lift > 0,
 		z.rush ?? false,
 		z.blink ?? false,
+		// a zombie with an id is somebody (a walker's look, shade and size: ART-18)
+		z.id,
 	);
 }
 
@@ -1121,11 +1134,113 @@ section("survivors", "the survivor in every outfit and facing, each weapon in ha
 	done(sheet);
 });
 
+/** `fn` with the characters' sheets off (the flat reserve the game draws until they are uploaded), then the art back on */
+function withoutCharacterSheets(fn) {
+	const ids = {};
+	for (const t of MANIFEST.textures) {
+		if (t.kind === "sheet" || /^(survivors[A-Z]|zombies|boss[A-Z][a-z]+)(Fill|Rim)$/.test(t.name)) continue;
+		ids[t.name] = LOCAL + t.name;
+	}
+	WA.overrideWorldArt(ids);
+	try {
+		return fn();
+	} finally {
+		const all = {};
+		for (const t of MANIFEST.textures) all[t.name] = LOCAL + t.name;
+		WA.overrideWorldArt(all);
+	}
+}
+
+section(
+	"walkers",
+	"the walkers were people (ART-18): the eight looks in eight facings, big, tones and sizes, the flat reserve",
+	() => {
+		if (ZL === undefined) {
+			console.log("  (this checkout has no walker looks)");
+			return;
+		}
+		const N = ZL.WALKER_LOOK_TABLE.length;
+		const sheet = new Sheet("10b-walkers", "Walkers: eight ex-people, 8 facings, big, tones, sizes");
+		const person = j => idOfLook(j);
+		for (const bands of [false, true]) {
+			sheet.add(
+				lineup({
+					rows: N,
+					cols: 8,
+					gap: 52,
+					bands,
+					draw: (st, shadow, x, y, i, j) =>
+						drawZombieAt(st, { type: 1, id: person(j), x, y, angle: FACINGS[i], phase: i * 0.9 }, shadow),
+					rowLabel: j => ZL.WALKER_LOOK_TABLE[j].name,
+					colLabel: i => FACING_NAMES[i],
+				}),
+				bands
+					? "on the four grounds: grass, asphalt, concrete, dirt"
+					: "neutral grey (HumanoidView.drawZombie with the zombie's id)",
+			);
+		}
+		// the big walkers: the same people at 1.4x, one facing
+		sheet.add(
+			lineup({
+				rows: 1,
+				cols: N,
+				gap: 100,
+				zoom: 2,
+				draw: (st, shadow, x, y, i) =>
+					drawZombieAt(st, { type: 1, big: true, id: person(i), x, y, angle: 0.8, phase: 0.8 }, shadow),
+				colLabel: i => ZL.WALKER_LOOK_TABLE[i].name,
+			}),
+			"big walkers (1.4x): the same eight people",
+		);
+		// one person in the six tones, and the eight sizes of one tone: no two zombies are copies
+		const tones = [0, 1, 2, 3, 4, 5].map(t => idOfLook(0, t));
+		sheet.add(
+			lineup({
+				rows: 1,
+				cols: 6,
+				gap: 80,
+				draw: (st, shadow, x, y, i) =>
+					drawZombieAt(st, { type: 1, id: tones[i], x, y, angle: 0.8, phase: 0.8 }, shadow),
+				colLabel: i => `tone ${i}`,
+			}),
+			"one person in the six tones (a few percent of shade; the size also follows each id)",
+		);
+		const crowd = [];
+		for (let id = 1; crowd.length < 12 && id < 400; id++) crowd.push(id);
+		sheet.add(
+			lineup({
+				rows: 1,
+				cols: crowd.length,
+				gap: 64,
+				draw: (st, shadow, x, y, i) =>
+					drawZombieAt(st, { type: 1, id: crowd[i], x, y, angle: 0.8, phase: 0.8 }, shadow),
+				colLabel: i => `id ${crowd[i]}`,
+			}),
+			"zombie ids 1..12: whoever the id says it is",
+		);
+		// the flat reserve: the same people in Frames, before the sheets are uploaded
+		withoutCharacterSheets(() => {
+			sheet.add(
+				lineup({
+					rows: 1,
+					cols: N,
+					gap: 70,
+					draw: (st, shadow, x, y, i) =>
+						drawZombieAt(st, { type: 1, id: person(i), x, y, angle: 0.8, phase: 0.8 }, shadow),
+					colLabel: i => ZL.WALKER_LOOK_TABLE[i].name,
+				}),
+				"the flat reserve (no asset id for the sheets): the same eight people in Frames",
+			);
+		});
+		done(sheet);
+	},
+);
+
 section("pets", "the five zombie types, the pets and the four bosses", () => {
 	const sheet = new Sheet("10-zombies-pets-bosses", "Zombies (5 types, 8 facings), pets, bosses");
 	const rows = [
-		["Walker", { type: 1 }],
-		["Big walker", { type: 1, big: true }],
+		["Walker", { type: 1, id: idOfLook(1) }],
+		["Big walker", { type: 1, big: true, id: idOfLook(6) }],
 		["Spitter", { type: 2 }],
 		["Exploder", { type: 3 }],
 		["Charger", { type: 4 }],
@@ -1151,8 +1266,8 @@ section("pets", "the five zombie types, the pets and the four bosses", () => {
 		["fuse lit", { type: 3, blink: true }],
 		["charging", { type: 4, rush: true }],
 		["in the air", { type: 5, air: true }],
-		["hit", { type: 1, flash: 1 }],
-		["hit (big)", { type: 1, big: true, flash: 0.6 }],
+		["hit", { type: 1, flash: 1, id: idOfLook(5) }],
+		["hit (big)", { type: 1, big: true, flash: 0.6, id: idOfLook(7) }],
 	];
 	sheet.add(
 		lineup({

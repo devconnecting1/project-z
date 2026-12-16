@@ -23,6 +23,7 @@ import { BossState, ZombieState, ZombieType, zombieRadius } from "shared/game/en
 import { Camera, ViewRect } from "shared/engine/camera";
 import { circleInView, mix, part } from "./drawKit";
 import { drawZombie } from "./humanoidView";
+import { sizeOfZombie } from "./zombieLooks";
 import { drawBoss } from "./bossView";
 import { COLORS, Z } from "shared/engine/colors";
 import { GameRefs, SPEED_SCALE } from "../systems/types";
@@ -350,7 +351,9 @@ export class ActorsView {
 			const liftScale = 1 + lift / 100;
 			const so = opts.shadow(zb.x, zb.y, 10);
 			Z_SHADOW.alpha = 0.3 * alpha * (1 - lift / 70);
-			r.drawCircle(cam, zb.x + so.x, zb.y + so.y, (rad * 2.1) / liftScale, Z_SHADOW);
+			// a walker is drawn up to 7% bigger or smaller by its id (ART-18): its shadow follows
+			const size = zb.type === 1 ? sizeOfZombie(zb.id) : 1;
+			r.drawCircle(cam, zb.x + so.x, zb.y + so.y, (rad * 2.1 * size) / liftScale, Z_SHADOW);
 			const fuse = zb.fuse ?? -1;
 			// lit fuse: red blink that accelerates as it burns (frequency ∝ 1 / time left)
 			const blink = zb.type === 3 && fuse > 0 && math.sin(math.pi * 2 * 3 * math.log(fuse + 0.1)) > 0;
@@ -377,6 +380,7 @@ export class ActorsView {
 				lift > 0,
 				zb.rush === true,
 				blink,
+				zb.id,
 			);
 			// the "!" that used to be drawn here is now one of the awareness marks (client/view/zombieAwareness.ts,
 			// drawn by the loop above the night overlay): dot, "?" or "!" for every state the server decides

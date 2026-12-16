@@ -21,6 +21,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { installShims } from "./luau-shim.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -508,6 +509,160 @@ export function zombieParts(kind, step, windup = 0, air = false, rush = false) {
 	p.oval(2, -7, 6, 6, BLOOD, 3, { flat: true, detail: true });
 	p.oval(5, 0, 16, 15, z.head, 5, { lift: true, ring: true });
 	p.oval(1.5, -2.5, 6, 7, ZOMBIE_HAIR, 6, { detail: true });
+	p.box(12, 0, 3, 6, BLOOD, 6, { flat: true, detail: true });
+	return p.list;
+}
+
+// ---------------------------------------------------------------- the walkers were people (ART-18)
+
+let looksModule;
+/** src/client/view/zombieLooks.ts through the Luau shims: the people the walker was, the table the client draws from */
+export function walkerLooks() {
+	if (looksModule === undefined) {
+		const { SRC, require } = installShims();
+		looksModule = require(join(SRC, "client/view/zombieLooks.ts"));
+	}
+	return looksModule;
+}
+
+/**
+ * What each ex-person wears BESIDES the colours the shared table holds (cloth, skin, head, hair: the flat reserve draws
+ * those too). Seen from above a walker is its head, its two reaching arms and a strip of back and shoulders, so that is
+ * where the clothes go: the sleeves on the arms, a mark on the back, the hair on the head.
+ *   sleeve  how far down the arm the sleeve reaches (0..1; 0 = a short stub, a T-shirt's); `sleeveInk` its colour
+ *   band    a ring on the sleeve in `trim` (a reflective band); `trim` the second cloth: bands, straps, prints, grease
+ *   mark    what is on the back: a function of the part list, drawn over the torso and under the head
+ *   torn    where the shirt is torn open to the skin, [f, l], or none (a uniform is not torn)
+ *   wound   where the blood is, [f, l] -- moderate: one spot, the bitten hand and the mouth (no gore)
+ */
+const WALKER_DRESS = {
+	"office worker": {
+		sleeve: 0.6,
+		trim: [92, 86, 80],
+		mark: (p, trim) => {
+			for (const side of SIDES) p.box(-5.6, side * 4.6, 5, 2.6, trim, 3, { flat: true, detail: true });
+		},
+		torn: [-4, 9],
+		wound: [2, -8],
+	},
+	nurse: {
+		sleeve: 0.18,
+		trim: [170, 180, 170],
+		mark: (p, trim) => {
+			p.box(-6, 0, 2.6, 5, trim, 3, { flat: true, detail: true });
+		},
+		wound: [-3, 9],
+	},
+	"police officer": {
+		sleeve: 0.4,
+		trim: [138, 144, 150],
+		mark: (p, trim) => {
+			p.box(-6, 0, 3, 17, trim, 3, { flat: true, detail: true });
+		},
+		wound: [3, -8],
+		shoes: [30, 30, 34],
+	},
+	firefighter: {
+		sleeve: 0.78,
+		band: 0.55,
+		trim: [186, 182, 90],
+		mark: (p, trim) => {
+			p.box(-5, 0, 2.6, 19, trim, 3, { flat: true, detail: true });
+		},
+		wound: [-4, -9],
+		shoes: [84, 64, 46],
+	},
+	cook: {
+		sleeve: 0.3,
+		trim: [176, 166, 140],
+		mark: (p, trim) => {
+			p.limb(-3.4, -7.5, -7.6, 7.5, 2.4, trim, 3, { flat: true, detail: true });
+			p.limb(-3.4, 7.5, -7.6, -7.5, 2.4, trim, 3, { flat: true, detail: true });
+		},
+		torn: [-3, -9],
+		wound: [2, 9],
+	},
+	hoodie: {
+		sleeve: 0.82,
+		trim: [134, 124, 112],
+		mark: (p, trim) => {
+			p.oval(-5.2, 0, 5.4, 11, trim, 3, { dome: 0.8 });
+		},
+		wound: [-4, 9],
+	},
+	mechanic: {
+		sleeve: 0.5,
+		trim: [48, 44, 40],
+		mark: (p, trim) => {
+			p.oval(-5.4, 6, 4.4, 4.4, trim, 3, { flat: true, detail: true });
+			p.box(-6.8, -3, 2.4, 9, trim, 3, { flat: true, detail: true });
+		},
+		wound: [2, -8],
+	},
+	"t-shirt": {
+		sleeve: 0.2,
+		trim: [196, 176, 154],
+		mark: (p, trim) => {
+			p.box(-5.4, 0, 3.4, 8, trim, 3, { flat: true, detail: true });
+		},
+		torn: [-3, 9],
+		wound: [1, -9],
+	},
+};
+
+/**
+ * Walker number `look` (the table's order) at stride `step`: the plain walker's silhouette, cell by cell -- the same
+ * torso, head and reaching arms in the same places -- dressed as the person it was. Every part sits inside what the plain
+ * walker covers (a sleeve is the arm itself recoloured, a mark lies on the torso, hair on the head or on the back of the
+ * torso), so the masks of the plain walker (zombiesFill / zombiesRim) are every look's masks; tools/test-world-art.mjs
+ * checks it texel by texel at every heading.
+ */
+export function walkerParts(look, step) {
+	const p = new Parts();
+	const L = walkerLooks().WALKER_LOOK_TABLE[look];
+	const dress = WALKER_DRESS[L.name];
+	const skin = rampOf(L.skin);
+	const head = rampOf(L.head);
+	const cloth = rampOf(L.cloth);
+	const trim = rampOf(dress.trim);
+	const hair = rampOf(L.hair);
+	const shoes = dress.shoes === undefined ? ZOMBIE_SHOES : charRamp(...dress.shoes);
+	const lurch = step * 0.1;
+	for (const side of SIDES) {
+		const sway = step * side;
+		const f1 = 27 - sway * 3;
+		const l1 = side * (10.5 + lurch * 6);
+		p.box(step * 7 * side, side * 7, 9, 7, shoes, 0, { round: 3, dome: 0.5 });
+		p.limb(1, side * 11.5, f1, l1, 6.5, skin, 3, { dome: 0.7 });
+		// the sleeve is the arm itself, recoloured as far down as it goes; a band on it is the same arm again
+		const along = t => [1 + (f1 - 1) * t, side * 11.5 + (l1 - side * 11.5) * t];
+		const stub = along(dress.sleeve);
+		p.limb(1, side * 11.5, stub[0], stub[1], 6.5, cloth, 3, { dome: 0.7 });
+		if (dress.band !== undefined) {
+			const a = along(dress.band - 0.14);
+			const b = along(dress.band);
+			p.limb(a[0], a[1], b[0], b[1], 6.5, trim, 3, { dome: 0.7 });
+		}
+		p.box(29 - sway * 3, side * 10.5, 4, 6.5, BLOOD, 4, { flat: true, detail: true });
+	}
+	p.box(-1, 0, 15, 29, cloth, 2, { round: 7, dome: 0.85, tilt: lurch, main: true });
+	if (dress.torn !== undefined)
+		p.box(dress.torn[0], dress.torn[1], 7, 6, skin, 3, { round: 2, flat: true, detail: true });
+	dress.mark(p, trim);
+	p.oval(dress.wound[0], dress.wound[1], 6, 6, BLOOD, 3, { flat: true, detail: true });
+	// a head of long or tied-up hair has it behind, on the shoulders, under the head
+	const H = walkerLooks().Hair;
+	if (L.cut === H.Long) p.box(-5, 0, 6, 11, hair, 4, { round: 2.6, dome: 0.8 });
+	p.oval(5, 0, 16, 15, head, 5, { lift: true, ring: true });
+	if (L.cut === H.Crop) p.oval(3.2, 0, 11.5, 12.5, hair, 6, { dome: 0.9 });
+	else if (L.cut === H.Cover) p.oval(3.6, 0, 12.5, 13.5, hair, 6, { dome: 0.95 });
+	else if (L.cut === H.Long) p.oval(2.2, 0, 12.5, 13, hair, 6, { dome: 0.9 });
+	else if (L.cut === H.Bun) {
+		p.oval(3.2, 0, 11, 12, hair, 6, { dome: 0.9 });
+		p.oval(-2.4, 0, 5.6, 5.6, hair, 7, { dome: 1 });
+	} else {
+		for (const side of SIDES) p.oval(1, side * 4.8, 4, 3.2, hair, 6, { detail: true });
+	}
 	p.box(12, 0, 3, 6, BLOOD, 6, { flat: true, detail: true });
 	return p.list;
 }

@@ -7,23 +7,23 @@ Esta auditoria **não muda arte**. Ela lê as folhas de contato de `docs/art/cat
 ## Como foi feito e como refazer
 
 ```bash
-node tools/render-catalog.mjs --out docs/art/catalog            # as 98 páginas (~40 s)
+node tools/render-catalog.mjs --out docs/art/catalog            # as 101 páginas (~40 s)
 node tools/render-catalog.mjs --only props,builds --out /tmp/c  # só algumas seções
 node tools/render-catalog.mjs --list                            # os nomes das seções
 ```
 
 `tools/render-catalog.mjs` roda o **código real do jogo** sob Node, como `tools/render-map.mjs`: gera 8 cidades (sementes 7331, 1, 2, 3, 4, 5, 6, 8, para que toda variante de todo objeto apareça), desenha cada peça pela função que o jogo chama (`WorldView.drawSolids`, `drawZombie` e não `drawHumanoid`, `drawSurvivor`, `drawPet`, o desenhista de chefes, `MachinesView` com o estado de energia espelhado como o servidor manda) e rasteriza com as PNGs de `design/world-art`. "Isolada" = uma cópia do mundo que só contém a peça. Cada peça sai **sobre cinza neutro** e **sobre o chão real da cidade** (lotes, ruas e pavimento verdadeiros), ampliada 2 a 4 vezes; as praças saem inteiras, no zoom do jogo, com vizinhança e luz. Rótulo = nome, tamanho, face, look e `n` (quantas existem nas 8 cidades).
 
-| Folha                                                                              | Conteúdo                                                                                                                                          |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `01-props-street-*`, `02-props-market-site-*`, `03-props-yards-parks-*`            | todos os props: rua, praças, mercado, obra, banco, parques e quintais                                                                             |
-| `04-floor-decals-*`, `05-ground-kinds-*`                                           | o que jaz no chão (papel, folha, ralo, vigília...) e cada tipo de chão                                                                            |
-| `06-terrain-tiles-*`, `07-sprites-misc-*`                                          | texturas (um tile e 3 x 3 repetido) e sprites soltos (lixo, sangue, poças, placas, máquinas)                                                      |
-| `08-cars-*`                                                                        | carros: 4 estilos x estado x pintura; lixeiras                                                                                                    |
-| `09-survivors-*`, `10-zombies-pets-bosses-*`                                       | sobrevivente por traje e direção, as 30 armas na mão, zumbis, pets, chefes                                                                        |
-| `11-item-icons-atlas`, `12-item-icons-by-item-*`, `21-ground-items-*`              | atlas de ícones, cada item com o ícone que recebe, cada item no chão                                                                              |
-| `13-furniture-*`, `14-trees-*`, `15-buildings`, `16-squares-*`                     | móveis internos, árvores, prédios vistos de cima e casas, as praças por programa e look                                                           |
-| `17-builds-day-*`, `18-builds-night-*`, `19-builds-grid-*`, `20-builds-doorways-*` | construções do jogador por estado, de dia e à noite, ao lado de um sobrevivente e um zumbi; a rede de energia; portas e barricadas em um vão real |
+| Folha                                                                              | Conteúdo                                                                                                                                                               |
+| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `01-props-street-*`, `02-props-market-site-*`, `03-props-yards-parks-*`            | todos os props: rua, praças, mercado, obra, banco, parques e quintais                                                                                                  |
+| `04-floor-decals-*`, `05-ground-kinds-*`                                           | o que jaz no chão (papel, folha, ralo, vigília...) e cada tipo de chão                                                                                                 |
+| `06-terrain-tiles-*`, `07-sprites-misc-*`                                          | texturas (um tile e 3 x 3 repetido) e sprites soltos (lixo, sangue, poças, placas, máquinas)                                                                           |
+| `08-cars-*`                                                                        | carros: 4 estilos x estado x pintura; lixeiras                                                                                                                         |
+| `09-survivors-*`, `10-zombies-pets-bosses-*`, `10b-walkers-*`                      | sobrevivente por traje e direção, as 30 armas na mão, zumbis, pets, chefes; os oito looks do walker (ART-18) em oito direções, grandes, em seis tons e no liso reserva |
+| `11-item-icons-atlas`, `12-item-icons-by-item-*`, `21-ground-items-*`              | atlas de ícones, cada item com o ícone que recebe, cada item no chão                                                                                                   |
+| `13-furniture-*`, `14-trees-*`, `15-buildings`, `16-squares-*`                     | móveis internos, árvores, prédios vistos de cima e casas, as praças por programa e look                                                                                |
+| `17-builds-day-*`, `18-builds-night-*`, `19-builds-grid-*`, `20-builds-doorways-*` | construções do jogador por estado, de dia e à noite, ao lado de um sobrevivente e um zumbi; a rede de energia; portas e barricadas em um vão real                      |
 
 Para ver o jogo em contexto (rua, centro, parque, escola, portas, quartos), use os presets de `tools/render-map.mjs`.
 
