@@ -1703,8 +1703,8 @@ export interface DialogProps {
 	closeButton?: boolean;
 	onClose?: () => void;
 	/**
-	 * The scrim's transparency (default TRANSPARENCY.overlay: a modal dims the screen it opens over). A dialog that is
-	 * a menu screen of its own, standing on the town flyover (How to play), passes 1: the flyover's scrim is the one.
+	 * The scrim's transparency (default TRANSPARENCY.overlay: none, UI-07 -- off the run nothing dims what a dialog opens
+	 * over). A popup over a run passes TRANSPARENCY.overWorld, which only dims the street (UI-06).
 	 */
 	scrim?: number;
 }
@@ -1718,7 +1718,7 @@ export interface DialogHandle {
 	close(): void;
 }
 
-/** shadcn Dialog: scrim (background at 80%) + centred panel with its title strip (zoom-in-95 / fade-in) */
+/** shadcn Dialog: a click-catching layer (no dark scrim off the run, UI-07) + centred panel with its title strip (zoom-in-95 / fade-in) */
 export function Dialog(layer: Instance, name: string, props: DialogProps): DialogHandle {
 	const scrim = props.scrim ?? TRANSPARENCY.overlay;
 	const rect = centredRect(props.w, props.h);

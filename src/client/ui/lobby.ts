@@ -684,6 +684,18 @@ class MenuPage {
 	}
 }
 
+/** the windows the lobby's plates and buttons open on top of it (their makeScreen names): while one is open the menu hides */
+export const LOBBY_WINDOWS: ReadonlySet<string> = new Set<string>([
+	"Rooms",
+	"Achievements",
+	"Records",
+	"Statistics",
+	"Leaderboard",
+	"LeaderboardProfile",
+	"Updates",
+	"Servers",
+]);
+
 /** the HUD's words for the hour (hud.ts phaseName) */
 function phaseOf(t: number): string {
 	if (t >= 19 || t < 6) return "Night";
@@ -820,6 +832,22 @@ export function showLobby(
 		// ...and says when the Rebirth became free (the daybreak came while they waited here): the price shown follows
 		conns.push(localPlayer.GetAttributeChangedSignal(REBIRTH_FREE_ATTR).Connect(onWorld));
 	}
+	// UI-07: a window opened from the lobby (Leaderboard, Records, Updates...) stands alone on the town, as How to play
+	// and Settings do: the menu steps aside while it is open and no dark layer goes between them (the owner, 2026-12-16:
+	// "há alguns painéis que possui fundo escuro atrás e os outros não... É pra remover esses fundos escuros"). The
+	// flyover's own scrim (UI-10) is the only one; a small popup keeps the menu in view behind it
+	const coverSync = (): void => {
+		if (closed) return;
+		let covered = false;
+		for (const c of ctx.uiLayer.GetChildren()) {
+			if (c !== root && LOBBY_WINDOWS.has(c.Name)) {
+				covered = true;
+				break;
+			}
+		}
+		setVisible(root, !covered);
+	};
+	conns.push(ctx.uiLayer.ChildAdded.Connect(coverSync), ctx.uiLayer.ChildRemoved.Connect(coverSync));
 	// the survivor previews breathe (a dog's tail); only the page on screen is drawn
 	const t0 = os.clock();
 	conns.push(

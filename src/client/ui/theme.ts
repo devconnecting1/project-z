@@ -175,10 +175,14 @@ export const SURFACE = {
  */
 export const TRANSPARENCY = {
 	/**
-	 * modal scrim of a screen that is NOT over a running world (Dialog, popups, the lobby's "How to play"):
-	 * background at 80%
+	 * DESIGN_RULES UI-07: the "scrim" of a screen that is NOT over a running world (Dialog, popups, the lobby's windows:
+	 * Leaderboard, Records, Updates...): none. Off the run the town flyover's scrim (UI-10, `backdrop`) is the only
+	 * one, and a window opened from the lobby stands alone on it, as How to play and Settings always did -- the lobby
+	 * steps aside while it is open (lobby.ts LOBBY_WINDOWS). The owner, 2026-12-16: "há alguns painéis que possui fundo
+	 * escuro atrás e os outros não... É pra remover esses fundos escuros". The frame stays: it still takes the clicks
+	 * meant for what is behind it.
 	 */
-	overlay: 0.2,
+	overlay: 1,
 	/**
 	 * DESIGN_RULES UI-06: the scrim of a screen opened OVER A RUN (Bag, menu, both end-of-run screens). No
 	 * menu pauses the world, so this scrim only dims it -- background at 45% -- and the street, the horde

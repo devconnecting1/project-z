@@ -1013,9 +1013,9 @@ check(
 	`overWorld = ${overWorld} (fundo a ${overWorld === undefined ? "?" : Math.round((1 - overWorld) * 100)}%)`,
 );
 check(
-	"o scrim sobre a partida e mais leve que o de um dialogo fora dela",
-	overWorld !== undefined && overlay !== undefined && overWorld > overlay,
-	`overWorld ${overWorld} > overlay ${overlay}`,
+	"UI-07: fora da partida nenhuma janela escurece o que esta atras (TRANSPARENCY.overlay = 1; o scrim do voo da cidade e o unico)",
+	overlay === 1,
+	`overlay = ${overlay}`,
 );
 
 /*
