@@ -1041,7 +1041,8 @@ console.log("\n6) o mapa e a cidade: pegadas, cores, arvores, ruas e quadras do 
 			lowMade < made - solidTrees.length,
 		`${lowMade} Frames contra ${made}`,
 	);
-	// the minimap: what it draws at a place is what the town has there (the footprints the window crosses, the trees in it)
+	// the minimap: what it draws at a place is what the town has there (the footprints the window crosses), and no tree
+	// (the owner, 2026-12-16: "não faça as árvores aparecer no minimap")
 	const { querySolids } = require(join(SRC, "shared/game/world.ts"));
 	const nav2 = new HudNav(ctx.hudLayer, tr, 1);
 	flush();
@@ -1063,9 +1064,11 @@ console.log("\n6) o mapa e a cidade: pegadas, cores, arvores, ruas e quadras do 
 		if (x.kind === "building") wantParts += x.parts !== undefined && x.parts.length > 0 ? x.parts.length : 1;
 	}
 	check(
-		"o minimapa desenha as pegadas e as arvores que a janela de 3.200 u cruza",
-		shown("Block") === Math.min(96, wantParts) && shown("Tree") === Math.min(96, wantTrees),
-		`${shown("Block")}/${wantParts} pedacos, ${shown("Tree")}/${wantTrees} arvores`,
+		"o minimapa desenha as pegadas que a janela de 3.200 u cruza, e nenhuma arvore",
+		shown("Block") === Math.min(96, wantParts) &&
+			wantTrees > 0 &&
+			wellN.GetChildren().filter(c => c.Name === "Tree").length === 0,
+		`${shown("Block")}/${wantParts} pedacos, ${wantTrees} arvores na janela e nenhuma desenhada`,
 	);
 	check(
 		"... e sua sombra e curta: 1 a 2 px de uma janela de 144",
