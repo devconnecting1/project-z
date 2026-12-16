@@ -1,7 +1,7 @@
 # Inimigos novos: cinco que não são zumbis e um chefe (projeto)
 
 Pedido do dono (via orquestrador, 2026-12-15): propor **5 inimigos novos, diferentes de zumbis, e 1 chefe novo**, que façam
-sentido no jogo e caibam na arquitetura. **É só projeto: nada disto está implementado.** O que precisa da palavra do dono
+sentido no jogo e caibam na arquitetura. **Aprovado pelo dono em 2026-12-15; a F1 (fundação) está implementada (§10.1), o resto é projeto.** O que precisa da palavra do dono
 está marcado **[decidir com o dono]**. Na fila: `docs/ROADMAP.md` §0.5. Quem implementar uma fatia (§10) registra as
 regras dela na `docs/DESIGN_RULES.md` (as propostas estão no §13) e tira o que fez da fila.
 
@@ -677,6 +677,40 @@ Medir, não supor: `test:ai` [11] e `test:server-sim` (k) com o cenário 126 + 2
 | F6  | **Aranha e teias**                 | prédios infestados e teias na semente, `DoorSet` da teia, lentidão, aranha presa, veneno, drop, aracnofobia                                                                                                                  | F1                         | Sonnet (Opus revê a predição)       | L: ~1.300; 1,5 agente-dia                           |
 | F7  | **Senhor da Guerra e acampamento** | 5ª âncora, lote `camp` e props, cérebro (escudo, investida, escopeta, apito), rendição, baú, chefe 5 no fio, título e conquista, economia                                                                                    | F5                         | **Opus** (chefe, economia, gerador) | XL: ~2.200; 2–3 agente-dias; revisão independente   |
 | F8  | **Abrir ao público**               | a chave, itens na Beta 0.1.0 do `changelog.ts`, thumbnails e `docs/promo/DESCRIPTION.md` se o visual mudou, questionário refeito, a fila limpa                                                                               | F2–F7 + playtest no Studio | Sonnet                              | S                                                   |
+
+### 10.1 F1 entregue (2026-12-16): o que as fatias seguintes já encontram pronto
+
+- **Dados:** `src/shared/data/creatures.ts` — `CREATURES` (uma linha por tipo, 6..10, que também é um `ZombieDef`:
+  `zombieDef(t)` a devolve), `isCreature`, `surrenders`, `creatureDef`, `creatureKindBit`, `creatureOutAt` (horário),
+  `CreatureType`. Cada fatia afina a **sua linha** (horários, grupo, teto, sentidos) sem mexer nas outras.
+- **Corpo:** `createCreature(type, x, y, day, variant)` em `entities.ts` — todos os campos próprios nascem ali
+  (`routed`, `routeT`, `variant`, `cbits`, `cextra`, `attackCd`, `group`, `homeX/Y`, `count`). Campo novo de uma fatia
+  (a sacola do saqueador, a altura do corvo) nasce ali também.
+- **Cérebro:** `src/shared/sim/ai/creatureBrain.ts` `updateCreature` é o esqueleto comum (sentidos com o perfil do tipo,
+  memória e os quatro estados, andar, mordida com preparo segurada pela guarda, rendição ou morte). Uma fatia põe o
+  cérebro do seu tipo num módulo novo (`dogBrain.ts`...) e o despacha no topo de `updateCreature` (o `zombieBrain.ts`
+  só despacha tipo ≥ 6 e empresta `BrainKit`: separação, os raios do tick e a regra do alfa). Números em
+  `creatureTuning.ts`.
+- **Fio:** `src/shared/net/creatureWire.ts` — os bits por tipo já têm nome (`DogBit`, `CrowBit`, `RaiderBit`,
+  `SpiderBit`); o cérebro escreve `z.cbits` / `z.cextra` e o servidor e o espelho do cliente já os levam. O bit 5
+  (rendição) sai do hp sozinho. Nada no `protocol.ts` (sem registradores).
+- **Rendição e crédito:** a 0 de hp o combate paga `progress.creatureBeaten` (XP, assistência, `CreaturesBeaten`,
+  `RaidersRouted`, o bit de `CreatureKinds`, o analytics agregado); o cérebro rende o corpo e o tira em silêncio. Um
+  golpe solta `hitDebris` da linha (pelo, penas, pano); a aranha sangra. Largar o que leva (F5) é um gancho em
+  `surrender` do `creatureBrain.ts`.
+- **População:** o canal natural (`Population.spawnCreatures`) já respeita horário, dia, grupo por aglomerado, teto por
+  servidor, `CREATURE_CAP` e a MP-09, e põe no anel só as linhas com `place: "ring"`. As de `place: "seed"` (corvo,
+  ratos, aranha) esperam a fatia que põe os lugares na semente: ela muda o `place` ou acrescenta o seu ponto de
+  nascimento. A noite já tira o não-zumbi mais longe para a onda caber.
+- **Cliente:** `src/client/view/creatureView.ts` desenha o liso de cada um; a fatia acrescenta a folha de pixel art e
+  desenha por cima quando o id existe (como `charArt`). As marcas da IA-05 já valem (nenhuma num rendido); a altura do
+  corvo nas marcas é da F3.
+- **Admin:** os cinco no painel de spawn (`shared/admin/worldOps.ts`), sem pagar nada; variantes (alfa, pistola) a
+  fatia acrescenta.
+- **Decisões da F1 (pela opção mais segura):** o "servidor do desenvolvedor" é só o **Studio** (a cidade própria e o
+  Play solo de um admin ficam para quando houver como saber, no servidor, que o dono do servidor reservado é admin); o
+  título **Warden** espera a F8 (o bit já conta); os **ratos** são um corpo de hp (10 por rato) até a F4 contar ratos;
+  as dicas da tela de morte da F1 são só as verdadeiras com o esqueleto (porta fechada, a rendição).
 
 Testes e imagens de cada uma (a CI roda tudo; a sessão só `node --check` e `prettier` nos tocados):
 
