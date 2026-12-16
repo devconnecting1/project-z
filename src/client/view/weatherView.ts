@@ -484,27 +484,24 @@ export class WeatherView {
 		if (!(W > 0 && H > 0)) return;
 		const storm = this.storm && this.rain > 0.02;
 		const area = math.min(1, (W * H * cam.zoom * cam.zoom) / REF_AREA);
-		// snow falls thicker than rain streaks (a flake is a dot, a streak a line): twice the streaks' count at most
+		// a flake is a dot, a streak a line: a snowfall draws twice the rain's count, but never more than the storm's
+		// hashed places -- the pool the rain warmed (poolWarmup.ts, Z.rain) is the snow's too
 		const heavy = (storm ? STREAKS_STORM : STREAKS_RAIN) * FLAKES_PER_STREAK * this.rain;
 		let n = math.ceil(math.max(FLAKES_CALM, heavy) * math.max(0.25, area));
 		if (f.low) n = math.ceil(n / 2);
-		if (n > STREAKS_STORM * 2) n = STREAKS_STORM * 2;
+		if (n > STREAKS_STORM) n = STREAKS_STORM;
 		const fall = storm ? FLAKE_FALL_STORM : FLAKE_FALL;
 		const slant = storm ? STREAK_SLANT_STORM : 0;
 		const dx = math.sin(slant);
 		const dy = math.cos(slant);
 		const o = this.flake;
 		o.alpha = FLAKE_ALPHA;
-		for (let k = 0; k < n; k++) {
-			// the second half reuses the streaks' places crossed over (u from v, v from another u): no new table
-			const i = k % STREAKS_STORM;
-			const second = k >= STREAKS_STORM;
-			const u = second ? STREAK_V[i] : STREAK_U[i];
-			const w = second ? STREAK_U[(i * 7 + 3) % STREAKS_STORM] : STREAK_V[i];
-			const speed = fall * STREAK_K[i] * (second ? 0.8 : 1);
+		for (let i = 0; i < n; i++) {
+			const u = STREAK_U[i];
+			const speed = fall * STREAK_K[i];
 			const sway = math.sin((f.clock / FLAKE_SWAY_S + u) * math.pi * 2) * FLAKE_SWAY;
 			const ax = u * W + dx * speed * f.clock + sway;
-			const ay = w * H + dy * speed * f.clock;
+			const ay = STREAK_V[i] * H + dy * speed * f.clock;
 			const x = v.minX + ((((ax - v.minX) % W) + W) % W);
 			const y = v.minY + ((((ay - v.minY) % H) + H) % H);
 			r.drawRect(cam, x, y, o);

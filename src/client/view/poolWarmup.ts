@@ -11,9 +11,10 @@
  * holds these numbers to it), flat or pixel art (client/view/charArt.ts, client/view/bloodView.ts) as the uploads decide. With the characters'
  * sheets live, a character's sprite is a Frame and its ImageLabel: both are built here, the label hidden and without
  * a picture (renderer.ts: ensureImage), so the fight creates neither; so is a blood stain's once the blood's atlas is
- * (ART-15). The town itself is not reserved: it is drawn at the run's first frame, behind the mount of the HUD, not in
+ * (ART-15). At Christmas the walkers' Santa caps are reserved too (HORDE_XMAS). The town itself is not reserved: it is drawn at the run's first frame, behind the mount of the HUD, not in
  * the middle of a fight.
  */
+import { isChristmas } from "shared/data/theme";
 import { Z } from "shared/engine/colors";
 import { Renderer } from "shared/engine/renderer";
 import { GameContext } from "shared/game/context";
@@ -66,6 +67,16 @@ export const HORDE_FLAT: ReadonlyArray<PoolLayer> = [
 
 /** 40 walkers once the zombies' sheet is uploaded (charArt.drawZombieArt): one cell each, an image */
 export const HORDE_ART: ReadonlyArray<PoolLayer> = [[Z.zombie, 40, 0, 0, 40]];
+
+/**
+ * Christmas (TEM-04): a share of the walkers wear a Santa cap over the head (xmasLooks.drawXmasCap, humanoidView), flat
+ * or pixel art alike -- the crown and its tip at Z.zombie + 4, the pom-pom and the fur band at + 5, all rounded and
+ * outlined. Four caps' worth, what the reference fight shows; a heavier night builds the rest once and keeps them.
+ */
+export const HORDE_XMAS: ReadonlyArray<PoolLayer> = [
+	[Z.zombie + 4, 8, 8, 8],
+	[Z.zombie + 5, 8, 8, 8],
+];
 
 /** 4 flat survivors (survivorView.drawSurvivor, look.z = Z.player) */
 export const SURVIVORS_FLAT: ReadonlyArray<PoolLayer> = [
@@ -134,6 +145,7 @@ export function reserveFightPool(
 	add(FIGHT_FX);
 	add(bloodArt ? BLOOD_ART : BLOOD_FLAT);
 	add(zombieArt ? HORDE_ART : HORDE_FLAT);
+	if (isChristmas()) add(HORDE_XMAS);
 	add(survivorArt ? SURVIVORS_ART : SURVIVORS_FLAT);
 }
 

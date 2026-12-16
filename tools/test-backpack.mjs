@@ -1866,8 +1866,8 @@ pack.close();
 			.GetDescendants()
 			.filter(d => /^Tile\d+$/.test(d.Name)).length;
 	check(
-		`${OUTFITS.length} trajes (sem o Zombie) e 6 pets`,
-		OUTFITS.length === 20 && tilesOf(0) === OUTFITS.length && tilesOf(1) === 6,
+		`${OUTFITS.length} trajes (os 20 de sempre, sem o Zombie, e os de Natal na temporada, TEM-05) e 6 pets`,
+		OUTFITS.filter(c => c.season === undefined).length === 20 && tilesOf(0) === OUTFITS.length && tilesOf(1) === 6,
 		`${tilesOf(0)} / ${tilesOf(1)}`,
 	);
 	check("abre em Outfits", page(0).Visible && !page(1).Visible);

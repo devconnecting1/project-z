@@ -836,7 +836,8 @@ section("5) a janela: cada linha pelo caminho real, as secoes, a busca, o Clear,
 	check(
 		"Collection: conquistas, trajes, pets e titulos como x / y (o contador da carteira e o do guarda-roupa)",
 		/^\d+ \/ \d+$/.test(value("achievements")) &&
-			/^0 \/ \d+$/.test(value("outfits")) &&
+			// melhor dia 27: o traje ganho no dia 15 (MON-04) ja e dele
+			/^1 \/ \d+$/.test(value("outfits")) &&
 			/^1 \/ \d+$/.test(value("pets")) &&
 			value("titles") === `2 / ${TIT.TITLES.length}`,
 		`${value("achievements")} | ${value("outfits")} | ${value("pets")} | ${value("titles")}`,

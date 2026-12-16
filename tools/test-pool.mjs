@@ -1702,6 +1702,9 @@ section("16) the weather (LUZ-05): a storm's streaks and a wet street's puddles 
 {
 	const WV = require(join(SRC, "client/view/weatherView.ts"));
 	const { WORLD_TEXEL } = require(join(SRC, "client/view/worldArtAssets.ts"));
+	// the rain and its puddles are the normal season's (TEM-03): at Christmas the rain falls as snow, checked below
+	const THEME = require(join(SRC, "shared/data/theme.ts"));
+	THEME.setMapTheme("normal");
 	// the puddles' textures live under fake ids (and the drop's ring), or none of them (the flat drawing)
 	const puddleIds = {};
 	[...WV.PUDDLE_ART, ...WV.PUDDLE_ART_V, "puddleDrop"].forEach((n, i) => (puddleIds[n] = `rbxassetid://${9100 + i}`));
@@ -1865,6 +1868,23 @@ section("16) the weather (LUZ-05): a storm's streaks and a wet street's puddles 
 			"after the rain: the streaks go at once (4 s), the puddles dry for a while (~2.5 min) and then nothing is drawn",
 			`${shown} sprites in the rain, dry after ${dryAt} s`,
 		);
+	}
+	// Christmas (TEM-03): the rain falls as snow, the flakes on the rain's own warmed sprites, and no puddle (snow lies)
+	THEME.setMapTheme("christmas");
+	{
+		const snow = run({ art: false });
+		const reserved = new Map(PW.weatherPool(false).map(([z, n]) => [z, n]));
+		check(
+			snow.w.created === 0 &&
+				snow.w.zWrites === 0 &&
+				snow.maxRain <= reserved.get(Z.rain) &&
+				snow.maxRain >= reserved.get(Z.rain) * 0.75 &&
+				snow.maxWet === 0,
+			"Christmas: 10 s of a blizzard on the same street: the flakes fit the rain's warmed sprites, nothing is created, no puddle",
+			`${snow.w.created} Instances, ${snow.w.zWrites} ZIndex writes; flakes ${snow.maxRain} of ${reserved.get(Z.rain)}, puddle sprites ${snow.maxWet}`,
+		);
+		const calm = run({ art: false, reduceMotion: true });
+		check(calm.maxRain === 0, "Christmas: Reduce Motion draws no flake", `${calm.maxRain} flakes`);
 	}
 	WA.overrideWorldArt(undefined);
 }

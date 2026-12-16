@@ -2019,8 +2019,9 @@ export class WorldView {
 			}
 			// Christmas (TEM-03): a string of lights along both long eaves of the main gable, on most houses -- two
 			// sprites a house, static, and no light the horde reads (TEM-02)
-			if (isChristmas() && hash01(s.x, s.y, 67) < XMAS_LIGHTS_SHARE)
+			if (isChristmas() && hash01(s.x, s.y, 67) < XMAS_LIGHTS_SHARE) {
 				this.drawXmasLights(r, cam, parts, wx, wy, v, roofA);
+			}
 		} else {
 			this.drawRoofUnits(r, cam, wing, s.doorSide, wx, wy, roofA);
 		}
