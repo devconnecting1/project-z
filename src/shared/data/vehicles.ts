@@ -91,8 +91,9 @@ export const BUS_LIVERIES: ReadonlyArray<[number, number, number]> = [
 
 /** the paint for `roll` (0..1): a bus by its line's livery, anything else by the share of each car colour */
 export function paintOf(roll: number, body: number | undefined): [number, number, number] {
-	if (body === BODY_BUS)
+	if (body === BODY_BUS) {
 		return BUS_LIVERIES[math.min(math.floor(roll * BUS_LIVERIES.size()), BUS_LIVERIES.size() - 1)];
+	}
 	let total = 0;
 	for (const p of CAR_PAINTS) total += p.share;
 	let at = roll * total;
