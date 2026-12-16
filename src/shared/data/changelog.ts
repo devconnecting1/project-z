@@ -214,7 +214,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				title: "Known limits and what comes next",
 				items: [
 					"START still opens the Survivor screen. It will open the rooms and the server list once they are ready.",
-					"Coming next: the rooms, the Leaderboard and the Statistics open to everyone; new enemies that are not zombies, with a new boss; bosses that cannot walk through walls; more enemies as more survivors join a server; and the town on an island, with streets that follow the coast.",
+					"Coming next: the rooms, the Leaderboard and the Statistics open to everyone; new enemies that are not zombies, with a new boss; bosses that cannot walk through walls; more enemies as more survivors join a server.",
 					"The world map shows the whole town at once. A map that fills in as you explore is an idea for later.",
 				],
 			},
