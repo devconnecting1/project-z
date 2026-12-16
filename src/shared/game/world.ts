@@ -1040,20 +1040,37 @@ interface RoadSpan {
 
 /**
  * The blocks are no longer all the same (the owner, 2026-12-16, docs/TOWN_LAYOUT.md L1: "quarteirões de tamanhos muito
- * diferentes. Pequenos e densos no centro, grandes na periferia"): a block's width along this axis grows with how
- * many blocks it is from the avenue, from `LOT_NEAR` beside it to `LOT_FAR` at the forest, with a seeded wobble of
- * `LOT_WOBBLE` each, then every block is scaled by the same factor so the streets still fill the map exactly.
+ * diferentes. Pequenos e densos no centro, grandes na periferia"), but a block is never deeper than it was (the owner,
+ * the same day, on a block that had only been stretched: "você criou espaçamento desnecessário e cru... o de antes era
+ * melhor"). So only the east-west spacing varies (`vary`): the blocks beside the avenue keep the old size
+ * (TOWN.LOT_TARGET), and the further out a block lies the LONGER it runs, up to `LOT_FAR` at the forest, with a seeded
+ * wobble of `LOT_WOBBLE`; its depth, north to south, is the old one everywhere. A longer block is more houses along
+ * its faces, never an empty middle (DESIGN_RULES CID-07). The north-south spacing (`vary` false) is the old even grid.
  */
-const LOT_NEAR = 1152;
-const LOT_FAR = 2688;
-const LOT_WOBBLE = 0.1;
-/** the mean block the street count is chosen for (between LOT_NEAR and LOT_FAR, nearer the small end: the curve) */
-const LOT_MEAN = 1856;
+const LOT_FAR = 2304;
+const LOT_WOBBLE = 0.06;
+/** the mean block the street count is chosen for along the varied axis (between LOT_TARGET and LOT_FAR: the curve) */
+const LOT_MEAN = 1792;
 
-/** Streets far apart on the outskirts and close together downtown; the middle one is the avenue. */
-function layoutRoads(total: number, rng: TownRng): Array<RoadSpan> {
+/**
+ * Is this block about the old size (TOWN.LOT_TARGET, give or take the old jitter)? What is laid out for one block --
+ * a park, a school, the campus -- goes on such a block only (CID-07).
+ */
+function standardBlock(l: Rect): boolean {
+	return l.w <= TOWN.LOT_TARGET * STANDARD_SLACK && l.h <= TOWN.LOT_TARGET * STANDARD_SLACK;
+}
+const STANDARD_SLACK = 1.12;
+
+/** a block's area over the old block's (1 for a block of the old size, more for a longer one) */
+function areaShare(l: Rect): number {
+	return math.max(1, (l.w * l.h) / (TOWN.LOT_TARGET * TOWN.LOT_TARGET));
+}
+
+/** Streets close together by the avenue and further apart towards the forest (`vary`), or evenly spaced; the middle one is the avenue. */
+function layoutRoads(total: number, rng: TownRng, vary: boolean): Array<RoadSpan> {
 	const inner = total - TOWN.BORDER * 2;
-	const n = math.max(1, math.floor((inner - LOT_MEAN) / (LOT_MEAN + TOWN.ROAD_W) + 0.5));
+	const mean = vary ? LOT_MEAN : TOWN.LOT_TARGET;
+	const n = math.max(1, math.floor((inner - mean) / (mean + TOWN.ROAD_W) + 0.5));
 	const avenue = math.floor((n + 1) / 2);
 	// lot k (0..n) lies between road k and road k+1 (1-based roads); lots avenue-1 and avenue touch the avenue
 	let far = 1;
@@ -1062,7 +1079,9 @@ function layoutRoads(total: number, rng: TownRng): Array<RoadSpan> {
 	let sum = 0;
 	for (let k = 0; k <= n; k++) {
 		const d = (k < avenue ? avenue - 1 - k : k - avenue) / far;
-		const size = (LOT_NEAR + (LOT_FAR - LOT_NEAR) * d * d) * (1 + rng.range(-LOT_WOBBLE, LOT_WOBBLE));
+		const size = vary
+			? (TOWN.LOT_TARGET + (LOT_FAR - TOWN.LOT_TARGET) * d * d) * (1 + rng.range(-LOT_WOBBLE, LOT_WOBBLE))
+			: 1;
 		want.push(size);
 		sum += size;
 	}
@@ -1072,9 +1091,10 @@ function layoutRoads(total: number, rng: TownRng): Array<RoadSpan> {
 	for (let i = 1; i <= n; i++) {
 		pos += want[i - 1] * scale;
 		const size = i === avenue ? TOWN.AVENUE_W : TOWN.ROAD_W;
-		const start = snap8(pos);
+		const jitter = vary ? 0 : rng.range(-TOWN.ROAD_JITTER, TOWN.ROAD_JITTER);
+		const start = snap8(pos + jitter);
 		spans.push({ start, size, avenue: i === avenue });
-		pos = start + size;
+		pos = vary ? start + size : pos + size;
 	}
 	return spans;
 }
@@ -2665,6 +2685,9 @@ function placeCampus(g: Gen): void {
 	const eligible: Array<{ lot: Lot; ring: number }> = [];
 	for (const lot of w.lots) {
 		if (lot.kind !== "block" || lot.zone !== "residential" || lot.edges.size() !== 4) continue;
+		// the campus is laid out for a block of the old size: a longer one would only push its halls to the corners
+		// and leave a bare middle (CID-07)
+		if (!standardBlock(lot)) continue;
 		// a block given to something (a house going up, EDI-22) keeps it
 		if (lot.program !== undefined) continue;
 		let ok = true;
@@ -3094,8 +3117,8 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 	}
 
 	// --- roads (inside the border): one avenue each way, streets elsewhere ---
-	const xs = layoutRoads(w.width, rng);
-	const ys = layoutRoads(w.height, rng);
+	const xs = layoutRoads(w.width, rng, true);
+	const ys = layoutRoads(w.height, rng, false);
 	const roadOfX: Array<number> = [];
 	const roadOfY: Array<number> = [];
 	for (const s of xs) {
@@ -3316,7 +3339,9 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 	};
 	const special: Array<Lot> = w.lots.filter(l => l.kind === "plaza");
 	const residentialFree = (l: Lot) => l.kind === "block" && l.zone === "residential" && l.edges.size() >= 2;
-	const parks = pickLots(g.profile.parks, l => residentialFree(l) && !onAvenue(l), 2, special);
+	// CID-07: a park and a school are laid out for a block of the old size; on a longer one they would only spread
+	// apart and leave a bare middle, so they keep to the blocks that are not (the longer ones take more houses)
+	const parks = pickLots(g.profile.parks, l => residentialFree(l) && !onAvenue(l) && standardBlock(l), 2, special);
 	for (const l of parks) {
 		l.kind = "park";
 		special.push(l);
@@ -3326,7 +3351,7 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 	// from every one of them in 2 towns of 25, and the town had no fire station at all
 	const fireLots = pickLots(g.profile.fire, l => residentialFree(l) && onAvenue(l), 3, []);
 	// schools in the neighbourhoods, hospitals on the avenues; spread out among their own kind
-	const schools = pickLots(g.profile.schools, l => residentialFree(l) && !onAvenue(l), 3, []);
+	const schools = pickLots(g.profile.schools, l => residentialFree(l) && !onAvenue(l) && standardBlock(l), 3, []);
 	for (const l of schools) l.zone = "civic";
 	const hospitals = pickLots(g.profile.hospitals, l => residentialFree(l) && onAvenue(l), 3, fireLots);
 	for (const l of hospitals) l.zone = "civic";
@@ -3601,7 +3626,8 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 	}
 	for (const lot of w.lots) {
 		if (lot.kind === "park") parkTrees(g, lot, rng.int(20, 30), 56);
-		else if (lot.kind === "plaza") yardTrees(g, lot, rng.int(10, 16), 56);
+		// a plaza on a longer block gets trees for its size, not the same handful spread thin (CID-07)
+		else if (lot.kind === "plaza") yardTrees(g, lot, math.floor(rng.int(10, 16) * areaShare(lot)), 56);
 		else if (lot.zone === "commercial") yardTrees(g, lot, rng.int(0, 2), 72);
 		else if (lot.zone === "civic") yardTrees(g, lot, rng.int(2, 5), 64);
 		else yardTrees(g, lot, rng.int(4, 8), 64);
