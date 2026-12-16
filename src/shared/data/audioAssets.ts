@@ -22,10 +22,10 @@ export const AUDIO_BANK_IDS: Record<AudioBank, string> = {
 	impacts: "rbxassetid://120425295896895",
 	cues: "rbxassetid://116999881103368",
 	weather: "rbxassetid://102859863885306",
-	combat: "",
-	musicCombat: "",
-	musicCombatHigh: "",
-	musicBoss: "",
+	combat: "rbxassetid://73746880451129",
+	musicCombat: "rbxassetid://86178154588714",
+	musicCombatHigh: "rbxassetid://93524854280790",
+	musicBoss: "rbxassetid://74925904068640",
 };
 
 /** one take: a window of its bank, in seconds */
