@@ -65,6 +65,8 @@ import { FLOOR_FLAT, InteriorView } from "./interiorView";
 import { artId, artSize, artSlice } from "./worldArt";
 import { WORLD_TEXEL, WorldArtName } from "./worldArtAssets";
 import { TREE_BAND_H, TREE_CELLS, TREE_TRUNK_CELL } from "./treeAtlas";
+import { forestColor, lawnColor, lawnTint, leafColor, roofColor, seasonalArt, SNOW_SHADE } from "./seasonArt";
+import { isChristmas } from "shared/data/theme";
 
 const WHITE = COLORS.white;
 const BLACK = COLORS.shadow;
@@ -245,6 +247,10 @@ export const SHELTER_SEE_THROUGH = 0.15;
  */
 const ART: SpriteOpts = {};
 
+/** Christmas (TEM-03): the share of houses with lights on their eaves, and of pines decorated */
+const XMAS_LIGHTS_SHARE = 0.6;
+const XMAS_PINE_SHARE = 0.5;
+
 function artOpts(id: string, w: number, h: number, z: number): SpriteOpts {
 	const o = ART;
 	o.w = w;
@@ -414,7 +420,7 @@ export class WorldView {
 			const paved = lot.zone === "commercial";
 			if (!this.drawYardArt(r, cam, lot, v)) {
 				drawClipped(r, cam, y.x, y.y, y.w, y.h, v, {
-					color: paved ? GROUND.plaza : lot.kind === "park" ? COLORS.parkGrass : COLORS.grass,
+					color: paved ? GROUND.plaza : lawnColor(lot.kind === "park" ? COLORS.parkGrass : COLORS.grass),
 					zIndex: Z.ground + 1,
 				});
 			}
@@ -424,7 +430,7 @@ export class WorldView {
 				r.drawRect(cam, p.x + p.w / 2, p.y + p.h / 2, {
 					w: p.w,
 					h: p.h,
-					color: COLORS.grassLight,
+					color: isChristmas() ? SNOW_SHADE : COLORS.grassLight,
 					alpha: 0.3,
 					cornerRadius: math.min(p.w, p.h) / 2,
 					zIndex: Z.ground + 2,
@@ -501,9 +507,9 @@ export class WorldView {
 			return;
 		}
 		let color = GROUND.ramp;
-		if (k === "verge") color = GROUND.verge;
+		if (k === "verge") color = lawnColor(GROUND.verge);
 		else if (k === "porch" || k === "terrace") color = GROUND.porch;
-		else if (k === "bed") color = GROUND.bed;
+		else if (k === "bed") color = lawnColor(GROUND.bed);
 		else if (k === "waste") color = GROUND.waste;
 		else if (k === "patio") color = GROUND.patio;
 		else if (k === "walk") color = GROUND.walk;
@@ -602,7 +608,7 @@ export class WorldView {
 			if (!overlaps(m.x, m.y, m.w, m.h, v)) continue;
 			if (this.tiled(r, cam, m, v, "grass", Z.roadLine, undefined, COLORS.curb)) continue;
 			drawClipped(r, cam, m.x, m.y, m.w, m.h, v, {
-				color: GROUND.verge,
+				color: lawnColor(GROUND.verge),
 				stroke: COLORS.curb,
 				strokeThickness: 2,
 				zIndex: Z.roadLine,
@@ -886,7 +892,7 @@ export class WorldView {
 			this.drawPlainEntrance(r, cam, s, -1, BLACK);
 		}
 		if (roofA <= 0.01) return;
-		const roof = s.roofColor ?? COLORS.roofGray;
+		const roof = roofColor(s.roofColor ?? COLORS.roofGray);
 		const roofDark = roof.Lerp(BLACK, 0.3);
 		for (const p of parts) {
 			const px = p.x + p.w / 2;
@@ -989,7 +995,7 @@ export class WorldView {
 	}
 
 	private drawBorder(r: Renderer, cam: Camera, s: Solid, v: ViewRect): void {
-		drawClipped(r, cam, s.x, s.y, s.w, s.h, v, { color: COLORS.borderForest, zIndex: Z.structure });
+		drawClipped(r, cam, s.x, s.y, s.w, s.h, v, { color: forestColor(), zIndex: Z.structure });
 		// fence along the inner edge
 		const f = 8;
 		let fx = s.x;
@@ -1013,7 +1019,7 @@ export class WorldView {
 		const rad = s.canopyR ?? 80;
 		if (!circleInView(cx, cy, rad + 24, v)) return;
 		const a = s.canopyAlpha ?? 1;
-		const leaf = s.tint ?? COLORS.treeLeaf;
+		const leaf = leafColor(s.tint ?? COLORS.treeLeaf);
 		const spent = mapItemSpent(s, this.seed);
 		const so = this.shadow(cx, cy, 18);
 		// an empty tree (ITM-10) is its trunk: no crown, so no crown's shadow
@@ -1563,6 +1569,8 @@ export class WorldView {
 		strokeThickness = 2,
 		strokeAlpha = 1,
 	): boolean {
+		// the season's twin of a lawn or the forest (TEM-01): with no id yet it is drawn flat, in the snow's colour
+		name = seasonalArt(name);
 		const id = artId(name);
 		if (id === undefined) return false;
 		this.tileRect(r, cam, q.x, q.y, q.w, q.h, v, name, id, z, tint, 1, stroke, strokeThickness, strokeAlpha);
@@ -1631,7 +1639,7 @@ export class WorldView {
 		const y = lot.yard;
 		const z = Z.ground + 1;
 		if (lot.zone === "commercial") return this.tiled(r, cam, y, v, "plaza", z);
-		if (lot.kind === "park") return this.tiled(r, cam, y, v, "grass", z, PARK_TINT);
+		if (lot.kind === "park") return this.tiled(r, cam, y, v, "grass", z, lawnTint(PARK_TINT));
 		const long = lot.kind === "block" && lot.zone === "residential" && hash01(lot.x, lot.y, 3) < OVERGROWN;
 		if (long && this.tiled(r, cam, y, v, "grassLong", z)) return true;
 		return this.tiled(r, cam, y, v, "grass", z);
@@ -1888,7 +1896,7 @@ export class WorldView {
 			this.drawPlainEntrance(r, cam, s, -1, BLACK);
 		}
 		if (roofA <= 0.01) return true;
-		const roof = s.roofColor ?? COLORS.roofGray;
+		const roof = roofColor(s.roofColor ?? COLORS.roofGray);
 		const shades = this.roofShadesOf(s, roof);
 		const sun = this.shadow(cx, cy, 1);
 		const sunX = sun.x;
@@ -2009,6 +2017,10 @@ export class WorldView {
 					});
 				}
 			}
+			// Christmas (TEM-03): a string of lights along both long eaves of the main gable, on most houses -- two
+			// sprites a house, static, and no light the horde reads (TEM-02)
+			if (isChristmas() && hash01(s.x, s.y, 67) < XMAS_LIGHTS_SHARE)
+				this.drawXmasLights(r, cam, parts, wx, wy, v, roofA);
 		} else {
 			this.drawRoofUnits(r, cam, wing, s.doorSide, wx, wy, roofA);
 		}
@@ -2017,6 +2029,37 @@ export class WorldView {
 		if (s.openings !== undefined) this.interior.drawRoofMarks(r, cam, s, roofA, shades[3], v, true);
 		else this.drawPlainEntrance(r, cam, s, roofA, shades[3]);
 		return true;
+	}
+
+	/** Christmas (TEM-03): lights along the two long eaves of the gable over the main wing (point wx, wy) */
+	private drawXmasLights(
+		r: Renderer,
+		cam: Camera,
+		parts: ReadonlyArray<Rect>,
+		wx: number,
+		wy: number,
+		v: ViewRect,
+		a: number,
+	): void {
+		let g: Rect | undefined;
+		for (const p of parts) {
+			if (wx >= p.x && wx <= p.x + p.w && wy >= p.y && wy <= p.y + p.h) g = p;
+		}
+		if (g === undefined) return;
+		const alongX = g.w >= g.h;
+		const name: WorldArtName = alongX ? "xmasLightsH" : "xmasLightsV";
+		const id = artId(name);
+		if (id === undefined) return;
+		const size = artSize(name);
+		const t = (alongX ? size.h : size.w) * WORLD_TEXEL;
+		const z = Z.roof + 3;
+		if (alongX) {
+			this.tileRect(r, cam, g.x + 6, g.y + 2, g.w - 12, t, v, name, id, z, undefined, a);
+			this.tileRect(r, cam, g.x + 6, g.y + g.h - 2 - t, g.w - 12, t, v, name, id, z, undefined, a);
+		} else {
+			this.tileRect(r, cam, g.x + 2, g.y + 6, t, g.h - 12, v, name, id, z, undefined, a);
+			this.tileRect(r, cam, g.x + g.w - 2 - t, g.y + 6, t, g.h - 12, v, name, id, z, undefined, a);
+		}
 	}
 
 	/**
@@ -2076,9 +2119,10 @@ export class WorldView {
 	}
 
 	private drawBorderArt(r: Renderer, cam: Camera, s: Solid, v: ViewRect): boolean {
-		const id = artId("forest");
+		const forest = seasonalArt("forest");
+		const id = artId(forest);
 		if (id === undefined) return false;
-		this.tileRect(r, cam, s.x, s.y, s.w, s.h, v, "forest", id, Z.structure, undefined, 1);
+		this.tileRect(r, cam, s.x, s.y, s.w, s.h, v, forest, id, Z.structure, undefined, 1);
 		const horizontal = s.w > s.h;
 		const fenceName: WorldArtName = horizontal ? "fenceH" : "fenceV";
 		const fence = artId(fenceName);
@@ -2150,13 +2194,23 @@ export class WorldView {
 		if (spent && !sp.low) return true;
 		const z = sp.low ? Z_SHRUB : Z.canopy;
 		const crown = cellOpts(atlas, d, d, z, cell[0], cell[1], cell[2]);
-		crown.imageTint = spent ? COLORS.treeTrunk : (s.tint ?? COLORS.treeLeaf);
+		crown.imageTint = spent ? COLORS.treeTrunk : leafColor(s.tint ?? COLORS.treeLeaf);
 		crown.alpha = a;
 		r.drawRect(cam, cx, cy, crown);
 		if (spent) return true;
 		const shade = cellOpts(atlas, d, d, z + 1, cell[0], cell[1] + TREE_BAND_H, cell[2]);
 		shade.alpha = a;
 		r.drawRect(cam, cx, cy, shade);
+		// Christmas (TEM-03): a garland, baubles and a star on many of the pines, one sprite more, see-through with the
+		// crown (VEG-04)
+		if (isChristmas() && sp.name === "pine" && hash01(s.x, s.y, 83) < XMAS_PINE_SHARE) {
+			const orn = artId("xmasOrnaments");
+			if (orn !== undefined) {
+				const o = artOpts(orn, d * 0.86, d * 0.86, z + 2);
+				o.alpha = a;
+				r.drawRect(cam, cx, cy, o);
+			}
+		}
 		return true;
 	}
 

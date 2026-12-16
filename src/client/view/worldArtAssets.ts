@@ -33,6 +33,12 @@ export type WorldArtName =
 	| "kerbW"
 	| "kerbE"
 	| "forest"
+	| "snow"
+	| "snowLong"
+	| "forestSnow"
+	| "xmasLightsH"
+	| "xmasLightsV"
+	| "xmasOrnaments"
 	| "fenceH"
 	| "fenceV"
 	| "floorWood"
@@ -233,6 +239,18 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	kerbE: { id: "rbxassetid://81665001081854", w: 4, h: 16 },
 	/** tile: the forest outside the town fence */
 	forest: { id: "rbxassetid://136745381158426", w: 64, h: 64 },
+	/** tile: Christmas: a lawn under fresh snow (drifts, sparkles) */
+	snow: { id: "", w: 64, h: 64 },
+	/** tile: Christmas: an unmowed yard under snow (grass poking through) */
+	snowLong: { id: "", w: 64, h: 64 },
+	/** tile: Christmas: the forest outside the town fence, snowed on */
+	forestSnow: { id: "", w: 64, h: 64 },
+	/** tile: Christmas: a string of lights along x (house eaves) */
+	xmasLightsH: { id: "", w: 16, h: 5 },
+	/** tile: Christmas: a string of lights along y (house eaves) */
+	xmasLightsV: { id: "", w: 5, h: 16 },
+	/** sprite: Christmas: a pine's garland, baubles and star from above */
+	xmasOrnaments: { id: "", w: 32, h: 32 },
 	/** tile: board fence along x */
 	fenceH: { id: "rbxassetid://102202826607251", w: 16, h: 2 },
 	/** tile: board fence along y */
@@ -582,6 +600,12 @@ export const WORLD_ART_NAMES: Array<WorldArtName> = [
 	"kerbW",
 	"kerbE",
 	"forest",
+	"snow",
+	"snowLong",
+	"forestSnow",
+	"xmasLightsH",
+	"xmasLightsV",
+	"xmasOrnaments",
 	"fenceH",
 	"fenceV",
 	"floorWood",

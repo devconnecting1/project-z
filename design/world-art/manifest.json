@@ -140,6 +140,54 @@
 			"description": "the forest outside the town fence"
 		},
 		{
+			"name": "snow",
+			"file": "snow.png",
+			"kind": "tile",
+			"w": 64,
+			"h": 64,
+			"description": "Christmas: a lawn under fresh snow (drifts, sparkles)"
+		},
+		{
+			"name": "snowLong",
+			"file": "snowLong.png",
+			"kind": "tile",
+			"w": 64,
+			"h": 64,
+			"description": "Christmas: an unmowed yard under snow (grass poking through)"
+		},
+		{
+			"name": "forestSnow",
+			"file": "forestSnow.png",
+			"kind": "tile",
+			"w": 64,
+			"h": 64,
+			"description": "Christmas: the forest outside the town fence, snowed on"
+		},
+		{
+			"name": "xmasLightsH",
+			"file": "xmasLightsH.png",
+			"kind": "tile",
+			"w": 16,
+			"h": 5,
+			"description": "Christmas: a string of lights along x (house eaves)"
+		},
+		{
+			"name": "xmasLightsV",
+			"file": "xmasLightsV.png",
+			"kind": "tile",
+			"w": 5,
+			"h": 16,
+			"description": "Christmas: a string of lights along y (house eaves)"
+		},
+		{
+			"name": "xmasOrnaments",
+			"file": "xmasOrnaments.png",
+			"kind": "sprite",
+			"w": 32,
+			"h": 32,
+			"description": "Christmas: a pine's garland, baubles and star from above"
+		},
+		{
 			"name": "fenceH",
 			"file": "fenceH.png",
 			"kind": "tile",
@@ -225,7 +273,12 @@
 			"kind": "slice",
 			"w": 12,
 			"h": 12,
-			"slice": [4, 4, 8, 8],
+			"slice": [
+				4,
+				4,
+				8,
+				8
+			],
 			"description": "pitched roof rim: drip edge and fascia"
 		},
 		{
@@ -234,7 +287,12 @@
 			"kind": "slice",
 			"w": 12,
 			"h": 12,
-			"slice": [4, 4, 8, 8],
+			"slice": [
+				4,
+				4,
+				8,
+				8
+			],
 			"description": "flat roof rim: parapet, coping, inner face"
 		},
 		{
@@ -243,7 +301,12 @@
 			"kind": "slice",
 			"w": 16,
 			"h": 16,
-			"slice": [6, 6, 10, 10],
+			"slice": [
+				6,
+				6,
+				10,
+				10
+			],
 			"description": "soft rectangular drop shadow"
 		},
 		{
@@ -988,7 +1051,12 @@
 			"kind": "slice",
 			"w": 7,
 			"h": 7,
-			"slice": [3, 3, 4, 4],
+			"slice": [
+				3,
+				3,
+				4,
+				4
+			],
 			"description": "an interior wall's outline (its centre, tinted) and the shadow at its foot"
 		},
 		{

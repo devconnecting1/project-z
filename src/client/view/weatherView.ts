@@ -35,6 +35,7 @@ import { Rect, WorldData } from "shared/game/world";
 import { FOG_CLEAR_R, FOG_FULL_R, FOG_SCREEN_MAX, weatherHash } from "shared/sim/weather";
 import { artId, artSize } from "./worldArt";
 import { WORLD_TEXEL, WorldArtName } from "./worldArtAssets";
+import { isChristmas } from "shared/data/theme";
 
 /**
  * One puddle: the rectangle of its texture (x, y the centre, w x h in u, its top-left corner on the texel grid), which
@@ -127,6 +128,21 @@ for (let i = 0; i < STREAKS_STORM; i++) {
 	STREAK_V.push(weatherHash(i + 1, 2, 29));
 	STREAK_K.push(0.8 + 0.4 * weatherHash(i + 1, 3, 29));
 }
+
+/**
+ * The Christmas theme's snow (TEM-03): it is always snowing a little, and the day's rain falls as a heavier snow (a
+ * storm's as a blizzard, slanted by its wind) -- the same world-anchored places as the streaks, never more of them, so
+ * the pool the rain warmed is enough. Flakes drift side to side as they fall; none with Reduce Motion or with the
+ * Weather effects off, half on the Low tier, like the rain.
+ */
+const FLAKES_CALM = 40;
+/** flakes: size (u), fall speed (u/s), sway (u) and its period (s), opacity */
+const FLAKE_SIZE = 6;
+const FLAKE_FALL = 110;
+const FLAKE_FALL_STORM = 260;
+const FLAKE_SWAY = 18;
+const FLAKE_SWAY_S = 2.6;
+const FLAKE_ALPHA = 0.85;
 
 /** the flat puddle (no texture id): how dark the water and how bright the sheen at full wet */
 const PUDDLE_ALPHA = 0.5;
@@ -255,6 +271,7 @@ export class WeatherView {
 	private readonly water: SpriteOpts = { color: COLORS.puddle, zIndex: Z.wet, circle: true };
 	private readonly sheen: SpriteOpts = { color: COLORS.puddleSheen, zIndex: Z.wet, circle: true };
 	private readonly streak: SpriteOpts = { color: COLORS.rainStreak, zIndex: Z.rain, h: STREAK_W };
+	private readonly flake: SpriteOpts = { color: COLORS.white, zIndex: Z.rain, w: FLAKE_SIZE, h: FLAKE_SIZE };
 
 	/**
 	 * One frame of the weather's own easing (`dt` real seconds). The first call of a view settles at once: a survivor
@@ -313,7 +330,8 @@ export class WeatherView {
 	 */
 	drawPuddles(r: Renderer, cam: Camera, v: ViewRect, world: WorldData, f: WeatherFrame): void {
 		const wet = this.wet;
-		if (wet <= 0.02 || f.effects === false) return;
+		// at Christmas the rain is snow, and snow leaves no puddle (TEM-03)
+		if (wet <= 0.02 || f.effects === false || isChristmas()) return;
 		// placed at the town's load (`prepare`); a town that skipped it is placed here, once
 		this.prepare(world);
 		const puddles = this.puddles;
@@ -407,6 +425,10 @@ export class WeatherView {
 
 	/** the rain's streaks over the town (Z.rain); none with Reduce Motion, half on the Low tier */
 	drawRain(r: Renderer, cam: Camera, v: ViewRect, f: WeatherFrame): void {
+		if (isChristmas()) {
+			this.drawSnow(r, cam, v, f);
+			return;
+		}
 		const rain = this.rain;
 		if (rain <= 0.02 || f.reduceMotion || f.effects === false) return;
 		const storm = this.storm;
@@ -438,6 +460,38 @@ export class WeatherView {
 			const x = v.minX + ((((ax - v.minX) % W) + W) % W);
 			const y = v.minY + ((((ay - v.minY) % H) + H) % H);
 			r.drawRect(cam, x + dx * len * 0.5, y + dy * len * 0.5, o);
+		}
+	}
+
+	/**
+	 * The Christmas snow (TEM-03) over the town (Z.rain): a light fall at all times, as heavy as the rain when it rains
+	 * (a storm's, faster and slanted); world-anchored like the streaks and drifting side to side.
+	 */
+	private drawSnow(r: Renderer, cam: Camera, v: ViewRect, f: WeatherFrame): void {
+		if (f.reduceMotion || f.effects === false) return;
+		const W = v.maxX - v.minX;
+		const H = v.maxY - v.minY;
+		if (!(W > 0 && H > 0)) return;
+		const storm = this.storm && this.rain > 0.02;
+		const area = math.min(1, (W * H * cam.zoom * cam.zoom) / REF_AREA);
+		const heavy = (storm ? STREAKS_STORM : STREAKS_RAIN) * this.rain;
+		let n = math.ceil(math.max(FLAKES_CALM, heavy) * math.max(0.25, area));
+		if (f.low) n = math.ceil(n / 2);
+		if (n > STREAKS_STORM) n = STREAKS_STORM;
+		const fall = storm ? FLAKE_FALL_STORM : FLAKE_FALL;
+		const slant = storm ? STREAK_SLANT_STORM : 0;
+		const dx = math.sin(slant);
+		const dy = math.cos(slant);
+		const o = this.flake;
+		o.alpha = FLAKE_ALPHA;
+		for (let i = 0; i < n; i++) {
+			const speed = fall * STREAK_K[i];
+			const sway = math.sin((f.clock / FLAKE_SWAY_S + STREAK_U[i]) * math.pi * 2) * FLAKE_SWAY;
+			const ax = STREAK_U[i] * W + dx * speed * f.clock + sway;
+			const ay = STREAK_V[i] * H + dy * speed * f.clock;
+			const x = v.minX + ((((ax - v.minX) % W) + W) % W);
+			const y = v.minY + ((((ay - v.minY) % H) + H) % H);
+			r.drawRect(cam, x, y, o);
 		}
 	}
 
