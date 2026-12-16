@@ -92,6 +92,22 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Boss health bars",
+				items: [
+					"Bosses now have a health bar: a big bar at the top of the screen with the boss's name and how much is left, and a thin bar over the boss in the street. The bar shows up when a boss is awake near you or coming for you, and goes away a few seconds after it is out of sight.",
+				],
+			},
+			{
+				kind: "changed",
+				title: "Trees, cars and bins run out",
+				items: [
+					"Trees, cars and bins no longer give loot for ever. A tree holds 3 to 6 pieces of wood (an axe or a saw takes 2 or 3 at a time), a car or a bin gets one search, and some start empty already.",
+					"When one runs out it is empty for everybody on the server: a bare trunk, a car with its door open and the window broken, a bin tipped over. Touching it says Nothing left instead of wasting a swing.",
+					"They fill up again after a while: a bin after half a day, a car after a day and a tree after two days of game time. If you emptied one, go and look for another.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Spectating",
 				items: [
 					"When you fall and someone is still standing, the death screen is short and clear: Leave, Spectate, and Rebirth now when you have the coins. The line under You died tells when you wake at daybreak and how many survivors are still standing.",
