@@ -103,6 +103,9 @@ export function castDrawer(require, SRC, sun) {
 					lift > 0,
 					m.rush === true,
 					m.blink === true,
+					// a member with an `id` is drawn as that zombie (a walker's look, shade and size: ART-18); without one, as
+					// the tools and the golden digests always drew it. (A checkout from before the looks ignores the argument.)
+					m.id,
 				);
 			} else {
 				// before the characters' art: the flat humanoid exactly as client/view/actorsView.ts drew it

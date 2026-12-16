@@ -613,8 +613,8 @@ check(
 );
 check(
 	"2o as folhas dos personagens (charSheets.ts: sobreviventes, armas, zumbis, cachorros, passaros e os chefes, ART-14)",
-	laterNames.length === 24 &&
-		["survivorsA", "weapons", "zombies", "dogs", "birds", "bossGiant", "bossCentipedeRim"].every(n =>
+	laterNames.length === 25 &&
+		["survivorsA", "weapons", "zombies", "zombiesB", "dogs", "birds", "bossGiant", "bossCentipedeRim"].every(n =>
 			laterNames.includes(n),
 		) &&
 		JSON.stringify(calls[2]) === JSON.stringify(laterIds),

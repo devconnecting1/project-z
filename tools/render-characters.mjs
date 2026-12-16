@@ -211,6 +211,8 @@ function drawZombieAt(st, z, shadow) {
 		lift > 0,
 		z.rush ?? false,
 		z.blink ?? false,
+		// a zombie with an id is somebody (a walker's look, shade and size: ART-18); a checkout from before them ignores it
+		z.id,
 	);
 }
 
@@ -650,6 +652,7 @@ function streetCast(cx, cy) {
 		if (zombies.some(z => Math.hypot(z.x - x, z.y - y) < 40)) continue;
 		const type = types[zombies.length % types.length];
 		zombies.push({
+			id: zombies.length + 1,
 			x,
 			y,
 			type,

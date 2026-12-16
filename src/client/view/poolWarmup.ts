@@ -53,12 +53,15 @@ export const BLOOD_ART: ReadonlyArray<PoolLayer> = [
 	[Z.particle, 40, 0, 0],
 ];
 
-/** 40 flat walkers (humanoidView.drawHumanoid): feet, arms, body, head */
+/**
+ * 40 flat walkers (humanoidView.drawHumanoid): feet, arms, body, head -- and, for a walker with a look (ART-18), its
+ * hair or cap, one more circle at the head's own ZIndex (so 80 there, were all 40 walkers to have hair)
+ */
 export const HORDE_FLAT: ReadonlyArray<PoolLayer> = [
 	[Z.zombie, 80, 80, 0],
 	[Z.zombie + 1, 80, 80, 80],
 	[Z.zombie + 2, 40, 40, 40],
-	[Z.zombie + 3, 40, 40, 0],
+	[Z.zombie + 3, 80, 80, 0],
 ];
 
 /** 40 walkers once the zombies' sheet is uploaded (charArt.drawZombieArt): one cell each, an image */

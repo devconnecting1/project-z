@@ -1201,7 +1201,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Counted by the server while you play.
 ,"button: empty the search box (not the weather, not tidying up)",,Clear
 ,,,Beta 0.1.0
-,,,"The first Beta of Last Town: Zombie Survival, a top-down co-op zombie survival game for up to six survivors. Everything the game does is listed here, from the town twice its first size, the world map and the rooms, to what it already had: the town, the zombies, survival, co-op and progress."
+,,,"The first Beta of Last Town: Zombie Survival, a top-down co-op zombie survival game for up to six survivors. Everything the game does is listed here: the town twice its first size, the full-screen map and the minimap, rooms, spectating, boss health bars, trees and cars that run out, a horde of people in the clothes they died in, statistics and a leaderboard, and what the game already had: the town, the zombies, survival, co-op and progress."
 ,,,A town twice the size
 ,,,"The map is 30,080 x 24,320 units (about 547 x 442 metres), up from 22,400 x 16,640: 1.96 times the area, with the same size of block, the same street widths and the same scale. Every new world is generated at the new size, in the lobby's flyover too."
 ,,,"15 blocks across and 12 down: 180 blocks, with 14 north-south roads and 11 east-west roads, and the two avenues still crossing downtown. A typical town has about 300 to 330 buildings, 240 to 280 of them houses, about 1,700 trees and about 350 to 410 cars."
@@ -1221,6 +1221,10 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"A new Rooms plate in the lobby. Create a room (public, friends only or private with a code) or join one: a room holds up to 8 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server."
 ,,,"When the countdown ends, the whole room travels together to a new town on a server of its own, at day 1 with a new life for everyone, and everybody starts at the same spot. Nobody else can join that town while you play, except a survivor of the room who dropped and comes back."
 ,,,"Rooms are still being tested, so the lobby shows them as In development for now."
+,,,The horde was people
+,,,"Walkers used to be people: they now wear the clothes they died in, such as office shirts, hospital scrubs, police and firefighter gear, aprons, hoodies, coveralls and T-shirts, so no two hordes look like copies. Big walkers wear them too."
+,,,"Each zombie is a little different in shade and size, even in the same clothes, and it looks the same to everybody on the server."
+,,,"Spitters, exploders, chargers and jumpers look exactly as before, so you still know what is coming at a glance."
 ,,,Boss health bars
 ,,,"Bosses now have a health bar: a big bar at the top of the screen with the boss's name and how much is left, and a thin bar over the boss in the street. The bar shows up when a boss is awake near you or coming for you, and goes away a few seconds after it is out of sight."
 ,,,"Trees, cars and bins run out"
@@ -1269,7 +1273,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"The school's roof sign has a darker chalkboard, easy to tell from the lawn in front of it."
 ,,,Known limits and what comes next
 ,,,START still opens the Survivor screen. It will open the rooms and the server list once they are ready.
-,,,"Coming next: the rooms, the Leaderboard and the Statistics open to everyone."
+,,,"Coming next: the rooms, the Leaderboard and the Statistics open to everyone; new enemies that are not zombies, with a new boss; bosses that cannot walk through walls; more enemies as more survivors join a server."
 ,,,The world map shows the whole town at once. A map that fills in as you explore is an idea for later.
 ,,,The town and its pixel art
 ,,,"Every server builds a brand-new town from its seed: avenues and streets, sidewalks, 26 kinds of building (houses, shops, a school, a hospital, a bank, a town hall, a fire station, police, a college campus and more), 22 to 25 of them in each town, with trees, parked cars and street furniture. A new town is generated when the last survivor falls."

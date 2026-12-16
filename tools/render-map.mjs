@@ -1339,7 +1339,7 @@ function drawScene(world, scene, opts) {
 		});
 	}
 	for (const z of actors.zombies) {
-		const rad = z.type === 4 ? 17 : 16;
+		const rad = (z.type === 4 ? 17 : 16) * (z.big === true ? 1.4 : 1);
 		const so = shadow(z.x, z.y, 10);
 		const alpha = z.alpha ?? 1;
 		renderer.drawCircle(cam, z.x + so.x, z.y + so.y, rad * 2.1, {
@@ -1364,6 +1364,8 @@ function drawScene(world, scene, opts) {
 			false,
 			false,
 			false,
+			// a zombie with an id is somebody (a walker's look, shade and size: ART-18); a checkout from before them ignores it
+			z.id,
 		);
 	}
 	// the bosses, by the game's own call (client/view/bossView.ts `drawBoss`): the pixel art once its sheets are live

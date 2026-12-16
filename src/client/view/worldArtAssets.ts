@@ -149,6 +149,7 @@ export type WorldArtName =
 	| "zombies"
 	| "zombiesFill"
 	| "zombiesRim"
+	| "zombiesB"
 	| "dogs"
 	| "birds"
 	| "bossGiant"
@@ -437,6 +438,8 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	zombiesFill: { id: "rbxassetid://81528634271535", w: 768, h: 504 },
 	/** mask: zombies: white outlines of the same cells (tint: the hit outline, the lit fuse's yellow) */
 	zombiesRim: { id: "rbxassetid://102734568208488", w: 768, h: 504 },
+	/** sheet: walkers, the ex-people: 8 looks (office worker, nurse, police officer, firefighter, cook, hoodie, mechanic, t-shirt) x 3 strides, the plain walker's silhouette cell by cell, so zombiesFill / zombiesRim rows 0-2 are their masks (ART-18) */
+	zombiesB: { id: "", w: 768, h: 576 },
 	/** sheet: pets: Carolina, Malamute, Doberman x 3 trot strides + 3 tail wags (ART-11) */
 	dogs: { id: "rbxassetid://73455816169773", w: 576, h: 324 },
 	/** sheet: pets: Pigeon, White pigeon, Eagle x landed + 4 wing spreads (ART-11) */
@@ -614,6 +617,7 @@ export const WORLD_ART_NAMES: Array<WorldArtName> = [
 	"zombies",
 	"zombiesFill",
 	"zombiesRim",
+	"zombiesB",
 	"dogs",
 	"birds",
 	"bossGiant",

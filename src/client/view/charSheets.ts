@@ -1,6 +1,7 @@
 /*
  * Where each pose of each character sits in the characters' sprite sheets (design/world-art: survivorsA / B, weapons,
- * zombies, dogs, birds, and the white Fill / Rim masks of the survivors and the zombies). tools/character-art.mjs
+ * zombies, zombiesB -- the walker's eight looks --, dogs, birds, and the white Fill / Rim masks of the survivors and the
+ * zombies). tools/character-art.mjs
  * writes the sheets from this layout and client/view/charArt.ts reads them with it, so the two can never point at
  * different cells (docs/DESIGN_RULES.md ART-08). Every sheet stays within 1024 x 1024 texels, the largest image
  * Roblox keeps at full resolution.
@@ -222,6 +223,22 @@ export function zombieRow(kind: number, step: number, windup: number, air: boole
 	if (kind === 4 && rush) return ZOMBIE_ROW_RUSH + stepRow(step);
 	const k = kind >= 1 && kind <= 5 ? kind : 1;
 	return (k - 1) * STEPS + stepRow(step);
+}
+
+// ---------------------------------------------------------------- the walkers were people (ART-18)
+
+/**
+ * The walker, who was a person: WALKER_LOOKS ex-people (client/view/zombieLooks.ts), each three strides, in the
+ * `zombiesB` sheet -- the same 24-texel cells, 32 headings across, so the sheet is WALKER_ROWS rows tall. Every look has
+ * the walker's own silhouette to the texel (tools/test-world-art.mjs §10g), so the `zombiesFill` / `zombiesRim` cells of
+ * the plain walker (rows 0..2 of the zombies sheet) are the masks of every look: a hit flashes the same body.
+ */
+export const WALKER_LOOKS = 8;
+export const WALKER_ROWS = WALKER_LOOKS * STEPS;
+
+/** the row of look `look` (0..WALKER_LOOKS - 1) at stride `step` (-1..1) in the zombiesB sheet */
+export function walkerRow(look: number, step: number): number {
+	return math.clamp(math.floor(look), 0, WALKER_LOOKS - 1) * STEPS + stepRow(step);
 }
 
 // ---------------------------------------------------------------- pets

@@ -1,4 +1,6 @@
-# A ilha (projeto, v3)
+# A ilha (projeto, v3) — atualização 0.2.0
+
+**Versão: 0.2.0.** Decisão do dono (2026-12-16): os inimigos novos (`docs/ENEMIES.md`) entram na **Beta 0.1.0** e a ilha é da **0.2.0**; as notas dela só abrem a entrada 0.2.0 (id 2) quando o dono declarar a 0.1.0 terminada (`DESIGN_RULES.md` UI-16c).
 
 Pedido do dono (2026-12-15): o mapa é um retângulo; "consegue fazer em forma de ilha?". Correção do dono no mesmo dia,
 com a referência de um mapa de cidade de jogo de mundo aberto (terra cinza, prédios azul-acinzentados, água azul-turquesa):

@@ -974,8 +974,8 @@ const CHAR_SHEETS = new Set(
 		.map(t => t.name),
 );
 const TOWN_IDS = Object.fromEntries(Object.entries(ALL.ids).filter(([name]) => !CHAR_SHEETS.has(name)));
-function shot(p, actor, look) {
-	setArt(look === "chars" ? ALL.ids : look === "town" ? TOWN_IDS : {});
+function shot(p, actor, look, zid, ids) {
+	setArt(ids ?? (look === "chars" ? ALL.ids : look === "town" ? TOWN_IDS : {}));
 	const st = stage(S, S, 1);
 	const view = new WorldView(shadowFn(false));
 	st.cam.x = p.x;
@@ -994,7 +994,7 @@ function shot(p, actor, look) {
 		});
 	// the walker the horde draws (humanoidView.drawZombie: its pixel art with the character sheets live)
 	if (actor === "zombie")
-		HV.drawZombie(st.r, st.cam, p.x, p.y, 0.7, 16 / 18, 1, 0, 1, 0.8, Z.zombie, 0, false, false, false);
+		HV.drawZombie(st.r, st.cam, p.x, p.y, 0.7, 16 / 18, 1, 0, 1, 0.8, Z.zombie, 0, false, false, false, zid);
 	if (actor === "survivor") {
 		const look = SV.createLook();
 		look.x = p.x;
@@ -2571,7 +2571,7 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 		lift: look === 3 || look === 1 ? 1 : 0,
 	}));
 	const HORDE_SHADOW = { color: COLORS.shadow, alpha: 0.3, zIndex: Z.actorShadow };
-	function night(ids) {
+	function night(ids, withIds = false) {
 		setArt(ids);
 		const st = stage(1280, 800, 1);
 		st.cam.x = 0;
@@ -2579,6 +2579,8 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 		const frame = f => {
 			st.r.beginFrame();
 			horde.forEach((z, i) => {
+				// ART-18: with ids every walker is somebody (its look, shade and size); without, the plain walker as before
+				z.id = withIds ? i + 1 : undefined;
 				const a = (i / 60) * Math.PI * 2 + f * 0.002;
 				const d = 520 - ((f * 0.9 + i * 7) % 380);
 				z.angle = a + Math.PI + Math.sin(f * 0.05 + i) * 0.3;
@@ -2875,6 +2877,506 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 				.join(", "),
 		);
 		setArt(TOWN_IDS);
+	}
+
+	// ---- 10g. the walkers were people (ART-18): the looks' sheet, who is who, how they are drawn, that they stand out
+	{
+		const ZL = require(join(SRC, "client/view/zombieLooks.ts"));
+		const looks = ZL.WALKER_LOOK_TABLE;
+		const N = CS.WALKER_LOOKS;
+		const CELL = CS.ZOMBIE_CELL;
+		const hsv = c => {
+			const [r, g, b] = c.map(v => v / 255);
+			const mx = Math.max(r, g, b);
+			const d = mx - Math.min(r, g, b);
+			let h = 0;
+			if (d > 0) {
+				h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+				h = (h * 60 + 360) % 360;
+			}
+			return { h, s: mx > 0 ? d / mx : 0, v: mx };
+		};
+		const hueGap = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+		const dE = (a, b) => {
+			const x = lab(...a);
+			const y = lab(...b);
+			return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+		};
+		const rgbOf = c => [c.R * 255, c.G * 255, c.B * 255];
+		const typeSkin = [1, 2, 3, 4, 5].map(k => rgbOf(COLORS[`zombie${k}`]));
+		const player = rgbOf(COLORS.player);
+
+		// -- the table: six to eight people, each a person of its own
+		check(
+			N >= 6 && N <= 8 && looks.length === N && [...new Set(looks.map(l => l.name))].length === N,
+			`${N} ex-people, each with a name of its own (${looks.map(l => l.name).join(", ")})`,
+		);
+		check(
+			byName.zombiesB !== undefined &&
+				byName.zombiesB.w === CS.CHAR_DIRS * CELL &&
+				byName.zombiesB.h === CS.WALKER_ROWS * CELL &&
+				byName.zombiesB.w <= 1024 &&
+				byName.zombiesB.h <= 1024,
+			"the zombiesB sheet is 32 headings x (looks x 3 strides) cells and fits Roblox's 1024 px",
+			byName.zombiesB === undefined ? "missing" : `${byName.zombiesB.w} x ${byName.zombiesB.h}`,
+		);
+
+		// -- who they are: always the enemy's grey-green skin, never the survivor's blue, never white, never another type
+		const bad = [];
+		const green = hsv(typeSkin[0]);
+		for (const l of looks) {
+			const sk = hsv(l.skin);
+			if (dE(l.skin, typeSkin[0]) > 16 || hueGap(sk.h, green.h) > 20 || sk.s < 0.22 || sk.s > 0.55)
+				bad.push(`${l.name}: the skin leaves the walker's grey-green`);
+			if (dE(l.head, [137, 170, 120]) > 12) bad.push(`${l.name}: the head is not the walker's pale one`);
+			for (const [what, c] of [
+				["cloth", l.cloth],
+				["hair", l.hair],
+			]) {
+				const h = hsv(c);
+				if (h.h >= 185 && h.h <= 265 && h.s > 0.18 && h.v > 0.3) bad.push(`${l.name}: ${what} is blue`);
+				if (dE(c, player) < 30)
+					bad.push(`${l.name}: ${what} is the survivor's colour (${dE(c, player).toFixed(0)} ΔE)`);
+				if (lab(...c)[0] > 72) bad.push(`${l.name}: ${what} is nearly white`);
+			}
+			typeSkin.slice(1).forEach((t, k) => {
+				if (dE(l.cloth, t) < 20) bad.push(`${l.name}: cloth within 20 ΔE of the type ${k + 2} zombie's skin`);
+			});
+		}
+		check(
+			bad.length === 0,
+			"every look keeps the walker's grey-green skin and pale head, and no cloth or hair is blue, white, the survivor's colour or another zombie type's",
+			bad.slice(0, 4).join("; "),
+		);
+
+		// -- the sheet: each look's cell is the plain walker's silhouette to the texel (so zombiesFill / zombiesRim serve
+		// them all), is not the plain walker, and is not another look
+		const walkers = img("zombiesB");
+		const plain = img("zombies");
+		const rim = img("zombiesRim");
+		const at = (im, r, c, x, y) => ((r * CELL + y) * im.w + c * CELL + x) * 4;
+		const sheetBad = [];
+		const changed = looks.map(() => 0);
+		const bodyTexels = looks.map(() => 0);
+		const blueTexels = [];
+		const whiteTexels = [];
+		let alphaDiff = 0;
+		let onMargin = 0;
+		for (let look = 0; look < N; look++) {
+			let blue = 0;
+			let white = 0;
+			for (let st = 0; st < CS.STEPS; st++) {
+				for (let c = 0; c < CS.CHAR_DIRS; c++) {
+					for (let y = 0; y < CELL; y++) {
+						for (let x = 0; x < CELL; x++) {
+							const iw = at(walkers, look * CS.STEPS + st, c, x, y);
+							const ip = at(plain, st, c, x, y);
+							const a = walkers.data[iw + 3] > 0;
+							if (a !== plain.data[ip + 3] > 0) alphaDiff++;
+							if (!a) continue;
+							if (x === 0 || y === 0 || x === CELL - 1 || y === CELL - 1) onMargin++;
+							// the body (not its outline) is what the colour tests look at
+							if (rim.data[ip + 3] > 0) continue;
+							bodyTexels[look]++;
+							for (let k = 0; k < 3; k++) {
+								if (walkers.data[iw + k] !== plain.data[ip + k]) {
+									changed[look]++;
+									break;
+								}
+							}
+							const h = hsv([walkers.data[iw], walkers.data[iw + 1], walkers.data[iw + 2]]);
+							if (h.h >= 185 && h.h <= 265 && h.s > 0.25 && h.v > 0.4) blue++;
+							const mn = Math.min(walkers.data[iw], walkers.data[iw + 1], walkers.data[iw + 2]);
+							const mx = Math.max(walkers.data[iw], walkers.data[iw + 1], walkers.data[iw + 2]);
+							if (mn >= 205 && mx - mn <= 40) white++;
+						}
+					}
+				}
+			}
+			blueTexels.push(blue);
+			whiteTexels.push(white);
+		}
+		if (alphaDiff > 0) sheetBad.push(`${alphaDiff} texels where a look's silhouette is not the plain walker's`);
+		if (onMargin > 0) sheetBad.push(`${onMargin} texels on a cell's border`);
+		looks.forEach((l, i) => {
+			const share = changed[i] / bodyTexels[i];
+			if (share < 0.15) sheetBad.push(`${l.name} is only ${(share * 100).toFixed(0)} % unlike the plain walker`);
+		});
+		check(
+			sheetBad.length === 0,
+			"every cell of every look is the plain walker's silhouette to the texel (the same Fill and Rim masks), clear of the border, and dressed in its own clothes",
+			sheetBad.slice(0, 4).join("; "),
+		);
+		check(
+			blueTexels.every(n => n === 0) && whiteTexels.every(n => n === 0),
+			"and no body texel of any look is a saturated blue (the survivor's) or white",
+			`blue ${blueTexels.join("/")}, white ${whiteTexels.join("/")}`,
+		);
+		// two looks are two different people: at one heading and one stride, a good share of the texels differ
+		let tooAlike = 0;
+		let leastGap = 1;
+		for (let a = 0; a < N; a++) {
+			for (let b = a + 1; b < N; b++) {
+				let diff = 0;
+				let n = 0;
+				for (let c = 0; c < CS.CHAR_DIRS; c += 4) {
+					for (let y = 0; y < CELL; y++) {
+						for (let x = 0; x < CELL; x++) {
+							const ia = at(walkers, a * CS.STEPS + 1, c, x, y);
+							const ib = at(walkers, b * CS.STEPS + 1, c, x, y);
+							if (walkers.data[ia + 3] === 0) continue;
+							n++;
+							if (
+								Math.abs(walkers.data[ia] - walkers.data[ib]) +
+									Math.abs(walkers.data[ia + 1] - walkers.data[ib + 1]) +
+									Math.abs(walkers.data[ia + 2] - walkers.data[ib + 2]) >
+								24
+							)
+								diff++;
+						}
+					}
+				}
+				leastGap = Math.min(leastGap, diff / n);
+				if (diff / n < 0.1) tooAlike++;
+			}
+		}
+		check(
+			tooAlike === 0,
+			"any two looks differ in at least a tenth of their texels",
+			`the closest pair differs in ${(leastGap * 100).toFixed(0)} %`,
+		);
+
+		// -- the id: one zombie, one person, on every screen; spread evenly; the size within +-8 %
+		const counts = new Array(N).fill(0);
+		const tones = new Array(ZL.TONES).fill(0);
+		let run = 1;
+		let longest = 1;
+		let sMin = Infinity;
+		let sMax = -Infinity;
+		let sSum = 0;
+		const IDS = 3000;
+		for (let id = 1; id <= IDS; id++) {
+			const l = ZL.lookOfZombie(id);
+			counts[l]++;
+			tones[ZL.toneOfZombie(id)]++;
+			const z = ZL.sizeOfZombie(id);
+			sMin = Math.min(sMin, z);
+			sMax = Math.max(sMax, z);
+			sSum += z;
+			if (id > 1 && l === ZL.lookOfZombie(id - 1)) longest = Math.max(longest, ++run);
+			else run = 1;
+		}
+		check(
+			counts.every(n => n >= (IDS / N) * 0.8 && n <= (IDS / N) * 1.2) &&
+				tones.every(n => n >= (IDS / ZL.TONES) * 0.8 && n <= (IDS / ZL.TONES) * 1.2),
+			`ids 1..${IDS} spread over the ${N} looks and the ${ZL.TONES} tones within 20 % of even`,
+			`looks ${counts.join("/")}, tones ${tones.join("/")}`,
+		);
+		check(
+			longest <= 6,
+			"a counted run of ids never makes a row of the same person (at most 6 alike in a row: chance alone gives 5 in 3000)",
+			`longest run ${longest}`,
+		);
+		check(
+			sMin >= 0.92 && sMax <= 1.08 && sMax - sMin > 0.12 && Math.abs(sSum / IDS - 1) < 0.01,
+			"the size is the type's +-7 %, evenly spread (mean within 1 % of 1)",
+			`${sMin.toFixed(3)} .. ${sMax.toFixed(3)}, mean ${(sSum / IDS).toFixed(4)}`,
+		);
+		check(
+			ZL.lookOfZombie(41) === ZL.lookOfZombie(41) &&
+				ZL.lookOfZombie(41.7) === ZL.lookOfZombie(41) &&
+				ZL.sizeOfZombie(77) === ZL.sizeOfZombie(77) &&
+				ZL.lookOfZombie(2 ** 31 - 1) >= 0,
+			"it is a pure function of the id (and survives the biggest ids)",
+		);
+
+		// -- how a walker is drawn
+		const idOf = (look, tone) => {
+			for (let id = 1; id < 20000; id++) {
+				if (ZL.lookOfZombie(id) === look && (tone === undefined || ZL.toneOfZombie(id) === tone)) return id;
+			}
+			throw new Error(`no id for look ${look}`);
+		};
+		const drawOne = (ids, kind, id, flash = 0, phase = 0.8) => {
+			setArt(ids);
+			const st = stage(260, 260, 1);
+			st.cam.x = 0;
+			st.cam.y = 0;
+			st.r.beginFrame();
+			HV.drawZombie(
+				st.r,
+				st.cam,
+				0,
+				0,
+				0.4,
+				16 / 18,
+				kind,
+				flash,
+				1,
+				phase,
+				Z.zombie,
+				0,
+				false,
+				false,
+				false,
+				id,
+			);
+			st.r.endFrame();
+			const frames = st.r.layer.GetChildren().filter(f => f.Visible !== false);
+			return {
+				st,
+				frames,
+				labels: frames.map(f => f.GetChildren().find(c => c.ClassName === "ImageLabel" && c.Visible !== false)),
+			};
+		};
+		const col = CS.dirIndex(0.4);
+		const wrong = [];
+		for (let look = 0; look < N; look++) {
+			const id = idOf(look, look % ZL.TONES);
+			const d = drawOne(ALL.ids, 1, id);
+			const lb = d.labels[0];
+			if (d.frames.length !== 1 || lb === undefined) {
+				wrong.push(`look ${look}: ${d.frames.length} sprites`);
+				continue;
+			}
+			const stride = Math.sin(0.8);
+			if (
+				lb.Image !== ALL.ids.zombiesB ||
+				lb.ImageRectOffset.X !== col * CELL ||
+				lb.ImageRectOffset.Y !== CS.walkerRow(look, stride) * CELL
+			)
+				wrong.push(
+					`look ${look}: not its cell (${lb.Image}, ${lb.ImageRectOffset.X}, ${lb.ImageRectOffset.Y})`,
+				);
+			const tint = ZL.TONE_TINTS[ZL.toneOfZombie(id)];
+			if (
+				Math.abs(lb.ImageColor3.R - tint.R) > 1e-6 ||
+				Math.abs(lb.ImageColor3.G - tint.G) > 1e-6 ||
+				Math.abs(lb.ImageColor3.B - tint.B) > 1e-6
+			)
+				wrong.push(`look ${look}: not its tone`);
+		}
+		check(
+			wrong.length === 0,
+			"with the zombie's id a walker is ONE sprite: its look's cell in zombiesB, at its heading and stride, tinted with its tone",
+			wrong.slice(0, 3).join("; "),
+		);
+		// a hit flashes the same body: the masks are the plain walker's cells, whatever the look
+		const hitD = drawOne(ALL.ids, 1, idOf(3), 1);
+		const maskNames = hitD.labels.map(l => nameOf[l.Image]);
+		check(
+			hitD.frames.length === 3 &&
+				maskNames[0] === "zombiesB" &&
+				maskNames[1] === "zombiesFill" &&
+				maskNames[2] === "zombiesRim" &&
+				hitD.labels[1].ImageRectOffset.Y === CS.zombieRow(1, Math.sin(0.8), 0, false, false) * CELL &&
+				hitD.labels[1].ImageRectOffset.X === col * CELL,
+			"a hit adds the plain walker's two masks on the same cell, as before: the look's cell, Fill, Rim",
+			maskNames.join(", "),
+		);
+		// the size: the same walker, +-7 %
+		const base = drawOne(ALL.ids, 1, undefined).frames[0].Size.X.Offset;
+		const sizes = [];
+		for (let id = 1; id <= 40; id++) sizes.push(drawOne(ALL.ids, 1, id).frames[0].Size.X.Offset / base);
+		check(
+			Math.min(...sizes) >= 0.92 && Math.max(...sizes) <= 1.08 && Math.max(...sizes) - Math.min(...sizes) > 0.1,
+			"drawn, a walker is the plain walker's size +-7 % by its id",
+			`${Math.min(...sizes).toFixed(3)} .. ${Math.max(...sizes).toFixed(3)}`,
+		);
+		check(
+			drawOne(ALL.ids, 1, 5).frames[0].Size.X.Offset === drawOne(ALL.ids, 1, 5).frames[0].Size.X.Offset &&
+				drawOne(ALL.ids, 1, 5).labels[0].ImageRectOffset.Y ===
+					drawOne(ALL.ids, 1, 5).labels[0].ImageRectOffset.Y,
+			"the same id is drawn the same, every time",
+		);
+		// the fallbacks: no zombiesB id (not uploaded yet, in moderation, or given up) -> the plain walker's cell, still
+		// toned and sized; no id at all -> the plain walker, as before; the specials never change
+		const noB = { ...ALL.ids };
+		delete noB.zombiesB;
+		const id5 = idOf(5, 0);
+		const noLook = drawOne(noB, 1, id5);
+		check(
+			noLook.frames.length === 1 &&
+				nameOf[noLook.labels[0].Image] === "zombies" &&
+				noLook.labels[0].ImageRectOffset.Y === CS.stepRow(Math.sin(0.8)) * CELL,
+			"with no id for zombiesB the walker is the plain walker's cell (the horde is not hidden): same silhouette, still one sprite",
+			`${nameOf[noLook.labels[0].Image]}`,
+		);
+		const plainD = drawOne(ALL.ids, 1, undefined);
+		check(
+			nameOf[plainD.labels[0].Image] === "zombies" &&
+				plainD.labels[0].ImageColor3.R === 1 &&
+				plainD.labels[0].ImageColor3.G === 1 &&
+				plainD.labels[0].ImageColor3.B === 1,
+			"with no id at all (a tool, an old caller) the walker is the plain walker, untinted, as before",
+		);
+		const specialsSame = [2, 3, 4, 5].every(k => {
+			const a = drawOne(ALL.ids, k, 12345);
+			const b = drawOne(ALL.ids, k, undefined);
+			return (
+				a.frames.length === b.frames.length &&
+				a.frames[0].Size.X.Offset === b.frames[0].Size.X.Offset &&
+				a.labels[0].Image === b.labels[0].Image &&
+				a.labels[0].ImageRectOffset.Y === b.labels[0].ImageRectOffset.Y &&
+				a.labels[0].ImageColor3.R === b.labels[0].ImageColor3.R
+			);
+		});
+		check(
+			specialsSame,
+			"the spitter, the exploder, the charger and the jumper ignore the id: their own silhouette, colour and size",
+		);
+
+		// the flat reserve: each look its own shirt, skin and hair, in Frames, before the textures are approved
+		const flatShirts = new Set();
+		const flatHeads = new Set();
+		let flatBad = "";
+		let hairless = 0;
+		const flatBase = drawOne(TOWN_IDS, 1, undefined).frames.length;
+		const flatColors = [];
+		for (let look = 0; look < N; look++) {
+			const d = drawOne(TOWN_IDS, 1, idOf(look, 0));
+			const bodyFrame = d.frames.find(f => f.ZIndex === Z.zombie + 2);
+			const heads = d.frames.filter(f => f.ZIndex === Z.zombie + 3);
+			if (bodyFrame === undefined || heads.length === 0) {
+				flatBad = `look ${look}: no body or head`;
+				continue;
+			}
+			flatShirts.add(JSON.stringify(bodyFrame.BackgroundColor3));
+			flatHeads.add(JSON.stringify(heads[heads.length - 1].BackgroundColor3));
+			flatColors.push(bodyFrame.BackgroundColor3);
+			const hair = looks[look].cut === ZL.Hair.Bald ? 0 : 1;
+			if (hair === 0) hairless++;
+			if (d.frames.length !== flatBase + hair)
+				flatBad = `look ${look}: ${d.frames.length} sprites, plain ${flatBase}`;
+			if (d.labels.some(l => l !== undefined)) flatBad = `look ${look}: an image without ids`;
+		}
+		check(
+			flatBad === "" && [...flatShirts].length === N && [...flatHeads].length >= N - 2,
+			`without ids the flat reserve draws each look its own shirt and hair: the plain walker's ${flatBase} Frames, plus one for the hair (${hairless} look has none), no image`,
+			flatBad || `${[...flatShirts].length} shirts, ${[...flatHeads].length} head/hair colours`,
+		);
+		{
+			// no id: every call as before (the golden digest of 10c covers the cast; here the same figure, plain, by hand)
+			const a = drawOne(TOWN_IDS, 1, undefined).frames.map(f => [
+				f.ZIndex,
+				f.Size.X.Offset,
+				JSON.stringify(f.BackgroundColor3),
+			]);
+			const withNo = drawOne(TOWN_IDS, 1, undefined).frames.map(f => [
+				f.ZIndex,
+				f.Size.X.Offset,
+				JSON.stringify(f.BackgroundColor3),
+			]);
+			check(
+				JSON.stringify(a) === JSON.stringify(withNo) && a.length === flatBase,
+				"the flat walker with no id is the walker of before",
+			);
+		}
+
+		// -- LEG-03: every look, in the darkest tone, stands out on every ground, by day and under the night
+		const grounds = ["grass", "park", "grassLong", "road", "plaza", "apron", "parking"];
+		const { MAX_DARK } = require(join(SRC, "shared/sim/clock.ts"));
+		const nightRgb = rgbOf(COLORS.overlayNight);
+		const darken = (im, k) => {
+			const data = Buffer.from(im.data);
+			for (let i = 0; i < im.w * im.h; i++) {
+				for (let c = 0; c < 3; c++) data[i * 4 + c] = data[i * 4 + c] + k * (nightRgb[c] - data[i * 4 + c]);
+			}
+			return { w: im.w, h: im.h, data };
+		};
+		// the plain walker's cell with the same tone is the baseline of a look (the tone alone must not cost the walker)
+		const worst = { chars: Infinity, flat: Infinity, night: Infinity, ratio: Infinity, dayRatio: Infinity };
+		const worstOf = {};
+		const withoutLooks = { ...ALL.ids };
+		delete withoutLooks.zombiesB;
+		for (const kind of grounds) {
+			const p = spotOn(kind);
+			if (p === undefined) {
+				check(false, `a spot of ${kind} in the town`);
+				continue;
+			}
+			const id = idOf(0, ZL.TONES - 1);
+			const plainGround = shot(p, "zombieShadow", "chars", id, withoutLooks);
+			const plainBody = shot(p, "zombie", "chars", id, withoutLooks);
+			const plainDay = silhouette(plainGround, plainBody);
+			const plainDusk = silhouette(darken(plainGround, MAX_DARK / 2), darken(plainBody, MAX_DARK / 2));
+			const row = [`${kind}: plain ${plainDay.toFixed(0)}/${plainDusk.toFixed(0)}`];
+			setArt(ALL.ids);
+			for (let look = 0; look < N; look++) {
+				const lid = idOf(look, ZL.TONES - 1);
+				const ground = shot(p, "zombieShadow", "chars", lid);
+				const body = shot(p, "zombie", "chars", lid);
+				const day = silhouette(ground, body);
+				const dusk = silhouette(darken(ground, MAX_DARK / 2), darken(body, MAX_DARK / 2));
+				worst.chars = Math.min(worst.chars, day);
+				worst.dayRatio = Math.min(worst.dayRatio, day / plainDay);
+				worst.night = Math.min(worst.night, dusk);
+				worst.ratio = Math.min(worst.ratio, dusk / plainDusk);
+				worstOf[looks[look].name] = Math.min(worstOf[looks[look].name] ?? Infinity, day);
+				row.push(`${look}: ${day.toFixed(0)}/${dusk.toFixed(0)}`);
+				const fg = shot(p, "zombieShadow", "town", lid);
+				worst.flat = Math.min(worst.flat, silhouette(fg, shot(p, "zombie", "town", lid)));
+			}
+			console.log(`       ${row.join("  ")}`);
+		}
+		console.log("       (the plain walker, then each look, in the darkest tone: ΔE by day / at dusk)");
+		check(
+			worst.chars >= 36 && worst.dayRatio >= 0.85,
+			"LEG-03: with the art, every look in its darkest tone stands out on every ground: above the survivor's bar (35 ΔE) and within 15 % of the plain walker with the same tone and size",
+			`${worst.chars.toFixed(1)} ΔE, ${(worst.dayRatio * 100).toFixed(0)} % of the plain walker (${Object.entries(
+				worstOf,
+			)
+				.map(([n, v]) => `${n} ${v.toFixed(0)}`)
+				.join(", ")})`,
+		);
+		check(
+			worst.ratio >= 0.8,
+			"and at dusk (half the night's dark) no look is worse than 80 % of the plain walker with the same tone, on any ground",
+			`${(worst.ratio * 100).toFixed(0)} % (the worst look ${worst.night.toFixed(1)} ΔE)`,
+		);
+		check(
+			worst.flat >= 25,
+			"LEG-03: and the flat reserve of every look clears the flat walker's bar (25 ΔE)",
+			`${worst.flat.toFixed(1)} ΔE`,
+		);
+
+		// -- the cost: the same night with every walker somebody costs no more than the plain walkers did
+		const artPlain = night(ALL.ids);
+		const artLooks = night(ALL.ids, true);
+		const flatPlain = night(TOWN_IDS);
+		const flatLooks = night(TOWN_IDS, true);
+		for (const [label, m] of [
+			["art  with looks", artLooks],
+			["flat with looks", flatLooks],
+		]) {
+			console.log(
+				`       ${label} ${String(m.counts.sprites).padStart(4)} sprites: ${String(m.counts.flat).padStart(3)} Frames + ${String(m.counts.images).padStart(3)} ImageLabels, ${String(m.counts.strokes).padStart(3)} strokes, ${String(m.counts.corners).padStart(3)} corners; ${m.pool} Instances in the pool; ${m.writes.toFixed(0)} property writes/frame; ${m.us.toFixed(0)} µs/frame (Node)`,
+			);
+		}
+		check(
+			artLooks.created === 0 && flatLooks.created === 0,
+			"a night of 60 with every walker somebody creates no Instance after the warm-up, art or flat",
+			`${artLooks.created}, ${flatLooks.created}`,
+		);
+		check(
+			artLooks.counts.sprites === artPlain.counts.sprites &&
+				artLooks.pool <= artPlain.pool &&
+				artLooks.counts.strokes === 0,
+			"the art's horde of people is the same sprites and no more Instances in the pool than the plain walkers' (one cell each)",
+			`${artLooks.counts.sprites} sprites / ${artLooks.pool} Instances vs ${artPlain.counts.sprites} / ${artPlain.pool}`,
+		);
+		check(
+			artLooks.writes <= artPlain.writes * 1.3 && artLooks.writes <= flatLooks.writes,
+			"and writes at most 30 % more properties per frame than the plain walkers (each a cell and a tint, by id), never more than the flat",
+			`${artLooks.writes.toFixed(0)} vs ${artPlain.writes.toFixed(0)} (plain art) and ${flatLooks.writes.toFixed(0)} (flat)`,
+		);
+		check(
+			flatLooks.counts.sprites <= flatPlain.counts.sprites + horde.filter(z => z.type === 1).length &&
+				artLooks.counts.sprites <= flatLooks.counts.sprites * 0.6,
+			"the flat reserve costs at most one more sprite per walker (its hair), and the art still draws the horde with under 60 % of the flat sprites",
+			`flat ${flatPlain.counts.sprites} -> ${flatLooks.counts.sprites}, art ${artLooks.counts.sprites}`,
+		);
+		setArt({});
 	}
 }
 setArt({});

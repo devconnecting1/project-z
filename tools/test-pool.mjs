@@ -240,7 +240,9 @@ function makeFight(vw, vh, n = 40) {
 			x: AT.x + (rnd() - 0.5) * vw * 0.9,
 			y: AT.y + (rnd() - 0.5) * vh * 0.9,
 			a: rnd() * 6,
-			kind: 1 + (i % 5),
+			// the commonest zombie is the walker (four in five, the specials' share of a wave): every walker with a look
+			// has hair or a cap to draw in the flat reserve (ART-18), which poolWarmup.ts HORDE_FLAT reserves for
+			kind: i % 5 === 4 ? 2 + (Math.floor(i / 5) % 4) : 1,
 		});
 	}
 	const newDecal = () => stainAt(AT.x + (rnd() - 0.5) * vw, AT.y + (rnd() - 0.5) * vh, 10 + rnd() * 20);
@@ -307,7 +309,24 @@ function makeFight(vw, vh, n = 40) {
 		if (state.town) view.drawSolids(r, cam, v, world);
 		for (const z of zombies) {
 			r.drawCircle(cam, z.x + 3, z.y + 9, 38, { color: COLORS.shadow, alpha: 0.3, zIndex: Z.actorShadow });
-			HV.drawZombie(r, cam, z.x, z.y, z.a, 1, z.kind, 0, 1, state.t + z.id, Z.zombie, 0, false, false, false);
+			HV.drawZombie(
+				r,
+				cam,
+				z.x,
+				z.y,
+				z.a,
+				1,
+				z.kind,
+				0,
+				1,
+				state.t + z.id,
+				Z.zombie,
+				0,
+				false,
+				false,
+				false,
+				z.id + 1,
+			);
 		}
 		for (const l of looks) SV.drawSurvivor(r, cam, l, trail);
 		for (const p of sparks) blood.drawParticle(r, cam, v, p, art !== undefined);
@@ -1011,6 +1030,8 @@ section("10) no garbage per frame on the actor paths (M4): option tables, colour
 				false,
 				false,
 				i === 7,
+				// with its id: a walker's look, shade and size (ART-18) are built once too, not per frame
+				i + 1,
 			);
 		}
 		r.endFrame();
@@ -1027,8 +1048,8 @@ section("10) no garbage per frame on the actor paths (M4): option tables, colour
 		`${built} Color3`,
 	);
 	check(
-		opts.size() <= 4,
-		"every walker is drawn from the same 4 option tables (feet, arms, body, head)",
+		opts.size() <= 5,
+		"every walker is drawn from the same 5 option tables (feet, arms, body, head, and the hair of a walker with a look: ART-18)",
 		`${opts.size()}`,
 	);
 	check(
@@ -1232,6 +1253,7 @@ section("12) the horde's draw order is the snapshot buffer's: a spawn or a death
 				false,
 				false,
 				false,
+				z.id,
 			);
 		}
 		r.endFrame();

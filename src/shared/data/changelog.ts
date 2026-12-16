@@ -45,10 +45,10 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 	{
 		id: 1,
 		version: "0.1.0",
-		date: "2026-12-15",
+		date: "2026-12-16",
 		title: "Beta 0.1.0",
 		summary:
-			"The first Beta of Last Town: Zombie Survival, a top-down co-op zombie survival game for up to six survivors. Everything the game does is listed here, from the town twice its first size, the world map and the rooms, to what it already had: the town, the zombies, survival, co-op and progress.",
+			"The first Beta of Last Town: Zombie Survival, a top-down co-op zombie survival game for up to six survivors. Everything the game does is listed here: the town twice its first size, the full-screen map and the minimap, rooms, spectating, boss health bars, trees and cars that run out, a horde of people in the clothes they died in, statistics and a leaderboard, and what the game already had: the town, the zombies, survival, co-op and progress.",
 		sections: [
 			{
 				kind: "new",
@@ -88,6 +88,15 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"A new Rooms plate in the lobby. Create a room (public, friends only or private with a code) or join one: a room holds up to 8 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server.",
 					"When the countdown ends, the whole room travels together to a new town on a server of its own, at day 1 with a new life for everyone, and everybody starts at the same spot. Nobody else can join that town while you play, except a survivor of the room who dropped and comes back.",
 					"Rooms are still being tested, so the lobby shows them as In development for now.",
+				],
+			},
+			{
+				kind: "changed",
+				title: "The horde was people",
+				items: [
+					"Walkers used to be people: they now wear the clothes they died in, such as office shirts, hospital scrubs, police and firefighter gear, aprons, hoodies, coveralls and T-shirts, so no two hordes look like copies. Big walkers wear them too.",
+					"Each zombie is a little different in shade and size, even in the same clothes, and it looks the same to everybody on the server.",
+					"Spitters, exploders, chargers and jumpers look exactly as before, so you still know what is coming at a glance.",
 				],
 			},
 			{
@@ -205,7 +214,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				title: "Known limits and what comes next",
 				items: [
 					"START still opens the Survivor screen. It will open the rooms and the server list once they are ready.",
-					"Coming next: the rooms, the Leaderboard and the Statistics open to everyone.",
+					"Coming next: the rooms, the Leaderboard and the Statistics open to everyone; new enemies that are not zombies, with a new boss; bosses that cannot walk through walls; more enemies as more survivors join a server.",
 					"The world map shows the whole town at once. A map that fills in as you explore is an idea for later.",
 				],
 			},
