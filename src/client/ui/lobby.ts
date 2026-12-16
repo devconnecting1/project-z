@@ -722,7 +722,9 @@ export function showLobby(
 			onNewRun: handlers.onNewRun,
 			onWardrobe: (slot?: number): void => handlers.onWardrobe("survivor", slot),
 			onTutorial: handlers.onTutorial,
-			onRooms: (): void => showRooms(ctx),
+			onRooms: (): void => {
+				showRooms(ctx);
+			},
 		});
 		survivor = s;
 		return s;

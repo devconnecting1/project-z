@@ -1736,7 +1736,7 @@ console.log("\n5) conquistas e recordes: o que a tela mostra e o que da para gan
 	lastInput.type = Enum.UserInputType.MouseMovement;
 	findIn(dialog, "Close").Activated.Fire();
 	flush();
-	nav(4).Activated.Fire();
+	nav(3).Activated.Fire();
 	flush();
 	const records = layer.FindFirstChild("Records");
 	// the window's own rows (client/ui/table.ts: a row is "Row<n>", its cells "Clabel" / "Cvalue"), against what
@@ -1759,7 +1759,7 @@ console.log("\n5) conquistas e recordes: o que a tela mostra e o que da para gan
 	);
 	findIn(records, "Close").Activated.Fire();
 	flush();
-	const lobbySub = findIn(nav(4), "Sub")?.Text;
+	const lobbySub = findIn(nav(3), "Sub")?.Text;
 	check("...e a chapa Records diz o mesmo recorde", lobbySub === "Best day 12", lobbySub);
 	closeLobby();
 	save.achievements.fill(0);
