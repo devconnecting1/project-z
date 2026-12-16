@@ -131,15 +131,18 @@ export function reserveFightPool(
 	bloodArt = false,
 ): void {
 	const k = math.clamp((viewW * viewH) / REF_AREA, 0.5, 1);
+	// two profiles can draw at one ZIndex (the Santa caps' fur at Z.zombie + 5 is the survivors' Z.player - 1): what
+	// they ask for there is added up, because `reserve` keeps the larger of two asks, not their sum
+	const total = new Map<number, [number, number, number, number]>();
 	const add = (layers: ReadonlyArray<PoolLayer>): void => {
 		for (const [z, n, corners, strokes, images] of layers) {
-			r.reserve(
-				z,
-				math.ceil(n * k),
-				math.ceil(corners * k),
-				math.ceil(strokes * k),
-				math.ceil((images ?? 0) * k),
-			);
+			const t = total.get(z) ?? [0, 0, 0, 0];
+			t[0] += math.ceil(n * k);
+			t[1] += math.ceil(corners * k);
+			t[2] += math.ceil(strokes * k);
+			t[3] += math.ceil((images ?? 0) * k);
+			total.set(z, t);
+			r.reserve(z, t[0], t[1], t[2], t[3]);
 		}
 	};
 	add(FIGHT_FX);
