@@ -1,5 +1,5 @@
 {
-	"uploadedAt": "2026-12-10",
+	"uploadedAt": "2026-12-16",
 	"source": "tools/gen-sfx.mjs + npm run cloud -- upload-audio (Open Cloud Assets API, assetType Audio)",
 	"owner": "user:8424325451",
 	"ids": {
@@ -8,7 +8,11 @@
 		"impacts": "rbxassetid://120425295896895",
 		"items": "rbxassetid://90862094589236",
 		"cues": "rbxassetid://116999881103368",
-		"weather": "rbxassetid://102859863885306"
+		"weather": "rbxassetid://102859863885306",
+		"combat": "rbxassetid://73746880451129",
+		"musicCombat": "rbxassetid://86178154588714",
+		"musicBoss": "rbxassetid://74925904068640",
+		"musicCombatHigh": "rbxassetid://93524854280790"
 	},
 	"sha1": {
 		"ui": "7b10e2b85ad8678986dfea45008cc55f37d043e4",
@@ -16,7 +20,11 @@
 		"impacts": "ca7855cee3cc637d1f3e190ccb798e7e49c73b49",
 		"items": "4b345798f3f8a4567392d28eef0c9a0667236253",
 		"cues": "cf32467032f7dd746bd4279d1f097814cb6a0502",
-		"weather": "e898ce7b59260fa9f38408cd3c12398d19ece60a"
+		"weather": "e898ce7b59260fa9f38408cd3c12398d19ece60a",
+		"combat": "a535fea85cb6220704a1dbd43a8a24f13809312e",
+		"musicCombat": "b9b85a6cc4fd0d2f4b44316a6e003aeb991bf7e4",
+		"musicBoss": "360c4ec5ba287a3822f213f12505869111321a4e",
+		"musicCombatHigh": "f9f6ad1226b3e1ef4aaa48d808bfe60459d30b49"
 	},
 	"creator": {
 		"ui": "user:8424325451",
@@ -24,6 +32,10 @@
 		"impacts": "user:8424325451",
 		"items": "user:8424325451",
 		"cues": "user:8424325451",
-		"weather": "user:8424325451"
+		"weather": "user:8424325451",
+		"combat": "user:8424325451",
+		"musicCombat": "user:8424325451",
+		"musicBoss": "user:8424325451",
+		"musicCombatHigh": "user:8424325451"
 	}
 }

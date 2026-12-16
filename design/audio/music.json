@@ -1,0 +1,29 @@
+[
+	{
+		"name": "musicCombat",
+		"file": "banks/musicCombat.wav",
+		"seconds": 45,
+		"volume": 0.42,
+		"why": "combat, first layer: bass pulse in eighths, kick and hats, a dark pad (A minor, 128 bpm)",
+		"lufs": -19.8,
+		"truePeak": -2.8
+	},
+	{
+		"name": "musicCombatHigh",
+		"file": "banks/musicCombatHigh.wav",
+		"seconds": 45,
+		"volume": 0.42,
+		"why": "combat, second layer in sync: the melody, the snare and a fast arpeggio",
+		"lufs": -22.7,
+		"truePeak": -7.5
+	},
+	{
+		"name": "musicBoss",
+		"file": "banks/musicBoss.wav",
+		"seconds": 54.857156,
+		"volume": 0.45,
+		"why": "boss: a galloping saw bass, four on the floor, a falling motif on the tritone (140 bpm)",
+		"lufs": -16.8,
+		"truePeak": -1.05
+	}
+]

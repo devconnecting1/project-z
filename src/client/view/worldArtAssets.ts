@@ -262,17 +262,17 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	/** tile: the forest outside the town fence */
 	forest: { id: "rbxassetid://136745381158426", w: 64, h: 64 },
 	/** tile: Christmas: a lawn under fresh snow (drifts, sparkles) */
-	snow: { id: "", w: 64, h: 64 },
+	snow: { id: "rbxassetid://123020679704743", w: 64, h: 64 },
 	/** tile: Christmas: an unmowed yard under snow (grass poking through) */
-	snowLong: { id: "", w: 64, h: 64 },
+	snowLong: { id: "rbxassetid://87263056023206", w: 64, h: 64 },
 	/** tile: Christmas: the forest outside the town fence, snowed on */
-	forestSnow: { id: "", w: 64, h: 64 },
+	forestSnow: { id: "rbxassetid://129461556524839", w: 64, h: 64 },
 	/** tile: Christmas: a string of lights along x (house eaves) */
-	xmasLightsH: { id: "", w: 16, h: 5 },
+	xmasLightsH: { id: "rbxassetid://83905630294989", w: 16, h: 5 },
 	/** tile: Christmas: a string of lights along y (house eaves) */
-	xmasLightsV: { id: "", w: 5, h: 16 },
+	xmasLightsV: { id: "rbxassetid://96299461102485", w: 5, h: 16 },
 	/** sprite: Christmas: a pine's garland, baubles and star from above */
-	xmasOrnaments: { id: "", w: 32, h: 32 },
+	xmasOrnaments: { id: "rbxassetid://82865760920754", w: 32, h: 32 },
 	/** tile: board fence along x */
 	fenceH: { id: "rbxassetid://102202826607251", w: 16, h: 2 },
 	/** tile: board fence along y */
@@ -536,65 +536,65 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	/** mask: survivorsB: white outlines of the same cells (tint: the red hit outline, LEG-02) */
 	survivorsBRim: { id: "rbxassetid://92758259132092", w: 640, h: 800 },
 	/** sheet: survivors, Firefighter and Police: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
-	survivorsC: { id: "", w: 640, h: 800 },
+	survivorsC: { id: "rbxassetid://134107815143778", w: 640, h: 800 },
 	/** mask: survivorsC: white silhouettes of the same cells (tint: hit flash, poison) */
-	survivorsCFill: { id: "", w: 640, h: 800 },
+	survivorsCFill: { id: "rbxassetid://115734114382315", w: 640, h: 800 },
 	/** mask: survivorsC: white outlines of the same cells (tint: the red hit outline, LEG-02) */
-	survivorsCRim: { id: "", w: 640, h: 800 },
+	survivorsCRim: { id: "rbxassetid://98000855646829", w: 640, h: 800 },
 	/** sheet: survivors, Medic and Mechanic: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
-	survivorsD: { id: "", w: 640, h: 800 },
+	survivorsD: { id: "rbxassetid://130974573512390", w: 640, h: 800 },
 	/** mask: survivorsD: white silhouettes of the same cells (tint: hit flash, poison) */
-	survivorsDFill: { id: "", w: 640, h: 800 },
+	survivorsDFill: { id: "rbxassetid://97252124058657", w: 640, h: 800 },
 	/** mask: survivorsD: white outlines of the same cells (tint: the red hit outline, LEG-02) */
-	survivorsDRim: { id: "", w: 640, h: 800 },
+	survivorsDRim: { id: "rbxassetid://72466738967987", w: 640, h: 800 },
 	/** sheet: survivors, Soldier and Hazmat: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
-	survivorsE: { id: "", w: 640, h: 800 },
+	survivorsE: { id: "rbxassetid://119975815197249", w: 640, h: 800 },
 	/** mask: survivorsE: white silhouettes of the same cells (tint: hit flash, poison) */
-	survivorsEFill: { id: "", w: 640, h: 800 },
+	survivorsEFill: { id: "rbxassetid://115653169387627", w: 640, h: 800 },
 	/** mask: survivorsE: white outlines of the same cells (tint: the red hit outline, LEG-02) */
-	survivorsERim: { id: "", w: 640, h: 800 },
+	survivorsERim: { id: "rbxassetid://125658838481608", w: 640, h: 800 },
 	/** sheet: survivors, Hunter and Builder: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
-	survivorsF: { id: "", w: 640, h: 800 },
+	survivorsF: { id: "rbxassetid://81295886815677", w: 640, h: 800 },
 	/** mask: survivorsF: white silhouettes of the same cells (tint: hit flash, poison) */
-	survivorsFFill: { id: "", w: 640, h: 800 },
+	survivorsFFill: { id: "rbxassetid://95706160871377", w: 640, h: 800 },
 	/** mask: survivorsF: white outlines of the same cells (tint: the red hit outline, LEG-02) */
-	survivorsFRim: { id: "", w: 640, h: 800 },
+	survivorsFRim: { id: "rbxassetid://77272126325693", w: 640, h: 800 },
 	/** sheet: survivors, Chef and Biker: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
-	survivorsG: { id: "", w: 640, h: 800 },
+	survivorsG: { id: "rbxassetid://89437853401516", w: 640, h: 800 },
 	/** mask: survivorsG: white silhouettes of the same cells (tint: hit flash, poison) */
-	survivorsGFill: { id: "", w: 640, h: 800 },
+	survivorsGFill: { id: "rbxassetid://107404828926938", w: 640, h: 800 },
 	/** mask: survivorsG: white outlines of the same cells (tint: the red hit outline, LEG-02) */
-	survivorsGRim: { id: "", w: 640, h: 800 },
+	survivorsGRim: { id: "rbxassetid://77611996461537", w: 640, h: 800 },
 	/** sheet: survivors, Scientist and Farmer: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
-	survivorsH: { id: "", w: 640, h: 800 },
+	survivorsH: { id: "rbxassetid://115661646503455", w: 640, h: 800 },
 	/** mask: survivorsH: white silhouettes of the same cells (tint: hit flash, poison) */
-	survivorsHFill: { id: "", w: 640, h: 800 },
+	survivorsHFill: { id: "rbxassetid://112009367006104", w: 640, h: 800 },
 	/** mask: survivorsH: white outlines of the same cells (tint: the red hit outline, LEG-02) */
-	survivorsHRim: { id: "", w: 640, h: 800 },
+	survivorsHRim: { id: "rbxassetid://107787258094512", w: 640, h: 800 },
 	/** sheet: survivors, Lumberjack and Mail carrier: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
-	survivorsI: { id: "", w: 640, h: 800 },
+	survivorsI: { id: "rbxassetid://88118055239777", w: 640, h: 800 },
 	/** mask: survivorsI: white silhouettes of the same cells (tint: hit flash, poison) */
-	survivorsIFill: { id: "", w: 640, h: 800 },
+	survivorsIFill: { id: "rbxassetid://102301891258009", w: 640, h: 800 },
 	/** mask: survivorsI: white outlines of the same cells (tint: the red hit outline, LEG-02) */
-	survivorsIRim: { id: "", w: 640, h: 800 },
+	survivorsIRim: { id: "rbxassetid://139397592524125", w: 640, h: 800 },
 	/** sheet: survivors, Prisoner and Pilot: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
-	survivorsJ: { id: "", w: 640, h: 800 },
+	survivorsJ: { id: "rbxassetid://138931378192271", w: 640, h: 800 },
 	/** mask: survivorsJ: white silhouettes of the same cells (tint: hit flash, poison) */
-	survivorsJFill: { id: "", w: 640, h: 800 },
+	survivorsJFill: { id: "rbxassetid://81841363933820", w: 640, h: 800 },
 	/** mask: survivorsJ: white outlines of the same cells (tint: the red hit outline, LEG-02) */
-	survivorsJRim: { id: "", w: 640, h: 800 },
+	survivorsJRim: { id: "rbxassetid://70819592406856", w: 640, h: 800 },
 	/** sheet: survivors, Wanderer (earned, day 15) and Veteran (earned, day 50): 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
-	survivorsK: { id: "", w: 640, h: 800 },
+	survivorsK: { id: "rbxassetid://102527781545268", w: 640, h: 800 },
 	/** mask: survivorsK: white silhouettes of the same cells (tint: hit flash, poison) */
-	survivorsKFill: { id: "", w: 640, h: 800 },
+	survivorsKFill: { id: "rbxassetid://124502614232781", w: 640, h: 800 },
 	/** mask: survivorsK: white outlines of the same cells (tint: the red hit outline, LEG-02) */
-	survivorsKRim: { id: "", w: 640, h: 800 },
+	survivorsKRim: { id: "rbxassetid://97047399273040", w: 640, h: 800 },
 	/** sheet: survivors, the Christmas outfits Elf and Holiday sweater (TEM-05): 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
-	survivorsL: { id: "", w: 640, h: 800 },
+	survivorsL: { id: "rbxassetid://72772358055182", w: 640, h: 800 },
 	/** mask: survivorsL: white silhouettes of the same cells (tint: hit flash, poison) */
-	survivorsLFill: { id: "", w: 640, h: 800 },
+	survivorsLFill: { id: "rbxassetid://103900654266867", w: 640, h: 800 },
 	/** mask: survivorsL: white outlines of the same cells (tint: the red hit outline, LEG-02) */
-	survivorsLRim: { id: "", w: 640, h: 800 },
+	survivorsLRim: { id: "rbxassetid://126398659829409", w: 640, h: 800 },
 	/** sheet: weapons in hand: each melee weapon swung and held, then the guns and bows (ART-09) */
 	weapons: { id: "rbxassetid://86084023102062", w: 768, h: 840 },
 	/** sheet: zombies: walker, spitter, exploder, charger, jumper x 3 strides; spitter wind-ups, jumper in the air, charger charging (ART-10) */

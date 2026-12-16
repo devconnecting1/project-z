@@ -967,6 +967,44 @@ export const SOUNDS = {
 		loop: true,
 	},
 	/**
+	 * Our soundtrack (tools/gen-music.mjs, DESIGN_RULES SND-09): no library take stands in for these, so the slot is
+	 * empty and client/audio/music.ts keeps the night bed until the track's own bank has an approved id. The combat
+	 * track is two stems of one length started together; the second only changes volume (client/audio/music.ts).
+	 */
+	musicCombat: {
+		id: "",
+		bus: "bgm",
+		category: "music",
+		volume: 0.42,
+		pitchMin: 1,
+		pitchMax: 1,
+		voices: 1,
+		priority: 10,
+		loop: true,
+	},
+	musicCombatHigh: {
+		id: "",
+		bus: "bgm",
+		category: "music",
+		volume: 0.42,
+		pitchMin: 1,
+		pitchMax: 1,
+		voices: 1,
+		priority: 10,
+		loop: true,
+	},
+	musicBoss: {
+		id: "",
+		bus: "bgm",
+		category: "music",
+		volume: 0.45,
+		pitchMin: 1,
+		pitchMax: 1,
+		voices: 1,
+		priority: 10,
+		loop: true,
+	},
+	/**
 	 * Daytime ambience: a small American town a few days into the outbreak — birds, air, NO traffic
 	 * (DESIGN_RULES §1). By day there is no music, only this.
 	 */

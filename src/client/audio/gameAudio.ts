@@ -43,7 +43,8 @@ import { placedCount, refusedCount } from "../systems/buildCues";
 import type { RemotePlayerView } from "../net/netTypes";
 import { audio } from "./audio";
 import { FLAMETHROWER_ID, fxAudioMode, remoteFlames, shotSound } from "./fxAudio";
-import { GameMusic } from "./music";
+import { Aware } from "shared/sim/ai/memory";
+import { BOSS_RANGE, COMBAT_RANGE, GameMusic } from "./music";
 
 /**
  * What the run audio reads from the network: whether a session is live, and the allies as drawn (their engines). It is
@@ -280,7 +281,39 @@ export class GameAudio {
 			dayTime: dn.dayTime,
 			hpRatio: p.hpMax > 0 ? p.hp / p.hpMax : 0,
 			dead: p.dead,
+			chasing: p.dead ? 0 : this.countChasing(refs),
+			bossNear: !p.dead && this.bossNear(refs),
+			dt,
 		});
+	}
+
+	/** zombies chasing the survivor (Aware.Chasing, or an older snapshot's `detect`) within COMBAT_RANGE: the combat music */
+	private countChasing(refs: GameRefs): number {
+		const p = refs.player;
+		const r2 = COMBAT_RANGE * COMBAT_RANGE;
+		let n = 0;
+		for (const z of refs.zombies) {
+			if (z.hp <= 0) continue;
+			const aware = z.aware ?? (z.detect ? Aware.Chasing : Aware.Idle);
+			if (aware < Aware.Chasing) continue;
+			const dx = z.x - p.x;
+			const dy = z.y - p.y;
+			if (dx * dx + dy * dy <= r2) n++;
+		}
+		return n;
+	}
+
+	/** a living boss within BOSS_RANGE of the survivor: the boss music, at any hour */
+	private bossNear(refs: GameRefs): boolean {
+		const p = refs.player;
+		const r2 = BOSS_RANGE * BOSS_RANGE;
+		for (const b of refs.bosses) {
+			if (b.dead) continue;
+			const dx = b.x - p.x;
+			const dy = b.y - p.y;
+			if (dx * dx + dy * dy <= r2) return true;
+		}
+		return false;
 	}
 
 	// ------------------------------------------------------------ hooks main.client owns
