@@ -54,8 +54,13 @@ import * as Kit from "./window";
  *   │ │                           │  │ [ ] GUN     [S] OUTFIT   [P] PET    │ │
  *   │ └───────────────────────────┘  └────────────────────────────────────┘ │
  *   │  note: packs waiting, the town's day, or the MP-21 choice's words        │
- *   │ [ Home ]  [ Play solo ]           [ Enter the city · Day 1           ] │
+ *   │ [ Home ]  [ Rooms ]               [ Enter the city · Day 1           ] │
  *   └──────────────────────────────────────────────────────────────────────┘
+ *
+ * WHERE it is shown decides the row (docs/ROOMS.md §8 decision 3, the owner's rule of 16 Dec 2026). The public server
+ * is only a meeting point: no city is entered there, and Rooms (steel blue) takes the main action's place, alone or
+ * with friends. A room's match, a solo town and an offline game show Enter the city only. A private (VIP) server and
+ * Studio keep their own town AND the rooms: Rooms is the iron button beside Home there.
  *
  * The action row is the only thing that changes with the run (main.client.ts keeps every semantic): Enter the city
  * (a fresh life, or a new life still waiting for first light) or Continue (a run suspended in memory), both
@@ -64,8 +69,8 @@ import * as Kit from "./window";
  * price (the steel-blue main action: now, for coins), Wait for daybreak (iron: free, the SAME life wakes at 06:00 --
  * only where the server revives at daybreak and runs the clock) and New game (red: it throws this life away, and
  * the new one still waits for first light), with the MP-21 / MP-22 wording. Home and the X go back to the menu.
- * Beside Home, Play solo (iron, P0-2: a town of your own, docs/MULTIPLAYER.md §7.4) -- only for a living survivor, on
- * a server that can send them there (client/net/matchClient.ts asks first; the server decides).
+ * On the public server a death is not answered here (there is no city to wait in): the row keeps Rooms, and a room of
+ * one takes the survivor to a town of their own, where MP-21's choice is made.
  *
  * Built once per lobby and then only rewritten (the Bag's rule): every row, tile and button exists from the start
  * and a state change writes text and visibility, never an Instance.
@@ -86,8 +91,15 @@ export interface SurvivorState {
 	canWait?: boolean;
 	/** the world's hour, when the server publishes it: the note counts down to 06:00 at night */
 	hour?: number;
-	/** Play solo is on offer here (a hosted server that is not a solo town already, and a handler for it) */
-	playSolo?: boolean;
+	/** Rooms are on offer here (shared/match/matchWire.ts `roomsFrom`, and a handler for them) */
+	rooms?: boolean;
+	/**
+	 * This server is only a meeting point (shared/match/matchWire.ts `cityFrom` false: the public server): no city is
+	 * entered here, so Rooms is the main action and Enter the city is not drawn
+	 */
+	meeting?: boolean;
+	/** the survivor is in a room (client/net/roomsClient.ts): on the meeting point the note says so */
+	inRoom?: boolean;
 }
 
 export interface SurvivorHandlers {
@@ -103,8 +115,8 @@ export interface SurvivorHandlers {
 	onWardrobe: (slot?: number) => void;
 	/** `thenPlay`: the first-run prompt's "Yes": the tutorial, then the city */
 	onTutorial: (thenPlay?: boolean) => void;
-	/** P0-2: a town of your own (client/net/matchClient.ts `askPlaySolo`: a question first, then the server) */
-	onPlaySolo?: () => void;
+	/** the Rooms window (client/ui/rooms.ts `showRooms`): a room of one is a town of your own, a group a new life */
+	onRooms?: () => void;
 }
 
 // ---------------------------------------------------------------- layout (window design units)
@@ -147,9 +159,9 @@ const ACTION_Y = WIN_H - BOTTOM - ACTION_H;
 const HOME_W = 168;
 const MAIN_X = RIGHT_X;
 const MAIN_W = RIGHT_W;
-/** Play solo, between Home and the main action (the room under the stage the action row leaves free) */
-const SOLO_X = PAD + HOME_W + GAP;
-const SOLO_W = MAIN_X - GAP - SOLO_X;
+/** Rooms beside Home, where the server has a city too (the room under the stage the action row leaves free) */
+const SIDE_X = PAD + HOME_W + GAP;
+const SIDE_W = MAIN_X - GAP - SIDE_X;
 /** the MP-21 row: New game | Rebirth, or New game | Wait for daybreak | Rebirth when waiting is on offer */
 const NEW_GAME_W = 196;
 const NEW_GAME_W3 = 150;
@@ -167,8 +179,9 @@ const SLOT_KEYS = ["WEAPON", "CLOTHES", "HAND", "GUN", "OUTFIT", "PET"];
 
 const HELP_TEXT = [
 	"Your survivor as everyone sees them, how long this life has lasted and what you carry.",
-	"Enter the city to play. The town keeps its own day, shared by everyone on this server.",
-	"Play solo takes you to a town of your own, on the day this life has reached: nobody else can join it.",
+	"The server you join first is where survivors meet: open a room or join one to play.",
+	"Rooms: alone, you go to a town of your own on the day this life has reached. With others, a new life begins at day 1 for the whole group.",
+	"In a town, Enter the city to play. The town keeps its own day, shared by everyone on its server.",
 	"When a run is over: Rebirth wakes you now for coins, waiting for daybreak is free and keeps this life, and New game starts a new life at day 1.",
 	"Outfits and pets are in the Wardrobe. Everyone sees them, and they change nothing else.",
 ].join("#");
@@ -218,7 +231,9 @@ export class SurvivorScreen {
 	private readonly slots: Array<SlotTile> = [];
 	private readonly note: TextLabel;
 	private readonly enter: TextButton;
-	private readonly solo: TextButton;
+	private readonly rooms: TextButton;
+	/** where Rooms sits now: beside Home (false) or in the main action's place (true); rewritten only on a change */
+	private roomsMain?: boolean;
 	private readonly newGame: TextButton;
 	private readonly wait: TextButton;
 	private readonly rebirth: TextButton;
@@ -432,16 +447,16 @@ export class SurvivorScreen {
 			font: BOLD,
 			onClick: (): void => handlers.onBack(),
 		});
-		// P0-2: iron, beside Home -- a way to play, never the main action (the steel blue stays on Enter)
-		this.solo = Button(panel, "Solo", tr("Play solo"), {
-			x: SOLO_X,
+		// iron beside Home where the server has a city; the main action itself on the meeting point (`paintAction`)
+		this.rooms = Button(panel, "Rooms", tr("Rooms"), {
+			x: SIDE_X,
 			y: ACTION_Y,
-			w: SOLO_W,
+			w: SIDE_W,
 			h: ACTION_H,
 			variant: "secondary",
 			textSize: TEXT.lg,
 			font: BOLD,
-			onClick: (): void => handlers.onPlaySolo?.(),
+			onClick: (): void => handlers.onRooms?.(),
 		});
 		this.enter = Button(panel, "Enter", "", {
 			x: MAIN_X,
@@ -609,15 +624,32 @@ export class SurvivorScreen {
 		place(this.rebirth, x, MAIN_X + MAIN_W - x);
 	}
 
+	/** Rooms beside Home (iron) or in the main action's place (steel blue), written only when that changes */
+	private placeRooms(main: boolean): void {
+		if (this.roomsMain === main) return;
+		this.roomsMain = main;
+		const x = main ? MAIN_X : SIDE_X;
+		const w = main ? MAIN_W : SIDE_W;
+		this.rooms.Position = UDim2.fromScale(x / WIN_W, ACTION_Y / WIN_H);
+		this.rooms.Size = UDim2.fromScale(w / WIN_W, ACTION_H / WIN_H);
+		this.rooms.SetAttribute("DesignW", w);
+		setButtonVariant(this.rooms, main ? "default" : "secondary");
+	}
+
 	/** the action row and its note: Enter / Continue, or the MP-21 choice when the run is over */
 	private paintAction(state: SurvivorState): void {
 		const save = this.ctx.save;
 		const tr = this.tr;
+		if (state.meeting === true) {
+			this.paintMeeting(state);
+			return;
+		}
 		const over = state.run === "over";
 		const canWait = over && state.canWait === true;
 		setVisible(this.enter, !over);
 		// a living survivor only: a death is answered where it happened (MP-21), and a new life waits for its first light
-		setVisible(this.solo, !over && state.run !== "newLife" && state.playSolo === true);
+		this.placeRooms(false);
+		setVisible(this.rooms, !over && state.run !== "newLife" && state.rooms === true);
 		setVisible(this.newGame, over);
 		setVisible(this.wait, canWait);
 		setVisible(this.rebirth, over);
@@ -676,11 +708,38 @@ export class SurvivorScreen {
 	}
 
 	/**
+	 * The meeting point (the public server, docs/ROOMS.md §8 decision 3): no city here, so Rooms is the main action,
+	 * living or dead. A death carried in from a town is answered in a town: a room of one goes to the survivor's own,
+	 * where Rebirth, daybreak and New game are; a room with others is a new life at day 1 for everybody (§8.1).
+	 */
+	private paintMeeting(state: SurvivorState): void {
+		const tr = this.tr;
+		setVisible(this.enter, false);
+		setVisible(this.newGame, false);
+		setVisible(this.wait, false);
+		setVisible(this.rebirth, false);
+		this.placeRooms(true);
+		setVisible(this.rooms, state.rooms === true);
+		const over = state.run === "over" || state.run === "newLife";
+		const words =
+			state.inRoom === true
+				? "You are in a room. Rooms shows who is in it and when it leaves."
+				: over
+					? "This life has fallen. Alone, a room takes you to your own town to rebirth or wait for daybreak.#With others, a new life begins at day 1."
+					: "This server is where survivors meet. Open a room or join one:#alone, your own town on this life's day; with others, a new life at day 1.";
+		this.write(this.note, nl(tr(words)));
+	}
+
+	/**
 	 * The gamepad's first stop: the action that works -- Rebirth when it can be paid; otherwise the free wait (the
 	 * same life) where it is on offer, and New game where it is not.
 	 */
 	focus(): void {
 		const s = this.state;
+		if (s.meeting === true) {
+			autoFocus(this.rooms);
+			return;
+		}
 		if (s.run !== "over") {
 			autoFocus(this.enter);
 			return;

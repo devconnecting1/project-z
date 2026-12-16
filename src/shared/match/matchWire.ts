@@ -57,6 +57,22 @@ export function playSoloFrom(kind: ServerKind | undefined): boolean {
 	return kind === "public" || kind === "private" || kind === "studio";
 }
 
+/**
+ * A city is entered on this server (docs/ROOMS.md §8 decision 3, the owner's rule of 16 Dec 2026): everywhere but the
+ * public server, which is only a meeting point where groups form. Unknown (offline, an older server): yes.
+ */
+export function cityFrom(kind: ServerKind | undefined): boolean {
+	return kind !== "public";
+}
+
+/**
+ * Rooms are offered on this server's Survivor screen: the meeting point, a private server and Studio (where the window
+ * explains what a playtest cannot do) -- never a solo town nor a room's match, which are a town already.
+ */
+export function roomsFrom(kind: ServerKind | undefined): boolean {
+	return kind === "public" || kind === "private" || kind === "studio";
+}
+
 // ---------------------------------------------------------------- C→S
 
 export type MatchRequest = { k: "solo" } | { k: "offer"; yes: boolean };

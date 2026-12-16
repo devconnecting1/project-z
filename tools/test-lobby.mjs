@@ -14,10 +14,10 @@
  * skin.ts / theme.ts / save.ts / world.ts under Node, over a small fake Instance tree (the one tools/test-backpack.mjs
  * uses, plus attribute signals and the gradient datatypes), and checks:
  *
- *   1. THE MENU        no ticker and no survivor column; START (steel blue, bigger) then Rooms (only where the server
- *                      can send the survivor to a match, UI-18; the others close ranks without it), Shop, Wardrobe,
+ *   1. THE MENU        no ticker and no survivor column; START (steel blue, bigger) then Shop, Wardrobe (Rooms
+ *                      lives on the Survivor screen now, docs/ROOMS.md §8 decision 3),
  *                      Achievements, Records, Statistics (UI-23), Leaderboard (MON-08), How to play, Updates, Settings and Credits (iron), each with a pixel icon and a
- *                      subtitle only where it says something; the eleven plates fit under the Town section; the stage draws the survivor (from the uploaded
+ *                      subtitle only where it says something; the ten plates fit under the Town section; the stage draws the survivor (from the uploaded
  *                      characters' sheets, and flat without them); the menu counts no bosses (the Survivor's Stats do);
  *                      the game's name, LAST TOWN (client/ui/logo.ts): the flat text wordmark without the `wordmark`
  *                      texture's id, the pixel wordmark (three theme-tinted layers, whole screen pixels per texel, in
@@ -625,6 +625,8 @@ function service(name) {
 		// the tests run as the developer: the Shop, the Wardrobe and the Achievements are open to them (shared/data/features.ts)
 		player.SetAttribute("PZAdmin", true);
 		s.LocalPlayer = player;
+		// the meeting point's lobby cell counts who is here (docs/ROOMS.md §8 decision 3)
+		s.GetPlayers = () => [player];
 	}
 	services.set(name, s);
 	return s;
@@ -732,8 +734,8 @@ const handlers = {
 	onCredits: () => calls.credits++,
 	onTutorial: thenPlay => calls.tutorial.push(thenPlay === true),
 	onPage: p => calls.pages.push(p),
-	// P0-2 (client/net/matchClient.ts in the game): the Survivor screen's Play solo
-	onPlaySolo: () => calls.solo++,
+	// docs/ROOMS.md §8 decision 3: the Survivor screen's Rooms button opens the rooms window
+	onRooms: () => calls.solo++,
 };
 const status = (over = {}) => ({ loading: false, run: "fresh", hosted: false, seed: DESIGN.TOWN_SEED, ...over });
 
@@ -878,9 +880,8 @@ check(
 	texts(menuPage()).join(" | "),
 );
 const start = menuPage().FindFirstChild("Start");
-// UI-18: Rooms is the first plate under START, there only where the server can send the survivor to a match
+// docs/ROOMS.md §8 decision 3 (16 Dec 2026): the Rooms plate left the menu for the Survivor screen; Shop comes first
 const NAV = [
-	"Rooms",
 	"Shop",
 	"Wardrobe",
 	"Achievements",
@@ -904,16 +905,16 @@ check(
 	`${(start.Size.Y.Scale / nav[0].Size.Y.Scale).toFixed(2)}x`,
 );
 check(
-	"depois dele, em coluna e nesta ordem: Rooms, Shop, Wardrobe, Achievements, Records, Statistics, Leaderboard, How to play, Updates, Settings, Credits",
+	"depois dele, em coluna e nesta ordem: Shop, Wardrobe, Achievements, Records, Statistics, Leaderboard, How to play, Updates, Settings, Credits",
 	nav.every((b, i) => b?.FindFirstChild("Title")?.Text === NAV[i]) &&
 		nav.every((b, i) => i === 0 || b.Position.Y.Scale >= nav[i - 1].Position.Y.Scale) &&
-		nav[1].Position.Y.Scale > start.Position.Y.Scale,
+		nav[0].Position.Y.Scale > start.Position.Y.Scale,
 	nav.map(b => b?.FindFirstChild("Title")?.Text).join(", "),
 );
 check(
-	"sem servidor (offline) a placa Rooms nao aparece e as outras dez fecham fileira, uma sob a outra",
-	!shown(nav[0]) &&
-		nav.slice(1).every((b, i) => shown(b) && (i === 0 || b.Position.Y.Scale > nav[i].Position.Y.Scale)),
+	"nenhuma placa Rooms no menu: as dez ficam uma sob a outra",
+	menuPage().FindFirstChild("Nav10") === undefined &&
+		nav.every((b, i) => shown(b) && (i === 0 || b.Position.Y.Scale > nav[i - 1].Position.Y.Scale)),
 );
 check(
 	"todas em ferro (secondary)",
@@ -935,20 +936,20 @@ const subOf = b =>
 		: undefined;
 check(
 	"subtitulo so onde diz algo: Packs & costumes, a colecao, as conquistas, o recorde (Statistics e Leaderboard, abertos ao desenvolvedor, nenhum)",
-	subOf(nav[1]) === "Packs & costumes" &&
+	subOf(nav[0]) === "Packs & costumes" &&
+		/^\d+ \/ \d+$/.test(subOf(nav[1]) ?? "") &&
 		/^\d+ \/ \d+$/.test(subOf(nav[2]) ?? "") &&
-		/^\d+ \/ \d+$/.test(subOf(nav[3]) ?? "") &&
-		subOf(nav[4]) === `Best day ${save.bestDay}` &&
+		subOf(nav[3]) === `Best day ${save.bestDay}` &&
+		(subOf(nav[4]) ?? "") === "" &&
 		(subOf(nav[5]) ?? "") === "" &&
-		(subOf(nav[6]) ?? "") === "" &&
-		nav.slice(7, 8).every(b => b.FindFirstChild("Sub") === undefined) &&
-		nav.slice(9).every(b => b.FindFirstChild("Sub") === undefined),
+		nav.slice(6, 7).every(b => b.FindFirstChild("Sub") === undefined) &&
+		nav.slice(8).every(b => b.FindFirstChild("Sub") === undefined),
 	nav.map(b => subOf(b) ?? "-").join(" | "),
 );
 // the Updates plate (UI-16): NEW until the newest update has been read, then nothing; its click opens the window, and
 // closing it (reading it) takes the NEW away from the plate behind it
-check("a placa Updates diz NEW enquanto a atualizacao nao foi lida", subOf(nav[8]) === "NEW", String(subOf(nav[8])));
-nav[8].Activated.Fire();
+check("a placa Updates diz NEW enquanto a atualizacao nao foi lida", subOf(nav[7]) === "NEW", String(subOf(nav[7])));
+nav[7].Activated.Fire();
 check(
 	"...e abre a janela Updates (sobre o lobby, que segue de pe)",
 	ctx.uiLayer.FindFirstChild("Updates") !== undefined && lobbyRoot() !== undefined,
@@ -960,12 +961,12 @@ ctx.uiLayer
 	?.Activated.Fire();
 check(
 	"fechar a janela e le-la: a placa nao diz mais NEW e a janela some",
-	ctx.uiLayer.FindFirstChild("Updates") === undefined && (subOf(nav[8]) ?? "") === "",
-	String(subOf(nav[8])),
+	ctx.uiLayer.FindFirstChild("Updates") === undefined && (subOf(nav[7]) ?? "") === "",
+	String(subOf(nav[7])),
 );
 save.settings.seenUpdate = 0;
 lobby.refresh(status());
-check("(devolve o save ao de antes: NEW de novo)", subOf(nav[8]) === "NEW");
+check("(devolve o save ao de antes: NEW de novo)", subOf(nav[7]) === "NEW");
 check("START de um save novo nao tem subtitulo", !shown(start.FindFirstChild("Sub")));
 // the stage's survivor (SurvivorPreview), both ways the world draws one: from the characters' sheets (ART-09: the
 // body's cell of the outfit worn -- none, so the plain rows of survivorsA -- and the dagger's cell), and without them
@@ -1419,13 +1420,12 @@ check(
 	`${townCell(0).FindFirstChild("Value").Text} ${townCell(0).FindFirstChild("Caption").Text} / ${townCell(1).FindFirstChild("Value").Text} ${townCell(1).FindFirstChild("Caption").Text}`,
 );
 
-// MP-26: the Town section is titled with the town's NAME, from the server's seed; Servers when hosted; Restart town
-// only for the keeper the server marked -- and none of it creates an Instance
+// MP-26: the Town section is titled with the town's NAME, from the server's seed; Servers when hosted (to find
+// friends); no Restart town (it left with the Rooms plate, docs/ROOMS.md §8 decision 3) -- and none of it creates an Instance
 {
 	const townSection = deep(menuPage(), "Town");
 	const title = townSection.FindFirstChild("Title");
 	const servers = townSection.FindFirstChild("Servers");
-	const restart = townSection.FindFirstChild("RestartTown");
 	const player = service("Players").LocalPlayer;
 	// the town already on screen (a new seed would start generating one: section 8b covers that)
 	const seed = DESIGN.TOWN_SEED;
@@ -1444,23 +1444,21 @@ check(
 	);
 	lobby.refresh(status({ hosted: true, seed }));
 	check(
-		"com servidor: Servers no titulo do painel, selecionavel; Restart town escondido de quem nao e o dono",
-		shownIn(servers, menuPage()) && servers.Selectable === true && !shownIn(restart, menuPage()),
+		"com servidor: Servers no titulo do painel, selecionavel; nenhum Restart town",
+		shownIn(servers, menuPage()) &&
+			servers.Selectable === true &&
+			townSection.FindFirstChild("RestartTown") === undefined,
 	);
 	const marked = measure(() => player.SetAttribute("pz_town_keeper", true));
 	check(
-		"o servidor marca o dono: Restart town aparece na hora, selecionavel, sem criar Instance",
-		shownIn(restart, menuPage()) && restart.Selectable === true && zero(marked),
+		"a marca de dono do servidor nao mostra mais nada no menu, sem criar Instance",
+		townSection.FindFirstChild("RestartTown") === undefined && zero(marked),
 		cost(marked),
 	);
-	lobby.refresh(status({ hosted: false }));
-	check(
-		"offline: nem Servers nem Restart town (nao ha servidor)",
-		!shownIn(servers, menuPage()) && !shownIn(restart, menuPage()),
-	);
 	player.SetAttribute("pz_town_keeper", undefined);
+	lobby.refresh(status({ hosted: false }));
+	check("offline: nenhum Servers (nao ha servidor)", !shownIn(servers, menuPage()));
 	lobby.refresh(status({ hosted: true }));
-	check("desmarcado: Restart town some de novo", !shownIn(restart, menuPage()));
 }
 
 // MP-21: the run is over -- the choice lives in the window, with every way out the server honours
@@ -1577,12 +1575,15 @@ check("...sem criar Instance", zero(r), cost(r));
 save.runOver = false;
 save.money = 40;
 
-// P0-2: Play solo (docs/MULTIPLAYER.md §7.4), beside Home -- the server's kind decides where it is offered
-const soloBtn = () => actionBtn("Solo");
+// docs/ROOMS.md §8 decision 3 (the owner, 16 Dec 2026): the server's kind decides the row. The public server is only a
+// meeting point -- Rooms is the main action and no city is entered; a private server and Studio keep their town AND
+// the rooms (Rooms in iron beside Home); a solo town, a room's match and an offline game show Enter the city only
+const roomsBtn = () => actionBtn("Rooms");
+check("o botao Play solo saiu da tela Survivor", actionBtn("Solo") === undefined);
 lobby.refresh(status({ hosted: true }));
 check(
-	"Play solo: sem o tipo do servidor publicado (um servidor antigo), nenhum botao",
-	soloBtn() !== undefined && !shown(soloBtn()),
+	"Rooms: sem o tipo do servidor publicado (um servidor antigo), nenhum botao, e o Enter fica",
+	roomsBtn() !== undefined && !shown(roomsBtn()) && shown(actionBtn("Enter")),
 );
 r = measure(() => {
 	Workspace.SetAttribute("pz_server_kind", "public");
@@ -1590,51 +1591,98 @@ r = measure(() => {
 	lobby.refresh(status({ hosted: true }));
 });
 check(
-	'num servidor publico: "Play solo" em ferro, entre o Home e o Enter',
-	shown(soloBtn()) &&
-		soloBtn().Text === "Play solo" &&
-		variantOf(soloBtn()) === "secondary" &&
-		soloBtn().Position.X.Scale > actionBtn("Home").Position.X.Scale &&
-		soloBtn().Position.X.Scale < actionBtn("Enter").Position.X.Scale,
-	`${soloBtn().Text} / ${variantOf(soloBtn())}`,
+	'no servidor publico (ponto de encontro): "Rooms" em azul-aco no lugar da acao principal, sem Enter the city',
+	shown(roomsBtn()) &&
+		roomsBtn().Text === "Rooms" &&
+		variantOf(roomsBtn()) === "default" &&
+		!shown(actionBtn("Enter")) &&
+		Math.abs(roomsBtn().Position.X.Scale - actionBtn("Enter").Position.X.Scale) < 1e-9 &&
+		Math.abs(roomsBtn().Size.X.Scale - actionBtn("Enter").Size.X.Scale) < 1e-9,
+	`${roomsBtn().Text} / ${variantOf(roomsBtn())}`,
 );
 check("...mostrado sem criar Instance (o botao ja existia)", zero(r), cost(r));
-click(soloBtn(), "Play solo");
-check("...e aperta-lo chama o handler (a pergunta e o servidor sao do matchClient)", calls.solo === 1);
-lobby.refresh(status({ hosted: true, run: "suspended" }));
-check("com a partida em memoria tambem", shown(soloBtn()));
-lobby.refresh(status({ hosted: false }));
-check("offline (sem servidor): nenhum botao", !shown(soloBtn()));
+check(
+	"...e a nota explica que ali so se encontra gente: sozinho a sua cidade, em grupo uma vida nova",
+	/where survivors meet/.test(note()),
+	note(),
+);
+check(
+	'...o painel do menu diz "Lobby", o dia desta vida e quantos estao no lobby, sem a cidade que caiu',
+	deep(menuPage(), "Town").FindFirstChild("Title")?.Text === "Lobby" &&
+		townCell(0).FindFirstChild("Caption").Text === "This life" &&
+		townCell(1).FindFirstChild("Caption").Text === "in the lobby" &&
+		!shown(townCell(2)),
+	`${townCell(0).FindFirstChild("Caption").Text} / ${townCell(1).FindFirstChild("Value").Text} ${townCell(1).FindFirstChild("Caption").Text}`,
+);
 save.runOver = true;
 lobby.refresh(status({ hosted: true, run: "over", clockDriven: true }));
-check("partida acabada: nenhum botao (a morte se responde onde aconteceu, MP-21)", !shown(soloBtn()));
-lobby.refresh(status({ hosted: true, run: "newLife" }));
-check("vida nova esperando a primeira luz: nenhum botao", !shown(soloBtn()));
-save.runOver = false;
-Workspace.SetAttribute("pz_server_kind", "solo");
-flush();
-lobby.refresh(status({ hosted: true }));
-check("numa cidade so sua (servidor reservado): nenhum botao", !shown(soloBtn()));
 check(
-	'...e o painel da cidade no menu diz "Solo · your own town"',
-	townCell(1).FindFirstChild("Value").Text === "Solo" &&
-		townCell(1).FindFirstChild("Caption").Text === "your own town",
-	`${townCell(1).FindFirstChild("Value").Text} ${townCell(1).FindFirstChild("Caption").Text}`,
+	"no ponto de encontro, uma morte trazida de outra cidade: so Rooms (a escolha do MP-21 e feita na cidade)",
+	shown(roomsBtn()) &&
+		!shown(actionBtn("NewGame")) &&
+		!shown(actionBtn("Wait")) &&
+		!shown(actionBtn("Rebirth")) &&
+		/This life has fallen/.test(note()),
+	note(),
+);
+lobby.refresh(status({ hosted: true, run: "newLife" }));
+check("...e o mesmo com uma vida nova esperando", shown(roomsBtn()) && !shown(actionBtn("Enter")));
+save.runOver = false;
+lobby.refresh(status({ hosted: false }));
+check("offline (sem servidor): sem Rooms, com Enter", !shown(roomsBtn()) && shown(actionBtn("Enter")));
+for (const kind of ["solo", "room"]) {
+	Workspace.SetAttribute("pz_server_kind", kind);
+	flush();
+	lobby.refresh(status({ hosted: true }));
+	check(`num servidor ${kind} (uma cidade ja): so Enter the city`, !shown(roomsBtn()) && shown(actionBtn("Enter")));
+}
+check(
+	'...e o painel da cidade no menu diz "Solo · your own town" na cidade so sua',
+	(() => {
+		Workspace.SetAttribute("pz_server_kind", "solo");
+		flush();
+		lobby.refresh(status({ hosted: true }));
+		return (
+			townCell(1).FindFirstChild("Value").Text === "Solo" &&
+			townCell(1).FindFirstChild("Caption").Text === "your own town"
+		);
+	})(),
 );
 for (const kind of ["private", "studio"]) {
 	Workspace.SetAttribute("pz_server_kind", kind);
 	flush();
 	lobby.refresh(status({ hosted: true }));
-	check(`num servidor ${kind}: o botao volta (no Studio ele explica que nao ha teleporte)`, shown(soloBtn()));
+	check(
+		`num servidor ${kind}: a cidade e as salas -- Rooms em ferro entre o Home e o Enter`,
+		shown(roomsBtn()) &&
+			shown(actionBtn("Enter")) &&
+			variantOf(roomsBtn()) === "secondary" &&
+			roomsBtn().Position.X.Scale > actionBtn("Home").Position.X.Scale &&
+			roomsBtn().Position.X.Scale < actionBtn("Enter").Position.X.Scale,
+	);
 }
-// the rest of the suite (layout at three screens, focus) runs with the button on screen
-Workspace.SetAttribute("pz_server_kind", "public");
+lobby.refresh(status({ hosted: true, run: "suspended" }));
+check("com a partida em memoria tambem", shown(roomsBtn()));
+save.runOver = true;
+lobby.refresh(status({ hosted: true, run: "over", clockDriven: true }));
+check("partida acabada numa cidade: nenhum Rooms (a morte se responde onde aconteceu, MP-21)", !shown(roomsBtn()));
+save.runOver = false;
+r = measure(() => {
+	for (const kind of ["public", "private", "public", "solo", "public"]) {
+		Workspace.SetAttribute("pz_server_kind", kind);
+		flush();
+		lobby.refresh(status({ hosted: true }));
+	}
+});
+check("trocar o tipo do servidor so reescreve: nenhuma Instance criada nem destruida", zero(r), cost(r));
+// the rest of the suite (layout at three screens, focus) runs on a private server: the city AND the Rooms button
+Workspace.SetAttribute("pz_server_kind", "private");
 flush();
 lobby.refresh(status());
 {
-	// UI-18, MON-08, UI-23: a hosted public lobby has the Rooms plate, and the eleven plates still end inside the Town
-	// section's bottom edge (29 + 3 per plate, as ten at 32 + 4, nine at 36 + 4 and eight at 41 + 4 did: the column never
-	// grows past the section beside it)
+	// MON-08, UI-23: ten plates under START (the Rooms plate moved to the Survivor screen) end inside the Town
+	// section's bottom edge (32 + 4 per plate, as eleven at 29 + 3, nine at 36 + 4 and eight at 41 + 4 did: the column
+	// never grows past the section beside it)
 	lobby.refresh(status({ hosted: true }));
 	const plates = menuPage()
 		.GetChildren()
@@ -1642,10 +1690,11 @@ lobby.refresh(status());
 	const bottom = g => (g.Position.Y.Scale + g.Size.Y.Scale) * 630;
 	const town = deep(menuPage(), "Town");
 	check(
-		"servidor publico: a placa Rooms aparece e as onze placas terminam dentro da secao Town",
-		plates.length === 11 &&
+		"o menu nao tem mais a placa Rooms, e as dez placas terminam dentro da secao Town",
+		plates.length === 10 &&
 			plates.every(g => shownIn(g, menuPage())) &&
-			plates[0].FindFirstChild("Title").Text === "Rooms" &&
+			plates.every(g => g.FindFirstChild("Title").Text !== "Rooms") &&
+			plates[0].FindFirstChild("Title").Text === "Shop" &&
 			Math.max(...plates.map(bottom)) <= bottom(town) + 0.01,
 		`${Math.max(...plates.map(bottom)).toFixed(1)} <= ${bottom(town).toFixed(1)}`,
 	);
@@ -1681,8 +1730,8 @@ check("no menu, o foco comeca no START", GuiService.SelectedObject === start);
 lobby.refresh(status({ hosted: true }));
 lobby.show("survivor");
 check(
-	"na tela Survivor, na acao principal (Enter) -- nunca no Play solo, que so e um caminho",
-	GuiService.SelectedObject === actionBtn("Enter") && shown(actionBtn("Solo")),
+	"na tela Survivor, na acao principal (Enter) -- nunca no Rooms ao lado do Home, que so e um caminho",
+	GuiService.SelectedObject === actionBtn("Enter") && shown(actionBtn("Rooms")),
 );
 lobby.refresh(status());
 save.runOver = true;
@@ -1835,15 +1884,20 @@ const SCREENS = [
 ];
 const LAYOUT_STATES = [
 	["menu", status({ hosted: true, fellOn: 12, run: "suspended", loading: true })],
-	// MP-26: the keeper's lobby -- the town's longest name, Servers and Restart town on the Town section's title line
+	// docs/ROOMS.md §8 decision 3: the meeting point, titled Lobby, with Rooms as the Survivor screen's main action
+	["menu, ponto de encontro", status({ hosted: true, fellOn: 12 }), false, "public"],
+	["survivor, ponto de encontro", status({ hosted: true, fellOn: 12 }), false, "public"],
+	// MP-26: the town's longest name and Servers on the Town section's title line
 	["menu, dono do servidor", status({ hosted: true, fellOn: 12, seed: LONGEST_NAME_SEED }), true],
 	["survivor", status({ hosted: true, fellOn: 12, run: "suspended", loading: true })],
 	["survivor, fim de partida com a espera", status({ hosted: true, run: "over", clockDriven: true })],
 ];
 for (const [w, h, inset, label] of SCREENS) {
 	setScreen(w, h, inset);
-	for (const [page, st, keeper] of LAYOUT_STATES) {
+	for (const [page, st, keeper, kind] of LAYOUT_STATES) {
 		service("Players").LocalPlayer.SetAttribute("pz_town_keeper", keeper === true ? true : undefined);
+		Workspace.SetAttribute("pz_server_kind", kind ?? "private");
+		flush();
 		save.runOver = st.run === "over";
 		save.money = st.run === "over" ? 5 : 40;
 		lobby.refresh(st);
@@ -1870,6 +1924,8 @@ for (const [w, h, inset, label] of SCREENS) {
 }
 setScreen(1120, 630);
 service("Players").LocalPlayer.SetAttribute("pz_town_keeper", undefined);
+Workspace.SetAttribute("pz_server_kind", "private");
+flush();
 save.runOver = false;
 save.money = 40;
 lobby.show("menu");

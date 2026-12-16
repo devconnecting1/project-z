@@ -1396,8 +1396,8 @@ console.log("\n6) tudo cabe: cada texto inteiro na sua caixa, sem sobreposicao, 
 	setViewport(1120, 630);
 }
 
-// ================================================================ 7. the lobby's plate
-console.log("\n7) a placa Rooms do lobby: onde o servidor deixa, a janela que abre, o que diz\n");
+// ================================================================ 7. the Survivor screen's Rooms button
+console.log("\n7) o botao Rooms da tela Survivor: onde o servidor deixa, a janela que abre, o que diz\n");
 {
 	connect();
 	const lobbyHandlers = {
@@ -1413,72 +1413,69 @@ console.log("\n7) a placa Rooms do lobby: onde o servidor deixa, a janela que ab
 		onPage: () => {},
 	};
 	const status = (over = {}) => ({ loading: false, run: "fresh", hosted: true, seed: DESIGN.TOWN_SEED, ...over });
-	const lobby = showLobby(ctx, lobbyHandlers, status(), "menu");
+	Workspace.SetAttribute("pz_server_kind", "public");
 	flush();
-	const menu = () => layer.FindFirstChild("Lobby")?.FindFirstChild("Body")?.FindFirstChild("Menu");
-	const plate = () => menu()?.FindFirstChild("Nav0");
-	const titles = () =>
-		[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => menu()?.FindFirstChild(`Nav${i}`)?.FindFirstChild("Title")?.Text);
+	const lobby = showLobby(ctx, lobbyHandlers, status(), "survivor");
+	flush();
+	const lobbyRoot = () => layer.FindFirstChild("Lobby");
+	const menu = () => lobbyRoot()?.FindFirstChild("Body")?.FindFirstChild("Menu");
+	const button = () =>
+		lobbyRoot()
+			?.GetDescendants()
+			.find(d => d.ClassName === "TextButton" && d.Name === "Rooms");
+	const note = () =>
+		lobbyRoot()
+			?.GetDescendants()
+			.find(d => d.Name === "Note" && d.ClassName === "TextLabel")?.Text ?? "";
 	check(
-		"a placa Rooms e a primeira depois do START, com o titulo Rooms",
-		plate()?.FindFirstChild("Title")?.Text === "Rooms" && titles().length === 9 && titles()[1] === "Shop",
+		"o menu nao tem mais a placa Rooms (docs/ROOMS.md §8 decisao 3): ela vive na tela Survivor",
+		menu()
+			?.GetChildren()
+			.filter(c => /^Nav\d+$/.test(c.Name))
+			.every(c => c.FindFirstChild("Title")?.Text !== "Rooms") === true,
 	);
-	Workspace.SetAttribute("pz_server_kind", undefined);
-	flush();
-	lobby.refresh(status());
-	check("sem o tipo do servidor publicado (um servidor antigo): sem a placa", !shown(plate()));
-	for (const kind of ["public", "private", "studio"]) {
+	check("no ponto de encontro (servidor publico) o botao Rooms aparece", shown(button()));
+	for (const kind of ["private", "studio"]) {
 		Workspace.SetAttribute("pz_server_kind", kind);
 		flush();
 		lobby.refresh(status());
-		check(`servidor ${kind}: a placa aparece`, shown(plate()));
+		check(`servidor ${kind}: o botao aparece`, shown(button()));
 	}
 	for (const kind of ["solo", "room", "nonsense"]) {
 		Workspace.SetAttribute("pz_server_kind", kind);
 		flush();
 		lobby.refresh(status());
-		check(`servidor ${kind} (uma partida): sem a placa`, !shown(plate()));
+		check(`servidor ${kind} (uma partida): sem o botao`, !shown(button()));
 	}
+	Workspace.SetAttribute("pz_server_kind", undefined);
+	flush();
+	lobby.refresh(status());
+	check("sem o tipo do servidor publicado (um servidor antigo): sem o botao", !shown(button()));
 	Workspace.SetAttribute("pz_server_kind", "public");
 	flush();
 	lobby.refresh(status({ hosted: false }));
-	check("sem servidor (offline): sem a placa", !shown(plate()));
+	check("sem servidor (offline): sem o botao", !shown(button()));
 	lobby.refresh(status());
-	check(
-		"as outras placas fecham fileira sem a placa, e voltam com ela",
-		(() => {
-			const y = i => menu().FindFirstChild(`Nav${i}`).Position.Y.Scale;
-			const withRooms = y(1) > y(0);
-			lobby.refresh(status({ hosted: false }));
-			const without = Math.abs(y(1) - y(0)) < 1e-9;
-			lobby.refresh(status());
-			return withRooms && without;
-		})(),
-	);
 	const made = measure(() => {
 		for (let i = 0; i < 6; i++) {
 			lobby.refresh(status({ hosted: false }));
 			lobby.refresh(status());
 		}
 	});
-	check("mostrar e esconder a placa nao cria nem destroi Instance", made.created === 0 && made.destroyed === 0);
-	check("a placa diz 'In a room' so dentro de uma sala", (plate().FindFirstChild("Sub")?.Text ?? "") === "");
+	check("mostrar e esconder o botao nao cria nem destroi Instance", made.created === 0 && made.destroyed === 0);
+	check("a nota so diz que se esta numa sala dentro de uma", !/You are in a room/.test(note()), note());
 	server.say({ k: "room", room: roomOf(2, true) });
+	check("...entrou numa sala: a nota diz na hora", /You are in a room/.test(note()), note());
+	click(button());
 	check(
-		"...entrou numa sala: a placa diz na hora",
-		plate().FindFirstChild("Sub")?.Text === "In a room",
-		plate().FindFirstChild("Sub")?.Text,
-	);
-	click(plate());
-	check(
-		"apertar a placa abre a janela Rooms, na sala em que se esta",
+		"apertar o botao abre a janela Rooms, na sala em que se esta",
 		rootOf() !== undefined && R.showRooms(ctx).page() === "waiting",
 	);
 	closeWindow();
 	server.say({ k: "left", why: "closed" });
-	check("...saiu da sala: a placa para de dizer", (plate().FindFirstChild("Sub")?.Text ?? "") === "");
-	click(plate());
-	check("fora de uma sala a placa abre a lista", rootOf() !== undefined && R.showRooms(ctx).page() === "browse");
+	check("...saiu da sala: a nota para de dizer", !/You are in a room/.test(note()), note());
+	click(button());
+	check("fora de uma sala o botao abre a lista", rootOf() !== undefined && R.showRooms(ctx).page() === "browse");
 	closeWindow();
 	// the news while the window is shut: a toast
 	const toastsBefore = layer
@@ -1534,8 +1531,8 @@ console.log("\n8) o codigo: sem caixa alta ou baixa em texto, sem contorno, sem 
 	);
 	const lobbySrc = read("client/ui/lobby.ts");
 	check(
-		"o lobby so mostra a placa onde se oferece o Play solo (playSoloFrom)",
-		/layoutPlates\(status\.hosted && playSoloFrom\(serverKind\(\)\)\)/.test(lobbySrc),
+		"o lobby so oferece as salas onde o servidor deixa (roomsFrom), e so o ponto de encontro nao tem cidade (cityFrom)",
+		/roomsFrom\(serverKind\(\)\)/.test(lobbySrc) && /cityFrom\(serverKind\(\)\)/.test(lobbySrc),
 	);
 }
 

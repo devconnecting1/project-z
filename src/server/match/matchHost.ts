@@ -225,7 +225,9 @@ export function startMatch(options: MatchHostOptions): MatchHost {
 		const s = options.sessionOf(player);
 		if (s === undefined || !s.loaded) return "loading";
 		if (options.inWorld(player)) return "inWorld";
-		if (options.isDead(player, s.save)) return "dead";
+		// a death is answered where there is a town (MP-21). The meeting point has none (docs/ROOMS.md §8 decision 3):
+		// a death carried in from elsewhere goes with the survivor to their own town, where the choice is made
+		if (kind !== "public" && options.isDead(player, s.save)) return "dead";
 		if (options.keptInDanger(player)) return "danger";
 		if (options.joining?.(player) === true) return "joining";
 		return undefined;

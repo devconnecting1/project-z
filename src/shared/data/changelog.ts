@@ -85,9 +85,10 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "new",
 				title: "Rooms",
 				items: [
-					"A new Rooms plate in the lobby. Create a room (public, friends only or private with a code) or join one: a room holds up to 8 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server.",
+					"Rooms live on the Survivor screen. The server you join first is where survivors meet: there is no town on it, so Rooms is the main button there. Create a room (public, friends only or private with a code) or join one: a room holds up to 8 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server.",
 					"When the countdown ends, the whole room travels together to a new town on a server of its own, at day 1 with a new life for everyone, and everybody starts at the same spot. Nobody else can join that town while you play, except a survivor of the room who dropped and comes back.",
-					"Rooms are still being tested, so the lobby shows them as In development for now.",
+					"A room of one takes you to a town of your own on the day your life has reached; this replaces the Play solo button. In a town of your own or a room's town, the Survivor screen shows Enter the city. On a private server Rooms sits beside Home and Enter the city.",
+					"Rooms are open to everyone. The Rooms plate and Restart town left the main menu; the Servers list stays there to find your friends.",
 				],
 			},
 			{
@@ -214,8 +215,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "known",
 				title: "Known limits and what comes next",
 				items: [
-					"START still opens the Survivor screen. It will open the rooms and the server list once they are ready.",
-					"Coming next: the rooms, the Leaderboard and the Statistics open to everyone; new enemies that are not zombies, with a new boss; bosses that cannot walk through walls; more enemies as more survivors join a server.",
+					"Coming next: the Leaderboard and the Statistics open to everyone; new enemies that are not zombies, with a new boss; bosses that cannot walk through walls; more enemies as more survivors join a server.",
 					"The world map shows the whole town at once. A map that fills in as you explore is an idea for later.",
 				],
 			},
@@ -258,7 +258,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				items: [
 					"Up to six survivors per server, with no player-versus-player damage: bullets go through allies.",
 					"Revive a fallen ally by holding E next to them. A fallen survivor crawls and bleeds for 30 seconds.",
-					"Proximity chat (you hear whoever is close to you), a scoreboard on Q, name plates, a servers list in the lobby and a Play solo button that takes you to a town of your own.",
+					"Proximity chat (you hear whoever is close to you), a scoreboard on Q, name plates, a servers list in the lobby and rooms, where a room of one takes you to a town of your own.",
 					"The server is in charge of everything that matters: positions, damage, items, coins and building. Moving, aiming and shooting are predicted on your screen so they feel instant.",
 				],
 			},

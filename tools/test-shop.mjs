@@ -237,7 +237,7 @@ function runUi(inPath, outPath) {
 		const handlers = new Proxy({}, { get: () => noop });
 		const lobby = showLobby(ctx, handlers, { loading: false, run: "fresh", hosted: false, seed: 7331 }, "menu");
 		flush();
-		const text = deep(deep(layer.FindFirstChild("Lobby"), "Nav2"), "Sub")?.Text;
+		const text = deep(deep(layer.FindFirstChild("Lobby"), "Nav1"), "Sub")?.Text;
 		lobby.close();
 		flush();
 		return text;

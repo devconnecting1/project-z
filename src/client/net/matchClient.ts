@@ -22,9 +22,12 @@ import {
 	MatchNotice,
 	MatchRequest,
 	REMOTE_MATCH,
+	SERVER_KIND_ATTRIBUTE,
 	TripFailure,
 	TripRefusal,
+	cityFrom,
 	readMatchNotice,
+	readServerKind,
 } from "shared/match/matchWire";
 import { popup, toast } from "../ui/popup";
 import { nl } from "../ui/widgets";
@@ -227,6 +230,10 @@ export function onMatchNotice(notice: MatchNotice | undefined): void {
 	const ctx = state.ctx;
 	if (ctx === undefined || notice === undefined) return;
 	if (notice.k === "offer") {
+		// the meeting point has no town to Stay in (docs/ROOMS.md §8 decision 3): the Survivor screen's Rooms is the way to
+		// a town of one's own there, so the card is not shown and the offer lapses on the server (OFFER_TTL_S)
+		const kind = readServerKind(game.GetService("Workspace").GetAttribute(SERVER_KIND_ATTRIBUTE));
+		if (!cityFrom(kind)) return;
 		state.offer = { worldDay: notice.worldDay, bestDay: notice.bestDay, at: os.clock() };
 		armOfferWatch();
 		return;

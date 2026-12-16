@@ -550,8 +550,6 @@ function goLobby(page: LobbyPage = "menu"): void {
 			onPage: (p: LobbyPage) => {
 				lobbyNav.page = p;
 			},
-			// P0-2: a town of one's own (docs/MULTIPLAYER.md §7.4): a question, then the server (client/net/matchClient.ts)
-			onPlaySolo: Match.askPlaySolo,
 		},
 		lobbyStatus(),
 		page,
