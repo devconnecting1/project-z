@@ -705,6 +705,9 @@ Medir, não supor: `test:ai` [11] e `test:server-sim` (k) com o cenário 126 + 2
 - **Cliente:** `src/client/view/creatureView.ts` desenha o liso de cada um; a fatia acrescenta a folha de pixel art e
   desenha por cima quando o id existe (como `charArt`). As marcas da IA-05 já valem (nenhuma num rendido); a altura do
   corvo nas marcas é da F3.
+- **Imagem:** `node tools/render-creatures.mjs` desenha os cinco pelo `creatureView.ts` real (8 direções, o golpe e a
+  rendição; `--hour 22` à noite com um lampião): `docs/art/enemies/reserve-day.jpg` e `reserve-night.jpg` são o liso
+  de reserva da F1; cada fatia regrava com a sua folha.
 - **Admin:** os cinco no painel de spawn (`shared/admin/worldOps.ts`), sem pagar nada; variantes (alfa, pistola) a
   fatia acrescenta.
 - **Decisões da F1 (pela opção mais segura):** o "servidor do desenvolvedor" é só o **Studio** (a cidade própria e o

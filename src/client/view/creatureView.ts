@@ -193,19 +193,20 @@ function drawRats(r: Renderer, cam: Camera, z: ZombieState, rad: number, clock: 
 	const x = z.x;
 	const y = z.y;
 	const n = ratCount(z);
-	const bodies = math.clamp(math.ceil(n / 3), 1, 4);
+	// 3 or 4 little bodies (ENEMIES §3.3): a big swarm shows one more, never 12 sprites
+	const bodies = n <= 0 ? 0 : n >= 9 ? 4 : 3;
 	const phase = (z.id * 2.399) % (math.pi * 2);
 	const rim = rimOf(RAT_FUR);
 	for (let i = 0; i < bodies; i++) {
 		const around = phase + clock * 1.6 + (i * math.pi * 2) / bodies;
-		const d = rad * 0.45;
+		const d = rad * 0.5;
 		const bx = x + math.cos(around) * d;
 		const by = y + math.sin(around) * d;
 		// each runs along the circle it turns on, nose first
 		const head = around + math.pi / 2;
-		rect(r, cam, bx, by, head, -9, 0, 0.3 * math.sin(clock * 12 + i), 9, 2, RAT_TAIL, zi, 1);
-		rect(r, cam, bx, by, head, 0, 0, 0, 12, 7, RAT_FUR, zi + 1, 3, rim);
-		disc(r, cam, bx, by, head, 6, 0, 5, RAT_FUR, zi + 2, rim);
+		rect(r, cam, bx, by, head, -11, 0, 0.3 * math.sin(clock * 12 + i), 11, 2, RAT_TAIL, zi, 1);
+		rect(r, cam, bx, by, head, 0, 0, 0, 15, 8, RAT_FUR, zi + 1, 3, rim);
+		disc(r, cam, bx, by, head, 8, 0, 6, RAT_FUR, zi + 2, rim);
 	}
 }
 
@@ -248,28 +249,15 @@ function drawSpider(r: Renderer, cam: Camera, z: ZombieState, s: number, zi: num
 	const a = z.angleSlow;
 	const rim = rimOf(SPIDER_BODY);
 	const gait = z.feetCycle ?? 0;
+	// eight legs from the head, fanned from forward-out to backward-out, each with a bone band at the knee
+	const len = 30 * s;
 	for (const side of SIDES) {
 		for (let i = 0; i < 4; i++) {
-			const sweep = math.sin(gait + i * 1.7 + (side > 0 ? 0 : math.pi)) * 0.18;
-			const turn = side * (0.9 - i * 0.55) + sweep;
-			const fwd = (4 - i * 3) * s;
-			const lat = side * 14 * s;
-			rect(r, cam, x, y, a, fwd, lat, turn + side * (math.pi / 2), 26 * s, 3 * s, SPIDER_BODY, zi, 1, rim);
-			rect(
-				r,
-				cam,
-				x,
-				y,
-				a,
-				fwd,
-				side * 22 * s,
-				turn + side * (math.pi / 2),
-				5 * s,
-				3.2 * s,
-				SPIDER_BAND,
-				zi + 1,
-				1,
-			);
+			const th = side * (0.7 + i * 0.6 + math.sin(gait + i * 1.7 + (side > 0 ? 0 : math.pi)) * 0.15);
+			const c = math.cos(th);
+			const sn = math.sin(th);
+			rect(r, cam, x, y, a, 4 * s + (c * len) / 2, (sn * len) / 2, th, len, 3 * s, SPIDER_BODY, zi, 1, rim);
+			rect(r, cam, x, y, a, 4 * s + c * len * 0.62, sn * len * 0.62, th, 5 * s, 3.4 * s, SPIDER_BAND, zi + 1, 1);
 		}
 	}
 	disc(r, cam, x, y, a, -10 * s, 0, 26 * s, SPIDER_BODY, zi + 2, rim);
