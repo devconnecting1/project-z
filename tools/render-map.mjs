@@ -22,6 +22,8 @@
  * (the local PNGs the "after" renders sample, default design/world-art), --src <dir> (same as PZ_SRC), --hand <id>
  * and --gun <id> (EQUIPS ids the survivor holds and wears at night: 13 flashlight, 15 torchlight, 6 night vision --
  * lit by the game's own rule, shared/sim/survivorLight.ts, LUZ-04), --aim <degrees> (where the survivor faces).
+ * The finite trees, cars and bins (ITM-10): --spent <all|none> draws every one in the scene emptied (the stump, the searched car with
+ * its door open, the tipped bin) or full, whatever the seed made empty from the start (--compare them, --stack, for the before / after).
  * The weather (LUZ-05, shared/sim/weather.ts + client/view/weatherView.ts): --weather <clear|rain|storm|dawnfog|fog>,
  * --fog <0-1> (density; default the weather's own at --hour), --flash <0-1> (a lightning flash), --gentle (the Reduce
  * Motion swell), --wet <0-1> (puddles; default 1 in rain), --legacy (only the rain's darkness: the look before
@@ -1270,6 +1272,12 @@ function drawScene(world, scene, opts) {
 			actors = actorsFor(world, scene);
 		}
 	}
+	// the finite trees, cars and bins (ITM-10), when asked: every one in the scene emptied or full, as the game draws each state
+	if (opts.spent === "all" || opts.spent === "none") {
+		for (const s of solidsIn(world, scene.rect)) {
+			if (s.kind === "tree" || s.tags === "car" || s.tags === "trash") s.spent = opts.spent === "all";
+		}
+	}
 	// roofs off: every building of the scene (--roof-off), or the one the survivor is inside (an interior scene)
 	const lifted = [];
 	if (args.flags.has("roof-off") || scene.roofOff === true) {
@@ -1515,6 +1523,9 @@ const opts = {
 	wet: args.wet !== undefined ? Number(args.wet) : undefined,
 	gentle: args.flags.has("gentle"),
 	legacy: args.flags.has("legacy"),
+	// the trees, cars and bins of the scene (ITM-10): `--spent all` draws them all emptied, `--spent none` all full, whatever the
+	// seed made empty from the start; without it each is as the seed made it
+	spent: args.spent,
 };
 console.log(
 	`render-map: seed ${SEED}, src ${SRC}${worldArt === undefined ? " (no world art module: flat)" : artOn ? `, art ${ART_DIR}` : " (world art off: flat)"}`,

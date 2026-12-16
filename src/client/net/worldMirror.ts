@@ -10,6 +10,8 @@
  *                            a fire goes on or off (static or built)
  *   SolidHp                  a construction's hp, as a fraction of its maximum
  *   ItemAdd / ItemRemove     a ground item appears (with the server's id and velocity) or is gone
+ *   DoorSet (a tree, a car   Open = it is EMPTY (ITM-10); without it, filled again. The first fill of every one is the
+ *   or a bin)                seed's, derived here (shared/sim/loot.ts mapItemSpent), so only what changed travels
  *   LootFlag                 the building this survivor stands in -- or the gas pump island they stand at (EDI-16) --
  *                            has something to search (the CONTENT never travels, §4.3: the flag leaves a placeholder
  *                            the "E: Search" / "E: Siphon Oil" hint can see)
@@ -34,7 +36,7 @@ import {
 	WorldData,
 } from "shared/game/world";
 import { fortifies, openingAt, PLACEABLES, PlaceableDef, placedSolid, PlaceRect } from "shared/sim/placement";
-import { isDoor, isYardContainer } from "shared/sim/interactQuery";
+import { isDoor, isMapItem, isYardContainer } from "shared/sim/interactQuery";
 import { isPortico } from "shared/sim/vault";
 import { hadGlass, isWindow, setWindowGlass } from "shared/game/windows";
 import { itemGone, lootGone } from "../systems/pickups";
@@ -128,6 +130,11 @@ export function applyMirrorEvent(world: WorldData, e: WorldEvent): void {
 			else if (hadGlass(s)) setWindowGlass(s, true);
 			return;
 		}
+		// a tree, car or bin (ITM-10, protocol.ts note 28): Open says it is EMPTY, and a DoorSet without it that it filled again
+		if (isMapItem(s)) {
+			s.spent = (e.state & SolidState.Open) !== 0;
+			return;
+		}
 		s.open = (e.state & SolidState.Open) !== 0;
 		return;
 	}
@@ -198,6 +205,8 @@ export function resetMirror(world: WorldData): void {
 		// every pane back as the town was generated (EDI-18): the WorldInit names the ones broken since
 		else if (isWindow(s)) setWindowGlass(s, hadGlass(s));
 		else if ((s.kind === "building" || isYardContainer(s)) && s.lootItems !== undefined) s.lootItems = [];
+		// every tree, car and bin back as the seed made it (ITM-10): the WorldInit names the ones the server touched
+		else if (isMapItem(s)) s.spent = undefined;
 	}
 	for (const s of built) {
 		ix.solids.delete(s.id);
