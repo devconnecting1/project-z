@@ -91,6 +91,15 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				],
 			},
 			{
+				kind: "changed",
+				title: "The horde was people",
+				items: [
+					"Walkers used to be people: they now wear the clothes they died in, such as office shirts, hospital scrubs, police and firefighter gear, aprons, hoodies, coveralls and T-shirts, so no two hordes look like copies. Big walkers wear them too.",
+					"Each zombie is a little different in shade and size, even in the same clothes, and it looks the same to everybody on the server.",
+					"Spitters, exploders, chargers and jumpers look exactly as before, so you still know what is coming at a glance.",
+				],
+			},
+			{
 				kind: "new",
 				title: "Boss health bars",
 				items: [
