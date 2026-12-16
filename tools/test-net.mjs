@@ -481,7 +481,7 @@ test("mpConfig: values match the doc and the game data", () => {
 	eq("ticksPer(0) is safe", CFG.ticksPer(0), 1);
 	ok(CFG.SNAP_MAX_BYTES <= CFG.UNRELIABLE_PAYLOAD_LIMIT, "the Snap ceiling must stay under the engine limit");
 	ok(CFG.FX_MAX_BYTES <= CFG.UNRELIABLE_PAYLOAD_LIMIT, "the Fx ceiling must stay under the engine limit");
-	// note 28 (docs/ENEMIES.md §6.1): the zombies 1..5 and the five non-zombies 6..10 share the record's type
+	// note 29 (docs/ENEMIES.md §6.1): the zombies 1..5 and the five non-zombies 6..10 share the record's type
 	eq(
 		"ZOMBIE_TYPE_MAX vs data/zombies.ts + data/creatures.ts",
 		CFG.ZOMBIE_TYPE_MAX,
@@ -490,7 +490,7 @@ test("mpConfig: values match the doc and the game data", () => {
 	ok(
 		ZOMBIES.concat(CREATURES).every((z, i) => z.id === i + 1 && z.id <= CFG.ZOMBIE_TYPE_MAX) &&
 			CFG.ZOMBIE_TYPE_MAX <= 15,
-		"type ids 1..ZOMBIE_TYPE_MAX in order, and they fit the 3 bits of meta plus bit 7 (note 28: at most 15)",
+		"type ids 1..ZOMBIE_TYPE_MAX in order, and they fit the 3 bits of meta plus bit 7 (note 29: at most 15)",
 	);
 	const maxItemKind = Math.max(...Object.values(ItemKind));
 	eq("ITEM_KIND_MAX vs data/kinds.ts", P.ITEM_KIND_MAX, maxItemKind);
@@ -1034,19 +1034,19 @@ test("Snap: malformed parts are refused", () => {
 	const type0 = zb.slice();
 	type0[metaAt] = 0;
 	eq("zombie type 0", P.decodeSnapshotPart(bufOf(type0)), undefined);
-	// note 28: bit 7 of meta is the type's 4th bit -- 8, 9, 10 are the rats, the raider, the spider; 11..15 are refused
+	// note 29: bit 7 of meta is the type's 4th bit -- 8, 9, 10 are the rats, the raider, the spider; 11..15 are refused
 	for (let low = 0; low < 8; low++) {
 		const t = 8 + low;
 		const hi = zb.slice();
 		hi[metaAt] = 128 | low;
 		const d = P.decodeSnapshotPart(bufOf(hi));
-		if (t <= CFG.ZOMBIE_TYPE_MAX) eq(`type ${t} = bit 7 + ${low} (note 28)`, d?.zombies[0]?.type, t);
+		if (t <= CFG.ZOMBIE_TYPE_MAX) eq(`type ${t} = bit 7 + ${low} (note 29)`, d?.zombies[0]?.type, t);
 		else eq(`type ${t} above the data is refused`, d, undefined);
 	}
 	for (let t = 6; t <= 7; t++) {
 		const lo = zb.slice();
 		lo[metaAt] = t;
-		eq(`type ${t} in bits 0-2 alone (note 28)`, P.decodeSnapshotPart(bufOf(lo))?.zombies[0]?.type, t);
+		eq(`type ${t} in bits 0-2 alone (note 29)`, P.decodeSnapshotPart(bufOf(lo))?.zombies[0]?.type, t);
 	}
 	// every type round-trips with every awareness and the big bit, and the type's 4th bit never leaks into them
 	for (let t = 1; t <= CFG.ZOMBIE_TYPE_MAX; t++) {

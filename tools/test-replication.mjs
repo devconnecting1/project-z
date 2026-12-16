@@ -3454,7 +3454,7 @@ section(
 	}
 }
 
-section("(cr) the five non-zombies ride the zombie record (docs/ENEMIES.md §6.1, note 28): type, surrender, count");
+section("(cr) the five non-zombies ride the zombie record (docs/ENEMIES.md §6.1, note 29): type, surrender, count");
 {
 	const server = newWorldServer();
 	const cx = world.width / 2;

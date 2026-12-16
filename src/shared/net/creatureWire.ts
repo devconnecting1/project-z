@@ -1,5 +1,5 @@
 /*
- * The five non-zombies on the wire (shared/net/protocol.ts note 28; docs/ENEMIES.md §6.1). No message and no byte of
+ * The five non-zombies on the wire (shared/net/protocol.ts note 29; docs/ENEMIES.md §6.1). No message and no byte of
  * their own: a dog is a zombie record of type 6, and the bits the zombie record already had mean something else on it.
  * Both directions live HERE, one file, for the reason shared/net/fxWire.ts gives: the server packing bit 4 as "aiming"
  * and the client reading it as "diving" is a bug no test of either side alone can see.

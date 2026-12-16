@@ -133,7 +133,7 @@ export const MAX_BOSSES = 2;
 /**
  * Type ids on the zombie path: the zombies 1..5 (shared/data/zombies.ts) and the non-zombies 6..10 (dog, crow, rats,
  * raider, spider: shared/data/creatures.ts). The snapshot carries them in 3 bits plus bit 7 of `meta` (protocol.ts
- * note 28: room up to 15; 11..15 are refused).
+ * note 29: room up to 15; 11..15 are refused).
  */
 export const ZOMBIE_TYPE_MAX = 10;
 /**

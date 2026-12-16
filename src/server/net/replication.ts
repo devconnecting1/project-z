@@ -80,7 +80,7 @@ import { WEAPONS } from "shared/data/weapons";
 import { blocksShots, raycast } from "shared/game/physics";
 import { Solid, WorldData, buildingAt } from "shared/game/world";
 import { hadGlass, windowBroken } from "shared/game/windows";
-import { isDoor } from "shared/sim/interactQuery";
+import { isDoor, isMapItem } from "shared/sim/interactQuery";
 import { isPortico } from "shared/sim/vault";
 import { packRide, rideHeading } from "shared/sim/rideKey";
 import { carriesLight, survivorCone } from "shared/sim/survivorLight";
@@ -330,7 +330,7 @@ export function fillZombieBlock(out: ZombieSnap, z: ZombieState, netId: number, 
 	else if (headX > 0) extra = math.clamp(headX * SPIT_EXTRA_SCALE, 0, 255);
 	const creature = isCreature(z.type);
 	if (creature) {
-		// note 28: on a non-zombie bits 3-6 and the extra byte are its own (shared/net/creatureWire.ts); its brain never
+		// note 29: on a non-zombie bits 3-6 and the extra byte are its own (shared/net/creatureWire.ts); its brain never
 		// raises the zombie fields above, and whatever it left there does not travel
 		flags = (flags % 8) + CreatureWire.creatureFlags(z);
 		extra = CreatureWire.creatureExtra(z);
@@ -765,6 +765,16 @@ export class Replicator {
 			// ...and a bank's alarm bell that is ringing right now (EDI-24: the LightSet of its portico)
 			if (isPortico(solid) && solid.powered === true) {
 				this.queueFor(sp.slot, { t: WorldEv.LightSet, id: solid.id, powered: true });
+				continue;
+			}
+			// a tree, car or bin the server has touched (ITM-10, protocol.ts note 29): its state, empty or filled again; the
+			// ones nobody touched are as the seed made them, and the mirror derives that itself
+			if (solid.stock !== undefined && isMapItem(solid)) {
+				this.queueFor(sp.slot, {
+					t: WorldEv.DoorSet,
+					id: solid.id,
+					state: solid.spent === true ? SolidState.Open : 0,
+				});
 				continue;
 			}
 			if (isDoor(solid) ? solid.open !== true : !(windowBroken(solid) && hadGlass(solid))) continue;

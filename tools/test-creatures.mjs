@@ -7,7 +7,7 @@
  *   1) the data: one row per type in order, `isCreature`, who surrenders (all but the spider), `zombieDef` answering
  *      their rows, `createCreature` with every field of theirs born at once, the day raising hp and damage but never
  *      the speed, the pack's alpha, the hours;
- *   2) the wire, note 28 of shared/net/protocol.ts: bit 7 of `meta` as the type's 4th bit (6..10 travel, 11..15 are
+ *   2) the wire, note 29 of shared/net/protocol.ts: bit 7 of `meta` as the type's 4th bit (6..10 travel, 11..15 are
  *      refused), the per-type flags (shared/net/creatureWire.ts: the surrender in bit 5, the brains' bits 3/4/6, the
  *      rats' count in `extra`, the variant in `big`), the client's mirror, and a fuzz of records and raw meta bytes;
  *   3) the surrender (INI-02) on the real ServerSimulation: a dog, a crow, the rats and a raider beaten to 0 hp stop
@@ -159,7 +159,7 @@ function roundTrip(z) {
 	return P.decodeSnapshotPart(res.parts[0])?.zombies[0];
 }
 
-section("2) o fio, nota 28: bit 7 do meta e o 4o bit do tipo, bits por tipo, espelho do cliente, fuzz", () => {
+section("2) o fio, nota 29: bit 7 do meta e o 4o bit do tipo, bits por tipo, espelho do cliente, fuzz", () => {
 	// every type, every awareness, both `big`, a few flags and an extra
 	for (let t = 1; t <= CFG.ZOMBIE_TYPE_MAX; t++) {
 		for (let a = 0; a <= P.ZOMBIE_AWARE_MAX; a++) {

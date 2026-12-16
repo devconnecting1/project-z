@@ -17,18 +17,23 @@ export interface MapLootEntry {
 }
 
 /**
- * What hitting or searching a tree, a car or a bin can give: ONE table, read by the client's MP_PHASE 2 path
+ * What a tree, a car or a bin HOLDS (docs/DESIGN_RULES.md ITM-03, ITM-10): ONE table, read by the client's MP_PHASE 2 path
  * (client/systems/interaction.ts) and by the server's (server/sim/items.ts) through shared/sim/loot.ts.
  *
- * Until 2026-09-23 each side had its own copy and they had drifted (QA L1): the client's was the original's, the
- * server's had been rewritten (a blueprint from a tree, a Steel bar and gold out of a car, although Steel is only
- * ever smelted), so moving the map items to the server at F3 would have silently changed what the town gives.
- * These are the original's (obj_tree1, obj_car, obj_trash), which make sense as they are: a tree gives wood and
- * the odd fruit, a wreck gives scrap to smelt and a few parts, a bin gives scraps of everything.
+ * Until 2026-09-23 each side had its own copy and they had drifted (QA L1), so moving the map items to the server at F3 would
+ * have silently changed what the town gives. These are the original's (obj_tree1, obj_car, obj_trash), which make sense as
+ * they are: a tree gives wood and the odd fruit, a wreck gives scrap to smelt and a few parts, a bin gives scraps of
+ * everything. HOW MUCH each can give is `MAP_ITEM_STOCK` below (ITM-10, 2026-12-15): until then every blow and every search
+ * rolled this table again, for ever.
+ *
+ *   tree   its WOOD, a piece for each blow of a bare hand or a blade (a chopping tool takes more, `CHOP_WOOD`), out of the
+ *          tree's stock; the two fruits are the tree's first harvest only: the chance written is the real odds of that fruit
+ *   car    one search rolls EVERY line once: `amount` >= 1 is that many, guaranteed; < 1 is the chance of exactly one
+ *   trash  the same, from the bin's lines
  */
 export const MAP_ITEM_LOOT: { tree: Array<MapLootEntry>; car: Array<MapLootEntry>; trash: Array<MapLootEntry> } = {
 	tree: [
-		{ kind: 4, index: 23, amount: 2 },
+		{ kind: 4, index: 23, amount: 1 },
 		{ kind: 3, index: 17, amount: 0.1 },
 		{ kind: 3, index: 18, amount: 0.1 },
 	],
@@ -45,6 +50,37 @@ export const MAP_ITEM_LOOT: { tree: Array<MapLootEntry>; car: Array<MapLootEntry
 		{ kind: 4, index: 30, amount: 0.1 },
 	],
 };
+
+/** how much a map item holds, and when it fills again (docs/DESIGN_RULES.md ITM-10) */
+export interface MapItemStock {
+	/** its stock is drawn from the town's seed between these, inclusive: wood pieces for a tree, searches for a car or a bin */
+	min: number;
+	max: number;
+	/** the share (%) that is EMPTY from the start: already picked over before you came (the first fill only; never after) */
+	emptyPercent: number;
+	/** game hours until an emptied one fills again: the fixture's own clock, DESIGN.ITEM_RESPAWN_HOURS x its multiple */
+	refillHours: number;
+}
+
+/**
+ * Trees, cars and bins are not endless (ITM-10). Each holds a number of takes drawn from the town's seed and its own place
+ * (shared/sim/loot.ts `mapItemStock`: integers only, the same on the server and every client, nothing from a clock or a
+ * dice), and is EMPTY once they are gone, for everybody (there is one tree), until `refillHours` of game time have passed.
+ *
+ *   tree    3..6 pieces of wood in all; the fruit only on the first harvest; fills again after 48 h (4 x a building's 12)
+ *   shrub   1..2 pieces (a low bush: twigs); fills again after 24 h
+ *   car     ONE search of every line, and 30% are empty from the start (stripped before the town fell); back after 24 h
+ *   trash   the same, 40% empty from the start; back after 12 h
+ */
+export const MAP_ITEM_STOCK: { tree: MapItemStock; shrub: MapItemStock; car: MapItemStock; trash: MapItemStock } = {
+	tree: { min: 3, max: 6, emptyPercent: 0, refillHours: 48 },
+	shrub: { min: 1, max: 2, emptyPercent: 0, refillHours: 24 },
+	car: { min: 1, max: 1, emptyPercent: 30, refillHours: 24 },
+	trash: { min: 1, max: 1, emptyPercent: 40, refillHours: 12 },
+};
+
+/** wood a chopping tool (an axe, a saw) takes from a tree with one blow: this many, and one more half the time (the original's 2-3) */
+export const CHOP_WOOD = 2;
 
 /**
  * The construction kits a town can hold (docs/DESIGN_RULES.md ITM-09), by ETC id: the BASIC ones -- wooden barricade,

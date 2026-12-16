@@ -214,7 +214,18 @@
  *     word on whom this client's interest is centred: the reason Following / Moved comes with a slot, Stopped / Alive /
  *     Nobody with SLOT_NONE, and any other pairing is malformed. The interest itself is the target's (server/net/
  *     replication.ts `viewOf`): the rings, the roofs, the dark and the ground items around the ally, never more.
- * 28. (docs/ENEMIES.md §6.1, INI: the five non-zombies) No new message and no byte more. The zombie record's `meta` kept
+ * 28. (ITM-10, the finite tree, car and bin) No new message and no byte more: the DoorSet of EDI-18's window glass is read
+ *     one more way. For a TREE, a CAR or a BIN (shared/sim/interactQuery.ts `isMapItem`; the mirror tells them from a door
+ *     and a window by what the id names) `Open` says it is EMPTY -- nothing left to shake out or search for anyone -- and a
+ *     DoorSet without it that it filled again. Global, idempotent, 6 B, and only on a CHANGE: the take that emptied it and,
+ *     game hours later (spawns.ts MAP_ITEM_STOCK), the refill (server/sim/items.ts `tellSpent` / `refillSpent`). The FIRST
+ *     fill never travels: a fixture's stock is drawn from the town's seed and its own place with integers only
+ *     (shared/sim/loot.ts `mapItemStock`: `WorldData.townSeed`, the same on the server and every client), so a client
+ *     already knows which cars and bins were empty from the start (`mapItemSpent`). A newcomer's WorldInit carries the state of
+ *     every fixture the server has TOUCHED (server/net/replication.ts `welcomeWorld`), empty or filled again, and nothing for
+ *     the rest. The stock itself (how many pieces are left) never leaves the server. C→S nothing: a blow or an E on an
+ *     empty one is refused ("empty"), and the HUD already said "Nothing left".
+ * 29. (docs/ENEMIES.md §6.1, INI: the five non-zombies) No new message and no byte more. The zombie record's `meta` kept
  *     its bit 7 reserved (and refused); it becomes the type's FOURTH bit: type = bits 0-2 + 8 x bit 7, so 1..15 travel
  *     and ZOMBIE_TYPE_MAX (10, mpConfig.ts) refuses 11..15 and 0 as before. Types 6..10 are the dog, the crow, the
  *     rats, the raider and the spider (shared/data/creatures.ts). The awareness keeps bits 5-6 for every type. Their
@@ -551,7 +562,7 @@ export const PlayerFlag = {
 
 /**
  * zombie `flags` (bits 0-6; bit 7 on the wire means "an extra byte follows"). Bits 3-6 mean something else on a
- * non-zombie (types 6..10, note 28): shared/net/creatureWire.ts names them per type.
+ * non-zombie (types 6..10, note 29): shared/net/creatureWire.ts names them per type.
  */
 export const ZombieFlag = {
 	Detect: 1,
@@ -842,7 +853,7 @@ function writeZombie(w: NetWriter, z: ZombieSnap): void {
 	w.pos(z.y);
 	w.angle8(z.angle);
 	w.u8((clampInt(z.flags, 0, 255) & ZOMBIE_FLAGS_MASK) + (extra !== undefined ? ZOMBIE_HAS_EXTRA : 0));
-	// note 28: the type's 4th bit is bit 7 of `meta` (8..15 = low three bits + 128)
+	// note 29: the type's 4th bit is bit 7 of `meta` (8..15 = low three bits + 128)
 	const zType = clampInt(z.type, 1, ZOMBIE_TYPE_MAX);
 	w.u8(
 		(zType % 8) +
@@ -862,7 +873,7 @@ function readZombie(r: NetReader): ZombieSnap | undefined {
 	const state = r.u8();
 	const meta = r.u8();
 	const extra = state >= ZOMBIE_HAS_EXTRA ? r.u8() : undefined;
-	// note 28: bit 7 of `meta` is the type's 4th bit (it was reserved, and refused, before)
+	// note 29: bit 7 of `meta` is the type's 4th bit (it was reserved, and refused, before)
 	const zType = (meta % 8) + (meta >= 128 ? 8 : 0);
 	if (netId < 1 || meta > 255 || zType < 1 || zType > ZOMBIE_TYPE_MAX) return undefined;
 	return {

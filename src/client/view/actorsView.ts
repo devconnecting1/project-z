@@ -254,7 +254,7 @@ export class ActorsView {
 		const burning = z.fuse !== undefined && z.fuse > 0 ? z.fuse : FUSE_TIME;
 		z.fuse = lit ? math.max(FUSE_MIN, burning - dt) : -1;
 		if (isCreature(rz.type)) {
-			// a non-zombie (note 28): bits 3-6 and the extra byte are its own, and bit 5 is its surrender, not a fuse
+			// a non-zombie (note 29): bits 3-6 and the extra byte are its own, and bit 5 is its surrender, not a fuse
 			z.special = false;
 			z.scale = rz.big && rz.type === CreatureType.Dog ? DOG_ALPHA_SCALE : 1;
 			mirrorCreature(z, flags, rz.extra, rz.big);

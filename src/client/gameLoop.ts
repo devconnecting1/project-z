@@ -67,6 +67,7 @@ import { ActorDrawOpts, ActorsView } from "./view/actorsView";
 import { explosionFade, FxView, WireFxOpts } from "./view/fxView";
 import { bloodArtLive, BloodView } from "./view/bloodView";
 import { PlayersView } from "./view/playersView";
+import { BossPlates } from "./view/bossPlate";
 import { ChatBubbles } from "./view/chatBubbles";
 import { createLook, createSwingTrail, drawSurvivor } from "./view/survivorView";
 import { drawVehicle } from "./view/vehicleView";
@@ -219,6 +220,8 @@ export class GameLoop {
 	private readonly raw = createRawInput();
 	/** the other survivors of a server session: bodies, pooled nameplates and their light (§5.3) */
 	private readonly playersView = new PlayersView();
+	/** the thin health bar over each boss in view (UI-24, client/view/bossPlate.ts) */
+	private readonly bossPlates = new BossPlates();
 	/** what anyone within earshot just said, floating over their head; built on the first frame that can host it */
 	private chat?: ChatBubbles;
 	/** the "?" / "!" / dot over each zombie (client/view/zombieAwareness.ts), built on the first frame that can host it */
@@ -316,6 +319,7 @@ export class GameLoop {
 		this.bullets.clear();
 		// a new world has none of the old one's bodies, shot lines, blasts or server-flown projectiles
 		this.actors.reset();
+		this.bossPlates.destroy();
 		this.fxView.clear(this.refs);
 		this.machines.clear();
 		// a new town's streets are dry until its sky says otherwise (the first frame settles on the clock's weather); its
@@ -934,6 +938,7 @@ export class GameLoop {
 		this.drawAwareness(cam, view, allies);
 		this.drawNameplate(cam);
 		this.drawAllyPlates(cam, view, allies);
+		this.drawBossPlates(cam, view);
 		this.drawChatBubbles(cam, view, allies);
 	}
 
@@ -948,6 +953,7 @@ export class GameLoop {
 		this.awareness?.hide();
 		this.chat?.hide();
 		this.playersView.hide();
+		this.bossPlates.hide();
 		const ctx = getCtx();
 		this.nameplate?.update(0, 0, ctx.save.level, false, titleWireOf(ctx.save));
 	}
@@ -1006,6 +1012,14 @@ export class GameLoop {
 		const root = getCtx().darkLayer.Parent;
 		if (root === undefined || !root.IsA("GuiObject")) return;
 		this.playersView.updatePlates(root, NAMEPLATE_Z, cam, v, allies, this.clock);
+	}
+
+	/** a thin health bar over every boss in view (UI-24), in the plates' layer: readable at night, under the HUD */
+	private drawBossPlates(cam: Camera, v: ViewRect): void {
+		if (this.refs.bosses.size() === 0 && this.bossPlates.count() === 0) return;
+		const root = getCtx().darkLayer.Parent;
+		if (root === undefined || !root.IsA("GuiObject")) return;
+		this.bossPlates.update(root, NAMEPLATE_Z, cam, v, this.refs.bosses, this.clock);
 	}
 
 	/** level, name and title under the player's body (no background); world-anchored, so a menu dims it with the world */
@@ -1118,6 +1132,7 @@ export class GameLoop {
 		this.weather.hide();
 		this.nameplate?.update(0, 0, ctx.save.level, false);
 		this.playersView.hide();
+		this.bossPlates.hide();
 		this.chat?.hide();
 		this.awareness?.hide();
 		ctx.darkLayer.BackgroundTransparency = 1;

@@ -4936,6 +4936,23 @@ section(
 			},
 		);
 		check(typeof LOOT.rollMapItemDrop === "function", "shared/sim/loot.ts exports the roll both sides use");
+		// ITM-10: what each HOLDS is a table of its own (spawns.ts MAP_ITEM_STOCK), and the old 70% gate is gone (the stock is the pace)
+		const { MAP_ITEM_STOCK, CHOP_WOOD } = require(join(SRC, "shared/data/spawns.ts"));
+		check(
+			Object.keys(MAP_ITEM_STOCK).join() === "tree,shrub,car,trash" &&
+				Object.values(MAP_ITEM_STOCK).every(
+					d =>
+						d.min >= 1 &&
+						d.max >= d.min &&
+						d.refillHours > 0 &&
+						d.emptyPercent >= 0 &&
+						d.emptyPercent < 100,
+				) &&
+				MAP_ITEM_STOCK.tree.refillHours > MAP_ITEM_STOCK.car.refillHours &&
+				CHOP_WOOD === 2 &&
+				!/MAP_ITEM_PERCENT/.test(source("shared/sim/loot.ts")),
+			"ITM-10: a tree, a shrub, a car and a bin each have a stock (spawns.ts MAP_ITEM_STOCK); the tree fills slowest; no 70% gate",
+		);
 	},
 );
 

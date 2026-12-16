@@ -30,7 +30,7 @@ Sete decisões valem para os seis (§2):
 3. **Os lugares saem da semente** (ninhos, poleiros, prédios infestados, teias, o acampamento: MP-26); quem nasce e quando
    é decisão do servidor.
 4. **Um teto só:** os 150 da MP-09 contam todo hostil, no máximo **24** não-zumbis, e à noite a horda tem a vaga.
-5. **Nenhuma mensagem nova nem byte a mais por entidade no fio:** bits que já existiam (decisão 28 do `protocol.ts`, §6.1).
+5. **Nenhuma mensagem nova nem byte a mais por entidade no fio:** bits que já existiam (nota 29 do `protocol.ts`, §6.1).
 6. **Nada disso é zumbi:** não conta em `zombieKills`, Horde Breaker, Tracker, placar da MP-23 nem `BestNight`.
 7. **Atrás de uma chave** até o dono abrir (§2.9): as fatias entram na `main` sem mudar o jogo público.
 
@@ -517,7 +517,7 @@ e barris.
 
 ## 6. Rede
 
-### 6.1 No fio: nenhuma mensagem nova, nenhum byte a mais (decisão 28 do `protocol.ts`)
+### 6.1 No fio: nenhuma mensagem nova, nenhum byte a mais (nota 29 do `protocol.ts`)
 
 - **Tipo:** o `meta` guarda o tipo nos bits 0–2 e tinha o bit 7 reservado (e recusado). O bit 7 vira o **4º bit do tipo**:
   tipos 1..15, `ZOMBIE_TYPE_MAX` 5 → **10** (11..15 recusados). A mudança é dentro de `readZombie`/`writeZombie`, sem
@@ -559,7 +559,7 @@ e barris.
 
 Não há número de versão do protocolo: cliente e servidor são sempre a mesma build (a lista de servidores nunca junta builds
 diferentes; save mais novo é recusado por `src/server/save/newerSave.ts`). A história do fio é a lista numerada no topo do
-`protocol.ts`: isto é a **nota 28**. O wire do espectador tem a própria versão e não muda. O save **não** sobe de versão
+`protocol.ts`: isto é a **nota 29** (a 28 ficou com o ITM-10, o saque finito). O wire do espectador tem a própria versão e não muda. O save **não** sobe de versão
 (§2.6). Nenhum nome guardado muda (os `ProjectZ_*`, atributos `pz_*`, campos de analytics: só valores novos).
 
 ### 6.3 Banda por cliente
@@ -617,7 +617,7 @@ Medir, não supor: `test:ai` [11] e `test:server-sim` (k) com o cenário 126 + 2
   `src/shared/game/physics.ts` (andar aéreo, `webAt`).
 - `src/shared/data/deathCause.ts` (HurtBy e DeathKind novos, dicas da tela de morte), `stats.ts`, `titles.ts`,
   `achievements.ts`, `badgeIcons.ts`, `features.ts`, `lang.ts` — sempre linhas no fim.
-- `src/shared/net/mpConfig.ts`, `protocol.ts` (nota 28, `readZombie`/`writeZombie`, tipo de chefe), `fxWire.ts`.
+- `src/shared/net/mpConfig.ts`, `protocol.ts` (nota 29, `readZombie`/`writeZombie`, tipo de chefe), `fxWire.ts`.
 - `src/server/sim/`: `zombies.ts` (rendido, retirada), `combat.ts` (escudo, acerto sem sangue, rendido imune, área nos
   ratos, `ShotsHit` com inimigos), `progress.ts` (**`creditCreature` separado de `creditKill`**), `bosses.ts`,
   `population.ts`, `simulation.ts`, `items.ts` (saque do prédio pelo saqueador, ratos comendo item), `backpack.ts` (o roubo),
@@ -669,7 +669,7 @@ Medir, não supor: `test:ai` [11] e `test:server-sim` (k) com o cenário 126 + 2
 
 | #   | Fatia                              | O que entra                                                                                                                                                                                                                  | Depende                    | Agente                              | Tamanho                                             |
 | --- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ----------------------------------- | --------------------------------------------------- |
-| F1  | **Fundação**                       | dados e `isCreature`, tipos 6–10, nota 28 do fio, tetos, `creditCreature`, linhas de `stats`/`TitleStat`, despacho e rendição genérica, canal da população atrás da chave, spawn do admin, liso de reserva dos cinco, marcas | —                          | **Opus** (rede, save)               | L: ~1.500 linhas + ~600 de teste; 1,5–2 agente-dias |
+| F1  | **Fundação**                       | dados e `isCreature`, tipos 6–10, nota 29 do fio, tetos, `creditCreature`, linhas de `stats`/`TitleStat`, despacho e rendição genérica, canal da população atrás da chave, spawn do admin, liso de reserva dos cinco, marcas | —                          | **Opus** (rede, save)               | L: ~1.500 linhas + ~600 de teste; 1,5–2 agente-dias |
 | F2  | **Cão feral**                      | cérebro (cerco, uivo, fogo, porta, debandada), horário, folha `creatureDog`, sons, conquista, dica                                                                                                                           | F1                         | Sonnet                              | M: ~900; 1 agente-dia                               |
 | F3  | **Corvo**                          | voo, poleiros na semente (+ regra do mundo), revoada, mergulho, interesse sobre telhado, folha, sons                                                                                                                         | F1                         | Sonnet                              | M: ~1.000; 1 agente-dia                             |
 | F4  | **Ratos**                          | enxame com contagem, ninhos na semente, tique, luz, comida, área no combate, folha de grupinhos                                                                                                                              | F1                         | Sonnet                              | M: ~800; 1 agente-dia                               |
@@ -812,7 +812,7 @@ desenvolvedor vê os novos.
 | Aranha gigante (10)            | guardiã de prédio; saque melhor           | 2–3 prédios infestados da semente, teia nas portas; dia 2, sempre            | 180 / 12 + veneno / 110 u/s, bote 420                 | ver a teia, luz, sair da linha do bote, ficar fora       | morre como a horda        | tipo 10; teia = `DoorSet`     | 40               | F6, Sonnet, L          |
 | **Senhor da Guerra (chefe 5)** | o chefe que pede flanquear em grupo       | 5ª âncora, **dia 7**, o acampamento                                          | 8.000 × S(k) / 30 investida, 5 × 8 escopeta / 120 u/s | por trás e de lado; bater na mira e no preparo; reforços | se rende, volta em 3 dias | `BossSnap` tipo 5, bytes crus | 1.000 + 8 moedas | F7, **Opus**, XL       |
 
-**Sempre:** os 150 contam todos (≤ 24 não-zumbis, a horda primeiro à noite) · nenhuma mensagem nem byte novo (nota 28:
+**Sempre:** os 150 contam todos (≤ 24 não-zumbis, a horda primeiro à noite) · nenhuma mensagem nem byte novo (nota 29:
 bit 7 do `meta`, flags por tipo) · banda do dia +2,3 KB/s, pior caso igual (≈ 23 KB/s) · CPU +0,1–0,2 ms de dia, noite
 igual · lugares da semente, decisões do servidor · nada conta como zumbi · gente e bicho de verdade sem sangue e sem morte ·
 pixel art da ART-08 com liso de reserva · sons nossos · atrás de uma chave até a F8 · F1 (Opus) → F2/F3/F4/F6 (Sonnet, em

@@ -77,7 +77,7 @@ export const SHARDS = {
 		["clock", "Match clock and night waves (one server clock, lossy client, the original headcount)", 23],
 		[
 			"creatures",
-			"The five non-zombies (docs/ENEMIES.md F1: data, wire note 28, surrender, separate credit, the ceilings, the night)",
+			"The five non-zombies (docs/ENEMIES.md F1: data, wire note 29, surrender, separate credit, the ceilings, the night)",
 			4,
 		],
 		[

@@ -181,7 +181,7 @@ export interface ZombieState {
 	 */
 	routed?: boolean;
 	routeT?: number;
-	/** the second look of a kind: the pack's alpha, the raider with the pistol (the wire's `big`, note 28) */
+	/** the second look of a kind: the pack's alpha, the raider with the pistol (the wire's `big`, note 29) */
 	variant?: boolean;
 	/** the per-type state bits the slices' brains raise (shared/net/creatureWire.ts: 3, 4 and 6 of the flags) */
 	cbits?: number;

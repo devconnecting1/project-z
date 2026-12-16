@@ -19,7 +19,7 @@
  * day's difficulty raises both, never the speed: ENEMIES §3), radius in world units. Pure data: no services.
  *
  * RULES OF THE TABLE: one row per type, in type order; a new type is a new row at the END and a new id after 10 needs
- * a new wire decision (shared/net/protocol.ts note 28 has room up to 15).
+ * a new wire decision (shared/net/protocol.ts note 29 has room up to 15).
  */
 import type { ZombieDef } from "./zombies";
 

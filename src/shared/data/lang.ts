@@ -1182,6 +1182,7 @@ export const LANG_TABLE: Array<string> = [
 	// a number and an item's name ("+12 Wood"), both already here
 	"Pick up",
 	"full",
+	"Nothing left",
 	"Pick something up",
 	"Walk over food, ammo and materials. For weapons and gear, press use.",
 	// a gas station's pump island holding fuel: what E does there (client/systems/interaction.ts PUMP_HINT,
