@@ -1687,6 +1687,60 @@ section(
 	);
 }
 
+// ================================================================ 7: the night is the horde's (docs/ENEMIES.md §2.4, INI-01)
+
+section("7) with non-zombies in the world at the ceiling, the night's wave still arrives whole: they give up the room");
+{
+	const { createCreature, createZombie: newZombie } = require(join(SRC, "shared/game/entities.ts"));
+	const host = newHost("creatures", { seed: 7 });
+	const sp = enter(host, "survivor");
+	host.immortal.add(sp.slot);
+	runUntil(host, 1, 18.7);
+	const horde = host.sim.horde;
+	const p = sp.state;
+	// 24 raiders round the survivor, off every screen (900 u below: past half a screen) and idle
+	const raiders = [];
+	for (let i = 0; i < CFG.CREATURE_CAP; i++) {
+		const z = newCreature(9, p.x - 600 + (i % 12) * 100, p.y + 900 + Math.floor(i / 12) * 80);
+		raiders.push(z);
+	}
+	function newCreature(type, x, y) {
+		const z = createCreature(type, x, y, 1);
+		z.unpaid = true;
+		// standing still: only the night's need for room may take one away (never a wander out of the square)
+		z.moveSpeed = 0;
+		horde.zombies.push(z);
+		return z;
+	}
+	// the rest of the 150 are specials near the survivor (they do not count against the walkers' tide of 40)
+	let k = 0;
+	while (horde.zombies.length < CFG.MAX_ZOMBIES) {
+		const a = (k++ * 2.399) % (Math.PI * 2);
+		const z = newZombie(2 + (k % 4), p.x + Math.cos(a) * 850, p.y + Math.sin(a) * 850, 1, false);
+		z.unpaid = true;
+		horde.zombies.push(z);
+	}
+	let over = 0;
+	host.afterStep = h => {
+		if (h.sim.horde.zombies.length > CFG.MAX_ZOMBIES) over += 1;
+	};
+	const fill = host.fills.find(f => f.day === 1);
+	runUntil(host, 1, 21);
+	host.afterStep = undefined;
+	const left = raiders.filter(z => horde.zombies.includes(z)).length;
+	check("the 150 are never passed", over === 0, `${over} tick(s) over`);
+	check(
+		"wave 1 poured whole: its queue is empty by 21:00",
+		fill !== undefined && host.sim.clock.waveQueues[0] === 0,
+		`queues ${slash(host.sim.clock.waveQueues)} (promised ${fill !== undefined ? slash(fill.walkers) : "?"})`,
+	);
+	check(
+		"...because non-zombies gave up their room: at most one per wave walker, and only for one",
+		left < raiders.length && raiders.length - left <= (fill?.walkers[0] ?? 0),
+		`${raiders.length - left} of ${raiders.length} gave up their room`,
+	);
+}
+
 // ---------------------------------------------------------------- verdict
 
 console.log(`\n${((Date.now() - started) / 1000).toFixed(1)} s`);

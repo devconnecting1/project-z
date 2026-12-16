@@ -1027,6 +1027,40 @@ section("5) Supporter: so a palavra do servidor, perguntada ao MarketplaceServic
 	delete globalThis.game;
 }
 
+// ---------------------------------------------------------------- 6. the non-zombies are not zombies (INI-04)
+
+section("6) INI-04: um nao-zumbi (cao, corvo, ratos, saqueador, aranha) so marca o proprio bit, nunca um zumbi");
+{
+	const CR = require(join(SRC, "shared/data/creatures.ts"));
+	check(TIT.titleStatIsBits(TIT.TitleStat.CreatureKinds), "CreatureKinds e um conjunto de bits");
+	check(TIT.titleStatMax(TIT.TitleStat.CreatureKinds, 999) === 31, "...de cinco bits (31)");
+	check(TIT.TITLE_STAT_COUNT === TIT.TitleStat.CreatureKinds + 1, "a linha nova esta no FIM da tabela");
+	const save = SAVE.defaultSave();
+	let unlocked = 0;
+	for (const t of [6, 7, 8, 9, 10]) unlocked += SRV.creditCreatureBeaten(save, t).length;
+	check(save.titleStats[TIT.TitleStat.CreatureKinds] === 31, "os cinco tipos acendem os cinco bits");
+	check(unlocked === 0, "nenhum titulo ainda (o Warden abre com os tipos, F8)");
+	check(save.zombieKills === 0, "zombieKills continua 0");
+	check(save.titleStats[TIT.TitleStat.ZombieKinds] === 0, "nenhum bit de zumbi (Tracker)");
+	check(
+		TIT.TITLES.every((_, id) => !SAVE.ownsTitle(save, id)),
+		"nenhum titulo de zumbi",
+	);
+	const junk = SAVE.defaultSave();
+	for (const t of [-1, 0, 1, 5, 11, 6.5, "6", undefined, Number.NaN]) SRV.creditCreatureBeaten(junk, t);
+	check(junk.titleStats[TIT.TitleStat.CreatureKinds] === 0, "lixo e tipos de zumbi nao acendem nada");
+	// the server's credit path: Progress.creatureBeaten never calls the zombie credit
+	const told = [];
+	const prog = new Progress({
+		saveOf: () => save,
+		titleUnlocked: (_s, id) => told.push(id),
+		killCredited: () => told.push(-1),
+	});
+	for (let i = 0; i < TIT.HORDE_BREAKER_KILLS + 3; i++) prog.creatureBeaten(i + 1, 8, 0, 0, CR.CreatureType.Dog);
+	check(save.zombieKills === 0 && told.length === 0, "centenas de caes: nenhum Horde Breaker, nenhuma noite contada");
+	check(prog.statsOf(0).kills === 0, "o placar da partida (MP-23) nao ve um cao");
+}
+
 // ---------------------------------------------------------------- verdict
 
 console.log("");

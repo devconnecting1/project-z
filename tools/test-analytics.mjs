@@ -1831,6 +1831,10 @@ section("11) SessionEnded: where and when each session quit; Died: the cause, re
 			A.causeOfDeath({ x: 0, y: 0, lastHurt: 2 }, near) === "Cause - Hunger" &&
 			A.causeOfDeath({ x: 0, y: 0, lastHurt: 3 }, near) === "Cause - Poison" &&
 			A.causeOfDeath({ x: 0, y: 0, lastHurt: 4 }, near) === "Cause - Unknown" &&
+			// the non-zombies (docs/ENEMIES.md §6.1): an animal's, a raider's -- a living boss near still wins
+			A.causeOfDeath({ x: 0, y: 0, lastHurt: 5 }, undefined) === "Cause - Creature" &&
+			A.causeOfDeath({ x: 0, y: 0, lastHurt: 6 }, undefined) === "Cause - Raider" &&
+			A.causeOfDeath({ x: 0, y: 0, lastHurt: 6 }, near) === "Cause - Boss" &&
 			A.causeOfDeath(undefined, undefined) === "Cause - Unknown",
 		"causeOfDeath: the lethal damage's source -- a blow near a living boss is Boss, else Horde; hunger and poison are theirs",
 	);
@@ -2482,7 +2486,7 @@ section("13) every row of this run: within the documented limits, low cardinalit
 		"Length - (0-14 min|15-59 min|1-2 h|2-3 h|3 h\\+)",
 		"Left - (Yes|No|Unknown)",
 		"Survivors - (Solo|Group)",
-		"Cause - (Hunger|Poison|Boss|Horde|Unknown)",
+		"Cause - (Hunger|Poison|Boss|Horde|Creature|Raider|Unknown)",
 		"Choice - (Accepted|Declined)",
 		"End - (New game|World end)",
 		"Rebirths - (0|1|2|3\\+)",
@@ -2495,6 +2499,8 @@ section("13) every row of this run: within the documented limits, low cardinalit
 		`Best day - ${bucket}`,
 		"Kills - (0|1-9|10-49|50-199|200\\+)",
 		"Kind - (Crafted|Cooked|Smelted)",
+		// docs/ENEMIES.md §2.6: CreaturesBeaten, one per kind beaten in the session
+		"Kind - (Dog|Crow|Rats|Raider|Spider)",
 		"Category - (Pack|Costume)",
 		"Screen - (Packs|Wardrobe)",
 		"Coins - (0-9|10-49|50-199|200\\+)",
@@ -2538,7 +2544,7 @@ section("13) every row of this run: within the documented limits, low cardinalit
 	const B = 6;
 	const ceiling =
 		2 + // TutorialChoice
-		B * 2 * 5 + // Died: life day x time x cause
+		B * 2 * 7 + // Died: life day x time x cause (ENEMIES §6.1: Creature and Raider)
 		2 * B * 4 + // LifeEnded
 		3 * 4 * B + // WorldEnded: reason (MP-26: Restarted too) x fallen (0 to 3+) x days
 		TITLES.length + // TitleEarned
@@ -2550,6 +2556,7 @@ section("13) every row of this run: within the documented limits, low cardinalit
 		5 + // SessionLength: the length bucket
 		3 + // BreakNudge: left, stayed, or a close nobody can read
 		(A.WEAPON_KIND_NAMES.length + 2) + // WeaponKills
+		5 + // CreaturesBeaten: the kind (docs/ENEMIES.md §2.6)
 		4 + // Rebirth economy: Continue
 		2 + // Shop economy: Category
 		(SHOP_PACKS.length + 1) + // onboarding: Welcome pack
@@ -2676,6 +2683,43 @@ section("14) the Error Report: every warning is a fixed sentence (ids, names and
 		"two analytics faults a minute apart: the very same message (the count is the log line after it)",
 		lines.join(" | "),
 	);
+});
+
+// ================================================================ 15: the non-zombies (docs/ENEMIES.md §2.6)
+
+section("15) a non-zombie beaten is never a kill: CreaturesBeaten, one per kind, on leaving", () => {
+	const s = bootServer();
+	const A = s.A;
+	const pl = s.join(newUser(), "beater");
+	s.immortal.add(pl);
+	s.enter(pl);
+	s.run(1.2);
+	const sp = s.body(pl);
+	const prog = s.sim.progress;
+	// three dogs, a raider, two spiders; and one walker, so WeaponKills still has its own
+	for (const [i, t] of [6, 6, 6, 9, 10, 10].entries()) prog.creatureBeaten(9000 + i, 10, sp.slot, 0, t);
+	prog.zombieKilled(8000, 10, sp.slot, 0, 1, -1);
+	s.run(1.2);
+	check(
+		customs(s, pl.UserId, A.EVENT.CreaturesBeaten).length === 0,
+		"nothing on the spot: never an event per surrender",
+	);
+	s.quit(pl);
+	s.run(2);
+	const beaten = customs(s, pl.UserId, A.EVENT.CreaturesBeaten).map(r => `${r.fields.CustomField01}=${r.value}`);
+	check(
+		JSON.stringify(beaten) === JSON.stringify(["Kind - Dog=3", "Kind - Raider=1", "Kind - Spider=2"]),
+		"leaving: one CreaturesBeaten per kind beaten, in the kinds' order, the count as the value",
+		JSON.stringify(beaten),
+	);
+	const kills = customs(s, pl.UserId, A.EVENT.SessionKills);
+	check(
+		kills.length === 1 && kills[0].value === 1,
+		"SessionKills counts the walker only",
+		JSON.stringify(kills.map(r => r.value)),
+	);
+	const weapons = customs(s, pl.UserId, A.EVENT.WeaponKills).map(r => r.value);
+	check(JSON.stringify(weapons) === "[1]", "WeaponKills counts the walker only", JSON.stringify(weapons));
 });
 
 console.log(`\n${checks - failures}/${checks} checks passed`);

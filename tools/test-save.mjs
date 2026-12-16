@@ -2892,12 +2892,12 @@ section(
 	const again = SAVE.sanitizeStoredSave(JSON.parse(JSON.stringify(migrated)));
 	checkArrayEq(again.titleStats, migrated.titleStats, "o v7 gravado (JSON) volta com os contadores");
 	const junk = JSON.parse(JSON.stringify(migrated));
-	junk.titleStats = [-5, 999, 99, 1.7, "x", 1e12, null, 4, 4];
+	junk.titleStats = [-5, 999, 99, 1.7, "x", 1e12, null, 99, 4];
 	const read = SAVE.sanitizeStoredSave(junk);
 	checkArrayEq(
 		read.titleStats,
-		[0, 31, 15, 1, 0, SAVE.SAVE_LIMITS.COUNTER_MAX, 0],
-		"lixo: negativo 0, bits no maximo deles (5 tipos de zumbi, 4 chefes), fracao para baixo, texto 0, teto e excesso cai",
+		[0, 31, 15, 1, 0, SAVE.SAVE_LIMITS.COUNTER_MAX, 0, 31],
+		"lixo: negativo 0, bits no maximo deles (5 tipos de zumbi, 4 chefes, 5 nao-zumbis), fracao para baixo, texto 0, teto e excesso cai",
 	);
 	junk.titleStats = "nope";
 	checkArrayEq(SAVE.sanitizeStoredSave(junk).titleStats, new Array(N).fill(0), "e uma lista que nao e lista vira 0");

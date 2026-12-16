@@ -1233,5 +1233,40 @@ section("7) em desenvolvimento: o publico ve a placa e um aviso; o desenvolvedor
 	check("toda palavra da janela esta na lang.ts (UI-03)", missing.length === 0, missing.join(", "));
 });
 
+section(
+	"8) os nao-zumbis (docs/ENEMIES.md §2.6): CreaturesBeaten e RaidersRouted no fim da tabela, so do servidor",
+	() => {
+		check(
+			"as linhas novas no FIM (13, 14) e o STAT_COUNT as segue",
+			ST.PlayStat.CreaturesBeaten === 13 && ST.PlayStat.RaidersRouted === 14 && ST.STAT_COUNT === 15,
+		);
+		check(
+			"as duas sao contagens com teto por minuto",
+			ST.STATS[13].kind === "count" && ST.STATS[14].kind === "count" && ST.STATS[13].perMinute > 0,
+		);
+		// a v9 save from before them (13 numbers) loads with both at 0
+		const old = JSON.parse(JSON.stringify(SAVE.defaultSave()));
+		old.stats = old.stats.slice(0, 13).map((_, i) => (i === 0 ? 3600 : 0));
+		const read = SAVE.sanitizeStoredSave(old);
+		check(
+			"um save de antes carrega com as duas em 0, sem subir de versao",
+			read.stats.length === 15 && read.stats[13] === 0 && read.stats[14] === 0 && read.stats[0] === 3600,
+		);
+		// only the server's credit moves them, and only through creditStat's ceiling
+		const save = SAVE.defaultSave();
+		const prog = new Progress({ saveOf: () => save });
+		for (let i = 0; i < 500; i++) prog.creatureBeaten(i + 1, 25, 0, 0, 9);
+		check(
+			"500 saqueadores num minuto: o teto do minuto segura as duas",
+			save.stats[13] === ST.STATS[13].perMinute && save.stats[14] === ST.STATS[14].perMinute,
+			`${save.stats[13]} / ${save.stats[14]}`,
+		);
+		check("e nenhum zumbi", save.zombieKills === 0 && save.stats[ST.PlayStat.BestNight] === 0);
+		const dog = SAVE.defaultSave();
+		new Progress({ saveOf: () => dog }).creatureBeaten(1, 8, 0, 0, 6);
+		check("um cao: CreaturesBeaten 1, RaidersRouted 0", dog.stats[13] === 1 && dog.stats[14] === 0);
+	},
+);
+
 console.log(`\n${checks} verificacoes, ${failures} falhas`);
 process.exit(failures === 0 ? 0 : 1);

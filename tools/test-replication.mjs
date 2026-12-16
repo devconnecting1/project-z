@@ -3454,6 +3454,50 @@ section(
 	}
 }
 
+section("(cr) the five non-zombies ride the zombie record (docs/ENEMIES.md §6.1, note 28): type, surrender, count");
+{
+	const server = newWorldServer();
+	const cx = world.width / 2;
+	const cy = world.height / 2;
+	const me = addSurvivor(server, 0, cx, cy);
+	const horde = server.sim.horde;
+	const { createCreature } = require(join(SRC, "shared/game/entities.ts"));
+	const REP = require(join(SRC, "server/net/replication.ts"));
+	const bodies = [6, 7, 8, 9, 10].map((t, i) => {
+		const z = createCreature(t, cx + 90 * Math.cos(i * 1.3), cy + 90 * Math.sin(i * 1.3), 5, t === 9);
+		z.alpha = 1;
+		horde.zombies.push(z);
+		return z;
+	});
+	for (let t = 0; t < 30; t++) tickServer(server);
+	let drawn = drawClients(server).get(0);
+	const ids = bodies.map(z => horde.netIdOf(z));
+	const types = ids.map(id => drawn.get(id)?.type);
+	checkEq(
+		types.join(","),
+		"6,7,8,9,10",
+		"every client draws the five with their own types (bit 7 of meta for 8..10)",
+	);
+	const rats = drawn.get(ids[2]);
+	check(rats !== undefined && rats.extra === Math.ceil(bodies[2].hp / 10), "the rats' count rides the extra byte");
+	check(drawn.get(ids[3])?.big === true, "the raider's pistol rides the big bit");
+	// beaten to 0: the surrender bit (5) reaches the screen; the body stays drawn standing, never a fuse
+	const dog = bodies[0];
+	server.sim.combat.hitZombieWith(me, dog, dog.hp + 10, 0, 0, 0);
+	let routedSeen = false;
+	for (let t = 0; t < 20 && horde.zombies.includes(dog); t++) {
+		tickServer(server);
+		drawn = drawClients(server).get(0);
+		const d = drawn.get(ids[0]);
+		if (d !== undefined && (d.flags & 32) !== 0) routedSeen = true;
+	}
+	check(routedSeen, "the dog's surrender (flags bit 5) reaches the client");
+	// one record each: 9 bytes, 10 with the rats' count (no byte more than a zombie's)
+	const enc = z => buffer.len(P.encodeSnapshot({ tick: 1, players: [], zombies: [z], bosses: [] }).parts[0]) - 8;
+	checkEq(enc(REP.zombieBlockOf(bodies[1], 5, false)), 9, "a crow is a 9-byte record");
+	checkEq(enc(REP.zombieBlockOf(bodies[2], 6, false)), 10, "a rat swarm is 9 + its count");
+}
+
 // ---------------------------------------------------------------- verdict
 
 console.log("");

@@ -2749,6 +2749,46 @@ section(
 	},
 );
 
+section(
+	"27) the five non-zombies (docs/ENEMIES.md §2.9): an admin spawns them on any server, unpaid; a player cannot",
+	() => {
+		const t = town();
+		const h = t.s.sim.horde;
+		const at = freeNear(t.s, t.spA, 220);
+		const kinds = [
+			["dog", 6],
+			["crow", 7],
+			["rats", 8],
+			["raider", 9],
+			["spider", 10],
+		];
+		for (const [spawn, type] of kinds) {
+			const n0 = h.zombies.length;
+			const res = t.tool(t.admin, { op: "spawn", spawn, count: 2, x: at.x, y: at.y, chase: false });
+			const mine = h.zombies.slice(n0);
+			verify(
+				`${spawn}: OK, two of type ${type}, unpaid, born whole (createCreature), never a special`,
+				res.ok &&
+					mine.length === 2 &&
+					mine.every(z => z.type === type && z.unpaid === true && z.routed === false && z.special === false),
+				`${res.message ?? res.error} (${mine.map(z => z.type).join(",")})`,
+			);
+			const bob = t.tool(t.bob, { op: "spawn", spawn, count: 1, x: at.x, y: at.y, chase: false });
+			verify(`${spawn}: a non-admin gets forbidden`, !bob.ok && bob.error === "forbidden", J(bob));
+		}
+		t.s.beat();
+		const ones = h.zombies.filter(z => z.type >= 6 && z.unpaid === true);
+		verify("...all registered by the horde (netIds)", ones.length === 10 && ones.every(z => h.netIdOf(z) > 0));
+		// beating an admin's dog pays nothing either (no XP, no CreaturesBeaten)
+		const save = t.s.save(t.admin);
+		const exp0 = save.exp;
+		const stats0 = save.stats.join();
+		const dog = ones.find(z => z.type === 6);
+		t.s.sim.combat.hitZombieWith(t.spA, dog, 1e6, 0, 0);
+		verify("an admin's dog beaten: no XP, no statistic", save.exp === exp0 && save.stats.join() === stats0);
+	},
+);
+
 // ================================================================
 
 console.log("");
