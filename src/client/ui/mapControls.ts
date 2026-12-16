@@ -5,7 +5,10 @@
  *   top right     [ X ]                       closes (B / Backspace too: backStack.ts)
  *   bottom left   [ Legend ]                  opens / closes the legend panel above it: the eight chips, you / allies / camp,
  *                                             the two lines on how to move the map, and the minimap's switch
- *   bottom right  [ Center ] [ - ] [ + ]      back to the survivor, one zoom step out, one in
+ *   bottom right  [ Center ]                  back to the survivor
+ *
+ * No zoom buttons: the map stays at one zoom, the 2x a first opening always showed (owner, 2026-12-16: "O mapa nao vai
+ * ter zoom pra ampliar, pois amei esse zoom da primeira imagem").
  *
  * Every control is a thumb: at least 44 px on the screen (MIN_TOUCH_PX), whatever the UI scale. They are laid out in the
  * design units of a frame that covers the WHOLE screen (so a corner is the screen's corner, not the 16:9 design space's),
@@ -27,7 +30,6 @@ import {
 	linkGrid,
 	makeFrame,
 	makeLabel,
-	setButtonEnabled,
 	setButtonVariant,
 	setDesign,
 	setVisible,
@@ -35,7 +37,6 @@ import {
 	viewportSize,
 } from "./widgets";
 
-const GuiService = game.GetService("GuiService");
 const BOLD = fontOf("sans", Enum.FontWeight.Bold);
 
 /** the smallest px per design unit the map's controls and legend are drawn at: a phone's 0,62 would be 9 px text */
@@ -51,7 +52,6 @@ export interface MapControlsProps {
 	focus: boolean;
 	minimapOn: () => boolean;
 	onClose: () => void;
-	onZoom: (dir: number) => void;
 	onCenter: () => void;
 	onLegend: (open: boolean) => void;
 	onMinimap: () => void;
@@ -60,14 +60,10 @@ export interface MapControlsProps {
 export interface MapControls {
 	root: Frame;
 	close: TextButton;
-	zoomIn: TextButton;
-	zoomOut: TextButton;
 	center: TextButton;
 	legendButton: TextButton;
 	minimap: TextButton;
 	legend: Frame;
-	/** the zoom buttons' state for `level` of `max` */
-	setZoom(level: number, max: number): void;
 	setLegend(open: boolean): void;
 	setMinimapText(): void;
 	destroy(): void;
@@ -178,7 +174,7 @@ function buildLegend(
 		);
 	}
 	y += row + 6 * f;
-	for (const hint of ["Drag to look around", "Pinch or scroll to zoom", "North is up"]) {
+	for (const hint of ["Drag to look around", "North is up"]) {
 		label(card, "LegendHint", tr(hint), pad, y, w - pad * 2, line, TEXT.xs * f, THEME.mutedForeground, 11);
 		y += line;
 	}
@@ -266,33 +262,9 @@ export function buildMapControls(parent: Frame, props: MapControlsProps): MapCon
 		},
 	});
 	state.button = legendButton;
-	const zoomIn = Button(root, "ZoomIn", "+", {
-		x: dw - m - side,
-		y: yB,
-		w: side,
-		h: side,
-		size: "icon",
-		variant: "secondary",
-		textSize: TEXT.xl2 * f,
-		font: BOLD,
-		zIndex: 5,
-		onClick: () => props.onZoom(1),
-	});
-	const zoomOut = Button(root, "ZoomOut", "-", {
-		x: dw - m - side * 2 - GAP * f,
-		y: yB,
-		w: side,
-		h: side,
-		size: "icon",
-		variant: "secondary",
-		textSize: TEXT.xl2 * f,
-		font: BOLD,
-		zIndex: 5,
-		onClick: () => props.onZoom(-1),
-	});
 	const cW = math.max(104 * f, side * 2);
 	const center = Button(root, "Center", tr("Center"), {
-		x: dw - m - side * 2 - GAP * f * 2 - cW,
+		x: dw - m - cW,
 		y: yB,
 		w: cW,
 		h: side,
@@ -301,7 +273,7 @@ export function buildMapControls(parent: Frame, props: MapControlsProps): MapCon
 		zIndex: 5,
 		onClick: props.onCenter,
 	});
-	linkGrid([legendButton, center, zoomOut, zoomIn], 4);
+	linkGrid([legendButton, center], 2);
 
 	const { card: legend, toggle: minimap } = buildLegend(root, props, f, side, m, yB - GAP * f);
 	state.legend = legend;
@@ -318,21 +290,10 @@ export function buildMapControls(parent: Frame, props: MapControlsProps): MapCon
 	const api: MapControls = {
 		root,
 		close,
-		zoomIn,
-		zoomOut,
 		center,
 		legendButton,
 		minimap,
 		legend,
-		setZoom(level: number, max: number): void {
-			// a disabled button lets go of the pad's selection: hand it to the other zoom button, so the pad keeps its place
-			const heldIn = GuiService.SelectedObject === zoomIn;
-			const heldOut = GuiService.SelectedObject === zoomOut;
-			setButtonEnabled(zoomIn, level < max);
-			setButtonEnabled(zoomOut, level > 0);
-			if (heldIn && level >= max) GuiService.SelectedObject = zoomOut;
-			if (heldOut && level <= 0) GuiService.SelectedObject = zoomIn;
-		},
 		setLegend(open: boolean): void {
 			setLegend(open);
 		},

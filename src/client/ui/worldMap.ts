@@ -1,15 +1,15 @@
 /*
  * The world map (docs/DESIGN_RULES.md UI-15): the whole town from above, drawn like an atlas, as a FULL-SCREEN map in the
  * way of a GTA's -- relief shading, the forest of the border, the streets and the avenues, the blocks tinted by what they
- * are, every building with the short shadow it throws to the lower right, the civic buildings as lettered chips, the
- * districts' names -- and where you stand. Opened with M, or by a tap on the minimap (hudNav.ts), over the run: NOTHING
- * pauses (UI-06), the town goes on behind it and the survivor stands still as with any screen.
+ * are, every building with the short shadow it throws to the lower right, the civic buildings as lettered chips -- and
+ * where you stand (no districts' names: owner, 2026-12-16). Opened with M, or by a tap on the minimap (hudNav.ts), over
+ * the run: NOTHING pauses (UI-06), the town goes on behind it and the survivor stands still as with any screen.
  *
  *   ┌ Map ───────────────────────────────────────────────────────────────── X ┐
- *   │            MAPLE HEIGHTS        OAK PARK         RIVERSIDE               │
- *   │       the town, dragged and zoomed:  [H]  ▒▒ DOWNTOWN ▒▒  [B]           │
+ *   │                                                                         │
+ *   │       the town at 2x, dragged:  [H]  ▒▒▒▒▒▒▒▒  [B]                      │
  *   │       ◆ you   ○ allies   ■ camp                                         │
- *   │ [Legend]                                      [Center] [ - ] [ + ]      │
+ *   │ [Legend]                                                  [Center]      │
  *   └──────────────────────────────────────────────────────────────────────────┘
  *
  * It COVERS the screen: the HUD, its touch controls, the minimap and the world's own drawing are switched off while it is up
@@ -17,7 +17,8 @@
  * needs to know about a hit is the red flash above every screen (UI-06), which stays.
  *
  *   drag          a finger, the left mouse button, WASD / the arrows, the pad's right stick
- *   zoom          four steps (1x the whole town, 2x, 3x, 4x): a pinch, the wheel, the + and - buttons or keys, the pad's R2 / L2
+ *   zoom          none: the map stays at 2x, the streets round you (owner, 2026-12-16: "O mapa nao vai ter zoom pra
+ *                 ampliar, pois amei esse zoom da primeira imagem"); a pinch, the wheel, the + / - keys and R2 / L2 do nothing
  *   Center        back to the survivor
  *   Legend        a collapsible panel: the chips, the markers, how to move, and the minimap's switch
  *   X, M, Esc, B  close it (B / Backspace through the back stack, backStack.ts)
@@ -25,7 +26,7 @@
  * What it shows is what a survivor already knows (MP-07, the GPS machine's rule): the streets, the buildings, the civic
  * buildings a roof sign names (ART-07) and the camp they built, and the allies of the co-op (no PvP, so no secret). Never
  * a zombie, never what a building holds. The picture is built ONCE (a frame after it opens, ~3,500 Frames on a PC, ~1,300 on
- * a phone) and a drag or a zoom only moves one container (mapStage.ts); only the markers move, ten times a second; all of
+ * a phone) and a drag only moves one container (mapStage.ts); only the markers move, ten times a second; all of
  * it is destroyed with the screen.
  */
 import { GameContext } from "shared/game/context";
@@ -34,7 +35,6 @@ import { buildMapModel } from "shared/game/mapModel";
 import { WorldData } from "shared/game/world";
 import { langGet } from "shared/data/lang";
 import { inputDevice } from "./device";
-import { MAX_LEVEL } from "./mapCamera";
 import { MapControls, buildMapControls } from "./mapControls";
 import { CHIPS, drawTown, mapHeightFor } from "./mapDraw";
 import { MapGestureSink, MapGestures, attachMapGestures } from "./mapGestures";
@@ -53,9 +53,8 @@ export interface MapFeed {
 }
 
 const MARKER_EVERY = 0.1;
-/** the level a first opening shows (2x: the streets round you), and what the player left it at, for this session */
-const OPEN_LEVEL = 1;
-let rememberedLevel: number | undefined;
+/** the one level the map shows (2x: the streets round you). mapCamera.ts keeps its four steps; the screen uses this one */
+export const MAP_LEVEL = 1;
 /** whether the legend was left open; with no choice yet, a big screen opens it and a small one does not */
 let rememberedLegend: boolean | undefined;
 
@@ -97,7 +96,7 @@ export function showWorldMap(ctx: GameContext, world: WorldData, feed: MapFeed):
 	const v = viewportSize();
 	// a phone, and the Graphics setting on Low, skip the trees and the shadows (a third of the Frames)
 	const detail = ctx.save.settings.graphics !== 2 && inputDevice() !== "touch";
-	const stage = new MapStage(view, world, model, tr, detail, v.X, v.Y, rememberedLevel ?? OPEN_LEVEL);
+	const stage = new MapStage(view, world, model, tr, detail, v.X, v.Y, MAP_LEVEL);
 	const [px, py] = feed.player();
 	stage.focus(px, py);
 	stage.updateMarkers([px, py], feed.allies(), feed.camp());
@@ -118,11 +117,6 @@ export function showWorldMap(ctx: GameContext, world: WorldData, feed: MapFeed):
 		ctx.screen.Enabled = worldWas;
 		feed.closed?.();
 	};
-	const zoom = (dir: number, ax: number, ay: number): void => {
-		if (!stage.zoom(dir, ax, ay)) return;
-		rememberedLevel = stage.level();
-		controls?.setZoom(stage.level(), MAX_LEVEL);
-	};
 	const center = (): void => {
 		const [x, y] = feed.player();
 		stage.focus(x, y);
@@ -131,8 +125,8 @@ export function showWorldMap(ctx: GameContext, world: WorldData, feed: MapFeed):
 		drag(dx: number, dy: number): void {
 			stage.drag(dx, dy);
 		},
-		zoom(dir: number, ax: number, ay: number): void {
-			zoom(dir, ax, ay);
+		zoom(): void {
+			// the zoom is fixed (MAP_LEVEL): a pinch, the wheel, + / - and R2 / L2 leave the map as it is
 		},
 		center(): void {
 			center();
@@ -165,7 +159,6 @@ export function showWorldMap(ctx: GameContext, world: WorldData, feed: MapFeed):
 			focus: first,
 			minimapOn: () => settings.minimap,
 			onClose: close,
-			onZoom: dir => zoom(dir, stage.sp.vw / 2, stage.sp.vh / 2),
 			onCenter: center,
 			onLegend: open => {
 				rememberedLegend = open;
@@ -175,7 +168,6 @@ export function showWorldMap(ctx: GameContext, world: WorldData, feed: MapFeed):
 				controls?.setMinimapText();
 			},
 		});
-		controls.setZoom(stage.level(), MAX_LEVEL);
 		first = false;
 	};
 	onLayoutChange(root, build);

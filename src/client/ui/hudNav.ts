@@ -73,9 +73,8 @@ const CAMP_STRIP_H = 16;
 const MAP_H = MAP_PAD + MAP_SIDE + CAPTION_H;
 /** the pools of the map: enough for the densest downtown window (measured: 40 buildings, 9 roads) */
 const MAX_ROADS = 16;
-/** the parts of the buildings of the densest window (a building is 1 to 4 rectangles), their shadows and the trees */
+/** the parts of the buildings of the densest window (a building is 1 to 4 rectangles) and their shadows */
 const MAX_BLOCKS = 96;
-const MAX_TREES = 96;
 const MAX_SPECIALS = 12;
 /** the blocks of the minimap (a sidewalk and a yard each): the densest window holds 9; and the shadows, one a building */
 const MAX_LOTS = 16;
@@ -83,8 +82,6 @@ const MAX_LOTS = 16;
 
 const MAX_ALLIES = 5;
 const MARK = 7;
-/** a tree on the minimap, in design units (a crown is 84 to 200 world units: 4 to 9 px of a 3,200-unit window) */
-const TREE_PX = 5;
 
 /** the nearest camp solid (see CAMP_TAGS) to (x, y) anywhere in town, or undefined */
 export function nearestCamp(world: WorldData, x: number, y: number): Solid | undefined {
@@ -150,7 +147,6 @@ export class HudNav {
 	private readonly blocks: Array<Frame> = [];
 	private readonly shadows: Array<Frame> = [];
 	private readonly specials: Array<Frame> = [];
-	private readonly trees: Array<Frame> = [];
 	private readonly lotSidewalks: Array<Frame> = [];
 	private readonly lotYards: Array<Frame> = [];
 	private forest: Frame | undefined;
@@ -281,11 +277,6 @@ export class HudNav {
 			this.shadows.push(sh);
 		}
 		for (let i = 0; i < MAX_BLOCKS; i++) this.blocks.push(this.poolFrame("Block", MAP.house, mz + 7));
-		for (let i = 0; i < MAX_TREES; i++) {
-			const tr = this.poolFrame("Tree", MAP.tree, mz + 8);
-			W.addCorner(tr, TREE_PX / 2, TREE_PX, TREE_PX);
-			this.trees.push(tr);
-		}
 		this.campMark = this.poolFrame("Camp", MAP.camp, mz + 8);
 		for (let i = 0; i < MAX_ALLIES; i++) this.allies.push(this.poolFrame("Ally", MAP.ally, mz + 9));
 		this.selfMark = W.makeFrame(well, "You", (MAP_SIDE - MARK) / 2, (MAP_SIDE - MARK) / 2, MARK, MARK, MAP.you, {
@@ -552,17 +543,10 @@ export class HudNav {
 		found.clear();
 		querySolids(world, x0, y0, x0 + span, y0 + span, found);
 		// every building FOOTPRINT (the rectangles of `parts`: an L stays an L), in its own roof colour, over its short shadow
+		// no trees (the owner, 2026-12-16: "não faça as árvores aparecer no minimap"); the full-screen map keeps them
 		let b = 0;
-		let tr = 0;
 		for (const s of found) {
 			if (s.removed === true) continue;
-			if (s.kind === "tree") {
-				if (tr < MAX_TREES) {
-					this.placeMark(this.trees[tr], x0, y0, s.x + s.w / 2, s.y + s.h / 2, TREE_PX);
-					tr++;
-				}
-				continue;
-			}
 			if (s.kind !== "building") continue;
 			const btype = s.buildingType ?? 0;
 			const lift = buildingLift(btype);
@@ -583,7 +567,6 @@ export class HudNav {
 			if (this.blocks[i].Visible) this.blocks[i].Visible = false;
 			if (this.shadows[i].Visible) this.shadows[i].Visible = false;
 		}
-		for (let i = tr; i < MAX_TREES; i++) if (this.trees[i].Visible) this.trees[i].Visible = false;
 		if (camp !== undefined) {
 			this.placeMark(this.campMark, x0, y0, camp.x + camp.w / 2, camp.y + camp.h / 2, MARK + 2);
 		} else if (this.campMark.Visible) {

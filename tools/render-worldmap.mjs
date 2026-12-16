@@ -9,12 +9,11 @@
  *   PZ_SRC=<another checkout>/src node tools/render-worldmap.mjs --out <dir>/before
  *   node tools/render-worldmap.mjs --out <dir> --seed 7331 --sizes 1920x1080,844x390
  *
- * Writes, for each size, the four states of the map the way a player reaches them -- through the same buttons and the
- * same touches the tests drive:
+ * Writes, for each size, the states of the map the way a player reaches them -- through the same buttons and the same
+ * touches the tests drive (the map has one zoom, 2x: owner, 2026-12-16):
  *   worldmap-open-<w>x<h>.png      as it opens: 2x on the survivor
- *   worldmap-zoom-<w>x<h>.png      4x on the survivor (the + button, twice)
- *   worldmap-drag-<w>x<h>.png      3x, dragged by a finger (or the mouse) to the next district over
- *   worldmap-whole-<w>x<h>.png     1x: the whole town, the legend open
+ *   worldmap-drag-<w>x<h>.png      dragged by a finger (or the mouse) to the next streets over
+ *   worldmap-legend-<w>x<h>.png    centred again, the legend open
  * and minimap-<w>x<h>.png. A size narrower than 1000 px is a phone: touch (no trees, no shadows) and the legend folded.
  * Nothing is checked here: test:worldmap measures the same pictures.
  */
@@ -93,17 +92,6 @@ const press = name =>
 		.GetDescendants()
 		.find(d => d.Name === name)
 		?.Activated.Fire();
-const goLevel = (find, n) => {
-	let guard = 0;
-	while (guard++ < 8) {
-		const w = find("World");
-		const lvl = Math.round((w.Size.X.Scale * viewW) / (fit * world.width)) - 1;
-		if (lvl === n) return;
-		press(lvl < n ? "ZoomIn" : "ZoomOut");
-	}
-};
-let viewW = 0;
-let fit = 0;
 const shoot = (w, h, name) => {
 	for (let i = 0; i < 3; i++) layoutGame(ui, ctx, 3);
 	const img = rasterPaint(
@@ -122,16 +110,11 @@ for (const sz of SIZES) {
 	UIS.TouchEnabled = phone;
 	UIS.MouseEnabled = !phone;
 	setViewport(w, h, phone ? 36 : 58, phone ? 104 : 160);
-	viewW = w;
-	fit = Math.min(w / world.width, h / world.height) * 0.97;
-	// ---- the full-screen map: as it opens, then zoomed, then dragged, then the whole town
+	// ---- the full-screen map: as it opens, then dragged, then centred with the legend
 	const close = showWorldMap(ctx, world, feed);
 	flush();
 	const find = n => ctx.uiGui.GetDescendants().find(d => d.Name === n);
 	shoot(w, h, "worldmap-open");
-	goLevel(find, 3);
-	shoot(w, h, "worldmap-zoom");
-	goLevel(find, 2);
 	// one drag of a finger (a touch) or the mouse: the town goes up and to the left, the next district over into view
 	const surface = find("Surface");
 	const t = {
@@ -149,13 +132,12 @@ for (const sz of SIZES) {
 	}
 	UIS.InputEnded.Fire(t, false);
 	shoot(w, h, "worldmap-drag");
-	goLevel(find, 0);
+	press("Center");
 	// the legend folded on a phone: this shot opens it
 	const legend = find("Legend");
 	if (!legend.Visible) press("LegendButton");
-	shoot(w, h, "worldmap-whole");
-	// leave the screen as a first opening finds it (it remembers its level and its legend for the session)
-	goLevel(find, 1);
+	shoot(w, h, "worldmap-legend");
+	// leave the screen as a first opening finds it (it remembers its legend for the session)
 	if (legend.Visible === phone) press("LegendButton");
 	close();
 	flush();
