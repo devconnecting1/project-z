@@ -809,7 +809,8 @@ runUntil(one, 2, CLOCK.DAY_BREAK_HOUR);
 	);
 	timeline(one, absOf(1, 18), dawn);
 }
-runUntil(one, 2, 21);
+// IA-07: the first stretch of the tide runs from nightfall to 22:00; its queue is empty before the stretch ends
+runUntil(one, 2, 22);
 {
 	const table = tableOf(2);
 	const fill = one.fills.find(f => f.day === 2);
@@ -822,9 +823,9 @@ runUntil(one, 2, 21);
 			? `${slash(fill.walkers)} at ${stamp(fill.abs)} vs table ${slash(table.walkers)}`
 			: "no fill",
 	);
-	const wave1 = fill !== undefined ? sum(pouredBetween(one, fill.abs, absOf(2, 21), false).map(p => p.n)) : -1;
+	const wave1 = fill !== undefined ? sum(pouredBetween(one, fill.abs, absOf(2, 22), false).map(p => p.n)) : -1;
 	check(
-		"…and wave 1 of the second night is on the street by 21:00",
+		"…and the first stretch of the second night is all on the street by 22:00",
 		fill !== undefined && wave1 === fill.walkers[0] && one.sim.clock.waveQueues[0] === 0,
 		`poured ${wave1} of ${fill?.walkers[0]}, queues now ${slash(one.sim.clock.waveQueues)}`,
 	);
@@ -955,9 +956,10 @@ section("3) daybreak unlocks it: dead at 19:30, stood up at 06:00 the way the se
 	check("it is case 1's run up to 19:30", fingerprint(three) === fp1930.value, fp1930.value);
 	const fill1 = three.fills.find(f => f.day === 1);
 	const wave1 = waveWalkers(bornBetween(three, fill1.abs, clockAbs(three.sim.clock)));
+	// IA-07: the horde is a tide, not a dump at 19:00 -- half an hour in, the first stretch is far from all out
 	check(
-		"wave 1 was already on the street when the survivor fell",
-		wave1 === fill1.walkers[0],
+		"the first stretch was still coming when the survivor fell (a tide, not all at once at 19:00)",
+		wave1 < fill1.walkers[0],
 		`${wave1} of ${fill1.walkers[0]}`,
 	);
 	kill(three, a3);
@@ -969,7 +971,9 @@ section("3) daybreak unlocks it: dead at 19:30, stood up at 06:00 the way the se
 	runUntil(three, 2, CLOCK.DAY_BREAK_HOUR - 0.01);
 	const death = three.deaths[0];
 	const owedBefore = [...three.sim.clock.waveQueues];
-	const bornWhileDown = three.births.filter(b => b.tick > death.tick);
+	// IA-07: at 19:30 the tide is still pouring, so a spawn already on its way may land while the clusters are rebuilt
+	// without the body (CLUSTER_LAG_S, as in case 2); from then on nothing
+	const bornWhileDown = three.births.filter(b => b.tick > death.tick + CLUSTER_LAG_TICKS);
 	const stallDown = stallOf(three);
 	check(
 		"the death armed the MP-21 wait: daybreakWaitSeconds at the hour of death",

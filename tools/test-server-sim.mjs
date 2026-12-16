@@ -1398,7 +1398,7 @@ section("(i) midnight pays who LIVED through the day: not the dead, the absent o
 	const PROG = require(join(SRC, "server/sim/progress.ts"));
 	const afkS = PROG.AFK_WINDOW_S ?? 180;
 	const share = PROG.PRESENCE_SHARE ?? 0.5;
-	// 15:00: midnight is ~218 real seconds away (4 h of day at 0.8× TIME_SPEED, 5 h of night at 1.2×), longer than
+	// 15:00: midnight is ~226 real seconds away (4 h of day at 0.94× TIME_SPEED, 5 h of night at 0.95×), longer than
 	// the AFK window, so "last input before the window" is a case this day can actually contain
 	const clock = new WorldClock({ day: 4, dayTime: 15, rollRain: () => false });
 	const sim = new ServerSimulation({ world, clock, zombies: false });

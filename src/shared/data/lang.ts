@@ -653,7 +653,7 @@ export const LANG_TABLE: Array<string> = [
 	"Killed by a boss.",
 	"You fell.",
 	"Tip:",
-	"Waves come at 19:00, 22:00 and 01:00. Get behind a door.",
+	"At night the horde keeps coming. Get behind a door.",
 	"Your light lets them see you from farther away.",
 	"Gunfire carries a whole street. A blade stays quiet.",
 	"A steel barricade blocks their sight. Wood does not.",
@@ -681,7 +681,7 @@ export const LANG_TABLE: Array<string> = [
 	"skill point",
 	"skill points",
 	// UI-06: the rule said out loud -- the "How to play" tips (one key, as tutorial.ts passes it)
-	"The backpack and the menu never stop the world: open them somewhere safe.#Fire keeps the night lit and cooks what you find — 10 wood makes a campfire, no workbench needed.#Houses are looted once with E; their shelves refill after half a day.#Hunger drains all day: eat before it empties, not after.#Waves come at 19:00, 22:00 and 01:00. Be somewhere you chose.",
+	"The backpack and the menu never stop the world: open them somewhere safe.#Fire keeps the night lit and cooks what you find — 10 wood makes a campfire, no workbench needed.#Houses are looted once with E; their shelves refill after half a day.#Hunger drains all day: eat before it empties, not after.#The horde comes all night, worst after 01:00. Be somewhere you chose.",
 	// the item card (client/ui/itemCard.ts + itemInfo.ts, DESIGN_RULES UI-08): types, stat labels, notes and the
 	// usage hint (its keys are the legends of tutorial.ts SCHEMES; "Attack / shoot" is one of its rows)
 	"Rifle",

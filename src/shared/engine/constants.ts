@@ -37,7 +37,7 @@ export const DESIGN = {
 	ZOMBIE_SPAWN_MIN: 720,
 	ZOMBIE_SPAWN_MAX: 1080,
 	ZOMBIE_NUMBER: 10,
-	ZOMBIE_NUMBER_MAX: 40,
+	ZOMBIE_NUMBER_MAX: 60, // IA-07 (2026-12-16): 40 -> 60 with the 1.5x horde; MAX_ZOMBIES 150 still caps the server
 	ZOMBIE_SPAWN_TIME: 1,
 	ZOMBIE_WAVE_SPAWN_TIME: 2 / 30,
 	ZOMBIE_SPECIAL_NUMBER: 2,
@@ -47,6 +47,10 @@ export const DESIGN = {
 
 	// day/night
 	TIME_SPEED: 0.0014 * 30, // per second
+	// IA-09 (owner, 2026-12-16): the day 06:00-19:00 runs at 0.94x and the night 19:00-06:00 at 0.95x TIME_SPEED, so the
+	// day is ~329 s and the night ~276 s of a ~605 s game day (it was 0.8x / 1.2x: day 387 s, night 218 s, same total)
+	DAY_CLOCK_FACTOR: 0.94,
+	NIGHT_CLOCK_FACTOR: 0.95,
 	DARK_ALPHA_MAX: 0.95,
 	DARK_ALPHA_NIGHT_SKILL: 0.9,
 	WEATHER_PERCENT: 10,
@@ -54,17 +58,20 @@ export const DESIGN = {
 
 	// bosses
 	BOSS_LENGTH: 900,
-	BOSS_RESPAWN_DAY: 3,
-	BOSS1_DAY: 10,
+	// IA-08 (owner, 2026-12-16): each boss comes back 8 to 12 world days after it last woke (drawn each time), and the
+	// four first wake on four different days from day 8: the Giant 8, the Rafflesia 9, the Centipede 11, the Hedgehog 12
+	BOSS_RETURN_MIN_DAYS: 8,
+	BOSS_RETURN_MAX_DAYS: 12,
+	BOSS1_DAY: 11,
 	BOSS1_X: 3328,
 	BOSS1_Y: 3584,
-	BOSS2_DAY: 8,
+	BOSS2_DAY: 9,
 	BOSS2_X: 3840,
 	BOSS2_Y: 10624,
-	BOSS3_DAY: 5,
+	BOSS3_DAY: 8,
 	BOSS3_X: 24960,
 	BOSS3_Y: 20096,
-	BOSS4_DAY: 10,
+	BOSS4_DAY: 12,
 	BOSS4_X: 23168,
 	BOSS4_Y: 13824,
 
