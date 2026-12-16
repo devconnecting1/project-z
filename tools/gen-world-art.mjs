@@ -1214,6 +1214,503 @@ function carArt(style, seed) {
 	return { mask, trim, damage, wreck };
 }
 
+// ---------------------------------------------------------------- the bigger bodies (VEI-06)
+
+/**
+ * The street's bigger bodies, drawn like the four cars above (x from the rear bumper to the nose, y from the driver's
+ * side to the passenger's; mask = what the paint tints, trim = everything else). Real proportions at the town's scale
+ * (1 m ~ 55 u, ESC-01's +-30%): the van is 220 x 100 (5.0 x 2.0 m, the width a car's, so a street with both curbs
+ * parked keeps its free lane, VEI-03), the box truck 320 x 120 and the city bus 480 x 120 (7.4 m and 11 m, both a
+ * little short of real so they fit a block's curb; only on avenues, where the lane stays free beside them).
+ */
+const BIG_STYLES = [
+	{ name: "van", L: 55, W: 25 },
+	{ name: "truck", L: 80, W: 30 },
+	{ name: "bus", L: 120, W: 30 },
+];
+
+/** a rounded rectangle body: inside [0, L) x [y0, y1], corners of radius rr (rear) and rf (front) */
+function roundBody(L, y0, y1, rr, rf) {
+	return (x, y) => {
+		if (x < 0 || x >= L || y < y0 || y > y1) return false;
+		const r = x < L / 2 ? rr : rf;
+		if (r <= 0) return true;
+		const cx = x < L / 2 ? r - 0.5 : L - r - 0.5;
+		const cy = y < (y0 + y1) / 2 ? y0 + r - 0.5 : y1 - r + 0.5;
+		const inX = x < L / 2 ? x < cx : x > cx;
+		const inY = y < (y0 + y1) / 2 ? y < cy : y > cy;
+		if (inX && inY) return Math.hypot(x - cx, y - cy) <= r + 0.15;
+		return true;
+	};
+}
+
+/** the black outline round everything opaque in `t` that `inMask` calls the shape */
+function outlineShape(t, L, W, inMask) {
+	for (let y = 0; y < W; y++) {
+		for (let x = 0; x < L; x++) {
+			if (!inMask(x, y)) continue;
+			if (!inMask(x - 1, y) || !inMask(x + 1, y) || !inMask(x, y - 1) || !inMask(x, y + 1))
+				t.over(x, y, BLACK, 150);
+		}
+	}
+}
+
+/** a pane of glass seen from above: rows y0..y1 at columns x0..x1, edged darker, a reflection streak */
+function glassPane(t, x0, x1, y0, y1, reflect = true) {
+	const glass = C.carGlass;
+	const hi = mix(glass, WHITE, 0.3);
+	const lo = mix(glass, BLACK, 0.25);
+	for (let x = x0; x <= x1; x++) {
+		for (let y = y0; y <= y1; y++) {
+			let c = y === y0 || y === y1 || x === x0 || x === x1 ? lo : glass;
+			if (reflect && (x * 2 + y) % 9 < 2 && y > y0 && y < y1 && x > x0 && x < x1) c = hi;
+			t.set(x, y, c);
+		}
+	}
+}
+
+/** soft body shading: dark shoulders along both flanks, a lit spine down the middle (any heading reads the same) */
+function bodyForm(t, L, y0, y1, inBody) {
+	const mid = (y0 + y1) / 2;
+	for (let x = 0; x < L; x++) {
+		for (let y = y0; y <= y1; y++) {
+			if (!inBody(x, y)) continue;
+			const edge = Math.min(y - y0, y1 - y);
+			if (edge === 0) t.set(x, y, BLACK, 70);
+			else if (edge === 1) t.set(x, y, BLACK, 34);
+			else if (edge === 2) t.set(x, y, BLACK, 12);
+			else if (Math.abs(y - mid) <= 2) t.set(x, y, WHITE, 18);
+		}
+	}
+}
+
+/** lights at the nose and the tail, from y a..b on each side (W wide) */
+function bodyLights(t, L, W, a, b) {
+	for (const [y0, y1] of [
+		[a, b],
+		[W - 1 - b, W - 1 - a],
+	]) {
+		for (let y = y0; y <= y1; y++) {
+			t.set(L - 2, y, C.carLight);
+			t.set(L - 3, y, mix(C.carLight, BLACK, 0.15));
+			t.set(1, y, C.carTail);
+			t.set(2, y, mix(C.carTail, BLACK, 0.3));
+		}
+	}
+}
+
+/** a broken-into look over `glass` (the windshield's columns) and the driver's side windows, scratches on the flanks */
+function smashedOver(L, W, seed, shield, sideWin) {
+	const r = rng(seed);
+	const t = new Tex(L, W);
+	const [w0, w1, y0, y1] = shield;
+	const ix = Math.round((w0 + w1) / 2);
+	const iy = Math.round((y0 + y1) / 2) - 2 + Math.floor(r() * 5);
+	for (let a = 0; a < 7; a++) {
+		const ang = (a / 7) * Math.PI * 2 + r() * 0.5;
+		for (let s = 1; s < 9; s++) {
+			const x = Math.round(ix + Math.cos(ang) * s * 0.7);
+			const y = Math.round(iy + Math.sin(ang) * s);
+			if (x < w0 || x > w1 || y < y0 || y > y1) break;
+			t.set(x, y, [214, 222, 230], 200);
+		}
+	}
+	t.set(ix, iy, [14, 14, 16], 240);
+	t.set(ix + 1, iy, [14, 14, 16], 200);
+	t.set(ix, iy + 1, [14, 14, 16], 200);
+	for (let x = sideWin[0]; x <= sideWin[1]; x++) {
+		t.set(x, sideWin[2], [16, 16, 18], 240);
+		t.set(x, sideWin[2] + 1, [24, 22, 22], 240);
+		if (r() < 0.3) t.set(x, sideWin[2] + 2, [200, 210, 220], 150);
+	}
+	for (let k = 0; k < 4; k++) {
+		const x = 4 + Math.floor(r() * (L - 12));
+		const y = r() < 0.5 ? 2 + Math.floor(r() * 2) : W - 4 + Math.floor(r() * 2);
+		for (let s = 0; s < 4; s++) t.set(x + s, y + (s > 1 ? 1 : 0), WHITE, 70);
+	}
+	return t;
+}
+
+/** burnt out: soot and rust over the body, the glass gone to a scorched hole, tyres down to the rims */
+function burntOver(L, W, seed, inBody, panes, wheels, inMask) {
+	const t = new Tex(L, W);
+	const soot = fbm(
+		128,
+		[
+			[8, 1],
+			[16, 0.6],
+		],
+		seed + 11,
+	);
+	for (let y = 0; y < W; y++) {
+		for (let x = 0; x < L; x++) {
+			if (!inBody(x, y)) continue;
+			const v = soot[y * 128 + x];
+			if (v > 0.2) t.set(x, y, [128, 66, 30], 160);
+			else if (v < -0.25) t.set(x, y, [10, 10, 10], 160);
+			else t.set(x, y, BLACK, 60);
+		}
+	}
+	for (const [x0, x1, y0, y1] of panes) {
+		for (let x = x0; x <= x1; x++)
+			for (let y = y0; y <= y1; y++) t.set(x, y, (x + y) % 3 === 0 ? [58, 50, 42] : [26, 24, 22]);
+	}
+	for (const [wx, ya, yb] of wheels) {
+		for (let x = wx; x < wx + 5; x++) {
+			t.set(x, ya, [84, 78, 72]);
+			t.set(x, yb, [70, 66, 62]);
+		}
+	}
+	outlineShape(t, L, W, inMask);
+	return t;
+}
+
+/**
+ * The van (a panel van, 55 x 25): a long flat roof with its stiffening ribs, a short sloped hood, no side windows
+ * behind the cab, the sliding door's track on the passenger side and the split rear doors.
+ */
+function vanArt(seed) {
+	const L = 55;
+	const W = 25;
+	const body = roundBody(L, 1, 23, 3, 5);
+	const mirror = 41;
+	const inMask = (x, y) => body(x, y) || ((y === 0 || y === 24) && (x === mirror || x === mirror + 1));
+	const mask = new Tex(L, W);
+	for (let y = 0; y < W; y++) for (let x = 0; x < L; x++) if (inMask(x, y)) mask.set(x, y, WHITE);
+	const trim = new Tex(L, W);
+	const wheels = [
+		[8, 0, 24],
+		[42, 0, 24],
+	];
+	for (const [wx] of wheels) {
+		for (let x = wx; x < wx + 5; x++) {
+			trim.set(x, 0, x === wx || x === wx + 4 ? TYRE : TYRE_HI);
+			trim.set(x, 24, TYRE);
+		}
+	}
+	bodyForm(trim, L, 1, 23, body);
+	// the roof: lit, flat, ribbed across every few texels (what makes a panel van read from above)
+	for (let x = 3; x <= 39; x++) {
+		trim.set(x, 4, BLACK, 50);
+		trim.set(x, 20, BLACK, 50);
+		for (let y = 5; y <= 19; y++) trim.set(x, y, WHITE, (x - 3) % 6 === 0 ? 0 : y <= 8 ? 30 : 16);
+		if ((x - 3) % 6 === 0) for (let y = 5; y <= 19; y++) trim.set(x, y, BLACK, 36);
+	}
+	// the cab's side windows and the windshield, the hood with its crease
+	for (let x = 34; x <= 40; x++)
+		for (const y of [3, 4, 20, 21]) trim.set(x, y, y === 3 || y === 21 ? mix(C.carGlass, BLACK, 0.25) : C.carGlass);
+	for (let x = 40; x <= 45; x++) {
+		const k = (x - 40) / 5;
+		const lo = Math.round(5 - 2 * k);
+		const hi = Math.round(19 + 2 * k);
+		for (let y = lo; y <= hi; y++) {
+			let c = y === lo || y === hi ? mix(C.carGlass, BLACK, 0.25) : C.carGlass;
+			if ((x * 2 + y) % 9 < 2 && y > lo && y < hi) c = mix(C.carGlass, WHITE, 0.3);
+			trim.set(x, y, c);
+		}
+	}
+	for (let x = 47; x < L - 2; x++) {
+		trim.set(x, 8, BLACK, 26);
+		trim.set(x, 16, BLACK, 26);
+		trim.set(x, 12, WHITE, 26);
+	}
+	for (let y = 5; y <= 19; y++) trim.set(46, y, BLACK, 40);
+	// the sliding door's track (passenger side) and the rear doors' split
+	for (let x = 20; x <= 31; x++) trim.set(x, 22, BLACK, 60);
+	for (let y = 4; y <= 20; y++) trim.set(1, y, BLACK, y === 12 ? 120 : 0);
+	trim.set(1, 12, BLACK, 140);
+	trim.set(2, 12, BLACK, 90);
+	bodyLights(trim, L, W, 2, 5);
+	for (let y = 7; y <= 17; y++) {
+		trim.set(L - 1, y, [40, 40, 44], 230);
+		trim.set(0, y, [40, 40, 44], 230);
+	}
+	for (const y of [0, 24]) {
+		trim.set(mirror, y, BLACK, 90);
+		trim.set(mirror + 1, y, BLACK, 40);
+	}
+	outlineShape(trim, L, W, inMask);
+	const damage = smashedOver(L, W, seed, [40, 45, 4, 20], [33, 40, 3]);
+	const wreck = burntOver(
+		L,
+		W,
+		seed,
+		body,
+		[
+			[40, 45, 4, 20],
+			[34, 40, 3, 4],
+			[34, 40, 20, 21],
+		],
+		wheels,
+		inMask,
+	);
+	return { mask, trim, damage, wreck };
+}
+
+/**
+ * The box truck (80 x 30): a painted cab at the nose, the cargo box behind it in plain off-white aluminium with its
+ * roof ribs and the roll-up door at the back. The box is the trim's (it is never the cab's colour); the cab is the mask.
+ */
+function truckArt(seed) {
+	const L = 80;
+	const W = 30;
+	const cab = roundBody(L, 2, 27, 0, 4);
+	const inCab = (x, y) => x >= 62 && cab(x, y);
+	const inBox = (x, y) => x >= 0 && x <= 59 && y >= 0 && y <= 29;
+	const inGap = (x, y) => x >= 60 && x <= 61 && y >= 6 && y <= 23;
+	const mirror = 71;
+	const inMask = (x, y) =>
+		inCab(x, y) || inBox(x, y) || inGap(x, y) || ((y === 1 || y === 28) && (x === mirror || x === mirror + 1));
+	const mask = new Tex(L, W);
+	for (let y = 0; y < W; y++) for (let x = 0; x < L; x++) if (inMask(x, y)) mask.set(x, y, WHITE);
+	const trim = new Tex(L, W);
+	// the front wheels stick out of the cab; the rear ones are under the box
+	const wheels = [[68, 1, 28]];
+	for (let x = 68; x < 73; x++) {
+		trim.set(x, 1, x === 68 || x === 72 ? TYRE : TYRE_HI);
+		trim.set(x, 28, TYRE);
+	}
+	bodyForm(trim, L, 2, 27, inCab);
+	// the cab's roof, windshield, hood
+	for (let x = 63; x <= 71; x++) {
+		trim.set(x, 5, BLACK, 50);
+		trim.set(x, 24, BLACK, 50);
+		for (let y = 6; y <= 23; y++) trim.set(x, y, WHITE, y <= 9 ? 30 : 14);
+	}
+	for (let x = 72; x <= 75; x++) {
+		const k = (x - 72) / 3;
+		const lo = Math.round(5 - 2 * k);
+		const hi = Math.round(24 + 2 * k);
+		for (let y = lo; y <= hi; y++) {
+			let c = y === lo || y === hi ? mix(C.carGlass, BLACK, 0.25) : C.carGlass;
+			if ((x * 2 + y) % 9 < 2 && y > lo && y < hi) c = mix(C.carGlass, WHITE, 0.3);
+			trim.set(x, y, c);
+		}
+	}
+	for (let y = 6; y <= 23; y++) trim.set(76, y, BLACK, 40);
+	for (let x = 77; x < L - 2; x++) for (const y of [10, 19]) trim.set(x, y, BLACK, 30);
+	// the gap between cab and box: the dark chassis
+	for (let x = 60; x <= 61; x++) for (let y = 6; y <= 23; y++) trim.set(x, y, [36, 36, 40]);
+	// the box: off-white aluminium, a rib across every 5 texels, a light rim, a little road grime low on the rear
+	const grime = fbm(
+		128,
+		[
+			[10, 1],
+			[24, 0.5],
+		],
+		seed + 5,
+	);
+	const BOX = [214, 212, 204];
+	for (let x = 0; x <= 59; x++) {
+		for (let y = 0; y <= 29; y++) {
+			let c = BOX;
+			if (x % 5 === 4) c = mix(BOX, BLACK, 0.16);
+			else if (y <= 1 || y >= 28 || x <= 1 || x >= 58) c = mix(BOX, BLACK, 0.1);
+			else if (y <= 4) c = mix(BOX, WHITE, 0.25);
+			const g = grime[y * 128 + x];
+			if (g > 0.35 && x < 20) c = mix(c, [120, 110, 96], 0.25);
+			trim.set(x, y, c);
+		}
+	}
+	// the roll-up door's handle and the rear lights on the box's corners
+	for (let y = 12; y <= 17; y++) trim.set(0, y, [60, 60, 64]);
+	for (const y of [1, 2, 27, 28]) trim.set(0, y, C.carTail);
+	for (const y of [4, 5, 6, 23, 24, 25]) {
+		trim.set(L - 2, y, C.carLight);
+		trim.set(L - 3, y, mix(C.carLight, BLACK, 0.15));
+	}
+	for (let y = 8; y <= 21; y++) trim.set(L - 1, y, [40, 40, 44], 230);
+	for (const y of [1, 28]) {
+		trim.set(mirror, y, BLACK, 110);
+		trim.set(mirror + 1, y, BLACK, 60);
+	}
+	outlineShape(trim, L, W, inMask);
+	const damage = smashedOver(L, W, seed, [72, 75, 5, 24], [64, 71, 5]);
+	const wreck = burntOver(L, W, seed, (x, y) => inCab(x, y) || inBox(x, y), [[72, 75, 4, 25]], wheels, inMask);
+	return { mask, trim, damage, wreck };
+}
+
+/**
+ * The city bus (120 x 30): the livery is the mask's; the trim lays the long window band down both flanks with its
+ * pillars, the white roof with two air-conditioning units and the hatches, the deep windshield at the nose, the
+ * engine grille at the back and the doors on the passenger side (right-hand traffic: y high).
+ */
+function busArt(seed) {
+	const L = 120;
+	const W = 30;
+	const body = roundBody(L, 1, 28, 3, 3);
+	const mirror = 114;
+	const inMask = (x, y) => body(x, y) || ((y === 0 || y === 29) && (x === mirror || x === mirror + 1));
+	const mask = new Tex(L, W);
+	for (let y = 0; y < W; y++) for (let x = 0; x < L; x++) if (inMask(x, y)) mask.set(x, y, WHITE);
+	const trim = new Tex(L, W);
+	const wheels = [
+		[18, 0, 29],
+		[92, 0, 29],
+	];
+	for (const [wx] of wheels) {
+		for (let x = wx; x < wx + 6; x++) {
+			trim.set(x, 0, x === wx || x === wx + 5 ? TYRE : TYRE_HI);
+			trim.set(x, 29, TYRE);
+		}
+	}
+	bodyForm(trim, L, 1, 28, body);
+	// the window band on both flanks, a pillar every 10 texels
+	for (let x = 6; x <= 110; x++) {
+		for (const [ya, yb] of [
+			[3, 5],
+			[24, 26],
+		]) {
+			for (let y = ya; y <= yb; y++) {
+				const pillar = (x - 6) % 10 === 0;
+				trim.set(
+					x,
+					y,
+					pillar ? [44, 44, 48] : y === ya || y === yb ? mix(C.carGlass, BLACK, 0.25) : C.carGlass,
+				);
+			}
+		}
+	}
+	// the roof: the livery (so the bus reads by its colour from above), a lit panel down its middle, the units and
+	// hatches on it
+	for (let x = 5; x <= 111; x++) {
+		trim.set(x, 7, BLACK, 40);
+		trim.set(x, 22, BLACK, 40);
+		for (let y = 8; y <= 21; y++) trim.set(x, y, WHITE, y <= 11 ? 34 : 14);
+	}
+	for (const [a, b] of [
+		[28, 44],
+		[66, 82],
+	]) {
+		for (let x = a; x <= b; x++) {
+			for (let y = 10; y <= 19; y++) {
+				const edge = x === a || x === b || y === 10 || y === 19;
+				trim.set(x, y, edge ? [112, 114, 118] : (x - a) % 3 === 0 ? [138, 140, 144] : [162, 164, 168]);
+			}
+		}
+	}
+	for (const hx of [14, 54, 96]) trim.rect(hx, 12, 4, 6, [150, 152, 156]);
+	// the windshield at the nose: deep, nearly the full width
+	for (let x = 112; x <= 116; x++) {
+		for (let y = 3; y <= 26; y++) {
+			let c = y === 3 || y === 26 || x === 112 ? mix(C.carGlass, BLACK, 0.25) : C.carGlass;
+			if ((x * 2 + y) % 9 < 2 && y > 3 && y < 26) c = mix(C.carGlass, WHITE, 0.3);
+			trim.set(x, y, c);
+		}
+	}
+	// the destination sign above it and the engine grille at the back
+	for (let y = 9; y <= 20; y++) trim.set(117, y, [30, 30, 32]);
+	for (let y = 11; y <= 18; y++) trim.set(117, y, [222, 170, 60]);
+	for (let x = 1; x <= 3; x++) for (let y = 7; y <= 22; y++) trim.set(x, y, y % 2 ? [42, 42, 46] : [70, 70, 74]);
+	// the doors on the passenger side: front and middle
+	for (const [a, b] of [
+		[101, 108],
+		[52, 59],
+	]) {
+		for (let x = a; x <= b; x++) {
+			trim.set(x, 27, [44, 44, 48]);
+			trim.set(x, 28, BLACK, 120);
+		}
+	}
+	bodyLights(trim, L, W, 3, 6);
+	for (const y of [0, 29]) {
+		trim.set(mirror, y, BLACK, 110);
+		trim.set(mirror + 1, y, BLACK, 60);
+	}
+	outlineShape(trim, L, W, inMask);
+	const damage = smashedOver(L, W, seed, [112, 116, 4, 25], [70, 100, 3]);
+	const wreck = burntOver(
+		L,
+		W,
+		seed,
+		body,
+		[
+			[112, 116, 3, 26],
+			[6, 110, 3, 5],
+			[6, 110, 24, 26],
+		],
+		wheels,
+		inMask,
+	);
+	return { mask, trim, damage, wreck };
+}
+
+/**
+ * Christmas (TEM-03): the snow a parked vehicle gathered -- a cap on the roof and on the flat panels (hood, trunk,
+ * the truck's box), never on the windshield's lower part (so the vehicle still reads as itself, TEM-04), thinning to
+ * soft edges, a little blue in its shade. `areas` are rectangles [x0, x1, y0, y1]; `inBody` keeps it on the shape.
+ */
+function vehicleSnow(L, W, seed, areas, inBody) {
+	const t = new Tex(L, W);
+	const n = fbm(
+		128,
+		[
+			[12, 1],
+			[32, 0.45],
+		],
+		seed,
+	);
+	for (const [x0, x1, y0, y1] of areas) {
+		for (let x = x0; x <= x1; x++) {
+			for (let y = y0; y <= y1; y++) {
+				if (!inBody(x, y)) continue;
+				const edge = Math.min(x - x0, x1 - x, y - y0, y1 - y);
+				const v = n[(y % 128) * 128 + (x % 128)];
+				// the cap is whole in the middle, ragged and thin at its rim
+				const keep = edge >= 2 ? v > -0.55 : edge === 1 ? v > 0.05 : v > 0.4;
+				if (!keep) continue;
+				const lit = y < (y0 + y1) / 2 - 1;
+				const c = edge === 0 ? SNOW_SHADE : lit && v > 0.25 ? SNOW_LIT : SNOW;
+				t.set(x, y, c, edge === 0 ? 150 : edge === 1 ? 210 : 240);
+			}
+		}
+	}
+	return t;
+}
+
+/** the snow areas of every body: the four cars (CAR_STYLES) then the van, the truck and the bus */
+function snowAreas(i) {
+	if (i < CAR_STYLES.length) {
+		const s = CAR_STYLES[i];
+		const [g0, g1] = s.rearGlass;
+		const [w0] = s.windshield;
+		const areas = [
+			[g1 + 1, w0 - 1, 6, 18],
+			[s.front + 1, CAR_L - 3, 5, 19],
+		];
+		if (s.bed !== undefined) areas.push([s.bed[0], s.bed[1], 4, 20]);
+		else if (g0 > 4) areas.push([2, g0 - 2, 5, 19]);
+		return { L: CAR_L, W: CAR_W, areas, body: (x, y) => carBody(x, y) };
+	}
+	const k = i - CAR_STYLES.length;
+	if (k === 0)
+		return {
+			L: 55,
+			W: 25,
+			areas: [
+				[3, 39, 5, 19],
+				[47, 52, 6, 18],
+			],
+			body: roundBody(55, 1, 23, 3, 5),
+		};
+	if (k === 1)
+		return {
+			L: 80,
+			W: 30,
+			areas: [
+				[1, 58, 1, 28],
+				[63, 71, 6, 23],
+			],
+			body: (x, y) => (x <= 59 && y >= 0 && y <= 29) || (x >= 62 && roundBody(80, 2, 27, 0, 4)(x, y)),
+		};
+	return {
+		L: 120,
+		W: 30,
+		areas: [[5, 111, 7, 22]],
+		body: roundBody(120, 1, 28, 3, 3),
+	};
+}
+
 // ================================================================ STREET PROPS
 
 /** a green wheelie bin seen from above: hinge bar and handle at the back, the lid with its grip at the front */
@@ -2172,6 +2669,27 @@ function build() {
 		add_(`carDamage${i}`, "overlay", art.damage, `${style.name}: smashed windshield, scratches`);
 		add_(`carWreck${i}`, "overlay", art.wreck, `${style.name}: burnt out`);
 	});
+	// the bigger bodies (VEI-06) follow the four cars' indices: car4 van, car5 box truck, car6 bus
+	const BIG = [vanArt, truckArt, busArt];
+	BIG_STYLES.forEach((style, k) => {
+		const i = CAR_STYLES.length + k;
+		const art = BIG[k](71 + i * 13);
+		add_(`car${i}`, "mask", art.mask, `${style.name}: body (tint: paint)`);
+		add_(`carTrim${i}`, "overlay", art.trim, `${style.name}: glass, lights, wheels, outline`);
+		add_(`carDamage${i}`, "overlay", art.damage, `${style.name}: smashed windshield, scratches`);
+		add_(`carWreck${i}`, "overlay", art.wreck, `${style.name}: burnt out`);
+	});
+	// Christmas (TEM-03): the snow on every body, drawn over the trim while the map is in the season
+	for (let i = 0; i < CAR_STYLES.length + BIG_STYLES.length; i++) {
+		const a = snowAreas(i);
+		const name = i < CAR_STYLES.length ? CAR_STYLES[i].name : BIG_STYLES[i - CAR_STYLES.length].name;
+		add_(
+			`carSnow${i}`,
+			"overlay",
+			vehicleSnow(a.L, a.W, 401 + i * 7, a.areas, a.body),
+			`Christmas: snow on the ${name}`,
+		);
+	}
 	add_("bin", "sprite", wheelieBin(), "wheelie bin");
 	for (let i = 0; i < 3; i++) add_(`litter${i}`, "sprite", litter(i, 81 + i), "spilled litter (flat)");
 	for (let i = 0; i < 2; i++) add_(`blood${i}`, "sprite", bloodDry(91 + i), "dried blood");

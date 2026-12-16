@@ -446,6 +446,158 @@
 			"description": "suv: burnt out"
 		},
 		{
+			"name": "car4",
+			"file": "car4.png",
+			"kind": "mask",
+			"w": 55,
+			"h": 25,
+			"description": "van: body (tint: paint)"
+		},
+		{
+			"name": "carTrim4",
+			"file": "carTrim4.png",
+			"kind": "overlay",
+			"w": 55,
+			"h": 25,
+			"description": "van: glass, lights, wheels, outline"
+		},
+		{
+			"name": "carDamage4",
+			"file": "carDamage4.png",
+			"kind": "overlay",
+			"w": 55,
+			"h": 25,
+			"description": "van: smashed windshield, scratches"
+		},
+		{
+			"name": "carWreck4",
+			"file": "carWreck4.png",
+			"kind": "overlay",
+			"w": 55,
+			"h": 25,
+			"description": "van: burnt out"
+		},
+		{
+			"name": "car5",
+			"file": "car5.png",
+			"kind": "mask",
+			"w": 80,
+			"h": 30,
+			"description": "truck: body (tint: paint)"
+		},
+		{
+			"name": "carTrim5",
+			"file": "carTrim5.png",
+			"kind": "overlay",
+			"w": 80,
+			"h": 30,
+			"description": "truck: glass, lights, wheels, outline"
+		},
+		{
+			"name": "carDamage5",
+			"file": "carDamage5.png",
+			"kind": "overlay",
+			"w": 80,
+			"h": 30,
+			"description": "truck: smashed windshield, scratches"
+		},
+		{
+			"name": "carWreck5",
+			"file": "carWreck5.png",
+			"kind": "overlay",
+			"w": 80,
+			"h": 30,
+			"description": "truck: burnt out"
+		},
+		{
+			"name": "car6",
+			"file": "car6.png",
+			"kind": "mask",
+			"w": 120,
+			"h": 30,
+			"description": "bus: body (tint: paint)"
+		},
+		{
+			"name": "carTrim6",
+			"file": "carTrim6.png",
+			"kind": "overlay",
+			"w": 120,
+			"h": 30,
+			"description": "bus: glass, lights, wheels, outline"
+		},
+		{
+			"name": "carDamage6",
+			"file": "carDamage6.png",
+			"kind": "overlay",
+			"w": 120,
+			"h": 30,
+			"description": "bus: smashed windshield, scratches"
+		},
+		{
+			"name": "carWreck6",
+			"file": "carWreck6.png",
+			"kind": "overlay",
+			"w": 120,
+			"h": 30,
+			"description": "bus: burnt out"
+		},
+		{
+			"name": "carSnow0",
+			"file": "carSnow0.png",
+			"kind": "overlay",
+			"w": 50,
+			"h": 25,
+			"description": "Christmas: snow on the sedan"
+		},
+		{
+			"name": "carSnow1",
+			"file": "carSnow1.png",
+			"kind": "overlay",
+			"w": 50,
+			"h": 25,
+			"description": "Christmas: snow on the hatch"
+		},
+		{
+			"name": "carSnow2",
+			"file": "carSnow2.png",
+			"kind": "overlay",
+			"w": 50,
+			"h": 25,
+			"description": "Christmas: snow on the pickup"
+		},
+		{
+			"name": "carSnow3",
+			"file": "carSnow3.png",
+			"kind": "overlay",
+			"w": 50,
+			"h": 25,
+			"description": "Christmas: snow on the suv"
+		},
+		{
+			"name": "carSnow4",
+			"file": "carSnow4.png",
+			"kind": "overlay",
+			"w": 55,
+			"h": 25,
+			"description": "Christmas: snow on the van"
+		},
+		{
+			"name": "carSnow5",
+			"file": "carSnow5.png",
+			"kind": "overlay",
+			"w": 80,
+			"h": 30,
+			"description": "Christmas: snow on the truck"
+		},
+		{
+			"name": "carSnow6",
+			"file": "carSnow6.png",
+			"kind": "overlay",
+			"w": 120,
+			"h": 30,
+			"description": "Christmas: snow on the bus"
+		},
+		{
 			"name": "bin",
 			"file": "bin.png",
 			"kind": "sprite",

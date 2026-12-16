@@ -199,6 +199,12 @@ const SCALE = {
 	trunk: 44,
 	carL: 200,
 	carW: 100,
+	/** VEI-06: the van, the box truck and the bus (body 4, 5, 6), length × width, each 20-27% under the real one */
+	bodies: [
+		[220, 100],
+		[320, 120],
+		[480, 120],
+	],
 	trash: 36,
 	door: 112,
 	street: 384,
@@ -2854,6 +2860,17 @@ function validate(seed) {
 			}
 		}
 	}
+	// VEI-06: a truck and a bus are wider than a car: on an avenue's curb only (a street's free lane is a car's width
+	// short of closing); nothing bigger than a car is left askew in a lane
+	for (const { s, road } of parked) {
+		if ((s.body === 5 || s.body === 6) && !road.avenue) {
+			fail("VEI-06", `${s.body === 5 ? "truck" : "bus"} #${s.id} parked on a two-lane street`, cx(s), cy(s));
+		}
+	}
+	for (const { s } of abandoned) {
+		if (s.body !== undefined && s.body >= 4)
+			fail("VEI-06", `vehicle #${s.id} (body ${s.body}) abandoned in a lane`, cx(s), cy(s));
+	}
 	const streetCars = parked.length + abandoned.length;
 	if (streetCars > 0 && abandoned.length / streetCars > 0.15) {
 		fail("VEI-03", `${abandoned.length}/${streetCars} street cars are abandoned in the lanes (> 15%)`, 0, 0);
@@ -2986,7 +3003,9 @@ function validate(seed) {
 	for (const s of cars) {
 		const long = Math.max(s.w, s.h);
 		const short = Math.min(s.w, s.h);
-		if (!within(long, SCALE.carL) || !within(short, SCALE.carW)) {
+		const big = s.body !== undefined && s.body >= 4 ? SCALE.bodies[s.body - 4] : undefined;
+		const [wantL, wantW] = big ?? [SCALE.carL, SCALE.carW];
+		if (!within(long, wantL) || !within(short, wantW)) {
 			fail("ESC-01", `car #${s.id} ${s.w}×${s.h} u`, cx(s), cy(s));
 		}
 	}
@@ -3027,6 +3046,7 @@ function validate(seed) {
 		parked: parked.length,
 		abandoned: abandoned.length,
 		lotCars: cars.length - parked.length - abandoned.length,
+		bodies: [4, 5, 6].map(b => cars.filter(s => s.body === b).length),
 		trash: trash.length,
 		crossings: crossings.length,
 		interior,
@@ -3065,7 +3085,8 @@ for (const seed of seeds) {
 	console.log(
 		`seed ${seed}: ${fails.length === 0 ? "OK" : `${fails.length} failure(s)`} | gen ${fmt(stats.genMs)} ms, checks ${fmt(stats.ms - stats.genMs)} ms | ` +
 			`${stats.solids} solids, ${stats.buildings} buildings (${tp}) | trees ${stats.trees} (street ${stats.streetTrees}) | ` +
-			`cars ${stats.cars} (parked ${stats.parked}, abandoned ${stats.abandoned}, in lots ${stats.lotCars}) | bins ${stats.trash} | crossings ${stats.crossings}`,
+			`cars ${stats.cars} (parked ${stats.parked}, abandoned ${stats.abandoned}, in lots ${stats.lotCars}; ` +
+			`VEI-06 van ${stats.bodies[0]}, truck ${stats.bodies[1]}, bus ${stats.bodies[2]}) | bins ${stats.trash} | crossings ${stats.crossings}`,
 	);
 	if (stats.campus?.present) {
 		console.log(`  campus: block ${stats.campus.block} | quad: ${stats.campus.props}, ${stats.campus.trees} trees`);

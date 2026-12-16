@@ -120,6 +120,15 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Vans, trucks and buses",
+				items: [
+					"Vans now park on the streets, and box trucks and city buses on the avenues. You can search them like any car.",
+					"Cars come in real car colours now: white, silver, grey, blue, red and more.",
+					"For Christmas, every car, van, truck and bus has snow on its roof and hood.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Boss health bars",
 				items: [
 					"Bosses now have a health bar: a big bar at the top of the screen with the boss's name and how much is left, and a thin bar over the boss in the street. The bar shows up when a boss is awake near you or coming for you, and goes away a few seconds after it is out of sight.",

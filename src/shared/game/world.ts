@@ -20,6 +20,7 @@ import {
 	treeSpecies,
 } from "shared/data/trees";
 import type { TreeSite } from "shared/data/trees";
+import { BODY_VAN, bodyLength, bodyWidth, paintOf, streetBody } from "shared/data/vehicles";
 import { chance, rnd, rndInt, rndRange } from "shared/engine/rng";
 import { Vec2, v2 } from "shared/engine/vec2";
 import { DYNAMIC_ID_BASE } from "shared/net/mpConfig";
@@ -173,6 +174,11 @@ export interface Solid {
 	 * abandoned ones sit a few degrees askew. Collision stays the axis-aligned rect.
 	 */
 	heading?: number;
+	/**
+	 * car only: its body when it is not one of the four cars (VEI-06, shared/data/vehicles.ts): BODY_VAN, BODY_TRUCK or
+	 * BODY_BUS, longer (and the last two wider) than a car. Unset, a car, its style a hash of the spot as before.
+	 */
+	body?: number;
 	/**
 	 * Server (docs/MULTIPLAYER.md §4.5): the PLACEABLES id this construction was built from, and the slot of
 	 * whoever built it. Both travel in the `SolidAdd` delta — the id so the mirror knows what to draw, the
@@ -1518,8 +1524,9 @@ function freeFrontRect(grid: YardGrid, e: LotEdge, minAlong: number, minDepth: n
 	return best;
 }
 
-function addCar(w: WorldData, x: number, y: number, cw: number, ch: number, heading: number): Solid {
+function addCar(w: WorldData, x: number, y: number, cw: number, ch: number, heading: number, body?: number): Solid {
 	const q = math.floor(heading / (math.pi / 2) + 0.5);
+	const paint = paintOf(hash01(x, y, 17), body);
 	return addSolid(w, {
 		kind: "car",
 		x,
@@ -1532,7 +1539,9 @@ function addCar(w: WorldData, x: number, y: number, cw: number, ch: number, head
 		tags: "car",
 		rot: q - math.floor(q / 4) * 4,
 		heading,
-		tint: deadTownHsv(x, y, 17),
+		body,
+		// a real car colour (VEI-04), a bus its line's livery
+		tint: Color3.fromRGB(paint[0], paint[1], paint[2]),
 	});
 }
 
@@ -2457,14 +2466,44 @@ function parkCars(g: Gen): void {
 							: probe.zone === "civic"
 								? 0.22
 								: 0.14;
+				const shops = probe !== undefined && probe.kind === "block" && probe.zone === "commercial";
+				// the curb is taken up to here: a van, a truck or a bus runs past its slot (VEI-01: a stall's gap after it)
+				let free = lo;
 				for (let t = lo; t + L <= hi; t += TOWN.PARK_SLOT) {
 					if (!g.rng.chance(p)) continue;
 					const at = math.floor(t + g.rng.range(0, 16));
+					if (at < free) continue;
+					// a bigger body here and there (VEI-06): an exact hash of the spot (it is the solid's rect, MP-26);
+					// where it does not fit -- the curb ends, something is in the way -- a car parks instead
+					// (with no room for a bus, a truck may fit, then a van)
+					let placed = false;
+					for (let big = streetBody(treeHash(at, across, 31), road.avenue, shops); big !== undefined;) {
+						const bl = bodyLength(big, L);
+						const bw = bodyWidth(big, W);
+						// near the corner a long body backs up to end where the parking does, never past it
+						const from = math.min(at, hi - bl);
+						const bAcross = high ? across + W - bw : across;
+						const bx = v ? bAcross : from;
+						const by = v ? from : bAcross;
+						const bcw = v ? bw : bl;
+						const bch = v ? bl : bw;
+						if (from >= free && g.placer.canPlace(bx, by, bcw, bch, 8, true)) {
+							addCar(w, bx, by, bcw, bch, heading, big);
+							free = from + bl + 40;
+							placed = true;
+							break;
+						}
+						big = big > BODY_VAN ? big - 1 : undefined;
+					}
+					if (placed) continue;
 					const x = v ? across : at;
 					const y = v ? at : across;
 					const cw = v ? W : L;
 					const ch = v ? L : W;
-					if (g.placer.canPlace(x, y, cw, ch, 8, true)) addCar(w, x, y, cw, ch, heading);
+					if (g.placer.canPlace(x, y, cw, ch, 8, true)) {
+						addCar(w, x, y, cw, ch, heading);
+						free = at + L + 40;
+					}
 				}
 			}
 			// abandoned: askew in a travel lane, only if a lane stays free beside it
