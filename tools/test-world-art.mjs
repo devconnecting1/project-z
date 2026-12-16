@@ -15,7 +15,8 @@
  *      the rooftop emblems in downtown, school, gas and overview; the window glass (EDI-18) put the open frames'
  *      marks and shards on the windows born broken (with none born broken, every scene was the old golden's). The window seen
  *      from outside as a window (ART-19: frame, sill, glass or the hole and its teeth) re-recorded every scene and
- *      the interiors' golden. A
+ *      the interiors' golden. The vans, box trucks and buses in real car paints (VEI-06, VEI-04) re-recorded every
+ *      scene with parked cars and the interiors' golden. A
  *      second digest per scene, with the signage hook stubbed out, still equals 8725b0b's with its emblem stubbed
  *      out: the signs are the only change. And not one
  *      sprite shows an image.

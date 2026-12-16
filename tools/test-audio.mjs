@@ -924,7 +924,8 @@ section("H1. uma janela e tempo do ARQUIVO: grave dura mais, agudo nao invade a 
 		high?.IsPlaying === false && near(high.PlaybackRegion.Max, 1.08 + 2.05),
 		"a 1,2x a janela de 2,05 s acaba em 1,71 s (antes corria ate 2,05 s: entrava na engasgada do gemido B, 3,46 s)",
 	);
-	// a plain sound on the voice a window used: the region is switched off, once
+	// a plain sound on the voice a window used: the region is switched off, once. flameIgnite is a library sound
+	// with no window and no take of ours (the explosion was, until the combat bank got its id: it is a window now)
 	audio.stopAll();
 	advance(0.2);
 	plays.length = 0;
@@ -932,7 +933,7 @@ section("H1. uma janela e tempo do ARQUIVO: grave dura mais, agudo nao invade a 
 	const first = plays.at(-1)?.sound;
 	audio.stopAll();
 	advance(0.2);
-	audio.play("explosion", { x: 50, y: 0 });
+	audio.play("flameIgnite", { x: 50, y: 0 });
 	const second = plays.at(-1)?.sound;
 	check(
 		first === second && second.PlaybackRegionsEnabled === false,

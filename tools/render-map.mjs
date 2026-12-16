@@ -18,7 +18,7 @@
  * kind of room of shared/game/interiors.ts at zoom 1, by day and at 22:00), --scenes <scenes.json> (replay the scenes
  * of an earlier run: the "before" of the same shots), --only-uploaded (only the textures with an asset id, from their
  * PNGs: what the owner's place shows), --stack (compare: the before above the after), --no-actors, --no-art,
- * --art <dir>
+ * --theme <normal|christmas> (the season drawn, TEM-01; default the checkout's MAP_THEME), --art <dir>
  * (the local PNGs the "after" renders sample, default design/world-art), --src <dir> (same as PZ_SRC), --hand <id>
  * and --gun <id> (EQUIPS ids the survivor holds and wears at night: 13 flashlight, 15 torchlight, 6 night vision --
  * lit by the game's own rule, shared/sim/survivorLight.ts, LUZ-04), --aim <degrees> (where the survivor faces).
@@ -208,6 +208,13 @@ const { Renderer, LightMap } = require(join(SRC, "shared/engine/renderer.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
 const { generateTown, buildingAt, hash01, pointInSolid, querySolids } = require(join(SRC, "shared/game/world.ts"));
 const { darkAlphaAt } = require(join(SRC, "shared/sim/clock.ts"));
+// the season (TEM-01): --theme normal|christmas draws that one, whatever the checkout's MAP_THEME (a checkout from before
+// the themes has no such module and is always the normal town)
+if (args.theme !== undefined) {
+	const THEME_MODULE = join(SRC, "shared/data/theme.ts");
+	if (existsSync(THEME_MODULE))
+		require(THEME_MODULE).setMapTheme(args.theme === "christmas" ? "christmas" : "normal");
+}
 const { WorldView, SHELTER_SEE_THROUGH } = require(join(SRC, "client/view/worldView.ts"));
 const HV = require(join(SRC, "client/view/humanoidView.ts"));
 const SV = require(join(SRC, "client/view/survivorView.ts"));

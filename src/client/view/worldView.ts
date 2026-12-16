@@ -67,6 +67,7 @@ import { WORLD_TEXEL, WorldArtName } from "./worldArtAssets";
 import { TREE_BAND_H, TREE_CELLS, TREE_TRUNK_CELL } from "./treeAtlas";
 import { forestColor, lawnColor, lawnTint, leafColor, roofColor, seasonalArt, SNOW_SHADE } from "./seasonArt";
 import { isChristmas } from "shared/data/theme";
+import { bodyLength, bodyWidth, CAR_STYLES, doorHinge, VEHICLE_STYLES } from "shared/data/vehicles";
 
 const WHITE = COLORS.white;
 const BLACK = COLORS.shadow;
@@ -194,18 +195,50 @@ const OVERGROWN = 0.3;
 const CAR_INTACT = 0;
 const CAR_BROKEN = 1;
 const CAR_BURNT = 2;
-/** car body styles in the art (sedan, hatchback, pickup, SUV) */
-const CAR_STYLES = 4;
 /**
  * A shrub's crown (VEG-06): lower than a person, so under every body (a survivor beside a shrub stands over its
  * leaves; it never hides a zombie, LEG-03), over the ground and the trunks' layer's shadows; its light one layer up.
  */
 const Z_SHRUB = Z.structure;
 /** the named textures, typed once (template strings would allocate a string per car per frame) */
-const CAR_MASK: Array<WorldArtName> = ["car0", "car1", "car2", "car3"];
-const CAR_TRIM: Array<WorldArtName> = ["carTrim0", "carTrim1", "carTrim2", "carTrim3"];
-const CAR_DAMAGE: Array<WorldArtName> = ["carDamage0", "carDamage1", "carDamage2", "carDamage3"];
-const CAR_WRECK: Array<WorldArtName> = ["carWreck0", "carWreck1", "carWreck2", "carWreck3"];
+const CAR_MASK: Array<WorldArtName> = ["car0", "car1", "car2", "car3", "car4", "car5", "car6"];
+const CAR_TRIM: Array<WorldArtName> = [
+	"carTrim0",
+	"carTrim1",
+	"carTrim2",
+	"carTrim3",
+	"carTrim4",
+	"carTrim5",
+	"carTrim6",
+];
+const CAR_DAMAGE: Array<WorldArtName> = [
+	"carDamage0",
+	"carDamage1",
+	"carDamage2",
+	"carDamage3",
+	"carDamage4",
+	"carDamage5",
+	"carDamage6",
+];
+const CAR_WRECK: Array<WorldArtName> = [
+	"carWreck0",
+	"carWreck1",
+	"carWreck2",
+	"carWreck3",
+	"carWreck4",
+	"carWreck5",
+	"carWreck6",
+];
+/** the snow lying on each body at Christmas (TEM-04): roof, hood and boot, never the glass the driver looks through */
+const CAR_SNOW: Array<WorldArtName> = [
+	"carSnow0",
+	"carSnow1",
+	"carSnow2",
+	"carSnow3",
+	"carSnow4",
+	"carSnow5",
+	"carSnow6",
+];
 const LITTER: Array<WorldArtName> = ["litter0", "litter1", "litter2"];
 /** an emptied bin lies on its side: a quarter turn less a little (radians; ITM-10) */
 const BIN_TIPPED = 1.35;
@@ -1054,10 +1087,11 @@ export class WorldView {
 		// generated cars carry their heading (right-hand parking, askew when abandoned); the body keeps
 		// the car's real size even when the collision box of an askew car is a bit larger
 		const heading = s.heading;
-		const L = heading !== undefined ? TOWN.CAR_L : vertical ? s.h : s.w;
-		const W = heading !== undefined ? TOWN.CAR_W : vertical ? s.w : s.h;
+		const L = heading !== undefined ? bodyLength(s.body, TOWN.CAR_L) : vertical ? s.h : s.w;
+		const W = heading !== undefined ? bodyWidth(s.body, TOWN.CAR_W) : vertical ? s.w : s.h;
 		const a = heading ?? (vertical ? math.pi / 2 : 0);
-		const paint = s.tint ?? COLORS.car;
+		// snowed on at Christmas (TEM-04): the paint lifted toward the snow, its colour kept, as a roof's
+		const paint = roofColor(s.tint ?? COLORS.car);
 		const so = this.shadow(cx, cy, 10);
 		part(r, cam, cx + so.x, cy + so.y, a, 0, 0, {
 			w: L,
@@ -1114,7 +1148,7 @@ export class WorldView {
 			});
 		}
 		// searched out (ITM-10): the driver's door left open, as on the cars the town abandoned
-		if (mapItemSpent(s, this.seed)) this.drawOpenDoor(r, cam, cx, cy, a, L, W, paint);
+		if (mapItemSpent(s, this.seed)) this.drawOpenDoor(r, cam, cx, cy, a, L, W, paint, doorHinge(s.body));
 	}
 
 	/**
@@ -2222,7 +2256,11 @@ export class WorldView {
 	 * the windshield smashed or burnt out, some with dried blood by the door (APO-01).
 	 */
 	private drawCarArt(r: Renderer, cam: Camera, s: Solid): boolean {
-		const style = math.floor(hash01(s.x, s.y, 21) * CAR_STYLES) % CAR_STYLES;
+		// a van, a truck or a bus by its body (VEI-06), a car by a hash of the spot as ever
+		const style =
+			s.body !== undefined && s.body >= CAR_STYLES && s.body < VEHICLE_STYLES
+				? s.body
+				: math.floor(hash01(s.x, s.y, 21) * CAR_STYLES) % CAR_STYLES;
 		const mask = artId(CAR_MASK[style]);
 		const trim = artId(CAR_TRIM[style]);
 		if (mask === undefined || trim === undefined) return false;
@@ -2254,8 +2292,8 @@ export class WorldView {
 		const cy = s.y + s.h / 2 + sh.y;
 		const vertical = s.h > s.w;
 		const heading = s.heading;
-		const L = heading !== undefined ? TOWN.CAR_L : vertical ? s.h : s.w;
-		const W = heading !== undefined ? TOWN.CAR_W : vertical ? s.w : s.h;
+		const L = heading !== undefined ? bodyLength(s.body, TOWN.CAR_L) : vertical ? s.h : s.w;
+		const W = heading !== undefined ? bodyWidth(s.body, TOWN.CAR_W) : vertical ? s.w : s.h;
 		const a = heading ?? (vertical ? math.pi / 2 : 0);
 		const paint = state === CAR_BURNT ? BURNT : (s.tint ?? COLORS.car);
 		const so = this.shadow(cx, cy, 12);
@@ -2298,7 +2336,12 @@ export class WorldView {
 		if (state === CAR_BROKEN && damage !== undefined) {
 			part(r, cam, cx, cy, a, 0, 0, artOpts(damage, L, W, Z.structure + 2));
 		}
-		if (door) this.drawOpenDoor(r, cam, cx, cy, a, L, W, paint);
+		// Christmas (TEM-04): the snow that fell on it since the town emptied, over its roof, its hood and its boot
+		if (isChristmas()) {
+			const snow = artId(CAR_SNOW[style]);
+			if (snow !== undefined) part(r, cam, cx, cy, a, 0, 0, artOpts(snow, L, W, Z.structure + 2));
+		}
+		if (door) this.drawOpenDoor(r, cam, cx, cy, a, L, W, paint, doorHinge(s.body));
 		if (filling) this.drawHose(r, cam, cx, cy, a, L, W);
 		return true;
 	}
@@ -2313,8 +2356,9 @@ export class WorldView {
 		L: number,
 		W: number,
 		paint: Color3,
+		hinge: number,
 	): void {
-		const hingeF = L * 0.1;
+		const hingeF = L * hinge;
 		const hingeL = -W / 2 + 3;
 		const open = 0.95;
 		const len = 46;
