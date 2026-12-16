@@ -334,43 +334,43 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	/** overlay: suv: burnt out */
 	carWreck3: { id: "rbxassetid://79059763490920", w: 50, h: 25 },
 	/** mask: van: body (tint: paint) */
-	car4: { id: "", w: 55, h: 25 },
+	car4: { id: "rbxassetid://97840484939033", w: 55, h: 25 },
 	/** overlay: van: glass, lights, wheels, outline */
-	carTrim4: { id: "", w: 55, h: 25 },
+	carTrim4: { id: "rbxassetid://139080992192641", w: 55, h: 25 },
 	/** overlay: van: smashed windshield, scratches */
-	carDamage4: { id: "", w: 55, h: 25 },
+	carDamage4: { id: "rbxassetid://104868980205262", w: 55, h: 25 },
 	/** overlay: van: burnt out */
-	carWreck4: { id: "", w: 55, h: 25 },
+	carWreck4: { id: "rbxassetid://79439427091051", w: 55, h: 25 },
 	/** mask: truck: body (tint: paint) */
-	car5: { id: "", w: 80, h: 30 },
+	car5: { id: "rbxassetid://127741890107884", w: 80, h: 30 },
 	/** overlay: truck: glass, lights, wheels, outline */
-	carTrim5: { id: "", w: 80, h: 30 },
+	carTrim5: { id: "rbxassetid://100894011071685", w: 80, h: 30 },
 	/** overlay: truck: smashed windshield, scratches */
-	carDamage5: { id: "", w: 80, h: 30 },
+	carDamage5: { id: "rbxassetid://137711016073808", w: 80, h: 30 },
 	/** overlay: truck: burnt out */
-	carWreck5: { id: "", w: 80, h: 30 },
+	carWreck5: { id: "rbxassetid://80995392876943", w: 80, h: 30 },
 	/** mask: bus: body (tint: paint) */
-	car6: { id: "", w: 120, h: 30 },
+	car6: { id: "rbxassetid://108331162246753", w: 120, h: 30 },
 	/** overlay: bus: glass, lights, wheels, outline */
-	carTrim6: { id: "", w: 120, h: 30 },
+	carTrim6: { id: "rbxassetid://132030490784563", w: 120, h: 30 },
 	/** overlay: bus: smashed windshield, scratches */
-	carDamage6: { id: "", w: 120, h: 30 },
+	carDamage6: { id: "rbxassetid://93031454107889", w: 120, h: 30 },
 	/** overlay: bus: burnt out */
-	carWreck6: { id: "", w: 120, h: 30 },
+	carWreck6: { id: "rbxassetid://116815013903557", w: 120, h: 30 },
 	/** overlay: Christmas: snow on the sedan */
-	carSnow0: { id: "", w: 50, h: 25 },
+	carSnow0: { id: "rbxassetid://109896547487053", w: 50, h: 25 },
 	/** overlay: Christmas: snow on the hatch */
-	carSnow1: { id: "", w: 50, h: 25 },
+	carSnow1: { id: "rbxassetid://137987748609302", w: 50, h: 25 },
 	/** overlay: Christmas: snow on the pickup */
-	carSnow2: { id: "", w: 50, h: 25 },
+	carSnow2: { id: "rbxassetid://92469539202859", w: 50, h: 25 },
 	/** overlay: Christmas: snow on the suv */
-	carSnow3: { id: "", w: 50, h: 25 },
+	carSnow3: { id: "rbxassetid://84228712531777", w: 50, h: 25 },
 	/** overlay: Christmas: snow on the van */
-	carSnow4: { id: "", w: 55, h: 25 },
+	carSnow4: { id: "rbxassetid://120658169458017", w: 55, h: 25 },
 	/** overlay: Christmas: snow on the truck */
-	carSnow5: { id: "", w: 80, h: 30 },
+	carSnow5: { id: "rbxassetid://123738153491944", w: 80, h: 30 },
 	/** overlay: Christmas: snow on the bus */
-	carSnow6: { id: "", w: 120, h: 30 },
+	carSnow6: { id: "rbxassetid://134863404686238", w: 120, h: 30 },
 	/** sprite: wheelie bin */
 	bin: { id: "rbxassetid://116457535508158", w: 9, h: 9 },
 	/** sprite: spilled litter (flat) */
