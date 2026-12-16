@@ -10,6 +10,7 @@ import { OutfitLook, PetLook, cosmeticSlotOf, outfitLookOfEquip, petLookOfEquip 
 import { TITLES, TITLE_STAT_COUNT, titleStatIsBits, titleStatMax, titleToWire, unionBits } from "shared/data/titles";
 import { PlayStat, STAT_COUNT, statIsStamp, statMax } from "shared/data/stats";
 import { MP_PHASE } from "shared/net/mpConfig";
+import { mapTheme } from "shared/data/theme";
 
 /**
  * v1: raw client JSON (shopHave = pending packs). v2: server-validated, packsBought/packsOpened/costumes.
@@ -822,9 +823,14 @@ export function ownsCostume(save: PlayerSaveData, costumeId: number): boolean {
 	return (save.costumes[costumeId] ?? 0) > 0;
 }
 
-/** a retired costume (the Zombie) is listed in the wardrobe and counted only by whoever already owns it (MON-04) */
+/**
+ * a retired costume (the Zombie) is listed in the wardrobe and counted only by whoever already owns it (MON-04); a
+ * seasonal one (the Christmas outfits) also by anyone while its season is on (TEM-05)
+ */
 export function costumeListed(save: PlayerSaveData, c: CostumeDef): boolean {
-	return c.retired !== true || ownsCostume(save, c.id);
+	if (ownsCostume(save, c.id)) return true;
+	// out of its season a seasonal outfit (TEM-05) leaves the wardrobe for whoever never bought it
+	return c.retired !== true && (c.season === undefined || c.season === mapTheme());
 }
 
 /** equipment in the inventory, or a cosmetic permanently unlocked by a costume */

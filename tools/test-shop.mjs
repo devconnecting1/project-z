@@ -1446,6 +1446,35 @@ function main() {
 			"the retired Zombie and the outfits earned at day 15 and day 50 cannot be bought: refused, nothing taken",
 			`${notSold.map(c => c.name).join(", ")}; bad: ${notSoldBad.map(c => c.name).join(", ")}`,
 		);
+		// TEM-05 (2026-12-16): the Christmas outfits are sold only while the map is in its Christmas look; out of season
+		// the real server refuses them and the wardrobe hides them from who never bought them, never from who did
+		const THEME = require(join(SRC, "shared/data/theme.ts"));
+		const seasonal = COSTUMES.filter(c => c.season !== undefined);
+		const inSeason = THEME.mapTheme() === "christmas" && seasonal.every(c => SHOP.costumeOnSale(c));
+		THEME.setMapTheme("normal");
+		const fresh = SAVE.defaultSave();
+		const owner = SAVE.defaultSave();
+		for (const c of seasonal) owner.costumes[c.id] = 1;
+		const outBad = seasonal.filter(c => {
+			s.run(0.6);
+			save.money = 5000;
+			const r = s.shop(buyer, { kind: "buyCostume", costumeId: c.id });
+			return !(
+				r.ok === false &&
+				r.reason === "invalid" &&
+				save.money === 5000 &&
+				!SAVE.costumeListed(fresh, c) &&
+				SAVE.costumeListed(owner, c) &&
+				SAVE.ownsEquip(owner, c.equipId)
+			);
+		});
+		THEME.setMapTheme("christmas");
+		save.money = 3;
+		check(
+			seasonal.map(c => c.name).join(",") === "Elf,Holiday sweater" && inSeason && outBad.length === 0,
+			"TEM-05: Elf and Holiday sweater are on sale at Christmas; out of season the server refuses them, the wardrobe hides them from who never bought them and whoever bought them keeps them",
+			`${seasonal.map(c => c.name).join(", ")}; in season ${inSeason}; bad: ${outBad.map(c => c.name).join(", ")}`,
+		);
 		const costumeSinks = s
 			.economy(buyer.UserId)
 			.filter(r => r.flow === "Sink")

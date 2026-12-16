@@ -103,6 +103,8 @@ export const CONTEXT = {
 	Pilot: "cosmetic outfit name: an airline pilot's uniform",
 	Wanderer: "cosmetic outfit name: a ragged traveller's outfit, earned at day 15",
 	Veteran: "cosmetic outfit name: a battle-worn outfit, earned at day 50 (not a war veteran)",
+	Elf: "cosmetic outfit name: a Christmas elf costume, sold only at Christmas",
+	"Holiday sweater": "cosmetic outfit name: a knitted Christmas jumper, sold only at Christmas",
 	"Live to day": 'wardrobe status of a locked outfit, followed by a number: "Live to day 15"',
 
 	// skill names (shared/data/achievements.ts-style perks in the Bag's Skills tab); each context is that

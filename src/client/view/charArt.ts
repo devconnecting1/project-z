@@ -52,7 +52,7 @@ const HUMANOID_HALF_WIDTH = 18;
 
 /**
  * the survivors' sheets, their Fill and Rim masks: two outfits per sheet (charSheets.survivorSheet), A holds outfits
- * 0-1, B 2-3, ... K 20-21
+ * 0-1, B 2-3, ... K 20-21, L 22-23 (the Christmas outfits)
  */
 const SURVIVOR_SHEETS: ReadonlyArray<readonly [WorldArtName, WorldArtName, WorldArtName]> = [
 	["survivorsA", "survivorsAFill", "survivorsARim"],
@@ -66,6 +66,7 @@ const SURVIVOR_SHEETS: ReadonlyArray<readonly [WorldArtName, WorldArtName, World
 	["survivorsI", "survivorsIFill", "survivorsIRim"],
 	["survivorsJ", "survivorsJFill", "survivorsJRim"],
 	["survivorsK", "survivorsKFill", "survivorsKRim"],
+	["survivorsL", "survivorsLFill", "survivorsLRim"],
 ];
 
 /**

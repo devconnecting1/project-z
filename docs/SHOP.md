@@ -72,6 +72,8 @@ A coluna **Preço** é conferida linha a linha contra os dados pelo `test:shop` 
 | Pilot                 | Guarda-roupa › Outfits                                         | rare      | 250                           | moedas | a farda de piloto para sempre                                                                    | 13,5               | nada                                                                           |
 | Wanderer              | Guarda-roupa › Outfits                                         | top       | 0                             | —      | ganho ao chegar ao dia 15 numa vida (recorde `bestDay`); nunca vendido                           | —                  | nada                                                                           |
 | Veteran               | Guarda-roupa › Outfits                                         | top       | 0                             | —      | ganho ao chegar ao dia 50 numa vida (recorde `bestDay`); nunca vendido                           | —                  | nada                                                                           |
+| Elf                   | Guarda-roupa › Outfits                                         | rare      | 250                           | moedas | a roupa de elfo; à venda só enquanto o mapa está no Natal (TEM-05)                               | 13,5               | nada                                                                           |
+| Holiday sweater       | Guarda-roupa › Outfits                                         | rare      | 250                           | moedas | o suéter de Natal; à venda só enquanto o mapa está no Natal (TEM-05)                             | 13,5               | nada                                                                           |
 | Eagle                 | Guarda-roupa › Pets                                            | top       | 600                           | moedas | a águia (asas sempre abertas) para sempre                                                        | 32,4               | nada                                                                           |
 | Rebirth               | tela de morte, tela Survivor (lobby)                           | —         | 10 + 10·d² (10, 20, 50, 100…) | moedas | levanta agora, com a mochila; d = continues já pagos nesta vida (volta a 0 no New game)          | 0,5 o 1º; 9,2 o 5º | nada                                                                           |
 | Welcome gift          | Loja › Earn coins ("+20"), o aviso de boas-vindas              | fonte     | 20                            | moedas | uma vez, a todo save novo                                                                        | —                  | nada                                                                           |
@@ -82,7 +84,7 @@ A coluna **Preço** é conferida linha a linha contra os dados pelo `test:shop` 
 | Títulos               | Guarda-roupa › Titles                                          | —         | nunca vendido                 | —      | ganhos jogando (MON-05)                                                                          | —                  | nada                                                                           |
 | Conquistas            | Conquistas                                                     | —         | não pagam                     | —      | nada: "No coins or items: a record of what you did." (UI-14)                                     | —                  | nada                                                                           |
 | Vender itens          | —                                                              | —         | não existe                    | —      | não há venda; o ouro do banco é material de fabricação, não moeda                                | —                  | nada                                                                           |
-| Robux                 | Guarda-roupa: o painel do traje bloqueado ("See price")        | cosmético | 49 / 149 / 349                | Robux  | o mesmo traje ou pet das moedas, para sempre; nunca pacote, moeda, Rebirth ou XP (seção abaixo)  | —                  | 25 produtos de desenvolvedor (9 criados, 16 a criar); servidor privado: grátis |
+| Robux                 | Guarda-roupa: o painel do traje bloqueado ("See price")        | cosmético | 49 / 149 / 349                | Robux  | o mesmo traje ou pet das moedas, para sempre; nunca pacote, moeda, Rebirth ou XP (seção abaixo)  | —                  | 27 produtos de desenvolvedor (9 criados, 18 a criar); servidor privado: grátis |
 
 ## Roupas de 2026-12-16 (pedido do dono)
 
@@ -100,6 +102,14 @@ A coluna **Preço** é conferida linha a linha contra os dados pelo `test:shop` 
 - **Só o dono vê por enquanto:** o Guarda-roupa continua atrás de `PUBLIC_FEATURES.wardrobe: false`.
 - **O que o dono cria no Roblox** para vender em Robux: os 16 produtos novos da tabela "Os produtos que o dono cria",
   e cola cada id em `ROBUX_PRODUCT_IDS`. Até lá cada roupa nova sai só por moedas.
+
+## Roupas de Natal (pedido do dono, 2026-12-16)
+
+- **Elf** e **Holiday sweater**, raras (250 moedas, 149 Robux), o mesmo preço do Santa.
+- **Só à venda enquanto o mapa está no Natal** (`MAP_THEME`, TEM-05; `CostumeDef.season`): fora da estação o servidor
+  recusa a compra e o guarda-roupa esconde as duas de quem não tem. Quem comprou fica com elas para sempre e usa o ano
+  todo. O Santa continua à venda o ano todo.
+- **Só o dono vê por enquanto**, como o resto do guarda-roupa (`PUBLIC_FEATURES.wardrobe: false`).
 
 ## O modelo
 
@@ -305,33 +315,35 @@ Creator Hub → a experiência → **Monetization › Developer Products** → C
 purchases" e deixar **Unlisted** ("Hide from Shop"): o jogo só vende pelo seu próprio prompt. Depois, colar cada id em
 `src/shared/data/robuxProducts.ts` (`ROBUX_PRODUCT_IDS`, pelo nome do traje), `npm run build`, commit.
 
-| Nome do produto            | Preço (R$) | Faixa  | Descrição (inglês, a da página do produto)                                                      | Ícone sugerido                                  |
-| -------------------------- | ---------- | ------ | ----------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Last Town — Pigeon         | 49         | common | Unlocks the Pigeon pet in the Wardrobe, for good. Cosmetic only: it changes nothing in a night. | o ladrilho do Pigeon no guarda-roupa, 512 × 512 |
-| Last Town — White pigeon   | 49         | common | Unlocks the White pigeon pet in the Wardrobe, for good. Cosmetic only.                          | o ladrilho do White pigeon                      |
-| Last Town — Carolina       | 49         | common | Unlocks the Carolina dog in the Wardrobe, for good. Cosmetic only.                              | o ladrilho da Carolina                          |
-| Last Town — Malamute       | 149        | rare   | Unlocks the Malamute dog in the Wardrobe, for good. Cosmetic only.                              | o ladrilho do Malamute                          |
-| Last Town — Doberman       | 149        | rare   | Unlocks the Doberman dog in the Wardrobe, for good. Cosmetic only.                              | o ladrilho do Doberman                          |
-| Last Town — Santa          | 149        | rare   | Unlocks the Santa outfit in the Wardrobe, for good. Cosmetic only.                              | o sobrevivente de Santa, como na prévia         |
-| Last Town — Cowboy         | 149        | rare   | Unlocks the Cowboy outfit in the Wardrobe, for good. Cosmetic only.                             | o sobrevivente de Cowboy                        |
-| Last Town — Eagle          | 349        | top    | Unlocks the Eagle pet in the Wardrobe, for good. Cosmetic only.                                 | a águia de asas abertas                         |
-| Last Town — Zombie         | 349        | top    | Unlocks the Zombie outfit in the Wardrobe, for good. Cosmetic only.                             | fora de venda: não apagar, paga recibos antigos |
-| Last Town — Firefighter    | 149        | rare   | Unlocks the Firefighter outfit in the Wardrobe, for good. Cosmetic only.                        | o sobrevivente de Firefighter                   |
-| Last Town — Police officer | 149        | rare   | Unlocks the Police officer outfit in the Wardrobe, for good. Cosmetic only.                     | o sobrevivente de Police officer                |
-| Last Town — Medic          | 149        | rare   | Unlocks the Medic outfit in the Wardrobe, for good. Cosmetic only.                              | o sobrevivente de Medic                         |
-| Last Town — Mechanic       | 49         | common | Unlocks the Mechanic outfit in the Wardrobe, for good. Cosmetic only.                           | o sobrevivente de Mechanic                      |
-| Last Town — Soldier        | 349        | top    | Unlocks the Soldier outfit in the Wardrobe, for good. Cosmetic only.                            | o sobrevivente de Soldier                       |
-| Last Town — Hazmat         | 349        | top    | Unlocks the Hazmat outfit in the Wardrobe, for good. Cosmetic only.                             | o sobrevivente de Hazmat                        |
-| Last Town — Hunter         | 149        | rare   | Unlocks the Hunter outfit in the Wardrobe, for good. Cosmetic only.                             | o sobrevivente de Hunter                        |
-| Last Town — Builder        | 49         | common | Unlocks the Builder outfit in the Wardrobe, for good. Cosmetic only.                            | o sobrevivente de Builder                       |
-| Last Town — Chef           | 49         | common | Unlocks the Chef outfit in the Wardrobe, for good. Cosmetic only.                               | o sobrevivente de Chef                          |
-| Last Town — Biker          | 149        | rare   | Unlocks the Biker outfit in the Wardrobe, for good. Cosmetic only.                              | o sobrevivente de Biker                         |
-| Last Town — Scientist      | 149        | rare   | Unlocks the Scientist outfit in the Wardrobe, for good. Cosmetic only.                          | o sobrevivente de Scientist                     |
-| Last Town — Farmer         | 49         | common | Unlocks the Farmer outfit in the Wardrobe, for good. Cosmetic only.                             | o sobrevivente de Farmer                        |
-| Last Town — Lumberjack     | 49         | common | Unlocks the Lumberjack outfit in the Wardrobe, for good. Cosmetic only.                         | o sobrevivente de Lumberjack                    |
-| Last Town — Mail carrier   | 49         | common | Unlocks the Mail carrier outfit in the Wardrobe, for good. Cosmetic only.                       | o sobrevivente de Mail carrier                  |
-| Last Town — Prisoner       | 49         | common | Unlocks the Prisoner outfit in the Wardrobe, for good. Cosmetic only.                           | o sobrevivente de Prisoner                      |
-| Last Town — Pilot          | 149        | rare   | Unlocks the Pilot outfit in the Wardrobe, for good. Cosmetic only.                              | o sobrevivente de Pilot                         |
+| Nome do produto             | Preço (R$) | Faixa  | Descrição (inglês, a da página do produto)                                                      | Ícone sugerido                                  |
+| --------------------------- | ---------- | ------ | ----------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Last Town — Pigeon          | 49         | common | Unlocks the Pigeon pet in the Wardrobe, for good. Cosmetic only: it changes nothing in a night. | o ladrilho do Pigeon no guarda-roupa, 512 × 512 |
+| Last Town — White pigeon    | 49         | common | Unlocks the White pigeon pet in the Wardrobe, for good. Cosmetic only.                          | o ladrilho do White pigeon                      |
+| Last Town — Carolina        | 49         | common | Unlocks the Carolina dog in the Wardrobe, for good. Cosmetic only.                              | o ladrilho da Carolina                          |
+| Last Town — Malamute        | 149        | rare   | Unlocks the Malamute dog in the Wardrobe, for good. Cosmetic only.                              | o ladrilho do Malamute                          |
+| Last Town — Doberman        | 149        | rare   | Unlocks the Doberman dog in the Wardrobe, for good. Cosmetic only.                              | o ladrilho do Doberman                          |
+| Last Town — Santa           | 149        | rare   | Unlocks the Santa outfit in the Wardrobe, for good. Cosmetic only.                              | o sobrevivente de Santa, como na prévia         |
+| Last Town — Cowboy          | 149        | rare   | Unlocks the Cowboy outfit in the Wardrobe, for good. Cosmetic only.                             | o sobrevivente de Cowboy                        |
+| Last Town — Eagle           | 349        | top    | Unlocks the Eagle pet in the Wardrobe, for good. Cosmetic only.                                 | a águia de asas abertas                         |
+| Last Town — Zombie          | 349        | top    | Unlocks the Zombie outfit in the Wardrobe, for good. Cosmetic only.                             | fora de venda: não apagar, paga recibos antigos |
+| Last Town — Firefighter     | 149        | rare   | Unlocks the Firefighter outfit in the Wardrobe, for good. Cosmetic only.                        | o sobrevivente de Firefighter                   |
+| Last Town — Police officer  | 149        | rare   | Unlocks the Police officer outfit in the Wardrobe, for good. Cosmetic only.                     | o sobrevivente de Police officer                |
+| Last Town — Medic           | 149        | rare   | Unlocks the Medic outfit in the Wardrobe, for good. Cosmetic only.                              | o sobrevivente de Medic                         |
+| Last Town — Mechanic        | 49         | common | Unlocks the Mechanic outfit in the Wardrobe, for good. Cosmetic only.                           | o sobrevivente de Mechanic                      |
+| Last Town — Soldier         | 349        | top    | Unlocks the Soldier outfit in the Wardrobe, for good. Cosmetic only.                            | o sobrevivente de Soldier                       |
+| Last Town — Hazmat          | 349        | top    | Unlocks the Hazmat outfit in the Wardrobe, for good. Cosmetic only.                             | o sobrevivente de Hazmat                        |
+| Last Town — Hunter          | 149        | rare   | Unlocks the Hunter outfit in the Wardrobe, for good. Cosmetic only.                             | o sobrevivente de Hunter                        |
+| Last Town — Builder         | 49         | common | Unlocks the Builder outfit in the Wardrobe, for good. Cosmetic only.                            | o sobrevivente de Builder                       |
+| Last Town — Chef            | 49         | common | Unlocks the Chef outfit in the Wardrobe, for good. Cosmetic only.                               | o sobrevivente de Chef                          |
+| Last Town — Biker           | 149        | rare   | Unlocks the Biker outfit in the Wardrobe, for good. Cosmetic only.                              | o sobrevivente de Biker                         |
+| Last Town — Scientist       | 149        | rare   | Unlocks the Scientist outfit in the Wardrobe, for good. Cosmetic only.                          | o sobrevivente de Scientist                     |
+| Last Town — Farmer          | 49         | common | Unlocks the Farmer outfit in the Wardrobe, for good. Cosmetic only.                             | o sobrevivente de Farmer                        |
+| Last Town — Lumberjack      | 49         | common | Unlocks the Lumberjack outfit in the Wardrobe, for good. Cosmetic only.                         | o sobrevivente de Lumberjack                    |
+| Last Town — Mail carrier    | 49         | common | Unlocks the Mail carrier outfit in the Wardrobe, for good. Cosmetic only.                       | o sobrevivente de Mail carrier                  |
+| Last Town — Prisoner        | 49         | common | Unlocks the Prisoner outfit in the Wardrobe, for good. Cosmetic only.                           | o sobrevivente de Prisoner                      |
+| Last Town — Pilot           | 149        | rare   | Unlocks the Pilot outfit in the Wardrobe, for good. Cosmetic only.                              | o sobrevivente de Pilot                         |
+| Last Town — Elf             | 149        | rare   | Unlocks the Elf outfit in the Wardrobe, for good. Cosmetic only.                                | o sobrevivente de Elf                           |
+| Last Town — Holiday sweater | 149        | rare   | Unlocks the Holiday sweater outfit in the Wardrobe, for good. Cosmetic only.                    | o sobrevivente de Holiday sweater               |
 
 Os ícones podem sair do código real (a `SurvivorPreview` do guarda-roupa, pelo mesmo caminho de
 `tools/render-menus.mjs`); a ferramenta que os gravaria em `docs/promo/products/` **ainda não existe** (pendente): por

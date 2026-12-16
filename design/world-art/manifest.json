@@ -1324,6 +1324,30 @@
 			"description": "survivorsK: white outlines of the same cells (tint: the red hit outline, LEG-02)"
 		},
 		{
+			"name": "survivorsL",
+			"file": "survivorsL.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 800,
+			"description": "survivors, the Christmas outfits Elf and Holiday sweater (TEM-05): 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)"
+		},
+		{
+			"name": "survivorsLFill",
+			"file": "survivorsLFill.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsL: white silhouettes of the same cells (tint: hit flash, poison)"
+		},
+		{
+			"name": "survivorsLRim",
+			"file": "survivorsLRim.png",
+			"kind": "mask",
+			"w": 640,
+			"h": 800,
+			"description": "survivorsL: white outlines of the same cells (tint: the red hit outline, LEG-02)"
+		},
+		{
 			"name": "weapons",
 			"file": "weapons.png",
 			"kind": "sheet",

@@ -64,6 +64,9 @@ export const ROBUX_PRODUCT_IDS: { [costumeName: string]: number } = {
 	"Mail carrier": 0,
 	Prisoner: 0,
 	Pilot: 0,
+	// the Christmas outfits (TEM-05): 0 until the owner creates each product; coins only until then
+	Elf: 0,
+	"Holiday sweater": 0,
 };
 
 /** the Robux price of COSTUMES[costumeId] (its tier's), or undefined for none */

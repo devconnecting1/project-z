@@ -108,4 +108,7 @@ export const EQUIPS: Array<EquipDef> = [
 	{ id: 41, name: "Pilot", kind: 4, def: 0, speed: 0 },
 	{ id: 42, name: "Wanderer", kind: 4, def: 0, speed: 0 },
 	{ id: 43, name: "Veteran", kind: 4, def: 0, speed: 0 },
+	// the Christmas outfits (TEM-05): sold only while the map wears its Christmas look, kept for good once bought
+	{ id: 44, name: "Elf", kind: 4, def: 0, speed: 0 },
+	{ id: 45, name: "Holiday sweater", kind: 4, def: 0, speed: 0 },
 ];

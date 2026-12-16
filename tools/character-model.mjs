@@ -100,7 +100,7 @@ const SIDES = [-1, 1];
 // ================================================================ survivors
 
 /** OutfitLook (shared/data/cosmetics.ts): 0 plain, 1 Santa, 2 Zombie, 3 Cowboy, 4..21 the outfits of 2026-12-16 */
-export const OUTFITS = 22;
+export const OUTFITS = 24;
 
 const SKIN = charRamp(226, 184, 146);
 /**
@@ -209,6 +209,14 @@ const TRENCH = charRamp(44, 58, 104);
 const MASK = charRamp(52, 56, 60);
 const FILTER = charRamp(84, 88, 96);
 const MASK_LENS = charRamp(110, 150, 140);
+/** the Christmas outfits (TEM-05): an emerald far from the zombies' sage skin, so an elf never reads as one (LEG-03) */
+const ELF_GREEN = charRamp(30, 124, 78);
+const ELF_RED = charRamp(186, 40, 50);
+const ELF_HAT = charRamp(22, 98, 62);
+const ELF_BELT = charRamp(52, 40, 34);
+const SWEATER_RED = charRamp(190, 44, 52);
+const SWEATER_KNIT = charRamp(238, 234, 224);
+const SWEATER_GREEN = charRamp(40, 112, 66);
 
 /** a flat back pack, as the plain survivor's but in the outfit's colour */
 const backPack = (p, ramp, flap) => {
@@ -555,6 +563,48 @@ const MORE = {
 			p.oval(1.5, 0, 17, 17, MASK, 10, { lift: true, dome: 0.7, ring: true });
 			for (const side of SIDES) p.oval(5, side * 4, 5, 5, MASK_LENS, 11, { detail: true });
 			p.oval(9, 0, 5, 6, FILTER, 12, { lift: true, detail: true });
+		},
+	},
+	22: {
+		look: "Elf",
+		...{ torso: ELF_GREEN, sleeve: ELF_GREEN, cuff: SANTA_FUR, hand: SKIN, boots: ELF_RED, legs: ELF_RED },
+		crown: ELF_HAT,
+		crownSize: 17,
+		body: p => {
+			// Christmas (TEM-05): the green tunic, a red pointed collar, a dark belt with a gold buckle, a wrapped gift on the back
+			p.box(4, 0, 8, 28, ELF_RED, 3, { round: 3, dome: 0.8 });
+			for (const side of SIDES) p.box(4, side * 12, 5, 5, BADGE, 4, { round: 2.5, flat: true, detail: true });
+			p.box(-1, 0, 3, 28, ELF_BELT, 3, { flat: true });
+			p.box(-1, 0, 3, 4, BADGE, 4, { round: 1, flat: true, detail: true });
+			p.box(-11, 0, 9, 15, ELF_RED, 4, { round: 1.5, lift: true });
+			p.box(-11, 0, 9, 2.5, BADGE, 5, { flat: true });
+			p.box(-11, 0, 2.5, 15, BADGE, 5, { flat: true });
+		},
+		head: p => {
+			// the pointed hat, a darker green than the tunic: its brim of white fur over the brow, its tip falling back to
+			// one side with a gold bell
+			p.oval(1, 0, 16, 16, ELF_HAT, 10, { lift: true, dome: 0.6, ring: true });
+			p.box(-8, 3, 12, 8, ELF_HAT, 11, { round: 3.5, tilt: 0.35, dome: 0.5 });
+			p.oval(-14, 6, 5, 5, BADGE, 12, { lift: true, detail: true });
+			p.box(6, 0, 3.5, 15, SANTA_FUR, 12, { round: 1.5, dome: 0.5 });
+		},
+	},
+	23: {
+		look: "Holiday sweater",
+		...{ torso: SWEATER_RED, sleeve: SWEATER_RED, cuff: SWEATER_KNIT, hand: SKIN, boots: BOOTS, legs: DENIM },
+		crown: SWEATER_GREEN,
+		crownSize: 16,
+		body: p => {
+			// Christmas (TEM-05): the knitted red jumper with one white band across the shoulders and a green scarf whose
+			// tail hangs down the back (no pack, and no more stripes: the red must show from above)
+			p.box(4, 0, 2.5, 26, SWEATER_KNIT, 3, { flat: true });
+			p.box(-11, 6, 8, 4, SWEATER_GREEN, 4, { round: 2, lift: true });
+		},
+		head: p => {
+			// a green knitted beanie with a white rolled brim and a big white pom-pom: green over red from above
+			p.oval(1, 0, 16, 16, SWEATER_GREEN, 10, { lift: true, dome: 0.6, ring: true });
+			p.box(6, 0, 3.5, 15, SWEATER_KNIT, 11, { round: 1.5, dome: 0.5 });
+			p.oval(-1, 0, 6, 6, SWEATER_KNIT, 12, { lift: true, dome: 0.8 });
 		},
 	},
 };

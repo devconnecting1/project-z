@@ -252,6 +252,8 @@ const MORE_PALETTES: ReadonlyArray<
 	[OutfitLook.Pilot, [112, 76, 46], [226, 210, 176], Color3.fromRGB(92, 64, 40), [92, 64, 40]],
 	[OutfitLook.Wanderer, [172, 150, 112], [124, 96, 64], Color3.fromRGB(46, 46, 50), [172, 150, 112]],
 	[OutfitLook.Veteran, [36, 36, 42], [224, 180, 66], Color3.fromRGB(46, 46, 50), [52, 56, 60]],
+	[OutfitLook.Elf, [30, 124, 78], [186, 40, 50], COLORS.playerSkin, [22, 98, 62]],
+	[OutfitLook.HolidaySweater, [190, 44, 52], [238, 234, 224], COLORS.playerSkin, [40, 112, 66]],
 ];
 for (const [look, body, edge, hands, head] of MORE_PALETTES) {
 	const b = rgb(body);

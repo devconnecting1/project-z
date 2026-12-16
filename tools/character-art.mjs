@@ -500,7 +500,7 @@ export function sheetSpecs() {
 }
 
 /** survivor sheets are named A, B, ... (charArt.ts SURVIVOR_SHEET_NAMES) */
-const SHEET_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"];
+const SHEET_LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"];
 
 const DESCRIPTIONS = {
 	survivorsA:
@@ -542,6 +542,10 @@ const DESCRIPTIONS = {
 		"survivors, Wanderer (earned, day 15) and Veteran (earned, day 50): 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)",
 	survivorsKFill: "survivorsK: white silhouettes of the same cells (tint: hit flash, poison)",
 	survivorsKRim: "survivorsK: white outlines of the same cells (tint: the red hit outline, LEG-02)",
+	survivorsL:
+		"survivors, the Christmas outfits Elf and Holiday sweater (TEM-05): 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09)",
+	survivorsLFill: "survivorsL: white silhouettes of the same cells (tint: hit flash, poison)",
+	survivorsLRim: "survivorsL: white outlines of the same cells (tint: the red hit outline, LEG-02)",
 	weapons: "weapons in hand: each melee weapon swung and held, then the guns and bows (ART-09)",
 	zombies:
 		"zombies: walker, spitter, exploder, charger, jumper x 3 strides; spitter wind-ups, jumper in the air, charger charging (ART-10)",

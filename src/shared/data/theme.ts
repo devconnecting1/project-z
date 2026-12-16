@@ -1,6 +1,6 @@
 /*
  * The town's season (owner, 2026-12-16: "2 temáticas: Normal (atual) e Natal ... podendo mudar futuramente pra normal
- * sem remover nada"; DESIGN_RULES TEM-01..TEM-04). Two looks of the SAME town: "normal", the town as it has always been
+ * sem remover nada"; DESIGN_RULES TEM-01..TEM-05). Two looks of the SAME town: "normal", the town as it has always been
  * drawn, and "christmas", the same streets under snow -- snow on the lawns, the forest and the roofs, frost on the
  * crowns, snow falling, string lights on the houses, decorated pines, and the festive touches on the zombies and the
  * bosses. Nothing of the normal look is removed by the christmas one: every christmas piece sits BESIDE its normal
@@ -8,7 +8,8 @@
  * same word.
  *
  * The theme is a look and nothing else (TEM-02): no solid, no light the horde reads, no number of the simulation or
- * the save changes with it. The server never reads it; every client of a build reads the same word, so everyone in a
+ * the save changes with it. The server reads it for one thing only, which seasonal outfits the wardrobe sells (TEM-05:
+ * the Christmas outfits, kept for good once bought); every client of a build reads the same word, so everyone in a
  * town sees the same season.
  */
 export type MapTheme = "normal" | "christmas";

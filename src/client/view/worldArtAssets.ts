@@ -178,6 +178,9 @@ export type WorldArtName =
 	| "survivorsK"
 	| "survivorsKFill"
 	| "survivorsKRim"
+	| "survivorsL"
+	| "survivorsLFill"
+	| "survivorsLRim"
 	| "weapons"
 	| "zombies"
 	| "zombiesFill"
@@ -529,6 +532,12 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	survivorsKFill: { id: "", w: 640, h: 800 },
 	/** mask: survivorsK: white outlines of the same cells (tint: the red hit outline, LEG-02) */
 	survivorsKRim: { id: "", w: 640, h: 800 },
+	/** sheet: survivors, the Christmas outfits Elf and Holiday sweater (TEM-05): 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms (ART-09) */
+	survivorsL: { id: "", w: 640, h: 800 },
+	/** mask: survivorsL: white silhouettes of the same cells (tint: hit flash, poison) */
+	survivorsLFill: { id: "", w: 640, h: 800 },
+	/** mask: survivorsL: white outlines of the same cells (tint: the red hit outline, LEG-02) */
+	survivorsLRim: { id: "", w: 640, h: 800 },
 	/** sheet: weapons in hand: each melee weapon swung and held, then the guns and bows (ART-09) */
 	weapons: { id: "rbxassetid://86084023102062", w: 768, h: 840 },
 	/** sheet: zombies: walker, spitter, exploder, charger, jumper x 3 strides; spitter wind-ups, jumper in the air, charger charging (ART-10) */
@@ -745,6 +754,9 @@ export const WORLD_ART_NAMES: Array<WorldArtName> = [
 	"survivorsK",
 	"survivorsKFill",
 	"survivorsKRim",
+	"survivorsL",
+	"survivorsLFill",
+	"survivorsLRim",
 	"weapons",
 	"zombies",
 	"zombiesFill",

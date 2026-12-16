@@ -46,9 +46,11 @@ export const OutfitLook = {
 	Pilot: 19,
 	Wanderer: 20,
 	Veteran: 21,
+	Elf: 22,
+	HolidaySweater: 23,
 } as const;
 export type OutfitLook = (typeof OutfitLook)[keyof typeof OutfitLook];
-export const OUTFIT_LOOK_MAX = 21;
+export const OUTFIT_LOOK_MAX = 23;
 
 /** which animal follows the survivor; 0 = none */
 export const PetLook = {
@@ -95,6 +97,8 @@ const OUTFIT_EQUIP: Array<number> = [
 	equipIdOf("Pilot"),
 	equipIdOf("Wanderer"),
 	equipIdOf("Veteran"),
+	equipIdOf("Elf"),
+	equipIdOf("Holiday sweater"),
 ];
 const PET_EQUIP: Array<number> = [
 	-1,

@@ -219,6 +219,8 @@ export const LANG_TABLE: Array<string> = [
 	"Wanderer",
 	"Police officer",
 	"Veteran",
+	"Elf",
+	"Holiday sweater",
 	// the wardrobe's earned outfits (Wanderer, Veteran): the day that unlocks them, and why nothing buys them
 	"Live to day",
 	"Earned by surviving that many days in one life. It is never sold.",
