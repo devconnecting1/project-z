@@ -249,6 +249,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Zombies see, hear and remember: sight with a cone and a range that the dark and the weather shorten, hearing by what you do (a shot, running, building, breaking glass), and four states you can read on the zombie itself: a blue dot when it is idle, a gold question mark when it is suspicious or searching, a red exclamation mark when it is chasing you.",
 					"At night the horde keeps coming until dawn, thicker after 01:00, around the survivors and never on top of them, and it grows with the number of survivors who are close together.",
 					"The bosses wake from day 8, each on a different day, and each one comes back 8 to 12 days after it last woke, never two of the same kind at once.",
+					"A day now lasts about 5 and a half minutes and a night about 4 and a half, so the night horde has time to build; a whole day is still about 10 minutes.",
 				],
 			},
 			{

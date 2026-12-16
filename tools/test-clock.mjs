@@ -231,8 +231,9 @@ function section(title) {
 const TICK_DT = 1 / 60;
 const HOURS = CLOCK.HOURS_PER_DAY;
 const abs = c => c.day * HOURS + c.dayTime;
-/** real seconds of one game day: 13 h of day at 0.8× plus 11 h of night at 1.2× */
-const DAY_SECONDS = 13 / (DESIGN.TIME_SPEED * 0.8) + 11 / (DESIGN.TIME_SPEED * 1.2);
+/** real seconds of one game day: 13 h of day at DAY_CLOCK_FACTOR× plus 11 h of night at NIGHT_CLOCK_FACTOR× */
+const DAY_SECONDS =
+	13 / (DESIGN.TIME_SPEED * DESIGN.DAY_CLOCK_FACTOR) + 11 / (DESIGN.TIME_SPEED * DESIGN.NIGHT_CLOCK_FACTOR);
 
 /** a clock with scripted weather, so nothing in this file depends on a dice roll */
 function newClock(options = {}) {
@@ -250,7 +251,8 @@ section("1) the server's hour does not depend on how the ticks fall (§3.1, §4.
 
 {
 	// the three runs must cover EXACTLY the same real time, or the test would be measuring its own loop
-	const TICKS = Math.round(DAY_SECONDS * 1.5 * 60);
+	// (an even count, so the 30 Hz run takes exactly half as many steps)
+	const TICKS = Math.round(DAY_SECONDS * 1.5 * 30) * 2;
 	const runFor = TICKS * TICK_DT;
 	const fixed60 = newClock();
 	const fixed30 = newClock();
@@ -298,11 +300,11 @@ section("1) the server's hour does not depend on how the ticks fall (§3.1, §4.
 		Math.abs(whole.dayTime - split.dayTime) < 1e-12,
 		`${whole.dayTime.toFixed(9)} vs ${split.dayTime.toFixed(9)}`,
 	);
-	const nightSpeed = DESIGN.TIME_SPEED * 1.2;
-	const daySpeed = DESIGN.TIME_SPEED * 0.8;
+	const nightSpeed = DESIGN.TIME_SPEED * DESIGN.NIGHT_CLOCK_FACTOR;
+	const daySpeed = DESIGN.TIME_SPEED * DESIGN.DAY_CLOCK_FACTOR;
 	const expected = 18.99 + daySpeed * ((19 - 18.99) / daySpeed) + nightSpeed * (2 - (19 - 18.99) / daySpeed);
 	check(
-		"…and the night part really runs at 1.2×",
+		"…and the night part really runs at NIGHT_CLOCK_FACTOR×",
 		Math.abs(whole.dayTime - expected) < 1e-9,
 		`${whole.dayTime.toFixed(6)} vs ${expected.toFixed(6)}`,
 	);

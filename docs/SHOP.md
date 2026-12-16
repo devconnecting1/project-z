@@ -70,7 +70,7 @@ A coluna **Preço** é conferida linha a linha contra os dados pelo `test:shop` 
 
 Uma hora de jogo na cidade rende, com os números que o servidor paga (`coinsPerHour`), `3600 / 605,2` dias × a
 parte das meias-noites pagas × 3 moedas, mais os recordes × 10 e os chefes × 8. O dia de jogo tem **605,2 s reais**
-(06:00–19:00 a 0,8× e 19:00–06:00 a 1,2× `TIME_SPEED`, `shared/sim/clock.ts`; o teste integra o relógio do mundo e
+(06:00–19:00 a 0,94× e 19:00–06:00 a 0,95× `TIME_SPEED`, IA-09, `shared/sim/clock.ts`; o teste integra o relógio do mundo e
 confere). As suposições de cada perfil estão em `INCOME_PROFILES`, escritas para serem discutidas — e medidas: quando o
 jogo for público, o painel Economy do Creator Hub dá as fontes "Day survived", "Record milestone" e "Boss" por jogador
 (`docs/ANALYTICS.md`), e é com elas que o modelo se corrige.

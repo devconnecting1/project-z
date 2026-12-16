@@ -47,6 +47,10 @@ export const DESIGN = {
 
 	// day/night
 	TIME_SPEED: 0.0014 * 30, // per second
+	// IA-09 (owner, 2026-12-16): the day 06:00-19:00 runs at 0.94x and the night 19:00-06:00 at 0.95x TIME_SPEED, so the
+	// day is ~329 s and the night ~276 s of a ~605 s game day (it was 0.8x / 1.2x: day 387 s, night 218 s, same total)
+	DAY_CLOCK_FACTOR: 0.94,
+	NIGHT_CLOCK_FACTOR: 0.95,
 	DARK_ALPHA_MAX: 0.95,
 	DARK_ALPHA_NIGHT_SKILL: 0.9,
 	WEATHER_PERCENT: 10,

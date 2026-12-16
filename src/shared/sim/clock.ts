@@ -3,8 +3,8 @@
  * no random numbers: DayNight (client, F0) and the server's waves (F2) drive their own state with these rules, and a
  * client replays the server's clock between two Clock messages with them.
  *
- * Original speeds: the night runs 1.2× and the day 0.8× DESIGN.TIME_SPEED, i.e. a 605 s game day
- * (day 6h–19h 387 s + night 19h–6h 218 s).
+ * Speeds (IA-09): the day runs DAY_CLOCK_FACTOR (0.94×) and the night NIGHT_CLOCK_FACTOR (0.95×) DESIGN.TIME_SPEED,
+ * i.e. a ~605 s game day (day 6h–19h ~329 s + night 19h–6h ~276 s). The original was 0.8× / 1.2× (387 s + 218 s).
  */
 import { DESIGN } from "shared/engine/constants";
 
@@ -43,7 +43,7 @@ export const HORDE_PHASES: ReadonlyArray<{ from: number; to: number }> = [
 
 /**
  * The hour the night ends (MP-21). It is 06:00 and not the 07:00 of "Good morning": 06:00 is where
- * `isNightAt` turns false and the clock goes back to day speed, so 19:00 → 06:00 is the 11 h at 1.2× the
+ * `isNightAt` turns false and the clock goes back to day speed, so 19:00 → 06:00 is the 11 h at NIGHT_CLOCK_FACTOR× the
  * rule prices the night at (~3.6 real minutes). A survivor who has to wait out the night waits for THIS.
  */
 export const DAY_BREAK_HOUR = 6;
@@ -61,7 +61,7 @@ export function isNightAt(dayTime: number): boolean {
 
 /** game hours per real second at this time of day */
 export function clockSpeed(dayTime: number): number {
-	return DESIGN.TIME_SPEED * (isNightAt(dayTime) ? 1.2 : 0.8);
+	return DESIGN.TIME_SPEED * (isNightAt(dayTime) ? DESIGN.NIGHT_CLOCK_FACTOR : DESIGN.DAY_CLOCK_FACTOR);
 }
 
 /**
@@ -72,7 +72,7 @@ export function clockSpeed(dayTime: number): number {
  * the clock depend on where the ticks happened to fall.
  */
 function forwardSpeed(dayTime: number): number {
-	return DESIGN.TIME_SPEED * (dayTime >= 19 || dayTime < 6 ? 1.2 : 0.8);
+	return DESIGN.TIME_SPEED * (dayTime >= 19 || dayTime < 6 ? DESIGN.NIGHT_CLOCK_FACTOR : DESIGN.DAY_CLOCK_FACTOR);
 }
 
 /** the next hour at which the speed changes, starting from `dayTime` in [0, 24); 30 = 06:00 of the next day */
