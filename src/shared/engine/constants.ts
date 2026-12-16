@@ -111,7 +111,10 @@ export const TOWN = {
 	/** avenue (~14 m, two lanes each way + planted median): one N–S and one E–W, crossing downtown */
 	AVENUE_W: 6 * 128,
 	MEDIAN_W: 96,
-	/** target lot size between roads (actual lots vary ±ROAD_JITTER per side) */
+	/**
+	 * typical lot size, for distances measured in blocks (lotRing, placeCampus): the real lots are not one size any
+	 * more -- small downtown, big towards the forest (world.ts layoutRoads, DESIGN_RULES CID-06)
+	 */
 	LOT_TARGET: 1536,
 	ROAD_JITTER: 64,
 	/**
