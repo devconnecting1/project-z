@@ -239,7 +239,7 @@ const SCREENS = [
 		root: "Achievements",
 		control: "Close",
 		open: () => {
-			findIn(layer.FindFirstChild("Lobby"), "Nav3").Activated.Fire();
+			findIn(layer.FindFirstChild("Lobby"), "Nav2").Activated.Fire();
 			flush();
 		},
 		selfClosing: true,
@@ -252,7 +252,7 @@ const SCREENS = [
 		root: "Records",
 		control: "Close",
 		open: () => {
-			findIn(layer.FindFirstChild("Lobby"), "Nav4").Activated.Fire();
+			findIn(layer.FindFirstChild("Lobby"), "Nav3").Activated.Fire();
 			flush();
 		},
 		selfClosing: true,
@@ -411,7 +411,7 @@ for (const sc of SCREENS) {
 	flush();
 }
 
-// MP-26: the Servers window with a pad, and the keeper's Restart town -- asked first, B leaves it unanswered
+// MP-26: the Servers window with a pad, and the Restart town question -- asked first, B leaves it unanswered
 {
 	ctx.phase = "lobby";
 	lastInput.type = Enum.UserInputType.Gamepad1;
@@ -447,37 +447,32 @@ for (const sc of SCREENS) {
 		JSON.stringify({ focusOnRow, joinOffBefore, fullStaysOff, openTurnsOn, sent }),
 	);
 
-	// Restart town: nobody but the keeper the server marked sees it
-	openLobby("hosted");
-	const lobbyRoot = layer.FindFirstChild("Lobby");
-	const restart = findIn(lobbyRoot, "RestartTown", "TextButton");
-	const hiddenForGuest = restart !== undefined && !shown(restart, layer);
-	closeLobby();
+	// Restart town left the menu with the Rooms plate (docs/ROOMS.md §8 decision 3): not even the keeper sees a button;
+	// the question itself (client/ui/servers.ts) still opens on Cancel, B leaves it unanswered and only Restart asks
 	player.SetAttribute("pz_town_keeper", true);
 	openLobby("hosted");
-	const restart2 = findIn(layer.FindFirstChild("Lobby"), "RestartTown", "TextButton");
-	const shownForKeeper = restart2 !== undefined && shown(restart2, layer) && restart2.Selectable === true;
+	const noButton = findIn(layer.FindFirstChild("Lobby"), "RestartTown", "TextButton") === undefined;
+	closeLobby();
 	townRequests.length = 0;
-	restart2?.Activated.Fire();
+	askRestartTown(ctx, SEED);
 	flush();
 	const popupUp = layer.FindFirstChild("PopupOverlay") !== undefined;
 	const onCancel = GuiService.SelectedObject?.Name === "PopupBtn1";
 	tap(pad("ButtonB"), true);
 	const dismissed = layer.FindFirstChild("PopupOverlay") === undefined && townRequests.length === 0;
-	restart2?.Activated.Fire();
+	askRestartTown(ctx, SEED);
 	flush();
 	findIn(layer.FindFirstChild("PopupOverlay"), "PopupBtn0")?.Activated.Fire();
 	flush();
 	const asked = townRequests.map(r => r.kind).join(",");
-	closeLobby();
 	player.SetAttribute("pz_town_keeper", undefined);
 	GuiService.SelectedObject = undefined;
 	lastInput.type = Enum.UserInputType.MouseMovement;
 	flush();
 	check(
-		"Restart town: escondido para quem nao e o dono; o dono ve, a pergunta abre no Cancel, o B fecha sem pedir nada e so o Restart pede",
-		hiddenForGuest && shownForKeeper && popupUp && onCancel && dismissed && asked === "restart",
-		JSON.stringify({ hiddenForGuest, shownForKeeper, popupUp, onCancel, dismissed, asked }),
+		"Restart town: nenhum botao no menu, nem para o dono; a pergunta abre no Cancel, o B fecha sem pedir nada e so o Restart pede",
+		noButton && popupUp && onCancel && dismissed && asked === "restart",
+		JSON.stringify({ noButton, popupUp, onCancel, dismissed, asked }),
 	);
 
 	// review of 0b44458, L5: a trip that neither leaves nor fails gives the list back after TRAVEL_TIMEOUT_S; and a
@@ -1644,7 +1639,7 @@ console.log("\n5) conquistas e recordes: o que a tela mostra e o que da para gan
 	save.deathCount = 2;
 	openLobby();
 	const nav = i => findIn(layer.FindFirstChild("Lobby"), `Nav${i}`);
-	const sub = findIn(nav(3), "Sub")?.Text;
+	const sub = findIn(nav(2), "Sub")?.Text;
 	const done = visible.filter(a => (save.achievements[a.id] ?? 0) >= a.max).length;
 	check(
 		"lobby: 'Achievements' conta as feitas sobre as visiveis (as escondidas fora: CON-03 / CON-04)",
@@ -1653,7 +1648,7 @@ console.log("\n5) conquistas e recordes: o que a tela mostra e o que da para gan
 	);
 	// a pad player opens it: the focus lands on the first row, so the D-pad can walk (and scroll) the list
 	lastInput.type = Enum.UserInputType.Gamepad1;
-	nav(3).Activated.Fire();
+	nav(2).Activated.Fire();
 	flush();
 	const dialog = layer.FindFirstChild("Achievements");
 	const rows = visible.map(a => findIn(dialog, `Ach${a.id}`));
@@ -1741,7 +1736,7 @@ console.log("\n5) conquistas e recordes: o que a tela mostra e o que da para gan
 	lastInput.type = Enum.UserInputType.MouseMovement;
 	findIn(dialog, "Close").Activated.Fire();
 	flush();
-	nav(4).Activated.Fire();
+	nav(3).Activated.Fire();
 	flush();
 	const records = layer.FindFirstChild("Records");
 	// the window's own rows (client/ui/table.ts: a row is "Row<n>", its cells "Clabel" / "Cvalue"), against what
@@ -1764,7 +1759,7 @@ console.log("\n5) conquistas e recordes: o que a tela mostra e o que da para gan
 	);
 	findIn(records, "Close").Activated.Fire();
 	flush();
-	const lobbySub = findIn(nav(4), "Sub")?.Text;
+	const lobbySub = findIn(nav(3), "Sub")?.Text;
 	check("...e a chapa Records diz o mesmo recorde", lobbySub === "Best day 12", lobbySub);
 	closeLobby();
 	save.achievements.fill(0);
@@ -2340,7 +2335,7 @@ function textsIn(root, where) {
 		},
 		"Lobby",
 	);
-	// MP-26: a hosted lobby seen by the town's keeper (Servers, Restart town), the Servers window in each of its states,
+	// MP-26: a hosted lobby seen by the town's keeper (Servers; no Restart town since 16 Dec 2026), the Servers window in each of its states,
 	// and the Restart town question
 	{
 		const player = service("Players").LocalPlayer;
@@ -2457,7 +2452,7 @@ function textsIn(root, where) {
 			ctx.save.achievements[12] = 17;
 			const h = showLobby(ctx, lobbyHandlers, lobbyStatus, "menu");
 			flush();
-			findIn(layer.FindFirstChild("Lobby"), "Nav3").Activated.Fire();
+			findIn(layer.FindFirstChild("Lobby"), "Nav2").Activated.Fire();
 			return () => {
 				layer.FindFirstChild("Achievements")?.Destroy();
 				h.close();

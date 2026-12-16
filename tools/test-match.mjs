@@ -603,6 +603,24 @@ section("1) the rules: the server kind, the offer, the ticket, the gates, the pl
 			!W.playSoloFrom(undefined),
 		"Play solo from a public, private or Studio server; never from a solo town or an unknown server",
 	);
+	check(
+		!W.cityFrom("public") &&
+			W.cityFrom("solo") &&
+			W.cityFrom("room") &&
+			W.cityFrom("private") &&
+			W.cityFrom("studio") &&
+			W.cityFrom(undefined),
+		"docs/ROOMS.md §8 decision 3: the public server is only a meeting point (no city); every other server has one",
+	);
+	check(
+		W.roomsFrom("public") &&
+			W.roomsFrom("private") &&
+			W.roomsFrom("studio") &&
+			!W.roomsFrom("solo") &&
+			!W.roomsFrom("room") &&
+			!W.roomsFrom(undefined),
+		"Rooms on the meeting point, a private server and Studio; never in a solo town, a room's match or offline",
+	);
 
 	const base = { kind: "public", status: "new", bestDay: 1, runOver: false, worldDay: 6, followed: false };
 	const offer = over => R.freshTownOffer({ ...base, ...over });
@@ -1186,9 +1204,12 @@ section("3) the real server: attributes, the offer, New town and Play solo, refu
 	const pD = s.join(dead, "dead");
 	s.run(1);
 	s.ask(pD, { k: "solo" });
+	// the public server is only a meeting point (docs/ROOMS.md §8 decision 3): no city holds the death here, so it
+	// goes with the survivor to their own town, where MP-21's choice is made
 	check(
-		s.lastNotice(pD)?.why === "dead" && s.notices(pD).every(n => n.k !== "offer"),
-		"a dead survivor: refused ('dead'), and never offered",
+		s.lastNotice(pD)?.s === "start" && s.notices(pD).every(n => n.k !== "offer"),
+		"a dead survivor on the meeting point: Play solo takes the death to their own town, and never offered",
+		JSON.stringify(s.lastNotice(pD)),
 	);
 
 	// a teleport that keeps failing

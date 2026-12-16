@@ -21,8 +21,11 @@ export const PUBLIC_FEATURES: Record<FeatureId, boolean> = {
 	wardrobe: false,
 	achievements: false,
 	titles: false,
-	/** the rooms (UI-18, MP-27): a group gathers in the lobby and travels together; the developer plays them first */
-	rooms: false,
+	/**
+	 * the rooms (UI-18, MP-27): a group gathers in the lobby and travels together. Open to everyone since the public
+	 * server became only a meeting point (the owner, 16 Dec 2026: docs/ROOMS.md §8 decision 3)
+	 */
+	rooms: true,
 	leaderboard: false,
 	/** the Statistics window (UI-23): the numbers the server counts of a survivor's life; the developer reads them first */
 	stats: false,

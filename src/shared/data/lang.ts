@@ -601,6 +601,9 @@ export const LANG_TABLE: Array<string> = [
 	// with Leave, Spectate and (when it can be paid) Rebirth now, then the thin bar on top ("Spectating" over the name,
 	// the arrows, "Daybreak in" over the count, Leave)
 	"You wake at daybreak in",
+	// MP-29: the line over a fallen survivor, under their name ("Wakes at daybreak in 3:06", "Wakes in 3:06")
+	"Wakes at daybreak in",
+	"Wakes in",
 	"survivor still standing",
 	"survivors still standing",
 	"Leave",
@@ -903,7 +906,7 @@ export const LANG_TABLE: Array<string> = [
 	"Your new life wakes at first light",
 	"Delivered when you enter the city",
 	"The town keeps its own day. This life and your record count yours.",
-	"Your survivor as everyone sees them, how long this life has lasted and what you carry.#Enter the city to play. The town keeps its own day, shared by everyone on this server.#Play solo takes you to a town of your own, on the day this life has reached: nobody else can join it.#When a run is over: Rebirth wakes you now for coins, waiting for daybreak is free and keeps this life, and New game starts a new life at day 1.#Outfits and pets are in the Wardrobe. Everyone sees them, and they change nothing else.",
+	"Your survivor as everyone sees them, how long this life has lasted and what you carry.#The server you join first is where survivors meet: open a room or join one to play.#Rooms: alone, you go to a town of your own on the day this life has reached. With others, a new life begins at day 1 for the whole group.#In a town, Enter the city to play. The town keeps its own day, shared by everyone on its server.#When a run is over: Rebirth wakes you now for coins, waiting for daybreak is free and keeps this life, and New game starts a new life at day 1.#Outfits and pets are in the Wardrobe. Everyone sees them, and they change nothing else.",
 	// MP-21's three ways out on the Survivor screen: Rebirth now, the free wait (the same life), New game
 	"Wait for daybreak",
 	"Rebirth wakes you now, for coins. Waiting for daybreak is free and keeps this life.#New game starts a new life at day 1, woken at first light. Level, skills, coins and packs are kept.",
@@ -979,6 +982,11 @@ export const LANG_TABLE: Array<string> = [
 	"Closing this window does not leave the room.",
 	"Gather a group here: when the clock runs out, everyone travels together to a new town.",
 	"In a room",
+	// the meeting point's Survivor screen and Town section (client/ui/survivor.ts, client/ui/lobby.ts; docs/ROOMS.md §8)
+	"Lobby",
+	"You are in a room. Rooms shows who is in it and when it leaves.",
+	"This server is where survivors meet. Open a room or join one:#alone, your own town on this life's day; with others, a new life at day 1.",
+	"This life has fallen. Alone, a room takes you to your own town to rebirth or wait for daybreak.#With others, a new life begins at day 1.",
 	"Something is still under way. Try again in a moment",
 	"You are already in a room",
 	"You are not in a room",

@@ -85,9 +85,10 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "new",
 				title: "Rooms",
 				items: [
-					"A new Rooms plate in the lobby. Create a room (public, friends only or private with a code) or join one: a room holds up to 8 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server.",
+					"Rooms live on the Survivor screen. The server you join first is where survivors meet: there is no town on it, so Rooms is the main button there. Create a room (public, friends only or private with a code) or join one: a room holds up to 8 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server.",
 					"When the countdown ends, the whole room travels together to a new town on a server of its own, at day 1 with a new life for everyone, and everybody starts at the same spot. Nobody else can join that town while you play, except a survivor of the room who dropped and comes back.",
-					"Rooms are still being tested, so the lobby shows them as In development for now.",
+					"A room of one takes you to a town of your own on the day your life has reached; this replaces the Play solo button. In a town of your own or a room's town, the Survivor screen shows Enter the city. On a private server Rooms sits beside Home and Enter the city.",
+					"Rooms are open to everyone. The Rooms plate and Restart town left the main menu; the Servers list stays there to find your friends.",
 				],
 			},
 			{
@@ -97,6 +98,15 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Walkers used to be people: they now wear the clothes they died in, such as office shirts, hospital scrubs, police and firefighter gear, aprons, hoodies, coveralls and T-shirts, so no two hordes look like copies. Big walkers wear them too.",
 					"Each zombie is a little different in shade and size, even in the same clothes, and it looks the same to everybody on the server.",
 					"Spitters, exploders, chargers and jumpers look exactly as before, so you still know what is coming at a glance.",
+				],
+			},
+			{
+				kind: "changed",
+				title: "Windows you can read from the street",
+				items: [
+					"Every outside window is drawn as a real window now: a light frame with a bar down the middle, a stone sill on the ground and glass that catches the sky, where it used to be a thin strip of dark glass.",
+					"A broken window keeps its frame, with the dark room behind it, teeth of glass still stuck in the frame and broken glass on the ground below, so you can tell at a glance which windows the horde can climb straight through.",
+					"Some windows have a curtain drawn behind the glass or a cracked pane, a few days after the outbreak. None has boards drawn on it: boards on a window are always a barricade someone built.",
 				],
 			},
 			{
@@ -122,6 +132,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				items: [
 					"When you fall and someone is still standing, the death screen is short and clear: Leave, Spectate, and Rebirth now when you have the coins. The line under You died tells when you wake at daybreak and how many survivors are still standing.",
 					"Spectate follows a survivor who is still standing: the camera goes to them and you see what they see, nothing more. The bar at the top says who it is and how long until daybreak. Switch who you watch with its arrows, or with the left and right keys, and leave when you like.",
+					"A survivor who falls now lies where they fell, still and dark, for everyone to see, yours included. Over the body their name stays, with when they wake: Wakes at daybreak in 3:06 by night, Wakes in 3:06 by day. The body blocks nobody and the zombies leave it alone.",
 					"While you watch, your own health, hotbar and touch controls are hidden (they showed a fallen survivor's numbers over someone else's view), and the bar is slim: about the height of the top buttons on any screen. If the survivor you watch falls or leaves, the bar moves you to the next one. When nobody is left, the town falls as before. The menu and the shop stay open to you while you watch, and the town goes on behind them.",
 				],
 			},
@@ -167,6 +178,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				items: [
 					"The Updates window lists what each update of the game changed, newest first. When the game updates it opens by itself once, the first time you reach the lobby. A brand new survivor is not shown it.",
 					"Last Town is in Beta. The lobby says BETA and the number of the update under the game name, the same number Settings shows, so a bug report can say which update it was. Until the Beta is finished, every change lands in this one update.",
+					"Windows opened from the lobby (Leaderboard, Records, Statistics, Achievements, Rooms, Updates and Servers) no longer darken the screen behind them. Like How to play and Settings, each one stands on its own over the town, and the lobby menu steps aside until you close it.",
 				],
 			},
 			{
@@ -213,8 +225,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "known",
 				title: "Known limits and what comes next",
 				items: [
-					"START still opens the Survivor screen. It will open the rooms and the server list once they are ready.",
-					"Coming next: the rooms, the Leaderboard and the Statistics open to everyone; new enemies that are not zombies, with a new boss; bosses that cannot walk through walls; more enemies as more survivors join a server.",
+					"Coming next: the Leaderboard and the Statistics open to everyone; new enemies that are not zombies, with a new boss; bosses that cannot walk through walls; more enemies as more survivors join a server.",
 					"The world map shows the whole town at once. A map that fills in as you explore is an idea for later.",
 				],
 			},
@@ -257,7 +268,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				items: [
 					"Up to six survivors per server, with no player-versus-player damage: bullets go through allies.",
 					"Revive a fallen ally by holding E next to them. A fallen survivor crawls and bleeds for 30 seconds.",
-					"Proximity chat (you hear whoever is close to you), a scoreboard on Q, name plates, a servers list in the lobby and a Play solo button that takes you to a town of your own.",
+					"Proximity chat (you hear whoever is close to you), a scoreboard on Q, name plates, a servers list in the lobby and rooms, where a room of one takes you to a town of your own.",
 					"The server is in charge of everything that matters: positions, damage, items, coins and building. Moving, aiming and shooting are predicted on your screen so they feel instant.",
 				],
 			},

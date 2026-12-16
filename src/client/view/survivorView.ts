@@ -35,6 +35,14 @@ const SUPPORTER_TRAIL = DARK.supporter;
 
 const WHITE = COLORS.white;
 const BLACK = COLORS.shadow;
+/**
+ * MP-29: the fallen survivor. The baked cell is multiplied by this grey (about 45% of its light), the flat drawing
+ * goes FALLEN_DARK of the way to black with a dark grey edge: lying still and unlit, it never reads as a survivor
+ * who is up, nor as the red of one who is down and can still be revived.
+ */
+const FALLEN_TINT = Color3.fromRGB(115, 115, 120);
+const FALLEN_DARK = 0.55;
+const FALLEN_EDGE = Color3.fromRGB(40, 40, 44);
 
 /** night light radius of a standing survivor (LUZ-02/MP-08: every survivor lights the map for everyone) */
 export const SURVIVOR_LIGHT_R = 250;
@@ -78,6 +86,11 @@ export interface SurvivorLook {
 	poisoned: boolean;
 	/** downed survivors crawl, unarmed (MP-03) */
 	downed: boolean;
+	/**
+	 * (MP-29) A fallen survivor waiting for daybreak or a Rebirth: the downed silhouette, still and darkened, where
+	 * they fell -- never the standing body, which read as alive. Wins over `downed`.
+	 */
+	dead: boolean;
 	/** a melee sweep is in progress */
 	swinging: boolean;
 	/** the blade's world angle and how far it reaches */
@@ -125,6 +138,7 @@ export function createLook(): SurvivorLook {
 		flash: 0,
 		poisoned: false,
 		downed: false,
+		dead: false,
 		swinging: false,
 		swingAngle: 0,
 		swingReach: 46,
@@ -184,7 +198,7 @@ function holdWeapon(row: number, f: number, l: number, rel: number, grip: number
  */
 export function drawSurvivor(r: Renderer, cam: Camera, look: SurvivorLook, trail: SwingTrail): void {
 	const art = survivorArtLive();
-	if (look.downed) {
+	if (look.downed || look.dead) {
 		trail.drawn = false;
 		drawDowned(r, cam, look, art);
 		return;
@@ -426,6 +440,9 @@ function drawStandingArt(r: Renderer, cam: Camera, look: SurvivorLook, flash: nu
  */
 function drawDowned(r: Renderer, cam: Camera, look: SurvivorLook, art: boolean): void {
 	const a = look.angle;
+	// MP-29: the fallen lie still (no crawl) and dark: the same body, so you can still tell WHO fell
+	const dead = look.dead;
+	const amp = dead ? 0 : math.max(look.feetAmp, 0.25);
 	part(r, cam, look.x + look.shadowX * 0.4, look.y + look.shadowY * 0.4, a, 0, 0, {
 		w: 48,
 		h: 28,
@@ -436,16 +453,18 @@ function drawDowned(r: Renderer, cam: Camera, look: SurvivorLook, art: boolean):
 	});
 	if (art) {
 		// one baked cell: flat on the belly, arms pulling, the survivor's-blood outline (ART-09, LEG-02)
-		const drag = math.sin(look.feetPhase) * math.max(look.feetAmp, 0.25);
+		const drag = math.sin(look.feetPhase) * amp;
 		const row = downedRow(look.outfit, drag);
-		drawSurvivorCell(r, cam, look.outfit, 0, row, columnOf(cam, a), look.x, look.y, look.z + 2, 1, WHITE);
+		const tint = dead ? FALLEN_TINT : WHITE;
+		drawSurvivorCell(r, cam, look.outfit, 0, row, columnOf(cam, a), look.x, look.y, look.z + 2, 1, tint);
 		return;
 	}
 	const pal = outfitPalette(look.outfit);
-	const body = pal.body.Lerp(COLORS.uiRed, 0.35);
-	const dark = COLORS.playerDark.Lerp(BLACK, 0.2);
+	const body = dead ? pal.body.Lerp(BLACK, FALLEN_DARK) : pal.body.Lerp(COLORS.uiRed, 0.35);
+	const dark = COLORS.playerDark.Lerp(BLACK, dead ? 0.5 : 0.2);
+	const edge = dead ? FALLEN_EDGE : COLORS.uiRed;
 	// legs trailing behind and arms pulling ahead, out of phase: a crawl, not a walk
-	const drag = math.sin(look.feetPhase) * 5 * math.max(look.feetAmp, 0.25);
+	const drag = math.sin(look.feetPhase) * 5 * amp;
 	for (const side of SIDES) {
 		part(r, cam, look.x, look.y, a, -18 + drag * side, side * 7, {
 			w: 18,
@@ -467,13 +486,13 @@ function drawDowned(r: Renderer, cam: Camera, look: SurvivorLook, art: boolean):
 		h: 22,
 		color: body,
 		cornerRadius: 9,
-		stroke: COLORS.uiRed,
+		stroke: edge,
 		strokeThickness: 2,
 		zIndex: look.z + 2,
 	});
 	// head down, cheek on the asphalt
 	r.drawCircle(cam, look.x + math.cos(a) * 17, look.y + math.sin(a) * 17, 18, {
-		color: pal.head.Lerp(COLORS.uiRed, 0.2),
+		color: dead ? pal.head.Lerp(BLACK, FALLEN_DARK) : pal.head.Lerp(COLORS.uiRed, 0.2),
 		stroke: BLACK,
 		strokeThickness: 1,
 		strokeAlpha: 0.5,

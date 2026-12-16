@@ -132,8 +132,16 @@ Game Settings → Places) é **32** (o lobby; uma partida de sala nunca recebe m
 2. **Entrada tardia.** Depois da largada, a sala fecha. **Recomendo fechar** (o servidor de partida não aceita ninguém
    fora da lista), com **reentrada** para quem caiu da conexão. Alternativa: a sala aceita entrada até o dia 3 (como o
    "servidor fechado depois do dia 5" do ROADMAP §1).
-3. **Salas públicas × a lista Servers de hoje.** **Recomendo as duas coexistirem**: a lista Servers continua levando ao
-   servidor público de longa vida (a "cidade que vive"); as salas são o jogo organizado. A aba nova do lobby: **Rooms**.
+3. **O servidor público é só o ponto de encontro (decisão do dono, 2026-12-16, substitui a de 2026-12-10).** Quem entra no
+   jogo chega a um servidor público, que **não tem cidade**: ali os sobreviventes se encontram e formam grupos. Na tela
+   **Survivor** desse servidor o botão **Rooms** toma o lugar da ação principal e não há Play solo nem Enter the city:
+   uma sala de **um** leva à cidade própria no dia desta vida (o caminho do Play solo, MP-13; com a vida caída, a escolha
+   da MP-21 é feita lá), uma sala com outros é vida nova no dia 1 para todos (decisão 1). Num servidor de sala ou numa
+   cidade própria a tela Survivor mostra só **Enter the city**; num servidor privado e no Studio, Enter the city e Rooms
+   (em ferro, ao lado do Home). A placa Rooms e o Restart town saíram do menu inicial; a lista **Servers** continua no
+   menu, para achar os amigos. As salas abrem para todos (`features.ts` `rooms: true`). Fica para depois: o servidor
+   ainda admite `EnterWorld` no público (os testes de integração usam o público como cidade) e a oferta de cidade nova
+   continua no fio, só que o cliente não a mostra no ponto de encontro.
 4. **Quanto esperar.** **90 s por padrão**, escolha do anfitrião 30–120 s; sala de amigos e privada podem esperar mais
    (até 5 min) porque o anfitrião convida por fora.
 5. **Um segundo place?** **Não** (§2).
@@ -155,7 +163,8 @@ Game Settings → Places) é **32** (o lobby; uma partida de sala nunca recebe m
 
 - **Onde:** `client/net/roomsClient.ts` (o remote `Rooms` atrás de uma porta que o teste troca por um servidor falso; lê cada mensagem
   defensivamente; um pedido no ar por vez; o relógio desce localmente e cada `room` o ressincroniza), `client/ui/rooms.ts` (a janela:
-  lista, formulário, código, sala de espera) e a placa **Rooms** do lobby (a primeira sob o START, só onde o Play solo é oferecido).
+  lista, formulário, código, sala de espera) e o botão **Rooms** da tela Survivor (decisão 3: a ação principal no ponto de encontro, ao lado do Home num servidor
+  privado ou no Studio, nenhum numa partida; `shared/match/matchWire.ts` `roomsFrom` / `cityFrom`).
   `npm run test:rooms-ui`. O `main.client.ts` não mudou (o lobby liga o cliente).
 - **A lista é global** (pedido do dono, 2026-12-10): mostra o que o servidor responde a `list` — as salas públicas abertas de **todos** os
   servidores do lobby —, com o cabeçalho "Rooms from every server"; nada na janela assume que a sala é local. O lobby público comporta

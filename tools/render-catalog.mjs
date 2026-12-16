@@ -961,6 +961,7 @@ function survivorLook(x, y, angle, o = {}) {
 	look.flash = o.flash ?? 0;
 	look.poisoned = o.poisoned ?? false;
 	look.downed = o.downed ?? false;
+	look.dead = o.dead ?? false;
 	look.swinging = o.swing !== undefined;
 	look.swingAngle = angle + (o.swing ?? 0);
 	look.supporter = o.supporter ?? false;
@@ -1120,16 +1121,21 @@ section("survivors", "the survivor in every outfit and facing, each weapon in ha
 		["downed (Santa)", { downed: true, outfit: OutfitLook.Santa }],
 		["downed (Cowboy)", { downed: true, outfit: OutfitLook.Cowboy }],
 		["swing (axe)", { weapon: 2, swing: -0.3 }],
+		// MP-29: the fallen, lying still and dark where they died (the downed silhouette, never the standing body)
+		["fallen", { dead: true }],
+		["fallen (Santa)", { dead: true, outfit: OutfitLook.Santa }],
+		["fallen (Cowboy)", { dead: true, outfit: OutfitLook.Cowboy }],
+		["fallen (Zombie)", { dead: true, outfit: OutfitLook.Zombie }],
 	];
 	sheet.add(
 		lineup({
-			rows: 2,
+			rows: 3,
 			cols: 4,
 			gap: 80,
 			draw: (st, shadow, x, y, i, j) => drawLook(st, survivorLook(x, y, 0.6, states[j * 4 + i][1]), shadow),
 			colLabel: i => states[i][0],
 		}),
-		"states (top: hit, hit, poisoned, poisoned / bottom: downed x3, swing)",
+		"states (top: hit, hit, poisoned, poisoned / middle: downed x3, swing / bottom: fallen x4, MP-29)",
 	);
 	done(sheet);
 });

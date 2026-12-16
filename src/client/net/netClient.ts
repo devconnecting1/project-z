@@ -265,6 +265,8 @@ const snapshots = new SnapshotBuffer();
 const roster = new Map<number, RosterEntry>();
 const queue = new Array<SnapshotPart>();
 const views = new Array<RemotePlayerView>();
+/** MP-29: the survivors lying dead, drawn fallen where they died; never in `views`, whose readers all mean the living */
+const fallen = new Array<RemotePlayerView>();
 /**
  * Watches the position every ally is about to be DRAWN at, and counts the jolts an eye would call a stutter
  * (see hitchMeter.ts). Reported in the [PZ-NET] line: offline, every layer that could cause one measures
@@ -908,6 +910,11 @@ export function remotePlayers(): ReadonlyArray<RemotePlayerView> {
 	return views;
 }
 
+/** MP-29: the other survivors lying dead this frame, where they fell (rebuilt with `remotePlayers`; do not keep it) */
+export function fallenPlayers(): ReadonlyArray<RemotePlayerView> {
+	return fallen;
+}
+
 /**
  * The horde, interpolated for this frame's render time. In phase 2 this is the ONLY horde a client has: the
  * local simulation is switched off (client/systems/zombieAI.ts), so what is drawn is what the server sent —
@@ -1080,6 +1087,7 @@ export function netReset(): void {
 	snapshots.reset();
 	queue.clear();
 	views.clear();
+	fallen.clear();
 	fxTimeline.clear();
 	pendingDeaths.clear();
 	deaths.clear();
@@ -1297,6 +1305,7 @@ function bind(refs: GameRefs): boolean {
 	snapshots.reset();
 	queue.clear();
 	views.clear();
+	fallen.clear();
 	fxTimeline.clear();
 	pendingDeaths.clear();
 	deaths.clear();
@@ -1414,14 +1423,19 @@ function send(now: number): void {
 /** step 5b: the interpolated slots plus what only the reliable roster knows (name, level) */
 function rebuildViews(): void {
 	views.clear();
+	fallen.clear();
 	for (const state of snapshots.states()) {
 		if (state.slot === mySlot) continue; // the local survivor is predicted, never interpolated
 		const entry = roster.get(state.slot);
 		// no roster entry yet: PlayerJoined is reliable and leads the first snapshot, so this is a single frame
 		if (entry === undefined) continue;
-		// a dead survivor has no body in F1 (§11.3: the downed / spectate flow is F4), and their plate retires
-		// with them. Which survivors are dead comes from the reliable channel, never from a snapshot bit.
-		if (entry.life === LifeState.Dead) continue;
+		// a dead survivor is not among the living (§11.3): the light, the chat, the minimap, the sounds and the shots
+		// all read `views`. Their body goes to `fallen` instead (MP-29), drawn lying where they fell. Which survivors
+		// are dead comes from the reliable channel, never from a snapshot bit.
+		if (entry.life === LifeState.Dead) {
+			fallen.push(viewOf(state, entry));
+			continue;
+		}
 		views.push(viewOf(state, entry));
 	}
 }

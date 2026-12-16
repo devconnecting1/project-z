@@ -558,6 +558,8 @@ If nobody is left standing, a new town begins at day 1."
 ,,,You wake at first light.
 ,,,Your new life starts at day 1.
 ,"followed by a countdown, e.g. ""You wake at daybreak in 3:17""",,You wake at daybreak in
+,,,Wakes at daybreak in
+,,,Wakes in
 ,,,survivor still standing
 ,,,survivors still standing
 ,button: leave this town for the lobby (your body still wakes at daybreak),,Leave
@@ -835,8 +837,9 @@ Pick an item to try it on in the preview, then buy or wear it."
 ,,,Delivered when you enter the city
 ,,,The town keeps its own day. This life and your record count yours.
 ,,,"Your survivor as everyone sees them, how long this life has lasted and what you carry.
-Enter the city to play. The town keeps its own day, shared by everyone on this server.
-Play solo takes you to a town of your own, on the day this life has reached: nobody else can join it.
+The server you join first is where survivors meet: open a room or join one to play.
+Rooms: alone, you go to a town of your own on the day this life has reached. With others, a new life begins at day 1 for the whole group.
+In a town, Enter the city to play. The town keeps its own day, shared by everyone on its server.
 When a run is over: Rebirth wakes you now for coins, waiting for daybreak is free and keeps this life, and New game starts a new life at day 1.
 Outfits and pets are in the Wardrobe. Everyone sees them, and they change nothing else."
 ,,,Wait for daybreak
@@ -917,6 +920,12 @@ You are still here: try again in a moment."
 ,,,Closing this window does not leave the room.
 ,,,"Gather a group here: when the clock runs out, everyone travels together to a new town."
 ,lobby plate note: you are in a room right now,,In a room
+,,,Lobby
+,,,You are in a room. Rooms shows who is in it and when it leaves.
+,,,"This server is where survivors meet. Open a room or join one:
+alone, your own town on this life's day; with others, a new life at day 1."
+,,,"This life has fallen. Alone, a room takes you to your own town to rebirth or wait for daybreak.
+With others, a new life begins at day 1."
 ,,,Something is still under way. Try again in a moment
 ,,,You are already in a room
 ,,,You are not in a room
@@ -1218,13 +1227,18 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"The map fills the whole screen, like a big-city map, at one fixed zoom that shows the streets around you: drag to look at other parts of the town, and the Center button brings you back. There is no zoom in or out. A Legend button opens and closes the legend."
 ,,,"The map shows only what a survivor already knows: never zombies, never what is inside a building. The town keeps running behind it. M, the X, Esc or B close it."
 ,,,"A minimap sits in the top-left corner of the HUD, with the streets and buildings and no trees, so it stays easy to read. Tap it to open the world map. A Minimap switch in Settings and in the world map brings it back after hiding it, and with the minimap hidden a small MAP plate in its corner opens the world map."
-,,,"A new Rooms plate in the lobby. Create a room (public, friends only or private with a code) or join one: a room holds up to 8 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server."
+,,,"Rooms live on the Survivor screen. The server you join first is where survivors meet: there is no town on it, so Rooms is the main button there. Create a room (public, friends only or private with a code) or join one: a room holds up to 8 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server."
 ,,,"When the countdown ends, the whole room travels together to a new town on a server of its own, at day 1 with a new life for everyone, and everybody starts at the same spot. Nobody else can join that town while you play, except a survivor of the room who dropped and comes back."
-,,,"Rooms are still being tested, so the lobby shows them as In development for now."
+,,,"A room of one takes you to a town of your own on the day your life has reached; this replaces the Play solo button. In a town of your own or a room's town, the Survivor screen shows Enter the city. On a private server Rooms sits beside Home and Enter the city."
+,,,Rooms are open to everyone. The Rooms plate and Restart town left the main menu; the Servers list stays there to find your friends.
 ,,,The horde was people
 ,,,"Walkers used to be people: they now wear the clothes they died in, such as office shirts, hospital scrubs, police and firefighter gear, aprons, hoodies, coveralls and T-shirts, so no two hordes look like copies. Big walkers wear them too."
 ,,,"Each zombie is a little different in shade and size, even in the same clothes, and it looks the same to everybody on the server."
 ,,,"Spitters, exploders, chargers and jumpers look exactly as before, so you still know what is coming at a glance."
+,,,Windows you can read from the street
+,,,"Every outside window is drawn as a real window now: a light frame with a bar down the middle, a stone sill on the ground and glass that catches the sky, where it used to be a thin strip of dark glass."
+,,,"A broken window keeps its frame, with the dark room behind it, teeth of glass still stuck in the frame and broken glass on the ground below, so you can tell at a glance which windows the horde can climb straight through."
+,,,"Some windows have a curtain drawn behind the glass or a cracked pane, a few days after the outbreak. None has boards drawn on it: boards on a window are always a barricade someone built."
 ,,,Boss health bars
 ,,,"Bosses now have a health bar: a big bar at the top of the screen with the boss's name and how much is left, and a thin bar over the boss in the street. The bar shows up when a boss is awake near you or coming for you, and goes away a few seconds after it is out of sight."
 ,,,"Trees, cars and bins run out"
@@ -1234,6 +1248,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"They fill up again after a while: a bin after half a day, a car after a day and a tree after two days of game time. If you emptied one, go and look for another."
 ,,,"When you fall and someone is still standing, the death screen is short and clear: Leave, Spectate, and Rebirth now when you have the coins. The line under You died tells when you wake at daybreak and how many survivors are still standing."
 ,,,"Spectate follows a survivor who is still standing: the camera goes to them and you see what they see, nothing more. The bar at the top says who it is and how long until daybreak. Switch who you watch with its arrows, or with the left and right keys, and leave when you like."
+,,,"A survivor who falls now lies where they fell, still and dark, for everyone to see, yours included. Over the body their name stays, with when they wake: Wakes at daybreak in 3:06 by night, Wakes in 3:06 by day. The body blocks nobody and the zombies leave it alone."
 ,,,"While you watch, your own health, hotbar and touch controls are hidden (they showed a fallen survivor's numbers over someone else's view), and the bar is slim: about the height of the top buttons on any screen. If the survivor you watch falls or leaves, the bar moves you to the next one. When nobody is left, the town falls as before. The menu and the shop stay open to you while you watch, and the town goes on behind them."
 ,,,"A new Statistics page in the lobby, after Records: play time, your last visit and how many lives you have lived."
 ,,,"Journey and Combat: zombies and bosses put down, the most zombies you put down in one night, metres walked, damage dealt and taken, shots fired and hit, accuracy and health restored."
@@ -1251,6 +1266,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Updates and the Beta
 ,,,"The Updates window lists what each update of the game changed, newest first. When the game updates it opens by itself once, the first time you reach the lobby. A brand new survivor is not shown it."
 ,,,"Last Town is in Beta. The lobby says BETA and the number of the update under the game name, the same number Settings shows, so a bug report can say which update it was. Until the Beta is finished, every change lands in this one update."
+,,,"Windows opened from the lobby (Leaderboard, Records, Statistics, Achievements, Rooms, Updates and Servers) no longer darken the screen behind them. Like How to play and Settings, each one stands on its own over the town, and the lobby menu steps aside until you close it."
 ,,,Touch controls and the HUD
 ,,,"The touch controls were redrawn: about a fifth smaller (no button under the 44 pixel thumb size), the move stick a dark disc with a light ring, the fire button a ring with a red core. The Bag, Menu and Use buttons carry a word instead of a drawing. The thumbs keep the bottom of the screen: the move stick on the left, the fire pad on the right, Use straight above the fire pad, Menu and Bag in the top-right corner. Left-handed mode mirrors them."
 ,,,"There is no Reload button on a phone any more: the weapon reloads by itself, at once when the magazine is empty, after a second of rest when it is half empty and always for a shotgun."
@@ -1272,8 +1288,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,The touch height sliders did nothing in their lower half; they now lower the control as well as raise it. A setting changed while your save was still arriving could be lost; it now goes into the save that arrives.
 ,,,"The school's roof sign has a darker chalkboard, easy to tell from the lawn in front of it."
 ,,,Known limits and what comes next
-,,,START still opens the Survivor screen. It will open the rooms and the server list once they are ready.
-,,,"Coming next: the rooms, the Leaderboard and the Statistics open to everyone; new enemies that are not zombies, with a new boss; bosses that cannot walk through walls; more enemies as more survivors join a server."
+,,,"Coming next: the Leaderboard and the Statistics open to everyone; new enemies that are not zombies, with a new boss; bosses that cannot walk through walls; more enemies as more survivors join a server."
 ,,,The world map shows the whole town at once. A map that fills in as you explore is an idea for later.
 ,,,The town and its pixel art
 ,,,"Every server builds a brand-new town from its seed: avenues and streets, sidewalks, 26 kinds of building (houses, shops, a school, a hospital, a bank, a town hall, a fire station, police, a college campus and more), 22 to 25 of them in each town, with trees, parked cars and street furniture. A new town is generated when the last survivor falls."
@@ -1295,7 +1310,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Co-op
 ,,,"Up to six survivors per server, with no player-versus-player damage: bullets go through allies."
 ,,,Revive a fallen ally by holding E next to them. A fallen survivor crawls and bleeds for 30 seconds.
-,,,"Proximity chat (you hear whoever is close to you), a scoreboard on Q, name plates, a servers list in the lobby and a Play solo button that takes you to a town of your own."
+,,,"Proximity chat (you hear whoever is close to you), a scoreboard on Q, name plates, a servers list in the lobby and rooms, where a room of one takes you to a town of your own."
 ,,,"The server is in charge of everything that matters: positions, damage, items, coins and building. Moving, aiming and shooting are predicted on your screen so they feel instant."
 ,,,"Progress, shop and settings"
 ,,,"Levels, skills, achievements, records, and earned titles (Survivor, Horde Breaker, Week One). Nothing in the game can be bought that changes how a night goes."

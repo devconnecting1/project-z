@@ -1659,8 +1659,9 @@ section("15) window glass (EDI-18): a pane breaking in view touches only its own
 	check(panes.length > 0, "the reference fight's screen has windows", `${panes.length}`);
 	const pane = panes[0];
 	const generated = WIN.windowIntact(pane);
-	// the shards on the ground, and the roof's edge over the window (its strip, the glint or the stubs of glass)
-	const layers = new Set([Z.floorDetail + 1, Z.roof + 2, Z.roof + 3]);
+	// the shards on the ground, and the window on the roof's edge (ART-19: its sill and frame, the glass or the hole, the
+	// teeth of glass, the mullion and the glint)
+	const layers = new Set([Z.floorDetail + 1, Z.roof + 1, Z.roof + 2, Z.roof + 3, Z.roof + 4]);
 	for (const [label, ids] of [
 		["flat", {}],
 		["art", allIds()],
@@ -1679,7 +1680,7 @@ section("15) window glass (EDI-18): a pane breaking in view touches only its own
 		});
 		check(
 			brk.created === 0 && brk.zWrites === 0 && [...brk.touched].every(f => layers.has(f.ZIndex)),
-			`${label}: the pane breaking writes only the shards and the roof's edge (Z.floorDetail + 1, Z.roof + 2..3), no ZIndex, nothing created`,
+			`${label}: the pane breaking writes only the shards and the roof's edge (Z.floorDetail + 1, Z.roof + 1..4), no ZIndex, nothing created`,
 			`${brk.writes} writes on ${brk.touched.size()} sprites: ${top(brk.byProp)}`,
 		);
 		const after = watch(() => {

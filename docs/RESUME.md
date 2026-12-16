@@ -1,4 +1,24 @@
-# Ponto de retomada (2026-12-10) — para abrir uma sessão nova e curta
+# Ponto de retomada (2026-12-16) — onde cada PR parou
+
+Rodada feita pelo Claude Duet com o dono (o limite de uso da sessão nuvem tinha acabado). Ordem combinada: **#84 → #85 → #86**, um de cada vez, com aviso e imagens de antes × depois quando cada um termina. **Merge e publicação no Roblox só com o "pode" do dono, a cada vez** (nada foi publicado).
+
+## Feito
+- **#82** (notas da Beta 0.1.0) e **#83** (mapa: zoom fixo em 2×, sem nomes de bairro, minimapa sem árvores; a ilha foi cancelada) estão na main.
+- **#84** (`claude/sem-fundo-escuro`): painéis sem o fundo escuro atrás, lobby (Play Solo / Enter the city só em servidor criado pelo jogador; Rooms só em Survivor), o corpo caído do jogador com "Wakes in" em cima, e as **janelas vistas de fora** redesenhadas (ART-19: moldura, travessa, peitoril, vidro com reflexo; a quebrada com dentes de vidro; cortina ou vidro trincado em algumas; nunca tábuas, que são a barricada da EDI-13). O dono aprovou o merge quando o `ci-ok` ficasse verde; ver o estado no PR. Antes × depois em `docs/art/windows/`.
+
+## #85 — quarteirões variados (o risco sério; o dono pode desfazer a qualquer momento)
+- Branch do PR: `claude/quarteiroes-variados` (draft). O trabalho de refazer está em **`claude/backup/quarteiroes-variados-wip`** (não revisado): `layoutRoads` só varia o espaçamento leste-oeste (`LOT_FAR=2304`, `LOT_WOBBLE=0.06`), `standardBlock` / `STANDARD_SLACK=1.12` / `areaShare`, parques, escolas e campus só em quarteirão padrão; `validate:world` passou em 25 sementes. Apagar `tools/_dbg_tmp.mjs`, `tools/_find_tmp.mjs` e `tools/_probe_tmp.mjs` antes de levar para o PR (o `_probe_tmp` mede o maior quadrado vazio por tipo de lote: base para a regra nova).
+- O que o dono disse: "você criou espaçamento desnecessário e cru... o de antes era melhor. Tem que fazer sentido sem afetar a originalidade das construções". Quarteirão maior = **mais prédios**, nunca vazio. E as matas: "não faz sentido um quadrado florestal sendo que geralmente é retangular, formatos diferentes" (retângulos de proporções variadas, formas em L, bordas densas, clareiras, trilhas).
+- Falta: formas variadas das áreas verdes; regra **CID-07** [auto] de área vazia (medir a base na main primeiro) e a regra irmã das matas; o changelog do #85 é da **0.2.0** (UI-16c: nada do #85 na entrada 0.1.0); validar 25 sementes, CI, e novo antes × depois **com uma área de mata**. Depois: ruas em T, becos sem saída, superquadras e a questão do anel viário.
+
+## #86 — veículos variados + áudio (ainda não começou)
+- Veículos: mais variedade, menos repetição (pedido do dono).
+- Áudio, na ordem do `docs/AUDIO_PLAN.md` (pedido de 2026-12-10): primeiro a **trilha** sintetizada (musicTitle, Dusk, NightCalm, Combat em 2 camadas, Boss, Dawn, Death; lá menor) com `tools/gen-music.mjs` e a página `docs/audio/preview.html` para o dono ouvir antes; depois os **sons novos** da lista do plano e o **polimento** dos atuais (bancos em `design/audio/banks/`, regras SND-01..08 na §12A, ROADMAP item 6). "Que faça sentido com recomendações."
+
+---
+
+# Ponto de retomada anterior (2026-12-10)
+
 
 **Por que existe:** a conversa chegou a ~780 mil tokens de contexto (78% de 1 M) e cada mensagem relê tudo isso; os agentes em paralelo (cada um com contexto próprio) e as suítes rodadas localmente gastaram o plano muito rápido. Uma sessão nova, começando por este arquivo, gasta uma fração disso.
 

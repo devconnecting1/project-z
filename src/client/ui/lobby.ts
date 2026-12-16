@@ -8,8 +8,7 @@ import { GAME_VERSION } from "shared/version";
 import { langGet } from "shared/data/lang";
 import { townNameOf } from "shared/data/townNames";
 import { MAX_PLAYERS } from "shared/net/mpConfig";
-import { TOWN_KEEPER_ATTR } from "shared/net/townNet";
-import { SERVER_KIND_ATTRIBUTE, ServerKind, playSoloFrom, readServerKind } from "shared/match/matchWire";
+import { SERVER_KIND_ATTRIBUTE, ServerKind, cityFrom, readServerKind, roomsFrom } from "shared/match/matchWire";
 import { roomsClient } from "../net/roomsClient";
 import { onWalletChanged } from "../systems/saveClient";
 import { SurvivorPreview } from "../view/cosmeticPreview";
@@ -21,8 +20,8 @@ import { PixelIcon, PixelIconKind } from "./pixelIcon";
 import { showLeaderboard } from "./leaderboard";
 import { showRecords } from "./records";
 import { showStatistics } from "./statistics";
-import { armRooms, roomsNote, showRooms } from "./rooms";
-import { askRestartTown, showServers } from "./servers";
+import { armRooms, showRooms } from "./rooms";
+import { showServers } from "./servers";
 import { RunState, SURVIVOR_WINDOW, SurvivorScreen } from "./survivor";
 import { SURFACE, TEXT, THEME, fontOf, space } from "./theme";
 import { onUpdatesRead, showUpdates } from "./updates";
@@ -53,24 +52,25 @@ export type { RunState } from "./survivor";
  *   │ ▶  START                  │   │                                    │
  *   │    Continue this run      │   │   the survivor, outfit and pet     │
  *   └───────────────────────────┘   │                                    │
- *   [👥 Rooms             In a room]   └────────────────────────────────────┘
- *   [🛍 Shop      Packs & costumes]   ┌ Brackenmere ─ [Restart town] [Servers] ┐
- *   [👕 Wardrobe             2 / 9]   │ [☀ Day 7   ] [👤 2 / 6  ] [✝ Day 12]      │
- *   [🏆 Achievements        3 / 18]   │   Afternoon    in town     last fell      │
- *   [▮ Records         Best day 12]   └──────────────────────────────────────────┘
- *   [▮ Statistics                ]
+ *   [🛍 Shop      Packs & costumes]   └────────────────────────────────────┘
+ *   [👕 Wardrobe             2 / 9]   ┌ Brackenmere ──────────────── [Servers] ┐
+ *   [🏆 Achievements        3 / 18]   │ [☀ Day 7   ] [👤 2 / 6  ] [✝ Day 12]      │
+ *   [▮ Records         Best day 12]   │   Afternoon    in town     last fell      │
+ *   [▮ Statistics                ]   └──────────────────────────────────────────┘
  *   [▮ Leaderboard               ]
  *   [? How to play               ]
  *   [↻ Updates                NEW]
  *   [⚙ Settings                  ]
  *   [★ Credits                   ]
  *
- * Rooms (client/ui/rooms.ts, UI-18) is there only where the server can send the survivor to a match -- the same servers that
- * offer Play solo -- and the plates under it close ranks when it is not.
+ * Rooms (client/ui/rooms.ts, UI-18) is not a plate here: it is the Survivor screen's, where a match is started from
+ * (the owner's rule of 16 Dec 2026, docs/ROOMS.md §8 decision 3).
  *
  * The Town section is titled with the town's NAME (MP-26: derived from the server's seed, shared/data/townNames.ts;
- * "Town" until the seed is heard). Hosted, its title line carries Servers (the public towns to join, client/ui/servers.ts)
- * and, for the town's keeper only -- the private server's owner, or an admin, as the server marks them -- Restart town.
+ * "Town" until the seed is heard). Hosted, its title line carries Servers (the servers to find friends on,
+ * client/ui/servers.ts). On the meeting point (the public server: no city) it is titled "Lobby" and its cells say this
+ * life's day and how many survivors are here to gather with. Restart town is no longer on the menu (the owner, 16 Dec
+ * 2026: the menu keeps what every player uses).
  *
  * No tips ticker: the tips live in How to play. The left survivor card is gone too: who the survivor is and what
  * they carry is the Survivor screen's, where the city is entered from; the menu keeps the survivor as a picture.
@@ -103,8 +103,6 @@ export interface LobbyHandlers {
 	onTutorial: (thenPlay?: boolean) => void;
 	/** the page on screen changed (main.client rebuilds a lobby on the page the player was on) */
 	onPage?: (page: LobbyPage) => void;
-	/** P0-2, the Survivor screen's Play solo (client/net/matchClient.ts); none = no button */
-	onPlaySolo?: () => void;
 }
 
 export interface LobbyStatus {
@@ -175,12 +173,12 @@ const NAV_W = 380;
 const START_H = 92;
 const START_GAP = space(3.5);
 /**
- * eleven plates under START (the Rooms plate, UI-18, the Leaderboard plate, MON-08, and the Statistics plate, UI-23): 29 + 3
- * keeps the column inside the Town section's bottom edge, as ten did at 32 + 4, nine at 36 + 4, eight at 41 + 4 and seven
- * at 46 + 6
+ * ten plates under START (the Leaderboard plate, MON-08, and the Statistics plate, UI-23; the Rooms plate moved to the
+ * Survivor screen): 32 + 4 keeps the column inside the Town section's bottom edge, as eleven did at 29 + 3, nine at
+ * 36 + 4, eight at 41 + 4 and seven at 46 + 6
  */
-const ITEM_H = 29;
-const ITEM_GAP = 3;
+const ITEM_H = 32;
+const ITEM_GAP = 4;
 const ITEMS_Y = NAV_Y + START_H + START_GAP;
 const RIGHT_X = NAV_X + NAV_W + space(8);
 const RIGHT_W = 1120 - MARGIN - RIGHT_X;
@@ -192,13 +190,11 @@ const CELL_PAD = 8;
 const TOWN_GROOVE_H = CELL_H + CELL_PAD * 2;
 const TOWN_H = Kit.sectionHeight(TOWN_GROOVE_H);
 const TOWN_GROOVE_W = RIGHT_W - INSET * 2;
-/** the Town section's title-line buttons: Servers at the right edge, Restart town left of it (MP-26) */
+/** the Town section's title-line button: Servers at the right edge, to find friends (MP-26) */
 const TOWN_BTN_H = 30;
 const SERVERS_W = 120;
-const RESTART_W = 160;
 const SERVERS_X = RIGHT_W - space(5) - SERVERS_W;
-const RESTART_X = SERVERS_X - space(2) - RESTART_W;
-const TOWN_TITLE_W = RESTART_X - space(3) - space(5);
+const TOWN_TITLE_W = SERVERS_X - space(3) - space(5);
 /** the loading / offline note under the coins: a small panel plate of its own, so the red reads on a fixed colour */
 const NOTE_X = 760;
 const NOTE_Y = 86;
@@ -233,10 +229,8 @@ class MenuPage {
 	private readonly status: TextLabel;
 	private readonly statusPlate: Frame;
 	private readonly items: Array<NavItem>;
-	/** the plates under START, in the order of `items` (the first is Rooms) */
+	/** the plates under START, in the order of `items` */
 	private readonly plates: Array<TextButton> = [];
-	/** Rooms is on the column now (undefined: not laid out yet) */
-	private roomsOn: boolean | undefined;
 	private readonly name: TextLabel;
 	private readonly level: Frame;
 	private readonly preview: SurvivorPreview;
@@ -246,9 +240,6 @@ class MenuPage {
 	/** the Town section's title (the town's name) and its two buttons (MP-26) */
 	private readonly townTitle: TextLabel | undefined;
 	readonly serversButton: TextButton;
-	readonly restartButton: TextButton;
-	/** the town the title names (the server's seed; undefined while not heard) */
-	private seed: number | undefined;
 	/** how many town cells are laid out (-1: none yet) */
 	private cellCount = -1;
 	/** START's title sits high (a subtitle under it) or centred */
@@ -329,15 +320,6 @@ class MenuPage {
 		// ---- the rest of the menu: iron plates with a title and, where it says something, a subtitle (no icons: the owner,
 		// 2026-12-10 -- a word says what a plate opens, a 9 x 9 drawing was a guess)
 		const items: Array<NavItem> = [
-			// UI-18: a group gathers, a clock runs, everyone travels together; "In a room" while the survivor is in one. Open to the
-			// developer while it is tested (shared/data/features.ts), "In development" for everyone else
-			{
-				key: "Rooms",
-				onClick: (): void => {
-					if (featureGate(ctx, "rooms", tr("Rooms"))) showRooms(ctx);
-				},
-				sub: () => (featureOpen("rooms") ? roomsNote(lang) : tr("In development")),
-			},
 			{
 				key: "Shop",
 				onClick: handlers.onShop,
@@ -421,8 +403,6 @@ class MenuPage {
 			}
 		}
 
-		this.layoutPlates(false);
-
 		// ---- the stage: the survivor, big, as everyone sees them, with the name and level of their nameplate
 		const stage = Kit.Section(frame, "Stage", { x: RIGHT_X, y: NAV_Y, w: RIGHT_W, h: STAGE_H });
 		const sz = stage.frame.ZIndex + 1;
@@ -483,18 +463,7 @@ class MenuPage {
 				showServers(ctx);
 			},
 		});
-		this.restartButton = Button(town.frame, "RestartTown", tr("Restart town"), {
-			x: RESTART_X,
-			y: btnY,
-			w: RESTART_W,
-			h: TOWN_BTN_H,
-			size: "sm",
-			variant: "destructive",
-			zIndex: bz,
-			onClick: (): void => askRestartTown(ctx, this.seed),
-		});
 		setVisible(this.serversButton, false);
-		setVisible(this.restartButton, false);
 		const groove = Kit.Groove(town.frame, "Cells", INSET, Kit.SECTION_CONTENT_Y, TOWN_GROOVE_W, TOWN_GROOVE_H);
 		const kinds: Array<PixelIconKind> = ["sun", "people", "grave"];
 		for (let i = 0; i < 3; i++) {
@@ -527,23 +496,6 @@ class MenuPage {
 			THEME.foreground,
 			this.sun.ZIndex,
 		).frame;
-	}
-
-	/**
-	 * The plates stand one under the other. Rooms (the first) is there only where the server can send the survivor to a
-	 * match, and the others close ranks when it is not: positions are rewritten, nothing is created (UI-18).
-	 */
-	private layoutPlates(roomsOn: boolean): void {
-		if (this.roomsOn === roomsOn) return;
-		this.roomsOn = roomsOn;
-		let slot = 0;
-		for (let i = 0; i < this.plates.size(); i++) {
-			const plate = this.plates[i];
-			const on = i > 0 || roomsOn;
-			setVisible(plate, on);
-			plate.Position = UDim2.fromScale(NAV_X / 1120, (ITEMS_Y + slot * (ITEM_H + ITEM_GAP)) / 630);
-			if (on) slot++;
-		}
 	}
 
 	private wardrobeCount(): string {
@@ -636,20 +588,21 @@ class MenuPage {
 	/** the town's cells, from the server's live numbers (hosted) or this life's own town (offline) */
 	refreshTown(status: LobbyStatus): void {
 		const tr = this.tr;
+		// the public server is only a meeting point (docs/ROOMS.md §8 decision 3): no town to name, nobody "in town"
+		const meeting = status.hosted && !cityFrom(serverKind());
 		// MP-26: the town's name (a proper noun, never auto-translated), "Town" until the server's seed is heard
-		this.seed = status.seed;
 		const title = this.townTitle;
 		if (title !== undefined) {
-			const named = status.seed !== undefined;
-			this.write(title, named ? townNameOf(status.seed!) : tr("Town"));
+			const named = !meeting && status.seed !== undefined;
+			this.write(title, named ? townNameOf(status.seed!) : tr(meeting ? "Lobby" : "Town"));
 			if (title.AutoLocalize !== !named) title.AutoLocalize = !named;
 		}
-		// the public towns are a hosted thing; Restart town only for its keeper, as the server marked them
-		const me = game.GetService("Players").LocalPlayer as Player | undefined;
+		// the servers to find friends on are a hosted thing
 		setVisible(this.serversButton, status.hosted);
-		setVisible(this.restartButton, status.hosted && me?.GetAttribute(TOWN_KEEPER_ATTR) === true);
-		// Rooms: where the server can send the survivor to a match (the servers that offer Play solo), never inside one
-		this.layoutPlates(status.hosted && playSoloFrom(serverKind()));
+		if (meeting) {
+			this.refreshMeeting();
+			return;
+		}
 		const hour = status.hosted ? numberAttr(DAY_TIME_ATTR) : undefined;
 		const day = status.hosted ? numberAttr(WORLD_DAY_ATTR) : this.ctx.save.day;
 		const inTown = status.hosted ? numberAttr(IN_WORLD_ATTR) : undefined;
@@ -675,6 +628,24 @@ class MenuPage {
 		this.layoutCells(fell !== undefined ? 3 : 2);
 	}
 
+	/**
+	 * The meeting point's cells: this life's day (where the survivor's own town would open) and the survivors here
+	 * to gather with. The count is read whenever the town's numbers tick (the hour changes every few seconds), so it
+	 * follows arrivals and departures without a listener of its own.
+	 */
+	private refreshMeeting(): void {
+		const tr = this.tr;
+		setVisible(this.sun, true);
+		setVisible(this.moon, false);
+		const [dayCell, peopleCell] = this.cells;
+		this.write(dayCell.value, `${tr("Day")} ${this.ctx.save.day}`);
+		this.write(dayCell.caption, tr("This life"));
+		const here = game.GetService("Players").GetPlayers().size();
+		this.write(peopleCell.value, `${here} / ${MAX_PLAYERS}`);
+		this.write(peopleCell.caption, tr("in the lobby"));
+		this.layoutCells(2);
+	}
+
 	draw(clock: number): void {
 		this.preview.draw(clock);
 	}
@@ -683,6 +654,18 @@ class MenuPage {
 		this.preview.destroy();
 	}
 }
+
+/** the windows the lobby's plates and buttons open on top of it (their makeScreen names): while one is open the menu hides */
+export const LOBBY_WINDOWS: ReadonlySet<string> = new Set<string>([
+	"Rooms",
+	"Achievements",
+	"Records",
+	"Statistics",
+	"Leaderboard",
+	"LeaderboardProfile",
+	"Updates",
+	"Servers",
+]);
 
 /** the HUD's words for the hour (hud.ts phaseName) */
 function phaseOf(t: number): string {
@@ -720,8 +703,11 @@ export function showLobby(
 			// MP-21's free way out, only where the server revives at daybreak (it owns the death and runs the clock)
 			canWait: status.run === "over" && status.hosted && (status.clockDriven === true || hour !== undefined),
 			hour,
-			// P0-2: from any server that can send the survivor to a town of their own (not from one already)
-			playSolo: handlers.onPlaySolo !== undefined && status.hosted && playSoloFrom(serverKind()),
+			// docs/ROOMS.md §8 decision 3: Rooms from every server but a room's match and a solo town (the meeting point,
+			// a private server, Studio); on the meeting point they are the only way to play
+			rooms: status.hosted && roomsFrom(serverKind()),
+			meeting: status.hosted && !cityFrom(serverKind()),
+			inRoom: roomsClient().inRoom(),
 		};
 	};
 	let handle: LobbyHandle;
@@ -736,7 +722,9 @@ export function showLobby(
 			onNewRun: handlers.onNewRun,
 			onWardrobe: (slot?: number): void => handlers.onWardrobe("survivor", slot),
 			onTutorial: handlers.onTutorial,
-			onPlaySolo: handlers.onPlaySolo,
+			onRooms: (): void => {
+				showRooms(ctx);
+			},
 		});
 		survivor = s;
 		return s;
@@ -813,13 +801,27 @@ export function showLobby(
 		Workspace.GetAttributeChangedSignal(IN_WORLD_ATTR).Connect(onWorld),
 		Workspace.GetAttributeChangedSignal(SERVER_KIND_ATTRIBUTE).Connect(onWorld),
 	];
-	// the server marks the town's keeper (MP-26): Restart town shows the moment it does
+	// the server says when the Rebirth became free (the daybreak came while they waited here): the price shown follows
 	const localPlayer = game.GetService("Players").LocalPlayer as Player | undefined;
 	if (localPlayer !== undefined) {
-		conns.push(localPlayer.GetAttributeChangedSignal(TOWN_KEEPER_ATTR).Connect(onWorld));
-		// ...and says when the Rebirth became free (the daybreak came while they waited here): the price shown follows
 		conns.push(localPlayer.GetAttributeChangedSignal(REBIRTH_FREE_ATTR).Connect(onWorld));
 	}
+	// UI-07: a window opened from the lobby (Leaderboard, Records, Updates...) stands alone on the town, as How to play
+	// and Settings do: the menu steps aside while it is open and no dark layer goes between them (the owner, 2026-12-16:
+	// "há alguns painéis que possui fundo escuro atrás e os outros não... É pra remover esses fundos escuros"). The
+	// flyover's own scrim (UI-10) is the only one; a small popup keeps the menu in view behind it
+	const coverSync = (): void => {
+		if (closed) return;
+		let covered = false;
+		for (const c of ctx.uiLayer.GetChildren()) {
+			if (c !== root && LOBBY_WINDOWS.has(c.Name)) {
+				covered = true;
+				break;
+			}
+		}
+		setVisible(root, !covered);
+	};
+	conns.push(ctx.uiLayer.ChildAdded.Connect(coverSync), ctx.uiLayer.ChildRemoved.Connect(coverSync));
 	// the survivor previews breathe (a dog's tail); only the page on screen is drawn
 	const t0 = os.clock();
 	conns.push(
@@ -839,9 +841,9 @@ export function showLobby(
 		if (!closed) menu.writeSubs();
 	});
 
-	// the survivor entered or left a room: the Rooms plate says "In a room" (or stops saying it)
+	// the survivor entered or left a room: the Survivor screen's note on the meeting point says "You are in a room"
 	const unsubscribeRooms = roomsClient().subscribe(() => {
-		if (!closed) menu.writeSubs();
+		if (!closed && survivor !== undefined) survivor.refresh(survivorState());
 	});
 	// the server's Rooms remote is looked for from the lobby on (idempotent); the news of a room is a toast while no window is open
 	armRooms(ctx);

@@ -44,8 +44,9 @@ export interface RemotePlayerView {
 	downed: boolean;
 	/**
 	 * Dead (the reliable LifeState, §7.3): a body carries no light (shared/sim/survivorLight.ts `carriesLight`). The
-	 * list the network layer hands over leaves the dead out today, so this is false in it; it is the field the rule
-	 * reads, not a second place that decides it.
+	 * living list (`remotePlayers`) leaves the dead out, so this is false in it; the dead are handed over apart, in
+	 * `fallenPlayers`, to be drawn lying where they fell (MP-29). It is the field the rule reads, not a second place
+	 * that decides it.
 	 */
 	dead: boolean;
 	/**

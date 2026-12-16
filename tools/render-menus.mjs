@@ -279,11 +279,7 @@ const SCREENS = [
 		open: () => {
 			const lobby = showLobby(ctx, lobbyHandlers, lobbyStatus, "menu");
 			flush();
-			const nav = ctx.uiLayer
-				.FindFirstChild("Lobby")
-				?.GetDescendants()
-				.find(d => d.Name === "Nav3");
-			nav?.Activated.Fire();
+			plateWithTitle("Achievements")?.Activated.Fire();
 			flush();
 			return () => {
 				ctx.uiLayer.FindFirstChild("Achievements")?.Destroy();
@@ -298,11 +294,7 @@ const SCREENS = [
 		open: () => {
 			const lobby = showLobby(ctx, lobbyHandlers, lobbyStatus, "menu");
 			flush();
-			ctx.uiLayer
-				.FindFirstChild("Lobby")
-				?.GetDescendants()
-				.find(d => d.Name === "Nav3")
-				?.Activated.Fire();
+			plateWithTitle("Achievements")?.Activated.Fire();
 			flush();
 			return () => {
 				ctx.uiLayer.FindFirstChild("Achievements")?.Destroy();
@@ -426,7 +418,7 @@ const SCREENS = [
 // ---------------------------------------------------------------- the Rooms window (UI-18), over a fake server
 
 const roomsHeard = new Set();
-/** the lobby of a hosted public server, the Rooms plate pressed, and a fake server to talk to: `say` is what it sends */
+/** the lobby of a hosted public server (the meeting point), the Rooms window open, and a fake server to talk to: `say` is what it sends */
 function openRooms(setup) {
 	const Workspace = service("Workspace");
 	Workspace.SetAttribute("pz_server_kind", "public");
@@ -444,6 +436,7 @@ function openRooms(setup) {
 		for (const h of [...roomsHeard]) h(raw);
 		flush();
 	};
+	// before 16 Dec 2026 the menu had a Rooms plate; now the Survivor screen's Rooms button opens the same window
 	plateWithTitle("Rooms")?.Activated.Fire();
 	flush();
 	setup(say, RoomsUI.showRooms(ctx));

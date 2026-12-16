@@ -55,6 +55,7 @@ import {
 	netTownSeed,
 	netUpdate,
 	remotePlayers,
+	fallenPlayers,
 	takeNetFx,
 	ZombieDeathEvent,
 } from "./net/netClient";
@@ -67,6 +68,7 @@ import { ActorDrawOpts, ActorsView } from "./view/actorsView";
 import { explosionFade, FxView, WireFxOpts } from "./view/fxView";
 import { bloodArtLive, BloodView } from "./view/bloodView";
 import { PlayersView } from "./view/playersView";
+import { WakeClock, WakeEstimate, WakeTag, wakeText } from "./view/fallenView";
 import { BossPlates } from "./view/bossPlate";
 import { ChatBubbles } from "./view/chatBubbles";
 import { createLook, createSwingTrail, drawSurvivor } from "./view/survivorView";
@@ -207,6 +209,11 @@ export class GameLoop {
 	private clock = 0;
 	private lightMap?: LightMap;
 	private nameplate?: Nameplate;
+	/** MP-29: when you wake, over your own fallen body, and the count behind it */
+	private wakeTag?: WakeTag;
+	private readonly selfWake = new WakeEstimate();
+	/** the world clock's word for the wake lines, refilled every frame (never rebuilt) */
+	private readonly wakeClock: WakeClock = { dayTime: 0, untilDaybreak: 0, night: false };
 	/** this frame's lights of the night map (and of the awareness marks), refilled in place */
 	private readonly lights = new LightList();
 	/** sequence of the last input command (u16, wraps): the server acknowledges it from F1 on */
@@ -819,7 +826,9 @@ export class GameLoop {
 		look.flash = clamp(p.hitFlash ?? 0, 0, 1);
 		look.poisoned = p.buffs.poison > 0;
 		look.downed = false;
-		look.swinging = p.swingerActive;
+		// MP-29: dead, you lie where you fell, still and dark (drawn before the living, gameLoop `render`)
+		look.dead = p.dead;
+		look.swinging = p.swingerActive && !p.dead;
 		look.swingAngle = p.swingerAngle;
 		look.swingReach = p.swingReach ?? 46;
 		look.clock = this.clock;
@@ -886,6 +895,8 @@ export class GameLoop {
 		opts.clock = this.clock;
 		// the allies of this frame, already interpolated for the render time (§5.1); empty when solo
 		const allies = netActive() ? remotePlayers() : NO_REMOTES;
+		// MP-29: the survivors lying dead, drawn where they fell
+		const fallen = netActive() ? fallenPlayers() : NO_REMOTES;
 		const town = this.worldView;
 		town.clock = this.clock;
 		// BEM-08: a struck tree, car, bin, construction or machine holds still with Reduce Motion (its flinch still counts)
@@ -920,9 +931,12 @@ export class GameLoop {
 			this.player.dead ? undefined : this.player,
 		);
 		this.actors.drawZombies(renderer, cam, view, this.refs, opts);
-		// allies first, then you: at the same ZIndex the one who has to read cleanly is the one you steer
+		// MP-29: the fallen first, yours included, so the living walk over them; then allies, then you: at the same
+		// ZIndex the one who has to read cleanly is the one you steer
+		this.playersView.drawFallen(renderer, cam, view, fallen, this.clock, this.shadowFor);
+		if (this.player.dead) this.drawPlayer(renderer, cam);
 		this.playersView.draw(renderer, cam, view, allies, this.lastDt, this.clock, this.shadowFor);
-		this.drawPlayer(renderer, cam);
+		if (!this.player.dead) this.drawPlayer(renderer, cam);
 		this.actors.drawBosses(renderer, cam, view, this.refs, opts);
 		this.actors.drawBullets(renderer, cam, view, this.refs, opts);
 		this.fxView.drawExplosions(renderer, cam, view, this.refs);
@@ -936,8 +950,12 @@ export class GameLoop {
 		this.drawLight(cam, view, allies);
 		debug.profileend();
 		this.drawAwareness(cam, view, allies);
+		const wc = this.wakeClock;
+		wc.dayTime = this.daynight.dayTime;
+		wc.untilDaybreak = this.daynight.secondsUntilDayBreak();
+		wc.night = this.daynight.isNight;
 		this.drawNameplate(cam);
-		this.drawAllyPlates(cam, view, allies);
+		this.drawAllyPlates(cam, view, allies, fallen);
 		this.drawBossPlates(cam, view);
 		this.drawChatBubbles(cam, view, allies);
 	}
@@ -956,6 +974,7 @@ export class GameLoop {
 		this.bossPlates.hide();
 		const ctx = getCtx();
 		this.nameplate?.update(0, 0, ctx.save.level, false, titleWireOf(ctx.save));
+		this.wakeTag?.hide();
 	}
 
 	/** the zombies' awareness marks (IA-05), over the night overlay and never over a survivor */
@@ -1007,11 +1026,16 @@ export class GameLoop {
 	}
 
 	/** one pooled plate per ally, in the same layer and at the same ZIndex as the local survivor's (§5.3) */
-	private drawAllyPlates(cam: Camera, v: ViewRect, allies: ReadonlyArray<RemotePlayerView>): void {
-		if (allies.size() === 0 && this.playersView.count() === 0) return;
+	private drawAllyPlates(
+		cam: Camera,
+		v: ViewRect,
+		allies: ReadonlyArray<RemotePlayerView>,
+		fallen: ReadonlyArray<RemotePlayerView>,
+	): void {
+		if (allies.size() === 0 && fallen.size() === 0 && this.playersView.count() === 0) return;
 		const root = getCtx().darkLayer.Parent;
 		if (root === undefined || !root.IsA("GuiObject")) return;
-		this.playersView.updatePlates(root, NAMEPLATE_Z, cam, v, allies, this.clock);
+		this.playersView.updatePlates(root, NAMEPLATE_Z, cam, v, allies, this.clock, fallen, this.wakeClock);
 	}
 
 	/** a thin health bar over every boss in view (UI-24), in the plates' layer: readable at night, under the HUD */
@@ -1038,9 +1062,26 @@ export class GameLoop {
 		const at = cam.worldToScreen(p.x, p.y + PLAYER_RADIUS + NAMEPLATE_GAP);
 		// MON-05: your title by the rule the server replicates it with (`titleWireOf`: shown only if earned, and
 		// `titles` is the server's word -- LoadAck, wallet, its own unlock notice), so every screen agrees
-		const shown = ctx.phase === "playing" && !p.dead;
+		// MP-29: in a live session your fallen body keeps its name, with when you wake on top of it; offline nobody
+		// wakes you (the run is over, UI-13), so the body lies there without a plate
+		const fallen = p.dead && netActive();
+		const shown = (ctx.phase === "playing" && !p.dead) || fallen;
 		// MON-07: your Supporter heart, by the server's word on your own Player (client/systems/supporterClient.ts)
 		this.nameplate.update(at.x, at.y, ctx.save.level, shown, titleWireOf(ctx.save), localIsSupporter());
+		if (fallen) {
+			let tag = this.wakeTag;
+			if (tag === undefined) {
+				const root = ctx.darkLayer.Parent;
+				if (root === undefined || !root.IsA("GuiObject")) return;
+				tag = new WakeTag(root, NAMEPLATE_Z + 1);
+				this.wakeTag = tag;
+			}
+			const left = this.selfWake.left(Players.LocalPlayer.UserId, this.clock, this.wakeClock);
+			tag.show(math.round(at.x), math.round(at.y), wakeText(left, this.wakeClock.night));
+		} else {
+			this.wakeTag?.hide();
+		}
+		this.selfWake.keep();
 	}
 
 	/**
@@ -1131,6 +1172,7 @@ export class GameLoop {
 		this.lightMap?.hide();
 		this.weather.hide();
 		this.nameplate?.update(0, 0, ctx.save.level, false);
+		this.wakeTag?.hide();
 		this.playersView.hide();
 		this.bossPlates.hide();
 		this.chat?.hide();

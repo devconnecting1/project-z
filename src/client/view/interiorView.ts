@@ -59,6 +59,25 @@ const PANE_ALPHA = 0.62;
 const GLINT = COLORS.glassCold.Lerp(WHITE, 0.7);
 /** a broken window's mark on the roof's edge: the dark room seen through the empty frame, darker than glass */
 const HOLE_DARK = COLORS.carGlass.Lerp(BLACK, 0.55);
+// ---- the window from outside, on the roof's edge (ART-19)
+/** one texel of the town's pixel art (ART-02) */
+const WIN_TEXEL = 4;
+/** the window's depth into the roof: a texel of frame, two of glass, a texel of frame */
+const WIN_DEPTH = 4 * WIN_TEXEL;
+/** the glass: the room behind it, and the sky on its outer texel */
+const PANE_DEEP = COLORS.carGlass.Lerp(COLORS.glassCold, 0.18);
+const PANE_SKY = COLORS.carGlass.Lerp(COLORS.glassCold, 0.55);
+/** the stone sill on the ground outside */
+const SILL = COLORS.windowFrame.Lerp(COLORS.curb, 0.35);
+/** the share of intact windows (of 100) with a curtain behind the glass, then up to this with a cracked pane */
+const WIN_CURTAIN = 22;
+const WIN_CRACKED = 38;
+/** the curtains: faded red, mustard, linen */
+const CURTAINS: Array<Color3> = [
+	COLORS.rug.Lerp(COLORS.windowFrame, 0.15),
+	COLORS.goodsC.Lerp(COLORS.furnWood, 0.35),
+	COLORS.windowFrame.Lerp(COLORS.furnWood, 0.3),
+];
 /** the shards on the ground: this far out of the wall's face (their decal's middle) */
 const SHARD_OFF = 20;
 /**
@@ -724,11 +743,9 @@ export class InteriorView {
 	}
 
 	/**
-	 * On the roof's edge, over every door and window: a darker eave over a doorway and a strip of dark glass over a
-	 * window, so from the street a survivor sees where the building can be entered -- and where the horde will
-	 * climb in -- without the roof lifting (EDI-10). A BROKEN window (EDI-18) is the dark room through the empty frame,
-	 * with what is left of the glass at its two ends (and its shards on the ground below, `drawWindowShards`); an intact
-	 * one is the glass it always was, and with the town's art (`glint`) a streak of light on it.
+	 * On the roof's edge, over every door and window: a darker eave over a doorway and the window itself over a window
+	 * (`drawWindowMark`), so from the street a survivor sees where the building can be entered -- and where the horde
+	 * will climb in -- without the roof lifting (EDI-10, ART-19).
 	 */
 	drawRoofMarks(r: Renderer, cam: Camera, b: Solid, a: number, eave: Color3, v: ViewRect, glint = false): void {
 		const list = b.openings;
@@ -740,11 +757,14 @@ export class InteriorView {
 			const door = o.kind === "door";
 			// a door's lintel in the entrances' art (ART-17): the house's hood, the shop's header, the bay's hood...
 			if (door && this.entrances.lintel(r, cam, b, o, a)) continue;
+			if (!door) {
+				this.drawWindowMark(r, cam, o, a, glint);
+				continue;
+			}
 			const nx = normalX(o.side);
 			const ny = normalY(o.side);
 			const across = nx !== 0;
-			const depth = door ? 12 : 8;
-			const intact = door || paneIntact(o);
+			const depth = 12;
 			// on the outer edge of the wall, inside the roof
 			const edge = (across ? o.w : o.h) / 2 - depth / 2;
 			const cx = o.x + o.w / 2 + nx * edge;
@@ -752,27 +772,116 @@ export class InteriorView {
 			const s = flat(
 				across ? depth : o.w,
 				across ? o.h : depth,
-				door ? (entranceStyle(bt, o.main).eave ?? eave) : intact ? GLASS_DARK : HOLE_DARK,
+				entranceStyle(bt, o.main).eave ?? eave,
 				Z.roof + 2,
 			);
 			s.alpha = a;
 			r.drawRect(cam, cx, cy, s);
-			if (door) continue;
-			const len = across ? o.h : o.w;
-			if (intact) {
-				if (!glint) continue;
-				// the reflection: a short streak of light a third of the way along the glass
-				const g = flat(across ? 2 : len * 0.22, across ? len * 0.22 : 2, GLINT, Z.roof + 3);
-				g.alpha = a * 0.7;
-				r.drawRect(cam, cx - (across ? 0 : len * 0.2), cy - (across ? len * 0.2 : 0), g);
-				continue;
+		}
+	}
+
+	/**
+	 * A window seen from above on the roof's edge (ART-19, EDI-10/EDI-18), in the town's pixel grid (4 u a texel):
+	 * a light frame of one texel round the glass with the mullion in the middle, the stone sill one texel out on the
+	 * ground with its contact shadow, and in the frame either the glass -- two texels of it, the outer one lit by the
+	 * sky -- with a diagonal glint, or the dark room behind a BROKEN pane with the teeth of glass still in the frame
+	 * (its shards on the ground: `drawWindowShards`). A few intact panes, picked by where the window is, have a
+	 * curtain drawn behind the glass or a crack across one pane: the town a few days after the outbreak (APO-01).
+	 * Never boards: boards are the barricade of EDI-13, a solid of their own, and a drawn one would lie about the way in.
+	 */
+	private drawWindowMark(r: Renderer, cam: Camera, o: Opening, a: number, glint: boolean): void {
+		const nx = normalX(o.side);
+		const ny = normalY(o.side);
+		const across = nx !== 0;
+		const len = across ? o.h : o.w;
+		const thick = across ? o.w : o.h;
+		// the outer face of the wall, at the window's middle
+		const fx = o.x + o.w / 2 + (nx * thick) / 2;
+		const fy = o.y + o.h / 2 + (ny * thick) / 2;
+		// a rect `l` long along the wall and `t` deep, centred `at` along it and `d` to `d + t` in from the face
+		// (negative `d`: out on the ground)
+		const put = (at: number, d: number, l: number, t: number, color: Color3, z: number, alpha = 1): void => {
+			const s = flat(across ? t : l, across ? l : t, color, z);
+			s.alpha = a * alpha;
+			const m = d + t / 2;
+			r.drawRect(cam, fx - nx * m + (across ? 0 : at), fy - ny * m + (across ? at : 0), s);
+		};
+		const half = len / 2;
+		const intact = paneIntact(o);
+		// the sill on the ground, with its shadow one texel further out
+		put(0, -WIN_TEXEL - 2, len + 2 * WIN_TEXEL, 2, BLACK, Z.roof + 1, 0.28);
+		put(0, -WIN_TEXEL, len + 2 * WIN_TEXEL, WIN_TEXEL, SILL, Z.roof + 2);
+		// the frame: the whole window, a texel round the glass
+		put(0, 0, len, WIN_DEPTH, COLORS.windowFrame, Z.roof + 2);
+		const glassLen = len - 2 * WIN_TEXEL;
+		const pane = (glassLen - WIN_TEXEL) / 2;
+		const glassD = WIN_TEXEL;
+		const glassT = WIN_DEPTH - 2 * WIN_TEXEL;
+		put(0, glassD, glassLen, glassT, intact ? PANE_DEEP : HOLE_DARK, Z.roof + 3);
+		// where the window is decides its look: the same pick on every client, every frame
+		const pick = (math.floor(o.x / 4) * 37 + math.floor(o.y / 4) * 101) % 100;
+		// the two panes' middles along the wall
+		const p0 = -half + WIN_TEXEL + pane / 2;
+		const p1 = half - WIN_TEXEL - pane / 2;
+		if (intact) {
+			// the outer texel of the glass catches the sky; the inner one is the room
+			put(0, glassD, glassLen, WIN_TEXEL, PANE_SKY, Z.roof + 3, 0.85);
+			if (pick < WIN_CURTAIN) {
+				// a curtain drawn behind the glass: the inner texel of both panes
+				const c = CURTAINS[pick % CURTAINS.size()];
+				put(p0, glassD + WIN_TEXEL, pane, glassT - WIN_TEXEL, c, Z.roof + 4);
+				put(p1, glassD + WIN_TEXEL, pane, glassT - WIN_TEXEL, c, Z.roof + 4);
 			}
-			// the stubs of glass left in the frame, one at each end
-			for (const sgn of SIDES) {
-				const stub = flat(across ? depth - 2 : 10, across ? 10 : depth - 2, COLORS.glassCold, Z.roof + 3);
-				stub.alpha = a;
-				r.drawRect(cam, cx + (across ? 0 : sgn * (len / 2 - 6)), cy + (across ? sgn * (len / 2 - 6) : 0), stub);
+			const cracked = pick >= WIN_CURTAIN && pick < WIN_CRACKED;
+			if (cracked) {
+				// a crack across the second pane: three pale texels stepping across the glass
+				const c0 = p1 - pane / 4;
+				put(c0, glassD, WIN_TEXEL, WIN_TEXEL, GLINT, Z.roof + 4, 0.9);
+				put(c0 + WIN_TEXEL, glassD + WIN_TEXEL, WIN_TEXEL, WIN_TEXEL, GLINT, Z.roof + 4, 0.75);
+				put(c0 + 3 * WIN_TEXEL, glassD + WIN_TEXEL, WIN_TEXEL, WIN_TEXEL, GLINT, Z.roof + 4, 0.6);
+			}
+			if (glint) {
+				// the reflection, a diagonal stroke from the top left (ART-02): two texels on the first pane, one on
+				// the second unless it is cracked
+				const g0 = p0 - pane / 4;
+				put(g0, glassD, WIN_TEXEL, WIN_TEXEL, GLINT, Z.roof + 4, 0.85);
+				put(g0 + WIN_TEXEL, glassD + WIN_TEXEL, WIN_TEXEL, WIN_TEXEL, GLINT, Z.roof + 4, 0.55);
+				if (!cracked) put(p1 - pane / 4, glassD, WIN_TEXEL, WIN_TEXEL, GLINT, Z.roof + 4, 0.7);
+			}
+		} else {
+			// the teeth of glass left in the frame: against each jamb and on each side of the mullion, a long one and a
+			// short one, never the same two windows alike
+			const flip = pick % 2 === 0 ? 1 : -1;
+			for (const [mid, sgn] of [
+				[p0, 1],
+				[p1, -1],
+			] as Array<[number, number]>) {
+				const jamb = mid - (sgn * pane) / 2 + (sgn * WIN_TEXEL) / 2;
+				const far = mid + (sgn * pane) / 2 - (sgn * WIN_TEXEL) / 2;
+				// the long tooth: both texels against the frame, a third on the lit row beside it
+				put(jamb, glassD, WIN_TEXEL, glassT, COLORS.glassCold, Z.roof + 4);
+				put(
+					jamb + sgn * WIN_TEXEL,
+					flip > 0 ? glassD : glassD + WIN_TEXEL,
+					WIN_TEXEL,
+					WIN_TEXEL,
+					COLORS.glassCold,
+					Z.roof + 4,
+					0.8,
+				);
+				// the short one on the mullion's side
+				put(
+					far,
+					flip > 0 ? glassD + WIN_TEXEL : glassD,
+					WIN_TEXEL,
+					WIN_TEXEL,
+					COLORS.glassCold,
+					Z.roof + 4,
+					0.85,
+				);
 			}
 		}
+		// the mullion, over the glass or over the hole
+		put(0, glassD, WIN_TEXEL, glassT, COLORS.windowFrame, Z.roof + 4);
 	}
 }
