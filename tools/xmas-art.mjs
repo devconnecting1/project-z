@@ -21,9 +21,9 @@ import { cellBounds, loadSheets, rasterCell } from "./character-art.mjs";
 import { Parts, charRamp } from "./character-model.mjs";
 
 /** the horde's cap: a dark, dirtied crimson (never the exploder's red-orange or a survivor's Santa coat) */
-const CAP_RED = charRamp(146, 34, 44);
+const CAP_RED = charRamp(176, 38, 48);
 /** the fur gone grey */
-const CAP_FUR = charRamp(214, 210, 200);
+const CAP_FUR = charRamp(232, 228, 218);
 /** the bow's ribbon: gold, because a crimson bow is lost on the rafflesia's crimson petals */
 const RIBBON = charRamp(224, 178, 70);
 const RIBBON_KNOT = charRamp(176, 122, 44);
@@ -38,17 +38,18 @@ function cap(p, f, size, side = 1) {
 	const k = size / 16;
 	// the fur brim round the head, the crown sitting back on it
 	p.oval(f, 0, size, size, CAP_FUR, 10, { lift: true, dome: 0.8, ring: true });
-	p.oval(f - 1.5 * k, 0, 10 * k, 10 * k, CAP_RED, 11, { dome: 0.8 });
-	// the tip, flopped out behind to one side: two texels wide even on a walker, or it is lost at this size
-	p.limb(f - 4 * k, side * 1 * k, f - 15 * k, side * 6 * k, 7 * k, CAP_RED, 11, { dome: 0.7 });
+	p.oval(f - 1.5 * k, 0, 12.5 * k, 13 * k, CAP_RED, 11, { dome: 0.8 });
+	// the tip, flopped over behind and to one side (a cap that points straight back reads as a sock): two texels wide
+	// even on a walker, or it is lost at this size
+	p.limb(f - 3 * k, side * 2 * k, f - 10 * k, side * 7.5 * k, 7 * k, CAP_RED, 11, { dome: 0.7 });
 	// and the pom-pom at its end: the white that says "Santa" from across the screen
-	p.oval(f - 18 * k, side * 7.5 * k, 8 * k, 8 * k, CAP_FUR, 12, { lift: true });
+	p.oval(f - 11.5 * k, side * 9.5 * k, 7.5 * k, 7.5 * k, CAP_FUR, 12, { lift: true });
 	return p.list;
 }
 
 /** the walker's cap: its head is at f 5, 16 x 15 (character-model.mjs walkerParts); pushed back, the face shows */
 export function walkerCapParts() {
-	return cap(new Parts(), 3, 17);
+	return cap(new Parts(), 2, 20);
 }
 
 /** the giant's: its small bald head at f 20 (+7 leaning into the lunge), 25 across */
