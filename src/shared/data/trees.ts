@@ -6,8 +6,8 @@
  *
  * The owner's playtest (2026-09-24): "trees are repeated and in the same repetitive rotation" -- every tree of the town
  * was one of three round crowns of the same size, all facing the same way, scattered evenly. Now:
- *  - eight kinds: four broadleaf crowns (round, lobed, a wide spreading one, a tall narrow one), a pine, a young tree,
- *    a shrub and, rarely, a dead one (APO-01: a few, not a dead town);
+ *  - nine kinds: four broadleaf crowns (round, lobed, a wide spreading one, a tall narrow one), a pine, a young tree,
+ *    a shrub, rarely a dead one (APO-01: a few, not a dead town) and, in yards only, a fruit tree (VEG-07);
  *  - each in several LOOKS, every one its own drawing with its own light from the top left (ART-02): a crown is never
  *    turned or mirrored, so the lit side never leaves the top left;
  *  - a size per tree inside its kind's range and one of its kind's greens (darker where a park is dense);

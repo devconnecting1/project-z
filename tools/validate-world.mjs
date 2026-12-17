@@ -2698,6 +2698,22 @@ function validate(seed) {
 	}
 	const missing = SPECIES.filter((_, k) => kinds[k] === 0).map(sp => sp.name);
 	if (missing.length > 0) fail("VEG-06", `no ${missing.join(", ")} in the whole town`, 0, 0);
+
+	// --- VEG-07: what grows on its own (shared/game/flora.ts) -- flower beds and long grass -- lies inside its lot's
+	// yard, clear of every solid there (a wall, a trunk, a car), so it is only ground and never hides what stands on it
+	let flora = 0;
+	for (const lot of w.lots) {
+		const grown = lot.ground.filter(g => g.kind === "flowers" || g.kind === "tallgrass");
+		if (grown.length === 0) continue;
+		const here = S.filter(s => overlap(s, lot));
+		for (const g of grown) {
+			flora++;
+			if (!inside(g, lot.yard)) fail("VEG-07", `${g.kind} outside its lot's yard`, cx(g), cy(g));
+			const hit = here.find(s => overlap(g, s));
+			if (hit !== undefined) fail("VEG-07", `${g.kind} over ${hit.kind} #${hit.id}`, cx(g), cy(g));
+		}
+	}
+	if (flora === 0) fail("VEG-07", "no flower bed or long grass in the whole town", 0, 0);
 	// a twin: a tree of the same kind and look within TREE_TWIN_NEAR, planted before it (a lower id). The generator's
 	// freeLook takes one only when every look of the kind already stood that close to the spot
 	const NEAR = TREES.TREE_TWIN_NEAR;
