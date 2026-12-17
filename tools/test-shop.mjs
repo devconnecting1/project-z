@@ -171,7 +171,8 @@ function runUi(inPath, outPath) {
 				c => c.equipId >= 0 && COS.cosmeticSlotOf(c.equipId) === pages[pi] && listed(save, c),
 			);
 			for (let j = 0; j < items.length; j++) {
-				const tile = deep(page, `Tile${j}`);
+				// tile 0 is the plain look (Default outfit / No pet, MON-04): item j is tile j + 1
+				const tile = deep(page, `Tile${j + 1}`);
 				const lock = tile?.FindFirstChild("Lock")?.Visible === true;
 				const amount = deep(tile, "Price")?.Visible === true ? deep(tile, "Amount")?.Text : undefined;
 				tile?.Activated.Fire();
@@ -330,7 +331,8 @@ function robuxUi(input, d) {
 				if (j < 0) continue;
 				deep(root, "Tabs")?.FindFirstChild(`Tab${pi}`)?.Activated.Fire();
 				flush();
-				deep(deep(root, `Page${pi}`), `Tile${j}`)?.Activated.Fire();
+				// tile 0 is the plain look (MON-04): item j is tile j + 1
+				deep(deep(root, `Page${pi}`), `Tile${j + 1}`)?.Activated.Fire();
 				flush();
 				// the price Roblox answers comes back through its listener: one more pass for that repaint
 				flush();

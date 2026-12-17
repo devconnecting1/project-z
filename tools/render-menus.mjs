@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * The lobby's menu, its Achievements and Updates windows (UI-16: `updates`, `updates-end`, `updates-first`), the Shop
- * (Packs, Earn coins) and the Settings window (UI-21: `settings-general`, `settings-graphics`, `settings-touch`) as a
+ * (Packs, Earn coins), the Wardrobe's Outfits grid (`wardrobe-outfits`, and scrolled to its end) and the Settings window (UI-21: `settings-general`, `settings-graphics`, `settings-touch`) as a
  * player sees them, in PNG: the REAL lobby.ts /
  * shop.ts / widgets.ts / window.ts / plate.ts / skin.ts on the counted fake tree (tools/ui-shim.mjs), with the town
  * flyover behind the menus (client/view/townFlyover.ts), laid out at a screen size (tools/ui-layout.mjs) and painted
@@ -51,6 +51,7 @@ const { showLobby } = require(join(SRC, "client/ui/lobby.ts"));
 const { showLogo } = require(join(SRC, "client/ui/logo.ts"));
 const { showShop } = require(join(SRC, "client/ui/shop.ts"));
 const { showSettings } = require(join(SRC, "client/ui/settings.ts"));
+const { showWardrobe } = require(join(SRC, "client/ui/wardrobe.ts"));
 const Fly = require(join(SRC, "client/view/townFlyover.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
 // the Rooms window (UI-18) exists only in the versions that have it: a before / after render of an older checkout skips its screens
@@ -411,6 +412,31 @@ const SCREENS = [
 			buttonWithText(ctx.uiLayer.FindFirstChild("Shop"), "Earn coins")?.Activated.Fire();
 			flush();
 			return close;
+		},
+	},
+	{
+		// the Wardrobe on its Outfits tab: every outfit on sale, the grid inside the window (UI-07)
+		name: "wardrobe-outfits",
+		open: () => {
+			const close = showWardrobe(ctx, { onBack: () => {}, onEquip: () => {}, onUnequip: () => {} });
+			flush();
+			return () => {
+				if (typeof close === "function") close();
+				ctx.uiLayer.FindFirstChild("Wardrobe")?.Destroy();
+			};
+		},
+	},
+	{
+		// the same grid scrolled to its end: the last outfits, reachable by a finger
+		name: "wardrobe-outfits-end",
+		scrollEnd: true,
+		open: () => {
+			const close = showWardrobe(ctx, { onBack: () => {}, onEquip: () => {}, onUnequip: () => {} });
+			flush();
+			return () => {
+				if (typeof close === "function") close();
+				ctx.uiLayer.FindFirstChild("Wardrobe")?.Destroy();
+			};
 		},
 	},
 ];

@@ -60,6 +60,10 @@
  *      ACHIEVEMENTS    screens of the owner's captures and two more, no text clipped and nothing out of the window; on a
  *                      phone with touch, every Buy, tab and the Wardrobe door a thumb (>= 44 px).
  *
+ *   8b. THE WARDROBE  (owner, 2026-12-17) the Outfits grid of the 22 outfits stays inside the window and scrolls: on a
+ *      GRID           phone, a tablet, the owner's 2560 x 1600 and two desktops, the section, its groove and every tile shown
+ *                      are inside the window, the tiles square, and scrolled to the end the last one is whole in view.
+ *
  *   9. THE WORLD MAP   (UI-15) the full-screen map on the six screens and a phone with touch: the whole screen, opaque, the HUD
  *                      and the world not drawn behind it, every control a thumb (>= 44 px) inside the screen and clear of the
  *                      Roblox buttons, every text on screen whole (>= 9 px), and closing leaves nothing.
@@ -2252,6 +2256,77 @@ console.log("\n8) a Loja (Packs, Earn coins) e as Conquistas: nada cortado, nada
 	}
 	save.money = keep.money;
 	save.achievements = keep.achievements;
+	setScreen(1365, 567, 58, 160);
+}
+
+// ---------------------------------------------------------------- 8b. the Wardrobe's grid scrolls inside its window
+console.log("\n8b) o Guarda-roupa: a grade de roupas fica dentro da janela e rola ate a ultima (owner, 2026-12-17)\n");
+{
+	// the owner's phone (2026-12-17): with the 22 outfits of the Christmas skins the grid ran past the window's bottom
+	// edge and no finger could reach the last rows. Now the groove keeps the room down to its caption and the tiles
+	// scroll inside it (window.ts GridScroll): on every screen the section, the groove and every tile shown are inside
+	// the window, and scrolled to the end the last tile is whole inside the groove.
+	const SCREENS_8B = [
+		[844, 390, 36, 104, "celular 844 x 390"],
+		[1280, 800, 36, 104, "tablet 1280 x 800"],
+		[1365, 567, 58, 160, "1365 x 567"],
+		[1920, 1080, 58, 160, "1920 x 1080"],
+		[2560, 1600, 36, 104, "2560 x 1600 (a captura do dono)"],
+	];
+	const within = (r, box) =>
+		r.x >= box.x - 1 && r.y >= box.y - 1 && r.x + r.w <= box.x + box.w + 1 && r.y + r.h <= box.y + box.h + 1;
+	for (const [w, h, bar, buttons, label] of SCREENS_8B) {
+		setScreen(w, h, bar, buttons);
+		const close = showWardrobe(ctx, wardrobeHandlers);
+		flush();
+		layoutGame(ui, ctx);
+		const root = layer.FindFirstChild("Wardrobe");
+		const win = layoutRect(root.FindFirstChild("Body").FindFirstChild("Window"));
+		const page = findIn(root, "Page0");
+		const sec = page.FindFirstChild("Grid");
+		const groove = sec.FindFirstChild("Groove");
+		const list = groove.FindFirstChild("List");
+		const content = list.FindFirstChild("Tiles");
+		const tiles = content.GetChildren().filter(c => /^Tile\d+$/.test(c.Name));
+		const bad = [];
+		const view = layoutRect(list);
+		for (const [name, g] of [
+			["secao", sec],
+			["sulco", groove],
+			["lista", list],
+		]) {
+			if (!within(layoutRect(g), win)) bad.push(`${name} fora da janela ${fmt(layoutRect(g))}`);
+		}
+		if (list.ClassName !== "ScrollingFrame") bad.push(`a grade nao rola (${list.ClassName})`);
+		// every tile shown in the groove's view (the rest is scrolled away, clipped by it) is whole inside the window
+		const shown = tiles.filter(t => {
+			const r = layoutRect(t);
+			return r.y + r.h > view.y && r.y < view.y + view.h;
+		});
+		for (const t of shown) {
+			const r = layoutRect(t);
+			if (r.x < view.x - 1 || r.x + r.w > view.x + view.w + 1)
+				bad.push(`${t.Name} mais largo que a grade ${fmt(r)}`);
+		}
+		// a tile stays square: the bar overlays the gutter instead of narrowing the grid
+		const r0 = layoutRect(tiles[0]);
+		if (Math.abs(r0.w - r0.h) > 1.5) bad.push(`ladrilho nao quadrado ${fmt(r0)}`);
+		// scrolled to the end, the last tile is whole inside the groove's view
+		const end = Math.max(0, list.AbsoluteCanvasSize.Y - list.AbsoluteSize.Y);
+		list.CanvasPosition = new Vector2(0, end);
+		layoutGame(ui, ctx);
+		const last = tiles.reduce((a, t) => (Number(t.Name.slice(4)) > Number(a.Name.slice(4)) ? t : a));
+		const lr = layoutRect(last);
+		const v2 = layoutRect(list);
+		if (!within(lr, v2)) bad.push(`ultimo ${last.Name} fora da vista no fim da rolagem ${fmt(lr)} / ${fmt(v2)}`);
+		check(
+			`${label}: Outfits (${tiles.length}) dentro da janela, a grade rola e o ultimo ladrilho aparece inteiro no fim`,
+			bad.length === 0 && tiles.length >= 20 && end > 0,
+			bad.slice(0, 5).join("; ") || `fim ${px(end)} px`,
+		);
+		close();
+		flush();
+	}
 	setScreen(1365, 567, 58, 160);
 }
 
