@@ -26,7 +26,7 @@
  * What it shows is what a survivor already knows (MP-07, the GPS machine's rule): the streets, the buildings, the civic
  * buildings a roof sign names (ART-07) and the camp they built, and the allies of the co-op (no PvP, so no secret). Never
  * a zombie, never what a building holds. The picture is built ONCE (a frame after it opens, ~3,500 Frames on a PC, ~1,300 on
- * a phone) and a drag only moves one container (mapStage.ts); only the markers move, ten times a second; all of
+ * a phone) and a drag only moves one container (mapStage.ts); only the markers move, every frame; all of
  * it is destroyed with the screen.
  */
 import { GameContext } from "shared/game/context";
@@ -43,7 +43,7 @@ import { makeScreen, onLayoutChange, uiScale, viewportSize } from "./widgets";
 
 export { CHIPS, drawTown, mapHeightFor };
 
-/** where the player, the allies and the camp are, read every tenth of a second (the map never holds the world's own lists) */
+/** where the player, the allies and the camp are, read every frame (the map never holds the world's own lists) */
 export interface MapFeed {
 	player: () => [number, number];
 	allies: () => Array<[number, number]>;
@@ -52,7 +52,6 @@ export interface MapFeed {
 	closed?: () => void;
 }
 
-const MARKER_EVERY = 0.1;
 /** the one level the map shows (2x: the streets round you). mapCamera.ts keeps its four steps; the screen uses this one */
 export const MAP_LEVEL = 1;
 /** whether the legend was left open; with no choice yet, a big screen opens it and a small one does not */
@@ -172,12 +171,10 @@ export function showWorldMap(ctx: GameContext, world: WorldData, feed: MapFeed):
 	};
 	onLayoutChange(root, build);
 
-	let wait = 0;
+	// the marks every frame: at a tenth of a second an ally or you stepped across the map (owner, 2026-12-17: "fluídos ao
+	// invés de andarem pulando"); updateMarkers writes only what moved
 	conn = game.GetService("RunService").RenderStepped.Connect((dt: number): void => {
 		gestures?.step(dt);
-		wait -= dt;
-		if (wait > 0) return;
-		wait = MARKER_EVERY;
 		stage.updateMarkers(feed.player(), feed.allies(), feed.camp());
 	});
 	return close;

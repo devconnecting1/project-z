@@ -48,9 +48,19 @@ const CAMP_TAGS: ReadonlyArray<string> = ["campfire", "brazier", "craftdesk", "c
 const UNITS_PER_METRE = 55;
 /** the map shows this far from the survivor each way (world units) */
 export const MAP_RANGE = 1600;
-/** how often the camp is looked for, and the map redrawn (seconds) */
+/**
+ * The minimap slides every frame (the owner, 2026-12-17: "movimento ... fluídos ao invés de andarem pulando"): the
+ * atlas is drawn on a canvas this much wider than the window on every side, and only the canvas moves under the window
+ * each frame (one Position). It is drawn again once the survivor has gone half the margin from where it was drawn, or
+ * every MAP_EVERY for what changed in town (a building down, a camp lit). The marks (camp, allies) move every frame.
+ */
+export const MAP_MARGIN = 400;
+/** the canvas reaches this far from where it was drawn, each way (world units) */
+export const MAP_DRAW_RANGE = MAP_RANGE + MAP_MARGIN;
+const MAP_REDRAW_DRIFT = MAP_MARGIN / 2;
+/** how often the camp is looked for, and the atlas drawn again with no step taken (seconds) */
 const CAMP_EVERY = 1;
-const MAP_EVERY = 0.25;
+const MAP_EVERY = 0.5;
 /** the needle is turned only once it is off by this much (degrees) */
 const NEEDLE_EPS = 0.5;
 
@@ -71,13 +81,16 @@ const CAPTION_H = MAP_PAD;
 /** the GPS's camp line is a strip across the bottom of the map itself */
 const CAMP_STRIP_H = 16;
 const MAP_H = MAP_PAD + MAP_SIDE + CAPTION_H;
-/** the pools of the map: enough for the densest downtown window (measured: 40 buildings, 9 roads) */
-const MAX_ROADS = 16;
-/** the parts of the buildings of the densest window (a building is 1 to 4 rectangles) and their shadows */
-const MAX_BLOCKS = 96;
-const MAX_SPECIALS = 12;
+/**
+ * the pools of the map, for the canvas (4,000 u a side, the window's 3,200 and its margins): the densest downtown
+ * window measured 40 buildings and 9 roads; the canvas is 1.56 times its area
+ */
+const MAX_ROADS = 24;
+/** the parts of the buildings of the densest canvas (a building is 1 to 4 rectangles) and their shadows */
+export const MAX_BLOCKS = 150;
+const MAX_SPECIALS = 18;
 /** the blocks of the minimap (a sidewalk and a yard each): the densest window holds 9; and the shadows, one a building */
-const MAX_LOTS = 16;
+const MAX_LOTS = 24;
 /** the relief: a building's shadow is its height x the scale x this, to the lower right (the world map's, UI-15) */
 
 const MAX_ALLIES = 5;
@@ -141,6 +154,10 @@ export class HudNav {
 	private readonly compassTitle: TextLabel;
 	private readonly compassValue: TextLabel;
 	private readonly well: Frame;
+	/** the atlas, drawn round (atX, atY) and slid under the well every frame */
+	private readonly canvas: Frame;
+	private atX = math.huge;
+	private atY = math.huge;
 	private readonly caption: TextLabel;
 	private readonly campStrip: Frame;
 	private readonly roads: Array<Frame> = [];
@@ -257,14 +274,23 @@ export class HudNav {
 		this.mapPlate = mapPlate;
 		const mapBody = W.Card(map, "Body", { x: 0, y: 0, w: MAP_W, h: MAP_H, fill: SURFACE.window, pad: MAP_PAD });
 		const mz = mapBody.ZIndex + 1;
-		const well = W.makeFrame(mapBody, "Map", MAP_PAD, MAP_PAD, MAP_SIDE, MAP_SIDE, MAP.sea, {
+		const well = W.makeFrame(mapBody, "MapWell", MAP_PAD, MAP_PAD, MAP_SIDE, MAP_SIDE, MAP.sea, {
 			zIndex: mz,
 			clips: true,
 			stroke: SURFACE.line,
 		});
 		this.well = well;
+		// the canvas the atlas is drawn on: MAP_DRAW_RANGE / MAP_RANGE the well's size, slid under it every frame
+		const canvas = new Instance("Frame");
+		canvas.Name = "Map";
+		canvas.BackgroundTransparency = 1;
+		canvas.BorderSizePixel = 0;
+		canvas.Size = UDim2.fromScale(MAP_DRAW_RANGE / MAP_RANGE, MAP_DRAW_RANGE / MAP_RANGE);
+		canvas.ZIndex = mz;
+		canvas.Parent = well;
+		this.canvas = canvas;
 		// the atlas, back to front: the forest of the border and the land inside it (the hill shade), the blocks (a
-		// sidewalk and the yard in it), the streets, the shadows of the buildings, the roofs -- all pooled, 4 times a second
+		// sidewalk and the yard in it), the streets, the shadows of the buildings, the roofs -- all pooled, on the canvas
 		this.forest = this.poolFrame("Forest", MAP.forest, mz + 1);
 		this.land = this.poolFrame("Land", MAP.blockResidential, mz + 2);
 		for (let i = 0; i < MAX_LOTS; i++) this.lotSidewalks.push(this.poolFrame("LotWalk", MAP.sidewalk, mz + 3));
@@ -277,8 +303,9 @@ export class HudNav {
 			this.shadows.push(sh);
 		}
 		for (let i = 0; i < MAX_BLOCKS; i++) this.blocks.push(this.poolFrame("Block", MAP.house, mz + 7));
-		this.campMark = this.poolFrame("Camp", MAP.camp, mz + 8);
-		for (let i = 0; i < MAX_ALLIES; i++) this.allies.push(this.poolFrame("Ally", MAP.ally, mz + 9));
+		// the marks stand on the well itself, not the canvas: they are placed every frame where they are now
+		this.campMark = this.poolFrame("Camp", MAP.camp, mz + 8, well);
+		for (let i = 0; i < MAX_ALLIES; i++) this.allies.push(this.poolFrame("Ally", MAP.ally, mz + 9, well));
 		this.selfMark = W.makeFrame(well, "You", (MAP_SIDE - MARK) / 2, (MAP_SIDE - MARK) / 2, MARK, MARK, MAP.you, {
 			zIndex: mz + 10,
 			stroke: THEME.foreground,
@@ -374,6 +401,7 @@ export class HudNav {
 			this.placeCompass();
 			this.nextCamp = 0;
 			this.nextMap = 0;
+			this.atX = math.huge;
 		}
 		if (mode === undefined && !mapShown) return;
 		// the camp is the gadgets' (a compass's needle, the GPS's mark): looked for only with one in hand
@@ -396,8 +424,6 @@ export class HudNav {
 			this.setText(this.compassValue, camp !== undefined ? away : this.tr("No camp yet"));
 		}
 		if (!mapShown) return;
-		if (now < this.nextMap) return;
-		this.nextMap = now + MAP_EVERY;
 		// across the map's foot: the camp and its distance, with the GPS only. No place names on the minimap (owner,
 		// 2026-12-15): the districts are written on the world map (M), where there is room for them
 		const gps = mode === "map";
@@ -407,7 +433,15 @@ export class HudNav {
 		if (gps) {
 			this.setText(this.caption, camp !== undefined ? `${this.tr("Camp")} · ${away}` : this.tr("No camp yet"));
 		}
-		this.drawMap(world, x, y, mode === "map" ? camp : undefined);
+		// the atlas again once the survivor nears the canvas's edge (or for what changed in town); slid every frame
+		if (now >= this.nextMap || math.max(math.abs(x - this.atX), math.abs(y - this.atY)) > MAP_REDRAW_DRIFT) {
+			this.nextMap = now + MAP_EVERY;
+			this.atX = x;
+			this.atY = y;
+			this.drawMap(world, x, y);
+		}
+		this.slide(x, y);
+		this.drawMarks(x, y, gps ? camp : undefined);
 	}
 
 	hide(): void {
@@ -432,15 +466,15 @@ export class HudNav {
 
 	// ---------------------------------------------------------------- the map
 
-	private poolFrame(name: string, color: Color3, zIndex: number): Frame {
-		const f = W.makeFrame(this.well, name, 0, 0, 1, 1, color, { zIndex });
+	private poolFrame(name: string, color: Color3, zIndex: number, parent: Frame = this.canvas): Frame {
+		const f = W.makeFrame(parent, name, 0, 0, 1, 1, color, { zIndex });
 		f.Visible = false;
 		return f;
 	}
 
-	/** puts pooled frame `f` over the world rect (rx, ry, rw, rh) clipped to the window, or hides it */
+	/** puts pooled frame `f` over the world rect (rx, ry, rw, rh) clipped to the canvas, or hides it */
 	private placeRect(f: Frame, x0: number, y0: number, rx: number, ry: number, rw: number, rh: number): boolean {
-		const span = MAP_RANGE * 2;
+		const span = MAP_DRAW_RANGE * 2;
 		const ax = math.max(rx, x0);
 		const ay = math.max(ry, y0);
 		const bx = math.min(rx + rw, x0 + span);
@@ -453,6 +487,34 @@ export class HudNav {
 		f.Size = UDim2.fromScale((bx - ax) / span, (by - ay) / span);
 		if (!f.Visible) f.Visible = true;
 		return true;
+	}
+
+	/** the canvas under the well: where it was drawn (atX, atY), seen from where the survivor is now */
+	private slide(x: number, y: number): void {
+		const span = MAP_RANGE * 2;
+		const u = -(MAP_MARGIN + x - this.atX) / span;
+		const v = -(MAP_MARGIN + y - this.atY) / span;
+		const p = this.canvas.Position;
+		if (p.X.Scale !== u || p.Y.Scale !== v) this.canvas.Position = UDim2.fromScale(u, v);
+	}
+
+	/** the camp and the allies, on the well where they are this frame (the survivor in the middle) */
+	private drawMarks(x: number, y: number, camp: Solid | undefined): void {
+		const x0 = x - MAP_RANGE;
+		const y0 = y - MAP_RANGE;
+		if (camp !== undefined) {
+			this.placeMark(this.campMark, x0, y0, camp.x + camp.w / 2, camp.y + camp.h / 2, MARK + 2);
+		} else if (this.campMark.Visible) {
+			this.campMark.Visible = false;
+		}
+		// the allies the server sends (~1,650 u) are on the minimap always, online: a co-op map without your friends on it was
+		// the owner's complaint (2026-12-15); only the camp stays the gadgets'
+		const allies = netActive() ? remotePlayers() : undefined;
+		for (let i = 0; i < MAX_ALLIES; i++) {
+			const a = allies?.[i];
+			if (a !== undefined) this.placeMark(this.allies[i], x0, y0, a.x, a.y, MARK - 1);
+			else if (this.allies[i].Visible) this.allies[i].Visible = false;
+		}
 	}
 
 	/** a marker (camp, ally) centred on a world point, or hidden when it is off the map */
@@ -470,10 +532,11 @@ export class HudNav {
 		if (!f.Visible) f.Visible = true;
 	}
 
-	private drawMap(world: WorldData, x: number, y: number, camp: Solid | undefined): void {
-		const x0 = x - MAP_RANGE;
-		const y0 = y - MAP_RANGE;
-		const span = MAP_RANGE * 2;
+	/** the atlas on the canvas, round (x, y) out to MAP_DRAW_RANGE: what the survivor will slide over until the next */
+	private drawMap(world: WorldData, x: number, y: number): void {
+		const x0 = x - MAP_DRAW_RANGE;
+		const y0 = y - MAP_DRAW_RANGE;
+		const span = MAP_DRAW_RANGE * 2;
 		// the forest of the border and the land inside it
 		if (this.forest !== undefined) this.placeRect(this.forest, x0, y0, 0, 0, world.width, world.height);
 		if (this.land !== undefined) {
@@ -550,7 +613,8 @@ export class HudNav {
 			if (s.kind !== "building") continue;
 			const btype = s.buildingType ?? 0;
 			const lift = buildingLift(btype);
-			const shift = ((lift >= 64 ? 2 : 1) / MAP_SIDE) * span;
+			// 1 or 2 px of the well, whatever the canvas's size
+			const shift = ((lift >= 64 ? 2 : 1) / MAP_SIDE) * MAP_RANGE * 2;
 			const tone = s.roofColor ?? (btype <= 2 ? MAP.house : isCivicType(btype) ? MAP.civic : MAP.shop);
 			const parts = s.parts !== undefined && s.parts.size() > 0 ? s.parts : [s];
 			for (const p of parts) {
@@ -566,19 +630,6 @@ export class HudNav {
 		for (let i = b; i < MAX_BLOCKS; i++) {
 			if (this.blocks[i].Visible) this.blocks[i].Visible = false;
 			if (this.shadows[i].Visible) this.shadows[i].Visible = false;
-		}
-		if (camp !== undefined) {
-			this.placeMark(this.campMark, x0, y0, camp.x + camp.w / 2, camp.y + camp.h / 2, MARK + 2);
-		} else if (this.campMark.Visible) {
-			this.campMark.Visible = false;
-		}
-		// the allies the server sends (~1,650 u) are on the minimap always, online: a co-op map without your friends on it was
-		// the owner's complaint (2026-12-15); only the camp stays the gadgets'
-		const allies = netActive() ? remotePlayers() : undefined;
-		for (let i = 0; i < MAX_ALLIES; i++) {
-			const a = allies?.[i];
-			if (a !== undefined) this.placeMark(this.allies[i], x0, y0, a.x, a.y, MARK - 1);
-			else if (this.allies[i].Visible) this.allies[i].Visible = false;
 		}
 	}
 
