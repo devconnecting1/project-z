@@ -314,8 +314,8 @@
 			"file": "trees.png",
 			"kind": "atlas",
 			"w": 512,
-			"h": 266,
-			"description": "trees: 41 crowns of 8 kinds (greyscale masks, tint: foliage; their light below) and the trunk (client/view/worldView.ts)"
+			"h": 704,
+			"description": "trees: 47 crowns of 9 kinds (greyscale masks, tint: foliage; their light below) and the trunk (client/view/worldView.ts)"
 		},
 		{
 			"name": "car0",

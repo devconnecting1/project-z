@@ -9,9 +9,30 @@
  *     kind still reads from above (EDI-03); a crown's green is frosted; the flat lawns are snow.
  *
  * In the normal season every function here hands back what it was given.
+ *
+ * And the season of the town's green (VEG-07, shared/data/theme.ts `townSeason`): every crown's colour in spring,
+ * summer, autumn and winter, which crowns stand bare in winter, and what a crown carries -- spring's blossom, a fruit
+ * tree's fruit. Summer is the town as it has always been drawn.
  */
 import { COLORS } from "shared/engine/colors";
-import { isChristmas } from "shared/data/theme";
+import { isChristmas, Season } from "shared/data/theme";
+import {
+	FRUIT_APPLE,
+	FRUIT_MANGO,
+	FRUIT_ORANGE,
+	TREE_COLUMN,
+	TREE_DEAD,
+	TREE_FRUIT,
+	TREE_LOBED,
+	TREE_PINE,
+	TREE_ROUND,
+	TREE_SHRUB,
+	TREE_SPECIES,
+	TREE_WIDE,
+	TREE_YOUNG,
+	treeFruit,
+	treeLosesLeaves,
+} from "shared/data/trees";
 import type { WorldArtName } from "./worldArtAssets";
 
 /** fresh snow on a flat lawn, its lit drift and its shade (the art's own colours, tools/gen-world-art.mjs SNOW*) */
@@ -58,4 +79,118 @@ export function leafColor(normal: Color3): Color3 {
 /** a tint laid on a lawn texture (the park's deeper green): none on snow, which a green multiply would dirty */
 export function lawnTint(normal: Color3 | undefined): Color3 | undefined {
 	return isChristmas() ? undefined : normal;
+}
+
+// ------------------------------------------------------------------ the seasons of the green (VEG-07)
+
+/** spring's fresh green: every crown a step toward it (the new leaves are lighter and yellower) */
+const SPRING_GREEN = Color3.fromRGB(128, 172, 74);
+const SPRING_LEAF = 0.42;
+const SPRING_PINE = 0.12;
+/**
+ * Autumn's colours, muted to sit in the town's palette: gold, orange, rust, an olive turning gold and a green only
+ * starting to turn. No vivid red (LEG-02: that is the survivor's blood) and nothing near a zombie's colour (LEG-03): a
+ * crown is over the bodies, and see-through when one is under it (VEG-04).
+ */
+const AUTUMN_GOLD = Color3.fromRGB(196, 160, 60);
+const AUTUMN_ORANGE = Color3.fromRGB(194, 116, 46);
+const AUTUMN_RUST = Color3.fromRGB(148, 74, 42);
+const AUTUMN_OLIVE = Color3.fromRGB(150, 138, 58);
+const AUTUMN_TURNING = Color3.fromRGB(112, 128, 52);
+/**
+ * Each kind turns its own colour, as a street of one species turns together in a real town (a row of maples orange, of
+ * oaks rust): the kind's colour, and how far each tree goes toward a neighbour of it on the palette
+ */
+const AUTUMN_OF: Record<number, [Color3, Color3]> = {
+	[TREE_ROUND]: [AUTUMN_ORANGE, AUTUMN_GOLD],
+	[TREE_LOBED]: [AUTUMN_RUST, AUTUMN_ORANGE],
+	[TREE_WIDE]: [AUTUMN_GOLD, AUTUMN_OLIVE],
+	[TREE_COLUMN]: [AUTUMN_GOLD, AUTUMN_TURNING],
+	[TREE_YOUNG]: [AUTUMN_OLIVE, AUTUMN_GOLD],
+	[TREE_FRUIT]: [AUTUMN_OLIVE, AUTUMN_TURNING],
+};
+/** how much of its summer green an autumn crown keeps (a dense park's darker crowns stay a little darker) */
+const AUTUMN_KEEP = 0.16;
+/** winter's bare limbs: the bark's grey-brown (the snow on them is the cell's own light) */
+export const BARE_BARK = COLORS.treeTrunk.Lerp(COLORS.treeDead, 0.45);
+/** spring's blossom: a cherry's pale pink, an apple's white-pink, an orange's white, a mango's cream */
+const BLOOM_PINK = Color3.fromRGB(238, 196, 210);
+const BLOOM_APPLE = Color3.fromRGB(244, 222, 228);
+const BLOOM_WHITE = Color3.fromRGB(246, 244, 234);
+const BLOOM_MANGO = Color3.fromRGB(228, 212, 146);
+/**
+ * The fruit (VEG-07: drawn only, no item for now): a deep carmine apple (never the survivor's vivid red, LEG-02), an
+ * orange, a mango's gold; small (two texels) and in the crown, over the bodies' layer -- never on the ground, where
+ * the items lie, so nothing there reads as loot (LEG-01)
+ */
+const FRUIT_TINT: Record<number, Color3> = {
+	[FRUIT_APPLE]: Color3.fromRGB(162, 42, 52),
+	[FRUIT_ORANGE]: Color3.fromRGB(226, 136, 38),
+	[FRUIT_MANGO]: Color3.fromRGB(212, 176, 60),
+};
+
+/** a 0..1 hash of a spot (colour only: the drawing's own, never the simulation's) */
+function spot01(x: number, y: number, salt: number): number {
+	const v = math.sin(x * 12.9898 + y * 78.233 + salt * 37.719) * 43758.5453;
+	return v - math.floor(v);
+}
+
+/** does this crown stand bare (VEG-07): a deciduous tree in winter */
+export function crownBare(season: Season, species: number, look: number): boolean {
+	return season === "winter" && treeLosesLeaves(species, look);
+}
+
+/**
+ * A crown's colour in its season (VEG-07), from its summer green (`Solid.tint`); a bare crown is the bark (`BARE_BARK`),
+ * an evergreen's winter the frost of before. Allocates: call it once per tree (worldView keeps it).
+ */
+export function crownColor(
+	normal: Color3,
+	season: Season,
+	species: number,
+	look: number,
+	x: number,
+	y: number,
+): Color3 {
+	if (species === TREE_DEAD) return season === "winter" ? leafColor(normal) : normal;
+	if (season === "summer") return normal;
+	if (season === "winter") return crownBare(season, species, look) ? BARE_BARK : leafColor(normal);
+	if (season === "spring") return normal.Lerp(SPRING_GREEN, species === TREE_PINE ? SPRING_PINE : SPRING_LEAF);
+	// autumn: the deciduous turn their kind's colour, the evergreens (a pine, a shrub, an orange, a mango) stay green
+	const turns = AUTUMN_OF[species];
+	if (turns === undefined || !treeLosesLeaves(species, look) || species === TREE_SHRUB) return normal;
+	const own = turns[0].Lerp(turns[1], spot01(x, y, 3) * 0.6);
+	return own.Lerp(normal, AUTUMN_KEEP);
+}
+
+/**
+ * What a crown carries over its leaves in its season (VEG-07): "bloom" (spring's blossom, on a share of the kinds that
+ * flower and on every fruit tree), "fruit" (a fruit tree's fruit: an apple in summer and autumn, an orange from summer
+ * through winter -- it ripens in the cold -- a mango in summer), or undefined; and its tint
+ */
+export function crownCarries(
+	season: Season,
+	species: number,
+	look: number,
+	x: number,
+	y: number,
+): { what: "bloom" | "fruit"; tint: Color3 } | undefined {
+	const sp = TREE_SPECIES[species];
+	if (sp === undefined || !(sp.blossom > 0)) return undefined;
+	if (species !== TREE_FRUIT) {
+		if (season !== "spring" || spot01(x, y, 5) >= sp.blossom) return undefined;
+		return { what: "bloom", tint: species === TREE_YOUNG || spot01(x, y, 6) < 0.5 ? BLOOM_PINK : BLOOM_WHITE };
+	}
+	const fruit = treeFruit(look);
+	if (season === "spring") {
+		return {
+			what: "bloom",
+			tint: fruit === FRUIT_APPLE ? BLOOM_APPLE : fruit === FRUIT_ORANGE ? BLOOM_WHITE : BLOOM_MANGO,
+		};
+	}
+	const bearing =
+		fruit === FRUIT_ORANGE ||
+		(fruit === FRUIT_APPLE && (season === "summer" || season === "autumn")) ||
+		(fruit === FRUIT_MANGO && season === "summer");
+	return bearing ? { what: "fruit", tint: FRUIT_TINT[fruit] } : undefined;
 }

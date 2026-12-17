@@ -64,9 +64,26 @@ import { circleInView, overlaps, part, SIDES } from "./drawKit";
 import { FLOOR_FLAT, InteriorView } from "./interiorView";
 import { artId, artSize, artSlice } from "./worldArt";
 import { WORLD_TEXEL, WorldArtName } from "./worldArtAssets";
-import { TREE_BAND_H, TREE_CELLS, TREE_TRUNK_CELL } from "./treeAtlas";
-import { forestColor, lawnColor, lawnTint, leafColor, roofColor, seasonalArt, SNOW_SHADE } from "./seasonArt";
-import { isChristmas } from "shared/data/theme";
+import {
+	TREE_BAND_H,
+	TREE_BARE_CELLS,
+	TREE_BLOOM_CELLS,
+	TREE_CELLS,
+	TREE_FRUIT_CELLS,
+	TREE_TRUNK_CELL,
+} from "./treeAtlas";
+import {
+	crownBare,
+	crownCarries,
+	crownColor,
+	forestColor,
+	lawnColor,
+	lawnTint,
+	roofColor,
+	seasonalArt,
+	SNOW_SHADE,
+} from "./seasonArt";
+import { isChristmas, Season, townSeason } from "shared/data/theme";
 import { bodyLength, bodyWidth, CAR_STYLES, doorHinge, VEHICLE_STYLES } from "shared/data/vehicles";
 
 const WHITE = COLORS.white;
@@ -413,6 +430,10 @@ export class WorldView {
 	private readonly shadow: ShadowFn;
 	/** a pitched roof's colour in full sun, half light and shade (built once per building, not per frame) */
 	private readonly roofShades = new Map<Solid, Array<Color3>>();
+	/** each tree's crown colour in its town's season (VEG-07), worked out once a tree */
+	private readonly crownTints = new Map<Solid, Color3>();
+	/** the season of the town drawn (VEG-07), from its seed and the theme */
+	private season: Season = "summer";
 	private shadesFor?: WorldData;
 	/** furniture, decoration, openings, entrance marks (client/view/interiorView.ts) */
 	readonly interior = new InteriorView();
@@ -707,11 +728,17 @@ export class WorldView {
 		const x1 = v.maxX + 140;
 		const y1 = v.maxY + 140;
 		this.seed = world.townSeed ?? 0;
+		const season = townSeason(this.seed);
+		if (season !== this.season) {
+			this.season = season;
+			this.crownTints.clear();
+		}
 		queryTown(world, x0, y0, x1, y1, list);
 		this.interior.useWorld(world);
 		let open = false;
 		if (world !== this.shadesFor) {
 			this.roofShades.clear();
+			this.crownTints.clear();
 			this.seamsFlat.clear();
 			this.seamsArt.clear();
 			this.shadesFor = world;
@@ -1052,7 +1079,7 @@ export class WorldView {
 		const rad = s.canopyR ?? 80;
 		if (!circleInView(cx, cy, rad + 24, v)) return;
 		const a = s.canopyAlpha ?? 1;
-		const leaf = leafColor(s.tint ?? COLORS.treeLeaf);
+		const leaf = this.crownTint(s);
 		const spent = mapItemSpent(s, this.seed);
 		const so = this.shadow(cx, cy, 18);
 		// an empty tree (ITM-10) is its trunk: no crown, so no crown's shadow
@@ -2181,6 +2208,19 @@ export class WorldView {
 		return true;
 	}
 
+	/** a tree's crown colour in its town's season (VEG-07; seasonArt `crownColor`), kept per tree */
+	private crownTint(s: Solid): Color3 {
+		let c = this.crownTints.get(s);
+		if (c === undefined) {
+			const v = s.variant ?? 0;
+			const kind = math.clamp(treeSpecies(v), 0, TREE_SPECIES.size() - 1);
+			const look = treeLook(v) % TREE_CELLS[kind].size();
+			c = crownColor(s.tint ?? COLORS.treeLeaf, this.season, kind, look, s.x, s.y);
+			this.crownTints.set(s, c);
+		}
+		return c;
+	}
+
 	/**
 	 * A tree (VEG-06): its kind's crown in its own look -- one cell of the trees' atlas (tools/tree-art.mjs), a drawing
 	 * lit from the top left and never turned, tinted with the tree's own green, at the tree's own size -- with its
@@ -2195,7 +2235,10 @@ export class WorldView {
 		const kind = math.clamp(treeSpecies(s.variant ?? 0), 0, TREE_SPECIES.size() - 1);
 		const sp = TREE_SPECIES[kind];
 		const looks = TREE_CELLS[kind];
-		const cell = looks[treeLook(s.variant ?? 0) % looks.size()];
+		const look = treeLook(s.variant ?? 0) % looks.size();
+		// winter (VEG-07): a deciduous crown stands bare, its limbs in the bark with the snow on them
+		const bare = crownBare(this.season, kind, look);
+		const cell = bare ? TREE_BARE_CELLS[kind][look] : looks[look];
 		const sh = this.shake(s);
 		const cx = s.x + s.w / 2 + sh.x;
 		const cy = s.y + s.h / 2 + sh.y;
@@ -2229,13 +2272,26 @@ export class WorldView {
 		if (spent && !sp.low) return true;
 		const z = sp.low ? Z_SHRUB : Z.canopy;
 		const crown = cellOpts(atlas, d, d, z, cell[0], cell[1], cell[2]);
-		crown.imageTint = spent ? COLORS.treeTrunk : leafColor(s.tint ?? COLORS.treeLeaf);
+		crown.imageTint = spent ? COLORS.treeTrunk : this.crownTint(s);
 		crown.alpha = a;
 		r.drawRect(cam, cx, cy, crown);
 		if (spent) return true;
 		const shade = cellOpts(atlas, d, d, z + 1, cell[0], cell[1] + TREE_BAND_H, cell[2]);
 		shade.alpha = a;
 		r.drawRect(cam, cx, cy, shade);
+		// what the crown carries in its season (VEG-07): spring's blossom or a fruit tree's fruit, one sprite more over
+		// the shade, see-through with the crown (VEG-04)
+		const carries = bare ? undefined : crownCarries(this.season, kind, look, s.x, s.y);
+		if (carries !== undefined) {
+			const set = carries.what === "bloom" ? TREE_BLOOM_CELLS[kind] : TREE_FRUIT_CELLS[kind];
+			const over = set !== undefined ? set[look] : undefined;
+			if (over !== undefined) {
+				const o = cellOpts(atlas, d, d, z + 2, over[0], over[1], over[2]);
+				o.imageTint = carries.tint;
+				o.alpha = a;
+				r.drawRect(cam, cx, cy, o);
+			}
+		}
 		// Christmas (TEM-03): a garland, baubles and a star on many of the pines, one sprite more, see-through with the
 		// crown (VEG-04)
 		if (isChristmas() && sp.name === "pine" && hash01(s.x, s.y, 83) < XMAS_PINE_SHARE) {

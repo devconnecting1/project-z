@@ -3,10 +3,10 @@
 
 /** the atlas's size in texels (one texel = 4 world units) */
 export const TREE_ATLAS_W = 512;
-export const TREE_ATLAS_H = 266;
+export const TREE_ATLAS_H = 704;
 
 /** band 0 holds the crowns' masks and the trunk; a crown's shade is the same cell `TREE_BAND_H` lower */
-export const TREE_BAND_H = 133;
+export const TREE_BAND_H = 352;
 
 /**
  * Per kind (shared/data/trees.ts TREE_SPECIES order), per look: [x, y, n] -- the top-left corner of the crown's
@@ -78,7 +78,136 @@ export const TREE_CELLS: ReadonlyArray<ReadonlyArray<readonly [number, number, n
 		[401, 94, 38],
 		[440, 94, 38],
 	],
+	// fruit
+	[
+		[479, 94, 32],
+		[0, 133, 32],
+		[33, 133, 32],
+		[66, 133, 32],
+		[99, 133, 32],
+		[132, 133, 32],
+	],
+];
+
+/** VEG-07: per kind, per look, the crown bare in winter with the snow on its limbs (its shade); [] for an evergreen */
+export const TREE_BARE_CELLS: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>> = [
+	// round
+	[
+		[165, 133, 42],
+		[208, 133, 42],
+		[251, 133, 42],
+		[294, 133, 42],
+		[337, 133, 42],
+		[380, 133, 42],
+	],
+	// lobed
+	[
+		[423, 133, 44],
+		[0, 178, 44],
+		[45, 178, 44],
+		[90, 178, 44],
+		[135, 178, 44],
+		[180, 178, 44],
+	],
+	// wide
+	[
+		[225, 178, 48],
+		[274, 178, 48],
+		[323, 178, 48],
+		[372, 178, 48],
+		[421, 178, 48],
+	],
+	// column
+	[
+		[470, 178, 28],
+		[0, 227, 28],
+		[29, 227, 28],
+		[58, 227, 28],
+		[87, 227, 28],
+	],
+	[], // pine
+	// young
+	[
+		[116, 227, 24],
+		[141, 227, 24],
+		[166, 227, 24],
+		[191, 227, 24],
+	],
+	[], // shrub
+	[], // dead
+	// fruit
+	[
+		[216, 227, 32],
+		[249, 227, 32],
+		[282, 227, 32],
+		[315, 227, 32],
+		[348, 227, 32],
+		[381, 227, 32],
+	],
+];
+
+/** VEG-07: per kind, per look, spring's blossom over the crown (band 0 only); [] for none */
+export const TREE_BLOOM_CELLS: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>> = [
+	// round
+	[
+		[414, 227, 42],
+		[457, 227, 42],
+		[0, 270, 42],
+		[43, 270, 42],
+		[86, 270, 42],
+		[129, 270, 42],
+	],
+	[], // lobed
+	// wide
+	[
+		[172, 270, 48],
+		[221, 270, 48],
+		[270, 270, 48],
+		[319, 270, 48],
+		[368, 270, 48],
+	],
+	[], // column
+	[], // pine
+	// young
+	[
+		[417, 270, 24],
+		[442, 270, 24],
+		[467, 270, 24],
+		[0, 319, 24],
+	],
+	[], // shrub
+	[], // dead
+	// fruit
+	[
+		[25, 319, 32],
+		[58, 319, 32],
+		[91, 319, 32],
+		[124, 319, 32],
+		[157, 319, 32],
+		[190, 319, 32],
+	],
+];
+
+/** VEG-07: per look of the fruit tree, its fruit over the crown (band 0 only) */
+export const TREE_FRUIT_CELLS: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>> = [
+	[], // round
+	[], // lobed
+	[], // wide
+	[], // column
+	[], // pine
+	[], // young
+	[], // shrub
+	[], // dead
+	// fruit
+	[
+		[223, 319, 32],
+		[256, 319, 32],
+		[289, 319, 32],
+		[322, 319, 32],
+		[355, 319, 32],
+		[388, 319, 32],
+	],
 ];
 
 /** the trunk's cell (band 0 only: its light is in its greys), [x, y, n]: the 44 u trunk at 4 u a texel */
-export const TREE_TRUNK_CELL: readonly [number, number, number] = [479, 94, 11];
+export const TREE_TRUNK_CELL: readonly [number, number, number] = [421, 319, 11];
