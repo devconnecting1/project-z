@@ -334,3 +334,21 @@ export function rafflesiaFrame(clock: number): number {
 export function rafflesiaSweep(f: number): number {
 	return (f / RAFFLESIA_FRAMES) * ((math.pi * 2) / 6);
 }
+
+// ---------------------------------------------------------------- the Christmas caps (TEM-03)
+
+/**
+ * The Christmas caps and the rafflesia's bow, baked like the bodies they sit on (ART-08: the outline, the ramps, the
+ * light from the top left) into one sheet, `xmasCaps`, in the bosses' layout: BOSS_BAND columns, two bands of headings
+ * per pose. Each cap is baked in its WEARER's frame -- the centre of the cell is the wearer's centre, the cap sits where
+ * that wearer's head is -- so it is drawn with the wearer's own cell centre, scale and column and lands on the head
+ * texel for texel. The bow is one cell (column 0 of its pose): the rafflesia never turns.
+ */
+export const XMAS_CELL = 40;
+export const XMAS_POSE_WALKER = 0;
+export const XMAS_POSE_GIANT = 1;
+export const XMAS_POSE_GIANT_LUNGE = 2;
+export const XMAS_POSE_HEDGEHOG = 3;
+export const XMAS_POSE_CENTIPEDE = 4;
+export const XMAS_POSE_BOW = 5;
+export const XMAS_POSES = 6;

@@ -132,7 +132,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				items: [
 					"For the holidays the town is under snow: snow on the lawns, the long grass, the forest and the roofs, frost on the trees, string lights on many houses and decorated pine trees.",
 					"Snow falls where rain used to, and every snowfall brings a white haze with it, light on a calm day and thick in a blizzard, the way real snow does. It only changes what you see: the horde hears and sees you exactly as before.",
-					"Some walkers wear a Santa hat, and the bosses dressed up too. Spitters, exploders, chargers and jumpers look exactly as before, so you still know what is coming.",
+					"Some walkers wear a Santa hat, drawn in the same pixel art as the zombies, and the bosses dressed up too: a Santa hat on three of them and a gold bow on the giant flower. Spitters, exploders, chargers and jumpers look exactly as before, so you still know what is coming.",
 				],
 			},
 			{

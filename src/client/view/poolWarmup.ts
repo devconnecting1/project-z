@@ -19,7 +19,7 @@ import { Z } from "shared/engine/colors";
 import { Renderer } from "shared/engine/renderer";
 import { GameContext } from "shared/game/context";
 import { bloodArtLive } from "./bloodView";
-import { survivorArtLive, zombieArtLive } from "./charArt";
+import { survivorArtLive, xmasCapArtLive, zombieArtLive } from "./charArt";
 import { puddleArtLive } from "./weatherView";
 
 /**
@@ -69,14 +69,17 @@ export const HORDE_FLAT: ReadonlyArray<PoolLayer> = [
 export const HORDE_ART: ReadonlyArray<PoolLayer> = [[Z.zombie, 40, 0, 0, 40]];
 
 /**
- * Christmas (TEM-04): a share of the walkers wear a Santa cap over the head (xmasLooks.drawXmasCap, humanoidView), flat
- * or pixel art alike -- the crown and its tip at Z.zombie + 4, the pom-pom and the fur band at + 5, all rounded and
- * outlined. Four caps' worth, what the reference fight shows; a heavier night builds the rest once and keeps them.
+ * Christmas (TEM-04): a share of the walkers wear a Santa cap over the head (humanoidView). Before the caps' sheet is
+ * uploaded it is the flat one (xmasLooks.drawXmasCap), on flat or pixel-art walkers alike -- the crown and its tip at
+ * Z.zombie + 4, the pom-pom and the fur band at + 5, all rounded and outlined. Four caps' worth, what the reference fight shows; a heavier night builds the rest once and keeps them.
  */
 export const HORDE_XMAS: ReadonlyArray<PoolLayer> = [
 	[Z.zombie + 4, 8, 8, 8],
 	[Z.zombie + 5, 8, 8, 8],
 ];
+
+/** the same four caps once the caps' sheet is uploaded (charArt.drawWalkerXmasCap): one cell each, an image */
+export const HORDE_XMAS_ART: ReadonlyArray<PoolLayer> = [[Z.zombie + 4, 4, 0, 0, 4]];
 
 /** 4 flat survivors (survivorView.drawSurvivor, look.z = Z.player) */
 export const SURVIVORS_FLAT: ReadonlyArray<PoolLayer> = [
@@ -148,7 +151,7 @@ export function reserveFightPool(
 	add(FIGHT_FX);
 	add(bloodArt ? BLOOD_ART : BLOOD_FLAT);
 	add(zombieArt ? HORDE_ART : HORDE_FLAT);
-	if (isChristmas()) add(HORDE_XMAS);
+	if (isChristmas()) add(zombieArt && xmasCapArtLive() ? HORDE_XMAS_ART : HORDE_XMAS);
 	add(survivorArt ? SURVIVORS_ART : SURVIVORS_FLAT);
 }
 
