@@ -299,8 +299,8 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	parapet: { id: "rbxassetid://75633033915948", w: 12, h: 12, slice: [4, 4, 8, 8] },
 	/** slice: soft rectangular drop shadow */
 	shadowBox: { id: "rbxassetid://73911316559275", w: 16, h: 16, slice: [6, 6, 10, 10] },
-	/** atlas: trees: 41 crowns of 8 kinds (greyscale masks, tint: foliage; their light below) and the trunk (client/view/worldView.ts) */
-	trees: { id: "rbxassetid://78262635534273", w: 512, h: 266 },
+	/** atlas: trees: 47 crowns of 9 kinds (greyscale masks, tint: foliage; their light below) and the trunk (client/view/worldView.ts) */
+	trees: { id: "", w: 512, h: 704 },
 	/** mask: sedan: body (tint: paint) */
 	car0: { id: "rbxassetid://93054361697598", w: 50, h: 25 },
 	/** overlay: sedan: glass, lights, wheels, outline */

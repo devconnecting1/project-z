@@ -18,7 +18,8 @@
  * kind of room of shared/game/interiors.ts at zoom 1, by day and at 22:00), --scenes <scenes.json> (replay the scenes
  * of an earlier run: the "before" of the same shots), --only-uploaded (only the textures with an asset id, from their
  * PNGs: what the owner's place shows), --stack (compare: the before above the after), --no-actors, --no-art,
- * --theme <normal|christmas> (the season drawn, TEM-01; default the checkout's MAP_THEME), --art <dir>
+ * --theme <normal|christmas> (the season drawn, TEM-01; default the checkout's MAP_THEME), --season
+ * <spring|summer|autumn|winter> (the green's season, VEG-07; default the seed's own), --art <dir>
  * (the local PNGs the "after" renders sample, default design/world-art), --src <dir> (same as PZ_SRC), --hand <id>
  * and --gun <id> (EQUIPS ids the survivor holds and wears at night: 13 flashlight, 15 torchlight, 6 night vision --
  * lit by the game's own rule, shared/sim/survivorLight.ts, LUZ-04), --aim <degrees> (where the survivor faces).
@@ -214,6 +215,12 @@ if (args.theme !== undefined) {
 	const THEME_MODULE = join(SRC, "shared/data/theme.ts");
 	if (existsSync(THEME_MODULE))
 		require(THEME_MODULE).setMapTheme(args.theme === "christmas" ? "christmas" : "normal");
+}
+// the season of the town's green (VEG-07): --season spring|summer|autumn|winter draws that one, whatever the seed picks
+if (args.season !== undefined) {
+	const THEME_MODULE = join(SRC, "shared/data/theme.ts");
+	const theme = existsSync(THEME_MODULE) ? require(THEME_MODULE) : {};
+	if (theme.setTownSeason !== undefined) theme.setTownSeason(args.season);
 }
 const { WorldView, SHELTER_SEE_THROUGH } = require(join(SRC, "client/view/worldView.ts"));
 const HV = require(join(SRC, "client/view/humanoidView.ts"));

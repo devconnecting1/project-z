@@ -41,6 +41,17 @@ export interface TreeSpecies {
 	 * The crown's texture is greyscale and tinted with one of them (ART-03).
 	 */
 	tints: ReadonlyArray<readonly [string, string, number]>;
+	/**
+	 * A broadleaf that turns in autumn and stands bare in winter (VEG-07): the art draws a bare twin of each of its
+	 * crowns, its limbs and twigs with the snow on them. False: an evergreen (a pine, a shrub's box and holly, an orange,
+	 * a mango), or a dead tree, which is bare all year.
+	 */
+	deciduous: boolean;
+	/**
+	 * The share of its trees in blossom in spring (VEG-07), and so whether the art draws a cell of blossom / fruit over
+	 * each of its crowns (0: none). A fruit tree is always 1: blossom in spring, its fruit in summer and autumn.
+	 */
+	blossom: number;
 }
 
 export const TREE_ROUND = 0;
@@ -51,6 +62,8 @@ export const TREE_PINE = 4;
 export const TREE_YOUNG = 5;
 export const TREE_SHRUB = 6;
 export const TREE_DEAD = 7;
+/** a fruit tree of a house's yard (VEG-07): an apple, an orange or a mango by its look (`treeFruit`) */
+export const TREE_FRUIT = 8;
 
 /** `Solid.variant` of a tree = species * TREE_LOOKS_MAX + look */
 export const TREE_LOOKS_MAX = 8;
@@ -69,6 +82,8 @@ export const TREE_SPECIES: ReadonlyArray<TreeSpecies> = [
 			["treeLeaf", "treeLeafLight", 0.45],
 			["treeLeaf", "treeLeafDark", 0.3],
 		],
+		deciduous: true,
+		blossom: 0.18,
 	},
 	{
 		name: "lobed",
@@ -83,6 +98,8 @@ export const TREE_SPECIES: ReadonlyArray<TreeSpecies> = [
 			["treeLeaf", "treeLeafLight", 0.3],
 			["treeLeafDark", "treeLeaf", 0.2],
 		],
+		deciduous: true,
+		blossom: 0,
 	},
 	{
 		name: "wide",
@@ -97,6 +114,8 @@ export const TREE_SPECIES: ReadonlyArray<TreeSpecies> = [
 			["treeLeaf", "treeYoung", 0.25],
 			["treeLeafDark", "treeLeaf", 0.45],
 		],
+		deciduous: true,
+		blossom: 0.1,
 	},
 	{
 		name: "column",
@@ -111,6 +130,8 @@ export const TREE_SPECIES: ReadonlyArray<TreeSpecies> = [
 			["treeLeafDark", "treeLeaf", 0.6],
 			["treeLeaf", "treePine", 0.35],
 		],
+		deciduous: true,
+		blossom: 0,
 	},
 	{
 		name: "pine",
@@ -125,6 +146,8 @@ export const TREE_SPECIES: ReadonlyArray<TreeSpecies> = [
 			["treePine", "treePineDark", 0.5],
 			["treePine", "treeLeaf", 0.3],
 		],
+		deciduous: false,
+		blossom: 0,
 	},
 	{
 		name: "young",
@@ -139,6 +162,8 @@ export const TREE_SPECIES: ReadonlyArray<TreeSpecies> = [
 			["treeYoung", "treeYoung", 0],
 			["treeYoung", "treeLeaf", 0.3],
 		],
+		deciduous: true,
+		blossom: 0.24,
 	},
 	{
 		name: "shrub",
@@ -153,6 +178,8 @@ export const TREE_SPECIES: ReadonlyArray<TreeSpecies> = [
 			["treeLeafDark", "treePine", 0.3],
 			["treeLeaf", "treeLeafDark", 0.5],
 		],
+		deciduous: false,
+		blossom: 0,
 	},
 	{
 		name: "dead",
@@ -166,6 +193,26 @@ export const TREE_SPECIES: ReadonlyArray<TreeSpecies> = [
 			["treeDead", "treeDead", 0],
 			["treeDead", "treeTrunk", 0.35],
 		],
+		deciduous: false,
+		blossom: 0,
+	},
+	{
+		// an apple, an orange or a mango tree in a house's yard (VEG-07): a short, dense, rounded crown, lower than a
+		// street tree (an orchard tree is pruned to be picked); its fruit is only drawn (no item, for now)
+		name: "fruit",
+		looks: 6,
+		box: 32,
+		rMin: 54,
+		rMax: 68,
+		lift: 26,
+		low: false,
+		tints: [
+			["treeLeafDark", "treeLeaf", 0.45],
+			["treeLeaf", "treeLeafDark", 0.2],
+			["treeLeafDark", "treePine", 0.25],
+		],
+		deciduous: true,
+		blossom: 1,
 	},
 ];
 
@@ -192,18 +239,19 @@ export type TreeSite =
 
 /**
  * The species a tree gets where it grows on its own (a yard, a plaza), and a park grove's species: weights in
- * TREE_SPECIES order (round, lobed, wide, column, pine, young, shrub, dead).
+ * TREE_SPECIES order (round, lobed, wide, column, pine, young, shrub, dead, fruit). A fruit tree grows in a house's
+ * yard (and now and then a park's), never on a street or downtown (VEG-07).
  */
 export const TREE_SITE_MIX: Record<TreeSite, ReadonlyArray<number>> = {
-	street: [24, 28, 20, 28, 0, 0, 0, 0],
-	pit: [25, 20, 0, 55, 0, 0, 0, 0],
-	median: [22, 33, 0, 45, 0, 0, 0, 0],
-	park: [22, 26, 16, 10, 26, 0, 0, 0],
-	plaza: [30, 15, 0, 20, 5, 10, 20, 0],
-	yard: [18, 16, 10, 8, 16, 10, 18, 4],
-	civic: [25, 20, 15, 10, 10, 0, 20, 0],
-	shop: [30, 0, 0, 40, 0, 20, 10, 0],
-	quad: [35, 45, 0, 20, 0, 0, 0, 0],
+	street: [24, 28, 20, 28, 0, 0, 0, 0, 0],
+	pit: [25, 20, 0, 55, 0, 0, 0, 0, 0],
+	median: [22, 33, 0, 45, 0, 0, 0, 0, 0],
+	park: [22, 26, 16, 10, 26, 0, 0, 0, 3],
+	plaza: [30, 15, 0, 20, 5, 10, 20, 0, 0],
+	yard: [18, 16, 10, 8, 16, 10, 18, 4, 16],
+	civic: [25, 20, 15, 10, 10, 0, 20, 0, 0],
+	shop: [30, 0, 0, 40, 0, 20, 10, 0, 0],
+	quad: [35, 45, 0, 20, 0, 0, 0, 0, 0],
 };
 
 /**
@@ -237,4 +285,22 @@ export function treeSpecies(variant: number): number {
 
 export function treeLook(variant: number): number {
 	return variant % TREE_LOOKS_MAX;
+}
+
+/** the fruit of a fruit tree's look (VEG-07): its looks take the three in turn */
+export const FRUIT_APPLE = 0;
+export const FRUIT_ORANGE = 1;
+export const FRUIT_MANGO = 2;
+export function treeFruit(look: number): number {
+	return look % 3;
+}
+
+/**
+ * Does this tree drop its leaves in winter (VEG-07): its kind is deciduous, but for the fruit trees, where only the
+ * apple is (an orange and a mango are evergreens)
+ */
+export function treeLosesLeaves(species: number, look: number): boolean {
+	if (species === TREE_FRUIT) return treeFruit(look) === FRUIT_APPLE;
+	const sp = TREE_SPECIES[species];
+	return sp !== undefined && sp.deciduous;
 }

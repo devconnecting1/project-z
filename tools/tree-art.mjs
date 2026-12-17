@@ -477,7 +477,164 @@ function dead(n, seed) {
 	return { prims, cell: 1.5, bark: true };
 }
 
-const KINDS = { round, lobed, wide, column, pine, young, shrub, dead };
+/** fruit: an orchard tree, pruned low and dense -- a tight dome of many small clumps, an open middle the picker reaches */
+function fruit(n, seed) {
+	const r = rng(seed);
+	const R = n / 2 - 1;
+	const at = placer(n, 0.9 + r() * 0.2, r() * Math.PI);
+	const prims = [];
+	prims.push(clump(...at(r() * 6.28, R * 0.05), R * 0.4, R * 0.26));
+	const ring = 8 + Math.floor(r() * 3);
+	const ph = r() * 6.28;
+	for (let i = 0; i < ring; i++) {
+		const a = ph + (i / ring) * 6.28 + (r() - 0.5) * 0.5;
+		fit(prims, n, R, clump(...at(a, R * (0.52 + r() * 0.12)), R * (0.26 + r() * 0.1), R * (0.12 + r() * 0.1)));
+	}
+	const rim = 12 + Math.floor(r() * 6);
+	for (let i = 0; i < rim; i++) {
+		const a = (i / rim) * 6.28 + r() * 0.4;
+		attach(prims, n, R, clump(...at(a, R * (0.8 + r() * 0.1)), R * (0.1 + r() * 0.07), 0));
+	}
+	for (let i = 0; i < 4; i++) prims.push(clump(...at(r() * 6.28, R * (0.2 + r() * 0.16)), R * 0.2, R * 0.38));
+	return { prims, cell: 2.4 };
+}
+
+const KINDS = { round, lobed, wide, column, pine, young, shrub, dead, fruit };
+
+/**
+ * How a kind's bare crown branches in winter (VEG-07): the limbs from the trunk, how far they reach (a share of the
+ * crown's radius), the forks per limb and how much the reach is squashed across (a wide crown spreads, a column climbs
+ * in a tight bundle)
+ */
+const BARE = {
+	round: { limbs: 5, reach: 0.9, depth: 2, aspect: 1 },
+	lobed: { limbs: 4, reach: 0.92, depth: 2, aspect: 1 },
+	wide: { limbs: 5, reach: 0.95, depth: 2, aspect: 1.2 },
+	column: { limbs: 6, reach: 0.82, depth: 1, aspect: 1 },
+	young: { limbs: 4, reach: 0.85, depth: 1, aspect: 1 },
+	fruit: { limbs: 4, reach: 0.88, depth: 2, aspect: 1 },
+};
+
+/**
+ * A deciduous crown in winter (VEG-07): the same tree with its leaves gone -- limbs from the trunk forking into twigs
+ * out to near its crown's edge (so a bare tree is the size of its leafy self), drawn from the leafy look's own seed.
+ * The mask is the bark (tinted with the bark's grey-brown), and the shade carries the SNOW lying along the top of every
+ * limb (the side a top-down camera sees), broken by the noise so it reads as snow and not as paint: from above, a snowed
+ * winter tree is a lace of white lines with the dark bark at their edges (TEM-04: light, low contrast, it never hides
+ * anything, and a bare crown hides less than a leafy one).
+ */
+function bareCrown(kind, n, seed) {
+	const shape = BARE[kind];
+	const r = rng(seed ^ 0x5bd1e995);
+	const R = n / 2 - 1;
+	const c = n / 2;
+	const turn = r() * Math.PI;
+	const prims = [];
+	const reachOf = a => {
+		// the reach squashed across `turn` (a wide crown's oval)
+		const u = Math.cos(a - turn);
+		const v = Math.sin(a - turn);
+		return 1 / Math.hypot(u / shape.aspect, v);
+	};
+	const branch = (x, y, a, len, w, z, depth) => {
+		const x1 = x + Math.cos(a) * len;
+		const y1 = y + Math.sin(a) * len;
+		const d1 = Math.hypot(x1 - c, y1 - c);
+		const k = d1 > R - 0.6 ? (R - 0.6 - Math.hypot(x - c, y - c)) / Math.max(0.1, len) : 1;
+		const ex = x + Math.cos(a) * len * Math.max(0.2, Math.min(1, k));
+		const ey = y + Math.sin(a) * len * Math.max(0.2, Math.min(1, k));
+		prims.push({ ...limb(x, y, ex, ey, w, Math.max(0.55, w * 0.62), z, z - 1.2), part: "bark" });
+		if (depth <= 0) return;
+		const forks = 2;
+		for (let j = 0; j < forks; j++) {
+			const f = 0.38 + r() * 0.4;
+			const fx = x + (ex - x) * f;
+			const fy = y + (ey - y) * f;
+			const side = j % 2 === 0 ? -1 : 1;
+			branch(fx, fy, a + side * (0.32 + r() * 0.42), len * (0.5 + r() * 0.16), w * 0.64, z - 0.8, depth - 1);
+		}
+	};
+	const ph = r() * 6.28;
+	for (let i = 0; i < shape.limbs; i++) {
+		const a = ph + (i / shape.limbs) * 6.28 + (r() - 0.5) * 0.5;
+		const len = R * shape.reach * Math.min(1, reachOf(a) / shape.aspect) * (0.52 + r() * 0.12);
+		branch(c, c, a, len, 2.1, R * 0.4, shape.depth);
+	}
+	prims.push(clump(c, c, 2.2, R * 0.44, "bark"));
+	const f = field(n, prims);
+	const nzA = noise(n, 1.4, seed + 5);
+	const painted = paint(f, (_x, _y, i) => (nzA[i] > 0.25 ? 255 : nzA[i] > -0.3 ? 238 : 218), {
+		rim: [132, 84],
+		lit: [84, 38],
+		dark: [34, 70],
+	});
+	// the snow along the top of the limbs: the texels facing up, where the noise lets it lie, white over the bark;
+	// the edges of the limbs (the outline) stay bark, so each twig keeps its dark line
+	const snowN = noise(n, 1.8, seed + 11);
+	const inside = (x, y) => x >= 0 && y >= 0 && x < n && y < n && f.part[y * n + x] !== undefined;
+	for (let y = 0; y < n; y++) {
+		for (let x = 0; x < n; x++) {
+			if (!inside(x, y)) continue;
+			const edge = !inside(x - 1, y) || !inside(x + 1, y) || !inside(x, y - 1) || !inside(x, y + 1);
+			const i = y * n + x;
+			// only the inside of a limb, facing up, and only where the noise lets it lie (about a third of the wood):
+			// the bark keeps most of the limb, so the tree reads as wood with snow on it, never as a white blot (TEM-04)
+			if (edge || f.nz[i] < 0.6 || snowN[i] < 0.05) continue;
+			painted.shade[i * 4] = painted.shade[i * 4 + 1] = painted.shade[i * 4 + 2] = 255;
+			painted.shade[i * 4 + 3] = snowN[i] > 0.45 ? 214 : 176;
+		}
+	}
+	return painted;
+}
+
+/**
+ * What a crown carries over its leaves (VEG-07), one greyscale cell tinted at runtime: `bloom`, spring's blossom -- many
+ * single texels over the crown's upper, lit clumps; `fruit`, a fruit tree's fruit -- fewer, two-texel round fruit with a
+ * light texel, hanging on the crown's sides. Drawn from the crown's own field, so it lies on its leaves and never past
+ * its edge.
+ */
+function dots(kind, n, seed, what) {
+	const make = KINDS[kind];
+	const shape = make(n, seed);
+	const f = field(n, shape.prims);
+	const r = rng(seed ^ (what === "fruit" ? 0x2545f491 : 0x9e3779b9));
+	const px = new Float32Array(n * n * 4);
+	const inside = (x, y) => x >= 0 && y >= 0 && x < n && y < n && f.part[y * n + x] === "leaf";
+	const put = (x, y, g) => {
+		if (!inside(x, y)) return;
+		const i = y * n + x;
+		px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = g;
+		px[i * 4 + 3] = 255;
+	};
+	const taken = new Uint8Array(n * n);
+	const want = what === "fruit" ? Math.round(n * n * 0.022) : Math.round(n * n * 0.1);
+	for (let t = 0, placed = 0; t < want * 30 && placed < want; t++) {
+		const x = Math.floor(r() * n);
+		const y = Math.floor(r() * n);
+		if (!inside(x, y) || taken[y * n + x]) continue;
+		const i = y * n + x;
+		const lam = f.nx[i] * L[0] + f.ny[i] * L[1] + f.nz[i] * L[2];
+		if (what === "bloom") {
+			// blossom on the lit tops (where the eye sees it), a little in the shade too
+			if (lam < 0.25 && r() < 0.7) continue;
+			put(x, y, lam > 0.6 ? 255 : 226);
+			taken[i] = 1;
+		} else {
+			// a fruit: a 2 x 2 round, its top-left texel the light, never touching another
+			let free = true;
+			for (let dy = -2; dy <= 3 && free; dy++)
+				for (let dx = -2; dx <= 3; dx++) if (taken[(y + dy) * n + x + dx]) free = false;
+			if (!free || !inside(x + 1, y + 1)) continue;
+			put(x, y, 255);
+			put(x + 1, y, 222);
+			put(x, y + 1, 222);
+			put(x + 1, y + 1, 196);
+			taken[i] = 1;
+		}
+		placed++;
+	}
+	return { n, mask: px, shade: new Float32Array(n * n * 4) };
+}
 
 /** one crown: its field, painted */
 function crown(kind, n, seed) {
@@ -575,7 +732,34 @@ export function treeArt({ species }) {
 	const crowns = [];
 	for (const sp of species) {
 		for (let look = 0; look < sp.looks; look++)
-			crowns.push({ kind: sp.name, look, ...crown(sp.name, sp.box, seedOf(sp.name, look)) });
+			crowns.push({ kind: sp.name, look, set: "cells", ...crown(sp.name, sp.box, seedOf(sp.name, look)) });
+	}
+	// winter's bare twins, spring's blossom and a fruit tree's fruit (VEG-07): after every leafy crown, so the leafy
+	// cells keep their places in the atlas
+	for (const sp of species) {
+		if (!sp.deciduous) continue;
+		for (let look = 0; look < sp.looks; look++)
+			crowns.push({ kind: sp.name, look, set: "bare", ...bareCrown(sp.name, sp.box, seedOf(sp.name, look)) });
+	}
+	for (const sp of species) {
+		if (!(sp.blossom > 0)) continue;
+		for (let look = 0; look < sp.looks; look++)
+			crowns.push({
+				kind: sp.name,
+				look,
+				set: "bloom",
+				...dots(sp.name, sp.box, seedOf(sp.name, look), "bloom"),
+			});
+	}
+	for (const sp of species) {
+		if (sp.name !== "fruit") continue;
+		for (let look = 0; look < sp.looks; look++)
+			crowns.push({
+				kind: sp.name,
+				look,
+				set: "fruit",
+				...dots(sp.name, sp.box, seedOf(sp.name, look), "fruit"),
+			});
 	}
 	const stump = trunk(seedOf("trunk", 0));
 	const { at, h: bandH } = shelve([...crowns.map(c => c.n), stump.n]);
@@ -592,18 +776,27 @@ export function treeArt({ species }) {
 			}
 		}
 	};
-	const cells = species.map(() => []);
+	const sets = {
+		cells: species.map(() => []),
+		bare: species.map(() => []),
+		bloom: species.map(() => []),
+		fruit: species.map(() => []),
+	};
 	crowns.forEach((c, i) => {
 		const [x0, y0] = at[i];
 		blit(c.mask, c.n, x0, y0);
 		blit(c.shade, c.n, x0, bandH + y0);
-		cells[species.findIndex(s => s.name === c.kind)].push([x0, y0, c.n]);
+		sets[c.set][species.findIndex(s => s.name === c.kind)].push([x0, y0, c.n]);
 	});
+	const cells = sets.cells;
 	const [tx, ty] = at[crowns.length];
 	blit(stump.mask, stump.n, tx, ty);
 	return {
 		atlas: { w: W, h: H, toCanvas: () => ({ w: W, h: H, data }) },
 		cells,
+		bare: sets.bare,
+		bloom: sets.bloom,
+		fruit: sets.fruit,
 		trunk: [tx, ty, stump.n],
 		bandH,
 		names: species.map(s => s.name),
@@ -642,6 +835,33 @@ export function treeAtlasModule(art, name) {
 	});
 	L2.push("];");
 	L2.push("");
+	const extra = (label, doc, list) => {
+		L2.push(`/** ${doc} */`);
+		L2.push(`export const ${label}: ReadonlyArray<ReadonlyArray<readonly [number, number, number]>> = [`);
+		list.forEach((cells, i) => {
+			if (cells.length === 0) {
+				L2.push(`\t[], // ${art.names[i]}`);
+				return;
+			}
+			L2.push(`\t// ${art.names[i]}`);
+			L2.push("\t[");
+			for (const c of cells) L2.push(`\t\t[${c.join(", ")}],`);
+			L2.push("\t],");
+		});
+		L2.push("];");
+		L2.push("");
+	};
+	extra(
+		"TREE_BARE_CELLS",
+		"VEG-07: per kind, per look, the crown bare in winter with the snow on its limbs (its shade); [] for an evergreen",
+		art.bare,
+	);
+	extra(
+		"TREE_BLOOM_CELLS",
+		"VEG-07: per kind, per look, spring's blossom over the crown (band 0 only); [] for none",
+		art.bloom,
+	);
+	extra("TREE_FRUIT_CELLS", "VEG-07: per look of the fruit tree, its fruit over the crown (band 0 only)", art.fruit);
 	L2.push(
 		"/** the trunk's cell (band 0 only: its light is in its greys), [x, y, n]: the 44 u trunk at 4 u a texel */",
 	);
