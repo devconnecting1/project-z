@@ -12,7 +12,7 @@ import {
 } from "shared/game/save";
 import { COSTUMES, CostumeDef, costumeOnSale } from "shared/data/shop";
 import { EquipSlot } from "shared/data/equips";
-import { cosmeticSlotOf, outfitLookOfEquip, petLookOfEquip } from "shared/data/cosmetics";
+import { OutfitLook, PetLook, cosmeticSlotOf, outfitLookOfEquip, petLookOfEquip } from "shared/data/cosmetics";
 import {
 	TITLES,
 	bitCount,
@@ -84,6 +84,10 @@ import * as Kit from "./window";
  *   the room down to its caption and the tiles SCROLL inside it (window.ts GridScroll): with the 22 outfits of the
  *   Christmas skins the grid ran past the window's bottom edge and the last rows were out of reach on a phone (owner,
  *   2026-12-17). The worn tile is scrolled into view on opening, and the pad's focus brings its tile into view.
+ * - The first tile of each page is the plain look, as "[None]" heads Titles: "Default outfit" (your survivor's own
+ *   clothes) and "No pet". It is always yours and never sold, worn whenever nothing else is, and Equip on it takes
+ *   off what the slot holds -- so the way back to your own look is in the grid, not only behind an Unequip (owner,
+ *   2026-12-17: "Porquê não mostra a roupa padrão"). The count on the title line is of the items alone.
  * - The preview is your current look with the selected item swapped in: on Outfits, the selected outfit and the
  *   pet you wear; on Pets, the outfit you wear and the selected pet. It is `SurvivorPreview`, the same drawing
  *   the world and the other players see.
@@ -198,8 +202,9 @@ interface Page {
 	slot: number;
 	subject: PreviewSubject;
 	items: Array<CostumeDef>;
+	/** tile 0 is the plain look (your own clothes, or no pet), then one tile per item: tile k > 0 is `items[k - 1]` */
 	tiles: Array<Kit.GridTileHandle>;
-	/** index into `items` */
+	/** index into `tiles` (0 = the plain look) */
 	selected: number;
 	/** the groove that scrolls when the tiles outgrow the window */
 	grid: Kit.GridScrollHandle;
@@ -214,6 +219,22 @@ interface Page {
  */
 function costumesIn(slot: number, save: PlayerSaveData): Array<CostumeDef> {
 	return COSTUMES.filter(c => c.equipId >= 0 && cosmeticSlotOf(c.equipId) === slot && costumeListed(save, c));
+}
+
+/** the costume on tile `k` of a page, or undefined for tile 0, the plain look (MON-04: the default outfit, no pet) */
+function costumeAt(page: Page, k: number): CostumeDef | undefined {
+	return k > 0 ? page.items[k - 1] : undefined;
+}
+
+/** nothing of yours is worn in `slot`: the plain look shows (the server only lets you wear what you own) */
+function wearsPlain(save: PlayerSaveData, slot: number): boolean {
+	const worn = equippedIn(save, slot);
+	return worn < 0 || !ownsEquip(save, worn);
+}
+
+/** the plain look's tile and details: your own clothes on Outfits, "No pet" on Pets (always yours, never sold) */
+function plainName(slot: number): string {
+	return slot === EquipSlot.Pet ? "No pet" : "Default outfit";
 }
 
 /** a tile's state: worn now, yours, or locked (the SERVER's ownership, as the last wallet / LoadAck mirrored it) */
@@ -397,7 +418,7 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 	const selection = (): [Page, CostumeDef] | undefined => {
 		const page = pages[tab];
 		if (page === undefined) return undefined;
-		const c = page.items[page.selected];
+		const c = costumeAt(page, page.selected);
 		return c !== undefined ? [page, c] : undefined;
 	};
 
@@ -504,6 +525,13 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 			actTitle();
 			return;
 		}
+		// the plain look: wearing it takes off whatever the slot holds (the same path as the Unequip of an item)
+		const shown = pages[tab];
+		if (shown !== undefined && shown.selected === 0) {
+			if (!wearsPlain(ctx.save, shown.slot)) handlers.onUnequip(shown.slot);
+			refresh();
+			return;
+		}
 		const sel = selection();
 		if (sel === undefined) return;
 		const [page, c] = sel;
@@ -598,7 +626,8 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 		const items = costumesIn(slot, ctx.save);
 		if (items.size() === 0) continue;
 		const index = pages.size();
-		const rows = math.ceil(items.size() / COLS);
+		// one tile more than the items: the plain look comes first (your own clothes, or no pet), as "[None]" heads Titles
+		const rows = math.ceil((items.size() + 1) / COLS);
 		const grooveH = rows * TILE + (rows - 1) * TILE_GAP + GRID_PAD * 2;
 		// the room down to the caption, as the Titles list has (UI-07): a short grid keeps its own height, a long one
 		// (22 outfits since the Christmas skins) scrolls inside it instead of running out of the window
@@ -634,9 +663,9 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 		);
 		const page: Page = { key, slot, subject, items, tiles: [], selected: 0, frame, count, grid };
 		const worn = equippedIn(ctx.save, slot);
-		for (let j = 0; j < items.size(); j++) {
-			const c = items[j];
-			if (c.equipId === worn && ownsEquip(ctx.save, worn)) page.selected = j;
+		for (let j = 0; j <= items.size(); j++) {
+			const c = j > 0 ? items[j - 1] : undefined;
+			if (c !== undefined && c.equipId === worn && ownsEquip(ctx.save, worn)) page.selected = j;
 			const tile = Kit.GridTile(groove, `Tile${j}`, {
 				x: GRID_PAD + (j % COLS) * (TILE + TILE_GAP),
 				y: GRID_PAD + math.floor(j / COLS) * (TILE + TILE_GAP),
@@ -653,8 +682,14 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 			const iconW = TILE - ICON_INSET * 2;
 			const box = drawingBox(tile.content, "Icon", ICON_INSET, ICON_INSET, iconW, iconW, tile.content.ZIndex);
 			const icon = new SurvivorPreview(box, { w: iconW, h: iconW, subject, zIndex: box.ZIndex });
-			if (subject === "pet") icon.setPet(petLookOfEquip(c.equipId));
-			else icon.setOutfit(outfitLookOfEquip(c.equipId));
+			if (subject === "pet") icon.setPet(c !== undefined ? petLookOfEquip(c.equipId) : PetLook.None);
+			else icon.setOutfit(c !== undefined ? outfitLookOfEquip(c.equipId) : OutfitLook.None);
+			// no pet draws nothing: the tile says so in words
+			if (c === undefined && subject === "pet") {
+				makeLabel(tile.content, "None", tr("None"), 0, 0, TILE, TILE, TEXT.sm, THEME.mutedForeground, {
+					zIndex: tile.content.ZIndex + 1,
+				});
+			}
 			icon.draw(0);
 			icons.push(icon);
 			page.tiles.push(tile);
@@ -879,6 +914,33 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 		placePlate();
 	};
 
+	/**
+	 * The details of the plain look (tile 0, MON-04): your own clothes or no pet, always yours and never sold. Wearing
+	 * it takes off what the slot holds; worn, it is the one there is nothing to take off ("Equipped", disabled)
+	 */
+	const showPlain = (page: Page): void => {
+		const save = ctx.save;
+		const worn = wearsPlain(save, page.slot);
+		if (details.title !== undefined) details.title.Text = tr(plainName(page.slot));
+		Kit.setValueKey(slotKey, tr(page.slot === EquipSlot.Pet ? "PET" : "OUTFIT"));
+		statusRow.label.Text = tr("Status");
+		Kit.setValueKey(statusKey, tr(worn ? "Equipped" : "Owned"));
+		note.Text = tr(
+			page.slot === EquipSlot.Pet ? "Nothing follows you." : "Your survivor's own clothes. Always yours.",
+		);
+		action.Text = tr(worn ? "Equipped" : "Equip");
+		setButtonVariant(action, worn ? "secondary" : "default");
+		setButtonEnabled(action, !worn);
+		setVisible(action, true);
+		setVisible(packAction, false);
+		setVisible(keep, false);
+		setVisible(coinBuy, false);
+		setVisible(robuxBuy, false);
+		// try it on: your current look with the slot emptied
+		preview.setOutfit(page.slot === EquipSlot.Outfit ? OutfitLook.None : outfitLookOf(save));
+		preview.setPet(page.slot === EquipSlot.Pet ? PetLook.None : petLookOf(save));
+	};
+
 	refresh = (): void => {
 		if (root.Parent === undefined) return;
 		coins.refresh();
@@ -903,17 +965,24 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 			const page = pages[i];
 			setVisible(page.frame, i === tab);
 			let owned = 0;
+			// the plain look is always yours, worn when nothing else is; the count is of the items alone
+			page.tiles[0].update(wearsPlain(save, page.slot) ? "equipped" : "owned", page.selected === 0, undefined);
 			for (let j = 0; j < page.items.size(); j++) {
 				const c = page.items[j];
 				const state = tileState(ctx, c, page.slot);
 				if (state !== "locked") owned++;
 				// an earned outfit has no price: its tile shows the lock alone, and the details say the day
 				const shownPrice = state === "locked" && costumeOnSale(c) ? c.price : undefined;
-				page.tiles[j].update(state, j === page.selected, shownPrice);
+				page.tiles[j + 1].update(state, j + 1 === page.selected, shownPrice);
 			}
 			Kit.setValueKey(page.count, `${owned} / ${page.items.size()}`);
 		}
 		if (onTitles) return;
+		const plainPage = pages[tab];
+		if (plainPage !== undefined && plainPage.selected === 0) {
+			showPlain(plainPage);
+			return;
+		}
 		const sel = selection();
 		if (sel === undefined) return;
 		// the Titles tab may have left the one action disabled ("Locked"); a cosmetic always has something to offer

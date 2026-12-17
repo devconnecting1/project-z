@@ -756,6 +756,11 @@ export const LANG_TABLE: Array<string> = [
 	"Outfits change how your survivor looks, and a pet follows you. You can wear one of each.#Everyone sees them, and they change nothing else: no defence, no speed, no loot.#Locked items show their price in coins. Coins are earned by playing: days survived, record days and bosses.#Titles are never sold: each one is earned by playing, and shows under your name for everyone.#A title's colour says how rare it is, from Common to Legendary. A few are secret until you earn them.#Pick an item to try it on in the preview, then buy or wear it.",
 	// titles (shared/data/titles.ts, client/ui/wardrobe.ts, DESIGN_RULES MON-05): the three titles, how each is earned,
 	// what its progress counts ("Zombies put down: 37 / 100"), and the notice "Title unlocked: [Survivor]"
+	// the plain look heading each cosmetic page (wardrobe.ts tile 0): your own clothes, or no pet, always yours
+	"Default outfit",
+	"No pet",
+	"Your survivor's own clothes. Always yours.",
+	"Nothing follows you.",
 	"Titles",
 	"Title",
 	"None",

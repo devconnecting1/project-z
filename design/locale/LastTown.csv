@@ -700,6 +700,10 @@ Locked items show their price in coins. Coins are earned by playing: days surviv
 Titles are never sold: each one is earned by playing, and shows under your name for everyone.
 A title's colour says how rare it is, from Common to Legendary. A few are secret until you earn them.
 Pick an item to try it on in the preview, then buy or wear it."
+,,,Default outfit
+,,,No pet
+,,,Your survivor's own clothes. Always yours.
+,,,Nothing follows you.
 ,,,Titles
 ,loadout label: the earned title (singular of the Titles tab),,Title
 ,value: no title equipped,,None
@@ -1322,7 +1326,6 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"District names are no longer written on the minimap or the world map, so they never cover the streets or the letter chips."
 ,,,The touch height sliders did nothing in their lower half; they now lower the control as well as raise it. A setting changed while your save was still arriving could be lost; it now goes into the save that arrives.
 ,,,"The school's roof sign has a darker chalkboard, easy to tell from the lawn in front of it."
-,,,"The Wardrobe's outfits no longer run past the bottom of the window: the grid scrolls, with a finger, the mouse wheel or a controller, so every outfit can be seen and bought."
 ,,,Known limits and what comes next
 ,,,"Coming next: the Leaderboard and the Statistics open to everyone; new enemies that are not zombies, with a new boss; bosses that cannot walk through walls; more enemies as more survivors join a server."
 ,,,The world map shows the whole town at once. A map that fills in as you explore is an idea for later.

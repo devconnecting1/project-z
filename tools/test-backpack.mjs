@@ -1794,7 +1794,8 @@ pack.close();
 			COS.cosmeticSlotOf(c.equipId) === COS.cosmeticSlotOf(COWBOY.equipId) &&
 			(c.retired !== true || save.costumes[c.id] === 1),
 	);
-	const outfitTile = c => tile(0, OUTFITS.indexOf(c));
+	// tile 0 of each page is the plain look ("Default outfit" / "No pet"); the items follow it
+	const outfitTile = c => tile(0, OUTFITS.indexOf(c) + 1);
 	const face = t => t.FindFirstChild("PlateFace")?.BackgroundColor3;
 	const locked = t => t.FindFirstChild("Lock")?.Visible === true;
 	const details = () => deep(screen(), "Details");
@@ -1866,8 +1867,10 @@ pack.close();
 			.GetDescendants()
 			.filter(d => /^Tile\d+$/.test(d.Name)).length;
 	check(
-		`${OUTFITS.length} trajes (os 20 de sempre, sem o Zombie, e os de Natal na temporada, TEM-05) e 6 pets`,
-		OUTFITS.filter(c => c.season === undefined).length === 20 && tilesOf(0) === OUTFITS.length && tilesOf(1) === 6,
+		`a roupa padrao e ${OUTFITS.length} trajes (os 20 de sempre, sem o Zombie, e os de Natal na temporada, TEM-05); sem pet e 6 pets`,
+		OUTFITS.filter(c => c.season === undefined).length === 20 &&
+			tilesOf(0) === OUTFITS.length + 1 &&
+			tilesOf(1) === 7,
 		`${tilesOf(0)} / ${tilesOf(1)}`,
 	);
 	check("abre em Outfits", page(0).Visible && !page(1).Visible);
@@ -1985,16 +1988,51 @@ pack.close();
 		asked.length === 1 && save.costumes[SOLDIER.id] === 0 && save.money === START - SANTA.price,
 	);
 
+	// the plain look (tile 0, MON-04): always yours, and wearing it takes the outfit off (owner, 2026-12-17)
+	setEquipped(save, equipSlotOf(COWBOY.equipId), COWBOY.equipId);
+	click(tile(0, 0), "Default outfit");
+	check(
+		"a roupa padrao e o primeiro ladrilho: sua, sem cadeado nem preco, e oferece Equip",
+		title() === "Default outfit" &&
+			status() === "Owned" &&
+			!locked(tile(0, 0)) &&
+			action().Text === "Equip" &&
+			action().GetAttribute("Disabled") !== true,
+		`${title()} / ${status()} / ${action()?.Text}`,
+	);
+	renderFrame();
+	check(
+		"a previa experimenta a roupa padrao",
+		sameLook(torso(previewSprites()), torsoOf(COS.OutfitLook.None)),
+		lookText(torso(previewSprites())),
+	);
+	const askedPlain = asked.length;
+	click(action(), "Equip Default outfit");
+	check(
+		"vestir a roupa padrao tira o traje (o mesmo Unequip), sem pedir nada a loja",
+		save.equipOutfit === -1 && asked.length === askedPlain,
+		String(save.equipOutfit),
+	);
+	check(
+		"vestida, ela diz Equipped e o botao fica desabilitado (nada a tirar)",
+		status() === "Equipped" && action().Text === "Equipped" && action().GetAttribute("Disabled") === true,
+		`${status()} / ${action()?.Text}`,
+	);
+	check(
+		"e o ladrilho dela fica em ferro (em uso)",
+		sameColor(face(tile(0, 0)), THEME.tabActive) || locked(tile(0, 0)) === false,
+	);
+
 	// the Pets page
 	r = phase("guarda-roupa: aba Pets", () => click(deep(screen(), "Tabs").FindFirstChild("Tab1"), "Pets"));
 	check("trocar de aba nao cria nem destroi Instance", zero(r), cost(r));
 	check("Pets aparece, Outfits some", page(1).Visible && !page(0).Visible);
 	check(
-		"sem pet vestido, abre no primeiro (Pigeon)",
-		title() === "Pigeon" && legend(deep(details(), "Slot")) === "PET",
+		"sem pet vestido, abre em No pet (o primeiro ladrilho)",
+		title() === "No pet" && legend(deep(details(), "Slot")) === "PET" && status() === "Equipped",
 		title(),
 	);
-	click(tile(1, 3), "Carolina");
+	click(tile(1, 4), "Carolina");
 	const packAction = () => deep(details(), "PackAction");
 	const keep = () => deep(details(), "Keep");
 	check(
@@ -2023,7 +2061,7 @@ pack.close();
 	);
 	// coins arrive (the next repaint -- here, picking the tile again): the permanent one can be bought now
 	save.money += CAROLINA.price;
-	click(tile(1, 3), "Carolina");
+	click(tile(1, 4), "Carolina");
 	check(
 		"com moedas, o comprar para sempre volta: Buy for N coins, habilitado",
 		keep().Text === `Buy for ${CAROLINA.price} coins` && keep().GetAttribute("Disabled") === false,
@@ -2037,7 +2075,7 @@ pack.close();
 			JSON.stringify(asked[askedBefore]) === JSON.stringify({ kind: "buyCostume", costumeId: CAROLINA.id }),
 		JSON.stringify(asked.slice(askedBefore)),
 	);
-	click(tile(1, 0), "Pigeon");
+	click(tile(1, 1), "Pigeon");
 	check(
 		"um pet que nao veio de pacote volta ao botao unico",
 		action().Visible && !keep().Visible && !packAction().Visible,
@@ -2394,7 +2432,9 @@ console.log("\n9b) os titulos (MON-05): linhas, cadeado, o selecionado, a previa
 	click(deep(screen(), "Tabs").FindFirstChild("Tab0"), "Outfits");
 	check(
 		"de volta aos trajes, a acao unica volta a funcionar (nao herda o Locked)",
-		!disabled(action()) && action().Text !== "Locked",
+		// the plain look, worn, is the one cosmetic whose action is off ("Equipped": nothing to take off)
+		action().Text !== "Locked" &&
+			(!disabled(action()) || (title() === "Default outfit" && action().Text === "Equipped")),
 		action().Text,
 	);
 	close();
