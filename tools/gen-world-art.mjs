@@ -63,6 +63,7 @@ import { encodePNG } from "./png-lite.mjs";
 import { drawText } from "./pixel-font.mjs";
 import { characterArt } from "./character-art.mjs";
 import { bossArt } from "./boss-art.mjs";
+import { xmasArt } from "./xmas-art.mjs";
 import { buildIconAtlas, loadIconData } from "./icon-atlas.mjs";
 import { furnitureArt, furnitureAtlasModule, furnitureSheet } from "./furniture-art.mjs";
 import { bloodArt, bloodAtlasModule, bloodSheet } from "./blood-art.mjs";
@@ -2781,6 +2782,8 @@ function build() {
 	for (const t of characterArt(Tex)) add_(t.name, t.kind, t.tex, t.description, { character: true });
 	// the four bosses, one sheet each (ART-14, tools/boss-art.mjs)
 	for (const t of bossArt(Tex)) add_(t.name, t.kind, t.tex, t.description, { character: true });
+	// the Christmas caps and the rafflesia's bow, baked like the heads they sit on (TEM-03, tools/xmas-art.mjs)
+	for (const t of xmasArt(Tex)) add_(t.name, t.kind, t.tex, t.description, { character: true });
 	// the item icons (DESIGN_RULES UI-11): not the town, but uploaded with it
 	const atlas = buildIconAtlas(loadIconData(ROOT));
 	const icons = atlas.order.filter(k => atlas.cells[k].n === 16).length;

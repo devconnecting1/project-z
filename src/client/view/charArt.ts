@@ -32,7 +32,11 @@ import {
 	WEAPON_CELL,
 	ZOMBIE_BAKED_RADIUS,
 	ZOMBIE_CELL,
+	XMAS_CELL,
+	XMAS_POSE_WALKER,
 	birdRow,
+	bossColumn,
+	bossRow,
 	dirIndex,
 	dogRow,
 	survivorSheet,
@@ -282,6 +286,52 @@ export function drawZombieArt(
 		);
 		drawCell(r, cam, artId("zombiesRim") ?? "", ZOMBIE_CELL, col, row, x, y, scale, z + 2, alpha, WHITE);
 	}
+	return true;
+}
+
+// ---------------------------------------------------------------- the Christmas caps (TEM-03)
+
+/** is the Christmas caps sheet live (tools/xmas-art.mjs)? Without it the caps are the flat ones of xmasLooks.ts */
+export function xmasCapArtLive(): boolean {
+	return artId("xmasCaps") !== undefined;
+}
+
+/**
+ * One cell of the caps sheet: pose `pose` (charSheets XMAS_POSE_*) at heading column `dir`, with the WEARER's centre
+ * and scale, so it lands on the wearer's head texel for texel (the caller checked xmasCapArtLive)
+ */
+export function drawXmasCapCell(
+	r: Renderer,
+	cam: Camera,
+	pose: number,
+	dir: number,
+	x: number,
+	y: number,
+	scale: number,
+	z: number,
+	alpha: number,
+): void {
+	const id = artId("xmasCaps") ?? "";
+	drawCell(r, cam, id, XMAS_CELL, bossColumn(dir), bossRow(pose, dir), x, y, scale, z, alpha, WHITE);
+}
+
+/**
+ * A walker's Christmas cap in pixel art over its sprite (the arguments are drawZombieArt's: `sc` the flat scale), or
+ * false when the walkers or the caps are not drawn from their sheets (the caller then draws the flat cap)
+ */
+export function drawWalkerXmasCap(
+	r: Renderer,
+	cam: Camera,
+	x: number,
+	y: number,
+	a: number,
+	sc: number,
+	z: number,
+	alpha: number,
+): boolean {
+	if (!zombieArtLive() || !xmasCapArtLive()) return false;
+	const scale = (sc * HUMANOID_HALF_WIDTH) / ZOMBIE_BAKED_RADIUS[1];
+	drawXmasCapCell(r, cam, XMAS_POSE_WALKER, columnOf(cam, a), x, y, scale, z, alpha);
 	return true;
 }
 

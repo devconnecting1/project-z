@@ -21,7 +21,7 @@ import { Renderer, SpriteOpts } from "shared/engine/renderer";
 import { clamp } from "shared/engine/vec2";
 import { circleInView, mix, part, quantize, SIDES } from "./drawKit";
 import { drawHumanoid } from "./humanoidView";
-import { columnOf, drawCell } from "./charArt";
+import { columnOf, drawCell, drawXmasCapCell, xmasCapArtLive } from "./charArt";
 import {
 	bossColumn,
 	bossRow,
@@ -35,6 +35,11 @@ import {
 	RAFFLESIA_CELL,
 	rafflesiaFrame,
 	stepRow,
+	XMAS_POSE_BOW,
+	XMAS_POSE_CENTIPEDE,
+	XMAS_POSE_GIANT,
+	XMAS_POSE_GIANT_LUNGE,
+	XMAS_POSE_HEDGEHOG,
 } from "./charSheets";
 import { artId } from "./worldArt";
 import { isChristmas } from "shared/data/theme";
@@ -181,6 +186,10 @@ export function drawBoss(
  * forward along the heading: the art's heads and the flat drawing's agree to within a few units.
  */
 function drawBossXmas(r: Renderer, cam: Camera, v: ViewRect, b: BossState): void {
+	if (bossArtLive(b.type) && xmasCapArtLive()) {
+		drawBossXmasArt(r, cam, v, b);
+		return;
+	}
 	const rad = bossHitRadius(b);
 	if (b.type === 1) {
 		const bodyX = b.bodyX;
@@ -217,6 +226,36 @@ function drawBossXmas(r: Renderer, cam: Camera, v: ViewRect, b: BossState): void
 		Z.boss + 4,
 		1,
 	);
+}
+
+/**
+ * The caps and the bow in pixel art (tools/xmas-art.mjs), when the boss is drawn from its sheet: each cap is baked in
+ * its boss's frame, so it is drawn with the boss's own centre, column and pose (the giant's lunge moves its head), at
+ * scale 1 like the boss. The bow is one cell; the rafflesia never turns.
+ */
+function drawBossXmasArt(r: Renderer, cam: Camera, v: ViewRect, b: BossState): void {
+	const z = Z.boss + 4;
+	if (b.type === 1) {
+		const bodyX = b.bodyX;
+		const bodyY = b.bodyY;
+		if (bodyX === undefined || bodyY === undefined || bodyX.size() === 0) return;
+		if (!circleInView(bodyX[0], bodyY[0], (CENTIPEDE_CELL * WORLD_TEXEL) / 2, v)) return;
+		const a = bodyX.size() > 1 ? math.atan2(bodyY[0] - bodyY[1], bodyX[0] - bodyX[1]) : b.angle;
+		drawXmasCapCell(r, cam, XMAS_POSE_CENTIPEDE, columnOf(cam, a), bodyX[0], bodyY[0], 1, z, 1);
+		return;
+	}
+	const rad = bossHitRadius(b);
+	if (!circleInView(b.x, b.y, rad * 2, v)) return;
+	if (b.type === 2) {
+		drawXmasCapCell(r, cam, XMAS_POSE_BOW, 0, b.x - rad * 0.42, b.y - rad * 0.42, 1, z, 1);
+		return;
+	}
+	let pose = XMAS_POSE_HEDGEHOG;
+	if (b.type === 3) {
+		const cycle = b.moveCycle ?? 0;
+		pose = cycle >= LUNGE_FROM && cycle <= LUNGE_TO ? XMAS_POSE_GIANT_LUNGE : XMAS_POSE_GIANT;
+	}
+	drawXmasCapCell(r, cam, pose, columnOf(cam, b.angle), b.x, b.y, 1, z, 1);
 }
 
 /** where the giant's and the hedgehog's heads are (share of the hit radius, forward) and how big a cap fits them */
