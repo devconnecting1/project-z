@@ -80,7 +80,10 @@ import * as Kit from "./window";
  * - Only tabs for what exists: one per cosmetic slot that has something in the catalogue (COSTUMES), today
  *   Outfits (Santa, Zombie, Cowboy) and Pets (the pigeons, the eagle, the dogs). No search box: nine items.
  * - The grid is the kit's GridTile on the dark groove: dark flat = yours, iron = worn now, padlock + price =
- *   locked, blue raised = selected. Each tile draws its cosmetic with the world's own drawing code.
+ *   locked, blue raised = selected. Each tile draws its cosmetic with the world's own drawing code. The groove keeps
+ *   the room down to its caption and the tiles SCROLL inside it (window.ts GridScroll): with the 22 outfits of the
+ *   Christmas skins the grid ran past the window's bottom edge and the last rows were out of reach on a phone (owner,
+ *   2026-12-17). The worn tile is scrolled into view on opening, and the pad's focus brings its tile into view.
  * - The preview is your current look with the selected item swapped in: on Outfits, the selected outfit and the
  *   pet you wear; on Pets, the outfit you wear and the selected pet. It is `SurvivorPreview`, the same drawing
  *   the world and the other players see.
@@ -198,6 +201,8 @@ interface Page {
 	tiles: Array<Kit.GridTileHandle>;
 	/** index into `items` */
 	selected: number;
+	/** the groove that scrolls when the tiles outgrow the window */
+	grid: Kit.GridScrollHandle;
 	frame: Frame;
 	/** "owned / total" on the section's title line */
 	count: Frame;
@@ -289,6 +294,9 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 	const tabsY = win.contentY + space(1);
 	const bodyY = tabsY + TAB_H + space(4);
 	const bodyH = WIN_H - bodyY - space(5);
+	/** the room a page's list has in the window: down to its two-line caption (UI-07: nothing leaves the window) */
+	const listSectionH = bodyH - 44 - space(3);
+	const gridRoom = listSectionH - Kit.sectionHeight(0);
 	const coins = makeCoinPill(
 		panel,
 		"Coins",
@@ -577,6 +585,11 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 	setVisible(robuxBuy, false);
 
 	// ---- the pages: one grid of tiles per slot that has something to sell
+	/** scrolls a page's grid so its tile `j` shows whole (the worn one on opening, the pad's focus) */
+	const revealTile = (page: Page, j: number): void => {
+		const top = GRID_PAD + math.floor(j / COLS) * (TILE + TILE_GAP);
+		Kit.revealInGrid(page.grid, top, TILE, GRID_PAD);
+	};
 	const PAGE_DEFS: Array<[string, number, PreviewSubject]> = [
 		["Outfits", EquipSlot.Outfit, "outfit"],
 		["Pets", EquipSlot.Pet, "pet"],
@@ -587,7 +600,10 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 		const index = pages.size();
 		const rows = math.ceil(items.size() / COLS);
 		const grooveH = rows * TILE + (rows - 1) * TILE_GAP + GRID_PAD * 2;
-		const sectionH = Kit.sectionHeight(grooveH);
+		// the room down to the caption, as the Titles list has (UI-07): a short grid keeps its own height, a long one
+		// (22 outfits since the Christmas skins) scrolls inside it instead of running out of the window
+		const viewH = math.min(grooveH, gridRoom);
+		const sectionH = Kit.sectionHeight(viewH);
 		const frame = makeFrame(panel, `Page${index}`, PAD, bodyY, GRID_W, bodyH, THEME.background, {
 			transparency: 1,
 		});
@@ -602,7 +618,8 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 			font: BOLD,
 			zIndex: sec.frame.ZIndex + 1,
 		});
-		const groove = Kit.Groove(sec.frame, "Groove", INSET, Kit.SECTION_CONTENT_Y, GROOVE_W, grooveH);
+		const grid = Kit.GridScroll(sec.frame, "Groove", INSET, Kit.SECTION_CONTENT_Y, GROOVE_W, viewH, grooveH);
+		const groove = grid.content;
 		makeLabel(
 			frame,
 			"Caption",
@@ -615,7 +632,7 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 			THEME.mutedForeground,
 			{ align: "left", valign: "top" },
 		);
-		const page: Page = { key, slot, subject, items, tiles: [], selected: 0, frame, count };
+		const page: Page = { key, slot, subject, items, tiles: [], selected: 0, frame, count, grid };
 		const worn = equippedIn(ctx.save, slot);
 		for (let j = 0; j < items.size(); j++) {
 			const c = items[j];
@@ -630,6 +647,8 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 					refresh();
 				},
 			});
+			// the pad's focus brings a tile under the fold into view (a finger or the wheel scroll the grid itself)
+			tile.button.SelectionGained.Connect(() => revealTile(page, j));
 			// the cosmetic itself, drawn once by the world's own code (a tile only changes colour afterwards)
 			const iconW = TILE - ICON_INSET * 2;
 			const box = drawingBox(tile.content, "Icon", ICON_INSET, ICON_INSET, iconW, iconW, tile.content.ZIndex);
@@ -659,7 +678,7 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 	const ordered = titlesInOrder();
 	const rowCount = ordered.size() + 1;
 	// the section fills the column down to the caption; the groove scrolls (the kit's list: a pad scrolls to its focus)
-	const titleSectionH = bodyH - 44 - space(3);
+	const titleSectionH = listSectionH;
 	const titleGrooveH = titleSectionH - Kit.sectionHeight(0);
 	const titleFrame = makeFrame(panel, `Page${titlesTab}`, PAD, bodyY, GRID_W, bodyH, THEME.background, {
 		transparency: 1,
@@ -1024,13 +1043,17 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 				return;
 			}
 			const page = pages[i];
-			if (page !== undefined) autoFocus(page.tiles[page.selected].button);
+			if (page === undefined) return;
+			autoFocus(page.tiles[page.selected].button);
+			revealTile(page, page.selected);
 		},
 	});
 
 	refresh();
 	const first = pages[tab];
 	autoFocus(first !== undefined ? first.tiles[first.selected].button : tabs.triggers[0]);
+	// the worn outfit may sit under the fold of a long grid: once the window has its size, scroll it into view
+	if (first !== undefined) task.defer(() => revealTile(first, first.selected));
 
 	// the big preview breathes (a dog's tail, the idle pose); a frame where nothing moved writes nothing. On the Titles
 	// tab it is hidden, and the title preview is still: nothing to draw per frame
