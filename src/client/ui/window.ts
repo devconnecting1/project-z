@@ -266,6 +266,59 @@ export function Groove(parent: Instance, name: string, x: number, y: number, w: 
 	return groove;
 }
 
+export interface GridScrollHandle {
+	/** the dark notched bed, `viewH` tall: what the section shows */
+	groove: Frame;
+	/** the scrolling window over the tiles (the kit's thin light bar, only when they overflow) */
+	list: ScrollList;
+	/** the tiles' own design space, `w` x `contentH`: place every tile in it as in a plain groove */
+	content: Frame;
+}
+
+/**
+ * A grid of tiles in the groove that SCROLLS when it is taller than the room the window has for it (UI-07: nothing
+ * leaves the window). The groove keeps `viewH`; the tiles sit in a `w` x `contentH` design space that rides in a
+ * ScrollingFrame -- a finger drags it, the wheel turns it, the pad's focus brings its tile into view. The bar overlays
+ * the grid's right gutter instead of narrowing the tiles, so a tile stays square at every scale.
+ */
+export function GridScroll(
+	parent: Instance,
+	name: string,
+	x: number,
+	y: number,
+	w: number,
+	viewH: number,
+	contentH: number,
+): GridScrollHandle {
+	const groove = Groove(parent, name, x, y, w, viewH);
+	const list = makeScrollList(groove, "List", 0, 0, w, viewH, { zIndex: groove.ZIndex + 1 });
+	list.frame.VerticalScrollBarInset = Enum.ScrollBarInset.None;
+	list.layout.Padding = new UDim(0, 0);
+	const pad = list.frame.FindFirstChildOfClass("UIPadding");
+	if (pad !== undefined) pad.PaddingRight = new UDim(0, 0);
+	const content = makeFrame(list.frame, "Tiles", 0, 0, w, contentH, SURFACE.groove, {
+		transparency: 1,
+		zIndex: list.frame.ZIndex,
+	});
+	sizeRow(list, content, contentH);
+	return { groove, list, content };
+}
+
+/** scrolls `g`'s grid so the tile at design y `top`..`top + h` of its content shows whole (a margin of `pad` units) */
+export function revealInGrid(g: GridScrollHandle, top: number, h: number, pad: number): void {
+	const view = g.list.frame;
+	const k = view.AbsoluteSize.X / g.list.designW;
+	if (k <= 0) return;
+	const viewPx = view.AbsoluteSize.Y;
+	const maxY = math.max(g.content.AbsoluteSize.Y - viewPx, 0);
+	const y0 = (top - pad) * k;
+	const y1 = (top + h + pad) * k;
+	let y = view.CanvasPosition.Y;
+	if (y0 < y) y = y0;
+	else if (y1 > y + viewPx) y = y1 - viewPx;
+	view.CanvasPosition = new Vector2(0, math.clamp(math.round(y), 0, maxY));
+}
+
 // ---------------------------------------------------------------- Meter
 
 export interface MeterProps {

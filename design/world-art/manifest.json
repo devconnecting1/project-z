@@ -1652,6 +1652,14 @@
 			"description": "bossRafflesia: white outlines of the same cells (tint: the hit outline)"
 		},
 		{
+			"name": "xmasCaps",
+			"file": "xmasCaps.png",
+			"kind": "sheet",
+			"w": 640,
+			"h": 480,
+			"description": "Christmas (TEM-03): the walkers', giant's (stride, lunge), hedgehog's and centipede's caps x 32 headings (two bands of 16), and the rafflesia's bow"
+		},
+		{
 			"name": "itemIcons",
 			"file": "itemIcons.png",
 			"kind": "atlas",

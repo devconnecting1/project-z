@@ -132,7 +132,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				items: [
 					"For the holidays the town is under snow: snow on the lawns, the long grass, the forest and the roofs, frost on the trees, string lights on many houses and decorated pine trees.",
 					"Snow falls where rain used to, and every snowfall brings a white haze with it, light on a calm day and thick in a blizzard, the way real snow does. It only changes what you see: the horde hears and sees you exactly as before.",
-					"Some walkers wear a Santa hat, and the bosses dressed up too. Spitters, exploders, chargers and jumpers look exactly as before, so you still know what is coming.",
+					"Some walkers wear a Santa hat, drawn in the same pixel art as the zombies, and the bosses dressed up too: a Santa hat on three of them and a gold bow on the giant flower. Spitters, exploders, chargers and jumpers look exactly as before, so you still know what is coming.",
 				],
 			},
 			{
@@ -263,6 +263,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"District names are no longer written on the minimap or the world map, so they never cover the streets or the letter chips.",
 					"The touch height sliders did nothing in their lower half; they now lower the control as well as raise it. A setting changed while your save was still arriving could be lost; it now goes into the save that arrives.",
 					"The school's roof sign has a darker chalkboard, easy to tell from the lawn in front of it.",
+					"The Wardrobe's outfits no longer run past the bottom of the window: the grid scrolls, with a finger, the mouse wheel or a controller, so every outfit can be seen and bought. Your own look is the first tile now: Default outfit and No pet take you back to it in one tap.",
 				],
 			},
 			{

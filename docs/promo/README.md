@@ -90,6 +90,38 @@ O usado (`icon-c-horde`) não mudou nesta versão: o desenho novo da cidade não
 - `icon-b-walker`: um zumbi de perto na luz, o `!` em cima, o nome embaixo.
 - `icon-c-horde` (**o escolhido**, `icon/icon.png`): três zumbis entrando na luz com os braços esticados e três `!` vermelhos, o nome embaixo. É o que melhor se lê de 512 a 50 px (três marcas vermelhas sobre verde e o nome), cabe inteiro no recorte redondo e diz o gênero de relance, com um só acento quente (o vermelho).
 
+## O conjunto de Natal (`christmas/`)
+
+Para a temporada de Natal (o jogo já está com `MAP_THEME = "christmas"`, TEM-01..TEM-03), um conjunto **novo**, com
+cinco cenas que não são as cinco de cima com neve: `npm run promo -- --set christmas` escreve em `docs/promo/christmas/`
+(as mesmas regras de cima: o render do jogo, título de gameplay, nada essencial embaixo, nenhuma interface falsa). O
+que a temporada põe na cidade aparece em cada imagem, do jeito que o jogo desenha: a neve no chão e nos telhados, os
+flocos caindo, o pisca-pisca nos beirais das casas e o enfeite nos pinheiros (`worldView.ts`, o mesmo `hash01`), o
+gorro de Papai Noel em parte dos zumbis e nos chefes (`zombieLooks.ts`, `bossView.ts`), e os sobreviventes com os
+trajes da temporada do guarda-roupa (Santa, Elf, Holiday sweater). Nas imagens, um zumbi comum em cada dois usa o
+gorro (no jogo é um em cada quatro): nunca um gorro que o jogo não desenha.
+
+| Arquivo                                              | O que mostra                                                                                               |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `christmas/thumbnails/01-survive-christmas-eve.png`  | 19:00, uma casa com pisca-pisca; Papai Noel e um elfo na frente dela atirando na horda de gorro            |
+| `christmas/thumbnails/02-survive-together.png`       | 18:45, seis sobreviventes com trajes de Natal em volta de um pinheiro enfeitado, a horda de todos os lados |
+| `christmas/thumbnails/03-barricade-the-holidays.png` | 19:30, a casa fortificada (barricadas e torretas) com os trajes de Natal na janela                         |
+| `christmas/thumbnails/04-sleigh-the-bosses.png`      | 19:00, o gigante de gorro no meio da rua, três sobreviventes de Natal atirando nele                        |
+| `christmas/thumbnails/05-new-town-every-world.png`   | 16:30, a cidade vista de cima: o bairro com mais casas de pisca-pisca, neve nos quintais                   |
+| `christmas/icon/icon.png`                            | o ícone (`icon-x1-capped-horde`): os três zumbis do ícone de sempre, todos de gorro                        |
+
+**Quando subir:** só com o ok do dono, nas duas abas de Thumbnails, como em "Como subir"; desative as cinco de sempre
+(não apague: voltam depois do Natal) e ative as de Natal. Depois da temporada, o caminho é o inverso, e o ícone volta
+para `icon/icon.png`.
+
+Alt text sugerido (em inglês, como a página):
+
+- 01: "A snowy street at dusk on Christmas Eve: a survivor in a Santa suit and one in an elf costume defend a house strung with colorful lights from zombies wearing Santa hats."
+- 02: "Six survivors in Christmas outfits stand back to back around a decorated pine tree in the snow, fighting off zombies closing in from every side."
+- 03: "Survivors in Christmas outfits hold a snowy house at night behind wooden barricades and two turrets while zombies in Santa hats push against the wall."
+- 04: "Three survivors in Christmas outfits fire at a giant zombie boss wearing a Santa hat in the middle of a snowy street."
+- 05: "Late afternoon view from above of a snowy town: houses with Christmas lights on their roofs, a decorated pine, parked cars and a few zombies in the streets."
+
 ## Os ícones dos produtos (Robux)
 
 Cada traje vendido em Robux tem o seu developer product, e cada produto leva o seu ícone de `products/` (512 × 512, o
@@ -137,6 +169,7 @@ npm run promo                                     # tudo em docs/promo/ (menos p
 npm run promo -- --only thumbnails                # ou icon, logo, previews, ou um nome: survive-the-night, build-barricade-hold, crack-the-vault, defeat-the-bosses, new-town-every-world
 npm run promo -- --seed 1234 --out /tmp/promo     # outra cidade: cada cena é procurada nela
 npm run promo -- --only defeat-the-bosses --boss 3 --boss-hour 10   # outro chefe (1 centopeia, 2 rafflesia, 3 gigante, 4 ouriço), outra hora
+npm run promo -- --set christmas                  # o conjunto de Natal em docs/promo/christmas/ (thumbnails, ícone, previews)
 npm run promo:products                            # os 9 ícones dos produtos em Robux em products/ (e previews/products.png)
 npm run promo:products -- --only eagle,santa      # só alguns (o nome do arquivo, sem .png); --out <pasta> para outra pasta
 ```

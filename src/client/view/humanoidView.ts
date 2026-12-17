@@ -13,7 +13,7 @@ import { Camera } from "shared/engine/camera";
 import { COLORS } from "shared/engine/colors";
 import { Renderer, SpriteOpts } from "shared/engine/renderer";
 import { clamp } from "shared/engine/vec2";
-import { drawZombieArt } from "./charArt";
+import { drawWalkerXmasCap, drawZombieArt } from "./charArt";
 import { mix, part, quantize, SIDES } from "./drawKit";
 import {
 	Hair,
@@ -227,6 +227,9 @@ export function drawZombie(
 	// Christmas (TEM-03): a Santa cap on some of the walkers, never on a special type (their silhouettes are how a
 	// player tells them apart), and not while a hit flashes the body white
 	if (kind === 1 && id !== undefined && flash <= 0 && isChristmas() && wearsXmasCap(id, XMAS_CAP_SHARE)) {
-		drawXmasCap(r, cam, x + math.cos(a) * 2 * scale, y + math.sin(a) * 2 * scale, a, 10 * scale, z + 4, alpha);
+		// baked in pixel art like the head it sits on (tools/xmas-art.mjs); the flat cap only where the art is not live
+		if (!drawWalkerXmasCap(r, cam, x, y, a, scale, z + 4, alpha)) {
+			drawXmasCap(r, cam, x + math.cos(a) * 2 * scale, y + math.sin(a) * 2 * scale, a, 10 * scale, z + 4, alpha);
+		}
 	}
 }
