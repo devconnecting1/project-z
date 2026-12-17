@@ -83,7 +83,7 @@ export const TREE_SPECIES: ReadonlyArray<TreeSpecies> = [
 			["treeLeaf", "treeLeafDark", 0.3],
 		],
 		deciduous: true,
-		blossom: 0.18,
+		blossom: 0.34,
 	},
 	{
 		name: "lobed",
@@ -115,7 +115,7 @@ export const TREE_SPECIES: ReadonlyArray<TreeSpecies> = [
 			["treeLeafDark", "treeLeaf", 0.45],
 		],
 		deciduous: true,
-		blossom: 0.1,
+		blossom: 0.26,
 	},
 	{
 		name: "column",
@@ -163,7 +163,7 @@ export const TREE_SPECIES: ReadonlyArray<TreeSpecies> = [
 			["treeYoung", "treeLeaf", 0.3],
 		],
 		deciduous: true,
-		blossom: 0.24,
+		blossom: 0.42,
 	},
 	{
 		name: "shrub",

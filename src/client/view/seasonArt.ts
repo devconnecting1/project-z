@@ -85,8 +85,8 @@ export function lawnTint(normal: Color3 | undefined): Color3 | undefined {
 
 /** spring's fresh green: every crown a step toward it (the new leaves are lighter and yellower) */
 const SPRING_GREEN = Color3.fromRGB(128, 172, 74);
-const SPRING_LEAF = 0.3;
-const SPRING_PINE = 0.1;
+const SPRING_LEAF = 0.42;
+const SPRING_PINE = 0.12;
 /**
  * Autumn's colours, muted to sit in the town's palette: gold, orange, rust, an olive turning gold and a green only
  * starting to turn. No vivid red (LEG-02: that is the survivor's blood) and nothing near a zombie's colour (LEG-03): a

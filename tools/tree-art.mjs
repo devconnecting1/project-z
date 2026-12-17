@@ -607,7 +607,7 @@ function dots(kind, n, seed, what) {
 		px[i * 4 + 3] = 255;
 	};
 	const taken = new Uint8Array(n * n);
-	const want = what === "fruit" ? Math.round(n * n * 0.022) : Math.round(n * n * 0.1);
+	const want = what === "fruit" ? Math.round(n * n * 0.022) : Math.round(n * n * 0.16);
 	for (let t = 0, placed = 0; t < want * 30 && placed < want; t++) {
 		const x = Math.floor(r() * n);
 		const y = Math.floor(r() * n);
