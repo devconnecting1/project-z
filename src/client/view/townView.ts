@@ -20,6 +20,7 @@ import { CRATE_STACKED, CRATE_TIPPED, TENT_DOWN, TENT_SAGGING, TENT_TORN } from 
 import type { GroundRect, Rect, Solid, WorldData } from "shared/game/world";
 import { isPortico, isVaultBox, isVaultDoor } from "shared/sim/vault";
 import { overlaps } from "./drawKit";
+import { seasonalGround } from "./seasonArt";
 import { BOARD_UP, drawCanopyArt, drawGroundArt, drawPropArt, LANTERN_UP, ShadowFn } from "./townPropArt";
 
 const WHITE = COLORS.white;
@@ -78,6 +79,9 @@ const FLOOR_EXTRAS: Record<string, boolean> = {
 	leaves: true,
 	vigil: true,
 	chalk: true,
+	flowers: true,
+	tallgrass: true,
+	leafLitter: true,
 };
 
 // ------------------------------------------------------------------ ground
@@ -95,7 +99,9 @@ export function drawTownGround(r: Renderer, cam: Camera, g: GroundRect, v: ViewR
 	// crack, weeds, leaves, a vigil, a hopscotch: MOB-07) are decorative extras: the pixel art draws them, the flat
 	// fallback does not (ART-04, like the drains and the dried blood; the review of e9b0fbb, L5)
 	if (FLOOR_EXTRAS[k] === true) {
-		if (overlaps(g.x, g.y, g.w, g.h, v)) drawGroundArt(r, cam, g);
+		// what grows on its own goes with the town's season (VEG-07): gone under the snow, the long grass dry in autumn
+		const s = seasonalGround(g);
+		if (s !== undefined && overlaps(g.x, g.y, g.w, g.h, v)) drawGroundArt(r, cam, s);
 		return true;
 	}
 	if (k === "medallion") {

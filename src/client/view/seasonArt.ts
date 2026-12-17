@@ -33,6 +33,7 @@ import {
 	treeFruit,
 	treeLosesLeaves,
 } from "shared/data/trees";
+import type { GroundRect, Solid } from "shared/game/world";
 import type { WorldArtName } from "./worldArtAssets";
 
 /** fresh snow on a flat lawn, its lit drift and its shade (the art's own colours, tools/gen-world-art.mjs SNOW*) */
@@ -193,4 +194,70 @@ export function crownCarries(
 		(fruit === FRUIT_APPLE && (season === "summer" || season === "autumn")) ||
 		(fruit === FRUIT_MANGO && season === "summer");
 	return bearing ? { what: "fruit", tint: FRUIT_TINT[fruit] } : undefined;
+}
+
+/** the season of the town on screen (VEG-07): set by worldView as it draws, read by what draws the ground's plants */
+let drawn: Season = "summer";
+export function setDrawnSeason(season: Season): void {
+	drawn = season;
+}
+export function drawnSeason(): Season {
+	return drawn;
+}
+
+/**
+ * What grows on its own in the town's season (VEG-07): a flower bed and long grass vanish under winter's snow; in
+ * autumn the long grass is the same clump gone to straw (its look + 3 in the atlas). The ground rect to draw, or
+ * undefined for none; the dry twin is made once per clump and kept.
+ */
+const dryOf = new Map<GroundRect, GroundRect>();
+export function seasonalGround(g: GroundRect): GroundRect | undefined {
+	if (g.kind !== "flowers" && g.kind !== "tallgrass") return g;
+	if (drawn === "winter") return undefined;
+	if (g.kind !== "tallgrass" || drawn !== "autumn") return g;
+	let d = dryOf.get(g);
+	if (d === undefined) {
+		d = { x: g.x, y: g.y, w: g.w, h: g.h, kind: g.kind, variant: ((g.variant ?? 0) % 3) + 3 };
+		dryOf.set(g, d);
+	}
+	return d;
+}
+
+/**
+ * Autumn's fallen leaves under a broadleaf tree that loses them (VEG-07): two or three flat patches of litter at the
+ * crown's rim, where they show past its edge, on most of them, by a hash of where the tree stands; the rects are
+ * made once per tree and kept
+ */
+const LEAF_SHARE = 0.85;
+const LEAF_LITTER = 48;
+const fallenOf = new Map<Solid, readonly GroundRect[] | false>();
+export function fallenLeaves(tree: Solid, species: number, look: number): readonly GroundRect[] | undefined {
+	if (drawn !== "autumn" || !treeLosesLeaves(species, look) || species === TREE_SHRUB) return undefined;
+	let f = fallenOf.get(tree);
+	if (f === undefined) {
+		const cx = tree.x + tree.w / 2;
+		const cy = tree.y + tree.h / 2;
+		if (spot01(cx, cy, 47) < LEAF_SHARE) {
+			// the litter lies where the crown drops it, at its rim, so it shows past the crown's edge on the ground
+			const rad = tree.canopyR ?? 80;
+			const n = spot01(cx, cy, 48) < 0.5 ? 2 : 3;
+			const base = spot01(cx, cy, 49) * math.pi * 2;
+			const out: GroundRect[] = [];
+			for (let i = 0; i < n; i++) {
+				const ang = base + (i * math.pi * 2) / n + (spot01(cx, cy, 50 + i) - 0.5) * 0.9;
+				const dist = rad * (0.95 + spot01(cx, cy, 54 + i) * 0.2);
+				out.push({
+					x: math.floor(cx + math.cos(ang) * dist - LEAF_LITTER / 2),
+					y: math.floor(cy + math.sin(ang) * dist - LEAF_LITTER / 2),
+					w: LEAF_LITTER,
+					h: LEAF_LITTER,
+					kind: "leafLitter",
+					variant: math.floor(spot01(cx, cy, 58 + i) * 3),
+				});
+			}
+			f = out;
+		} else f = false;
+		fallenOf.set(tree, f);
+	}
+	return f === false ? undefined : f;
 }

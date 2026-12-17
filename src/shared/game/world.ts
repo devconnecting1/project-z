@@ -32,6 +32,7 @@ import { shopCap, sizedShop, TOWN_RANGE, townProfile } from "./townProfile";
 import type { TownProfile } from "./townProfile";
 import * as TL from "./townLots";
 import { furnishSquares } from "./townSquares";
+import { growFlora } from "./flora";
 import { gridInsert, gridOf, gridRemove, newGrid, pointInSolid, querySolids, rectOverlap } from "./solidGrid";
 import { GLASS_HITS } from "./windows";
 
@@ -319,7 +320,16 @@ export type GroundKind =
 	/** a pocket park's planted bed (grass in a stone kerb), a cafe's timber deck, a cleared lot's bare earth (MOB-07) */
 	| "bed"
 	| "terrace"
-	| "waste";
+	| "waste"
+	/**
+	 * What grows on its own (VEG-07, shared/game/flora.ts): a flower bed along a house's front wall (`variant` its
+	 * planting), long grass gone to seed in a yard or round a park's edge (`variant` 0..2 its look; the view draws the
+	 * same look dry in autumn and none in winter) -- flat and low, never solid (COL-02), the pixel art's only (ART-04)
+	 */
+	| "flowers"
+	| "tallgrass"
+	/** autumn's drift of fallen leaves at a tree's crown rim (VEG-07): only the view lays it, never the world */
+	| "leafLitter";
 
 /**
  * A downtown square's program (MOB-07, shared/game/townSquares.ts): what the town made of the paving the shops left
@@ -3680,6 +3690,9 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 	// --- the downtown squares, last (MOB-07): in the paving the shops left empty, from their own streams -- every other
 	// solid of the town keeps its rect and its id ---
 	furnishSquares(kit, townSeed, pace);
+
+	// --- what grows on its own (VEG-07): flat ground from an exact hash of where it lies, after everything stands ---
+	growFlora(kit);
 
 	return w;
 }

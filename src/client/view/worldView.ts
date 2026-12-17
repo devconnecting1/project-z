@@ -60,6 +60,7 @@ import {
 	drawVaultDoor,
 	vaultDoorSolid,
 } from "./townView";
+import { drawGroundArt } from "./townPropArt";
 import { circleInView, overlaps, part, SIDES } from "./drawKit";
 import { FLOOR_FLAT, InteriorView } from "./interiorView";
 import { artId, artSize, artSlice } from "./worldArt";
@@ -76,11 +77,13 @@ import {
 	crownBare,
 	crownCarries,
 	crownColor,
+	fallenLeaves,
 	forestColor,
 	lawnColor,
 	lawnTint,
 	roofColor,
 	seasonalArt,
+	setDrawnSeason,
 	SNOW_SHADE,
 } from "./seasonArt";
 import { isChristmas, Season, townSeason } from "shared/data/theme";
@@ -456,6 +459,8 @@ export class WorldView {
 	 */
 	drawGround(r: Renderer, cam: Camera, v: ViewRect, world: WorldData): void {
 		const w = world;
+		// what grows on the ground goes with the town's season (VEG-07), set before the ground is drawn
+		setDrawnSeason(townSeason(world.townSeed ?? 0));
 		// with the asphalt texture, one world-anchored sheet under the lots is every road's asphalt: the tiles line
 		// up across every crossing and the whole street network costs one sprite
 		const asphalt = artId("asphalt");
@@ -733,6 +738,7 @@ export class WorldView {
 			this.season = season;
 			this.crownTints.clear();
 		}
+		setDrawnSeason(season);
 		queryTown(world, x0, y0, x1, y1, list);
 		this.interior.useWorld(world);
 		let open = false;
@@ -2249,6 +2255,9 @@ export class WorldView {
 		// an empty tree (ITM-10): its trunk and nothing else, no crown and no crown's shadow; an empty shrub (no trunk) stands
 		// dry, in the trunk's brown and without its light
 		const spent = mapItemSpent(s, this.seed);
+		// autumn (VEG-07): the leaves it dropped, flat litter at the crown's rim on the ground (ART-04)
+		const fallen = fallenLeaves(s, kind, look);
+		if (fallen !== undefined) for (const g of fallen) drawGroundArt(r, cam, g);
 		const so = this.shadow(cx, cy, sp.lift);
 		if (!spent || sp.low) {
 			const shadow = cellOpts(atlas, d, d, Z.shadow, cell[0], cell[1], cell[2]);
