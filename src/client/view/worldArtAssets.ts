@@ -635,7 +635,7 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	/** mask: bossRafflesia: white outlines of the same cells (tint: the hit outline) */
 	bossRafflesiaRim: { id: "rbxassetid://99602578871929", w: 816, h: 68 },
 	/** sheet: Christmas (TEM-03): the walkers', giant's (stride, lunge), hedgehog's and centipede's caps x 32 headings (two bands of 16), and the rafflesia's bow */
-	xmasCaps: { id: "", w: 640, h: 480 },
+	xmasCaps: { id: "rbxassetid://128902039228548", w: 640, h: 480 },
 	/** atlas: item icons: 99 icons, their dimmed copies and 12 glyphs (client/ui/itemIcon.ts) */
 	itemIcons: { id: "rbxassetid://117267120259744", w: 288, h: 244 },
 	/** atlas: interiors: 1707 cells of furniture, decoration and frames (client/view/interiorArt.ts) */
