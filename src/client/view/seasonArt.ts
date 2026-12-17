@@ -230,8 +230,8 @@ export function seasonalGround(g: GroundRect): GroundRect | undefined {
  */
 const LEAF_SHARE = 0.85;
 const LEAF_LITTER = 48;
-const fallenOf = new Map<Solid, readonly GroundRect[] | false>();
-export function fallenLeaves(tree: Solid, species: number, look: number): readonly GroundRect[] | undefined {
+const fallenOf = new Map<Solid, ReadonlyArray<GroundRect> | false>();
+export function fallenLeaves(tree: Solid, species: number, look: number): ReadonlyArray<GroundRect> | undefined {
 	if (drawn !== "autumn" || !treeLosesLeaves(species, look) || species === TREE_SHRUB) return undefined;
 	let f = fallenOf.get(tree);
 	if (f === undefined) {
@@ -242,7 +242,7 @@ export function fallenLeaves(tree: Solid, species: number, look: number): readon
 			const rad = tree.canopyR ?? 80;
 			const n = spot01(cx, cy, 48) < 0.5 ? 2 : 3;
 			const base = spot01(cx, cy, 49) * math.pi * 2;
-			const out: GroundRect[] = [];
+			const out: Array<GroundRect> = [];
 			for (let i = 0; i < n; i++) {
 				const ang = base + (i * math.pi * 2) / n + (spot01(cx, cy, 50 + i) - 0.5) * 0.9;
 				const dist = rad * (0.95 + spot01(cx, cy, 54 + i) * 0.2);
@@ -256,7 +256,9 @@ export function fallenLeaves(tree: Solid, species: number, look: number): readon
 				});
 			}
 			f = out;
-		} else f = false;
+		} else {
+			f = false;
+		}
 		fallenOf.set(tree, f);
 	}
 	return f === false ? undefined : f;
