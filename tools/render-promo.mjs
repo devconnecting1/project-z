@@ -65,7 +65,10 @@ const argOf = (k, d) => {
 	const i = argv.indexOf(`--${k}`);
 	return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : d;
 };
-const OUT = resolve(argOf("out", join(ROOT, "docs", "promo")));
+/** which page's art: "classic" (the town's own season, normal) or "christmas" (TEM-01: the snow, the lights, the caps) */
+const SET = argOf("set", "classic");
+const XMAS = SET === "christmas";
+const OUT = resolve(argOf("out", join(ROOT, "docs", "promo", ...(XMAS ? ["christmas"] : []))));
 const ONLY = argOf("only", undefined)?.split(",");
 
 // ---------------------------------------------------------------- the real code
@@ -106,6 +109,11 @@ const { applyPowerSet, resetPowerMirror } = require(join(SRC, "client/systems/po
 const { WEAPONS } = require(join(SRC, "shared/data/weapons.ts"));
 const { CAMPUS_TYPES } = require(join(SRC, "shared/data/buildings.ts"));
 const { OutfitLook } = require(join(SRC, "shared/data/cosmetics.ts"));
+// the season every view draws (shared/data/theme.ts): set before the first picture, so a set is the same in any month
+require(join(SRC, "shared/data/theme.ts")).setMapTheme(XMAS ? "christmas" : "normal");
+const { wearsXmasCap } = require(join(SRC, "client/view/zombieLooks.ts"));
+const { XMAS_CAP_SHARE } = require(join(SRC, "client/view/xmasLooks.ts"));
+const { treeSpecies, TREE_SPECIES } = require(join(SRC, "shared/data/trees.ts"));
 const { WorldView, SHELTER_SEE_THROUGH } = require(join(SRC, "client/view/worldView.ts"));
 const { ActorsView } = require(join(SRC, "client/view/actorsView.ts"));
 const { MachinesView } = require(join(SRC, "client/view/machinesView.ts"));
@@ -553,8 +561,21 @@ function zombie(sc, o) {
 	if (o.windup !== undefined) z.headX = o.windup;
 	// how far it has faded since it left the light; the alpha itself is settled against the moment's final lights
 	z.promoFade = o.fade ?? 1;
+	// Christmas (TEM-03): whether the walker wears the Santa cap is its id's (zombieLooks.ts); `cap` picks one that does
+	// in the Christmas set, every other walker that can wear one does (the game's share is a quarter: the pictures
+	// show the season a little more often than one street would, never a cap the game does not draw)
+	const cap = o.cap ?? (XMAS && (o.type ?? 1) === 1 ? capTurn++ % 2 === 0 : undefined);
+	if (cap !== undefined) z.id = capId(cap);
 	settleAlpha(sc, z);
 	return z;
+}
+
+let capNext = 1000;
+let capTurn = 0;
+/** the next zombie id that wears the Santa cap at Christmas (or that does not), as the game decides it */
+function capId(cap) {
+	while (wearsXmasCap(capNext, XMAS_CAP_SHARE) !== cap) capNext++;
+	return capNext++;
 }
 
 /** the server's alpha for a zombie of the moment, from the survivors' lights as they finally stand */
@@ -999,7 +1020,8 @@ function findFortHouse() {
 			}
 		}
 		const facing = { left: 4, right: 3, bottom: 2, top: 0 }[b.doorSide ?? "bottom"];
-		const score = (clear / n) * 30 + facing;
+		// at Christmas, a house with the lights on its eaves
+		const score = (clear / n) * 30 + facing + (XMAS && litHouse(b) ? 20 : 0);
 		if (score > bestScore) {
 			bestScore = score;
 			best = b;
@@ -1018,7 +1040,8 @@ function findFortHouse() {
  */
 function thumbBuildBarricadeHold() {
 	const b = findFortHouse();
-	const hour = 22;
+	// at Christmas the first hour of the night, so the snow and the lights on the eaves still read
+	const hour = XMAS ? 19.5 : 22;
 	const zoom = 1.5;
 	const G = PLACE_GRID;
 	const f = NORMAL[b.doorSide ?? "bottom"];
@@ -1148,12 +1171,14 @@ function thumbBuildBarricadeHold() {
 		const p = freeSpot(o.x + o.w / 2 - nx * 64, o.y + o.h / 2 - ny * 64, 50, inside);
 		if (p !== undefined) survivors.push({ ...p, angle: Math.atan2(ny, nx) });
 	}
-	const kit = [
-		{ weapon: 10, outfit: OutfitLook.None, flashlight: true },
-		{ weapon: 16, outfit: OutfitLook.Cowboy, flashlight: true },
-		{ weapon: 13, outfit: OutfitLook.None, flashlight: true },
-		{ weapon: 2, outfit: OutfitLook.None, flashlight: false },
-	];
+	const kit = XMAS
+		? XMAS_KIT.slice(0, 4)
+		: [
+				{ weapon: 10, outfit: OutfitLook.None, flashlight: true },
+				{ weapon: 16, outfit: OutfitLook.Cowboy, flashlight: true },
+				{ weapon: 13, outfit: OutfitLook.None, flashlight: true },
+				{ weapon: 2, outfit: OutfitLook.None, flashlight: false },
+			];
 	survivors.forEach((p, i) => Object.assign(p, kit[i], { phase: i * 0.7 }));
 	sc.survivors = survivors;
 	// the horde: piled against the wall, and more coming out of the dark
@@ -1219,19 +1244,22 @@ function thumbBuildBarricadeHold() {
 	const img = drawMoment(sc);
 	vignette(img, 0.3);
 	topBand(img, 360, 0.62);
-	title(
-		img,
-		[
+	if (XMAS) title(img, [[["BARRICADE", SNOWLIT]], [["THE HOLIDAYS", BLOOD]]], 64, 56, 10);
+	else {
+		title(
+			img,
 			[
-				["BUILD.", BONE],
-				["BARRICADE.", BONE],
+				[
+					["BUILD.", BONE],
+					["BARRICADE.", BONE],
+				],
+				[["HOLD.", BLOOD]],
 			],
-			[["HOLD.", BLOOD]],
-		],
-		64,
-		56,
-		12,
-	);
+			64,
+			56,
+			12,
+		);
+	}
 	cornerMark(img);
 	return img;
 }
@@ -1419,11 +1447,13 @@ function thumbDefeatTheBosses(type = Number(argOf("boss", 1)), hour = Number(arg
 		[-60, 200],
 		[170, 180],
 	];
-	const kit = [
-		{ weapon: 13, outfit: OutfitLook.None, flashlight: true },
-		{ weapon: 18, outfit: OutfitLook.Cowboy, flashlight: true },
-		{ weapon: 16, outfit: OutfitLook.None, flashlight: true },
-	];
+	const kit = XMAS
+		? [XMAS_KIT[2], XMAS_KIT[3], XMAS_KIT[0]]
+		: [
+				{ weapon: 13, outfit: OutfitLook.None, flashlight: true },
+				{ weapon: 18, outfit: OutfitLook.Cowboy, flashlight: true },
+				{ weapon: 16, outfit: OutfitLook.None, flashlight: true },
+			];
 	const bossAt = { x: a.x + 40, y: a.y - 20 };
 	sc.survivors = group.map(([ox, oy], i) => {
 		const p = freeSpot(a.x + ox, a.y + oy, 60, outdoors) ?? { x: a.x + ox, y: a.y + oy };
@@ -1479,7 +1509,8 @@ function thumbDefeatTheBosses(type = Number(argOf("boss", 1)), hour = Number(arg
 	const img = drawMoment(sc);
 	vignette(img, 0.3);
 	topBand(img, 340, 0.6);
-	title(img, [[["DEFEAT THE", BONE]], [["BOSSES", BLOOD]]], 64, 56, 12);
+	if (XMAS) title(img, [[["SLEIGH", BLOOD]], [["THE BOSSES", SNOWLIT]]], 64, 56, 10);
+	else title(img, [[["DEFEAT THE", BONE]], [["BOSSES", BLOOD]]], 64, 56, 12);
 	cornerMark(img);
 	return img;
 }
@@ -1522,6 +1553,7 @@ function findOverview(w, h) {
 			const list = querySolids(world, r.x, r.y, r.x + r.w, r.y + r.h, []);
 			const kinds = {};
 			let houses = 0;
+			let lit = 0;
 			for (const s of list) {
 				if (s.kind !== "building") continue;
 				const share =
@@ -1532,11 +1564,13 @@ function findOverview(w, h) {
 				const t = CAMPUS_TYPES.includes(s.buildingType) ? 12 : s.buildingType === 2 ? 1 : s.buildingType;
 				kinds[t] = true;
 				if (t === 1) houses++;
+				// at Christmas the houses with the lights on their eaves are the picture's point
+				if (XMAS && litHouse(s)) lit++;
 			}
 			const park = world.lots.some(
 				l => l.kind === "park" && l.x < r.x + r.w && l.x + l.w > r.x && l.y < r.y + r.h && l.y + l.h > r.y,
 			);
-			let score = Math.min(houses, 4) + (park ? 5 : 0);
+			let score = Math.min(houses, 4) + (park ? 5 : 0) + lit * 3;
 			for (const k of Object.keys(kinds)) score += WEIGHT[k] ?? 0;
 			if (score > bestScore) {
 				bestScore = score;
@@ -1554,11 +1588,12 @@ function findOverview(w, h) {
  * new seed (MP-22).
  */
 function thumbNewTown() {
-	const zoom = Number(argOf("town-zoom", 0.5));
+	const zoom = Number(argOf("town-zoom", XMAS ? 0.7 : 0.5));
 	const vwU = TW / zoom;
 	const vhU = TH / zoom;
 	const c = findOverview(vwU, vhU);
-	const sc = { vw: TW, vh: TH, zoom, cx: c.x, cy: c.y, hour: 10, clock: 0.5 };
+	// at Christmas late afternoon: the snow in full light, the first lamps coming on
+	const sc = { vw: TW, vh: TH, zoom, cx: c.x, cy: c.y, hour: XMAS ? 16.5 : 10, clock: 0.5 };
 	const rnd = prng(TOWN_SEED ^ 0x70);
 	// the group: three survivors walking together on the open ground nearest the middle of the free part
 	const mid = { x: c.x + vwU * 0.05, y: c.y + vhU * 0.18 };
@@ -1577,7 +1612,7 @@ function thumbNewTown() {
 			...p,
 			angle: heading,
 			weapon: [2, 10, 6][i],
-			outfit: i === 1 ? OutfitLook.Cowboy : OutfitLook.None,
+			outfit: XMAS ? XMAS_KIT[i].outfit : i === 1 ? OutfitLook.Cowboy : OutfitLook.None,
 			phase: i * 1.7,
 			amp: 1,
 		};
@@ -1600,18 +1635,228 @@ function thumbNewTown() {
 	const img = drawMoment(sc);
 	vignette(img, 0.25);
 	topBand(img, 380, 0.65);
-	title(img, [[["A NEW TOWN", AMBER]], [["EVERY WORLD", BONE]]], 64, 56, 12);
+	if (XMAS) title(img, [[["A NEW TOWN", SNOWLIT]], [["EVERY WORLD", PINE]]], 64, 56, 10);
+	else title(img, [[["A NEW TOWN", AMBER]], [["EVERY WORLD", BONE]]], 64, 56, 12);
 	cornerMark(img);
 	return img;
 }
 
-const THUMBS = {
+// ---------------------------------------------------------------- the Christmas set (--set christmas, TEM-01..TEM-03)
+//
+// The page's art for the Christmas season, new moments (not the five above in snow): what the season adds to the town
+// is in every picture -- the snow on the ground and the roofs, the flakes falling, the string of lights on the houses'
+// eaves and the garland on the pines (worldView.ts, the same `hash01` the game draws them by), the Santa cap on some
+// of the walkers and on the bosses (zombieLooks.ts, bossView.ts) -- and the survivors wear the season's outfits of the
+// wardrobe (Santa, Elf, Holiday Sweater: shared/data/cosmetics.ts). Dusk, so the lights and the snow read.
+
+/** a house with the string of lights on its eaves at Christmas (worldView.ts: the same hash, the same share) */
+const litHouse = s =>
+	s.kind === "building" && (s.buildingType === 1 || s.buildingType === 2) && W_.hash01(s.x, s.y, 67) < 0.6;
+/** a pine with the garland, the baubles and the star at Christmas (worldView.ts, XMAS_PINE_SHARE) */
+const dressedPine = s =>
+	s.kind === "tree" &&
+	TREE_SPECIES[Math.max(0, Math.min(treeSpecies(s.variant ?? 0), TREE_SPECIES.length - 1))].name === "pine" &&
+	W_.hash01(s.x, s.y, 83) < 0.5;
+/** the season's outfits, in the order a group wears them */
+const XMAS_KIT = [
+	{ weapon: 10, outfit: OutfitLook.Santa, flashlight: true },
+	{ weapon: 16, outfit: OutfitLook.Elf, flashlight: true },
+	{ weapon: 13, outfit: OutfitLook.HolidaySweater, flashlight: true },
+	{ weapon: 18, outfit: OutfitLook.Elf, flashlight: true },
+	{ weapon: 2, outfit: OutfitLook.HolidaySweater, flashlight: false },
+	{ weapon: 6, outfit: OutfitLook.Santa, flashlight: true },
+];
+const SNOWLIT = { top: [244, 247, 250], bottom: [196, 212, 228], light: [255, 255, 255] };
+const PINE = { top: [104, 206, 120], bottom: [44, 140, 70], light: [190, 255, 196] };
+
+/** the lit house whose view (`W` x `H`, the house low and right of the middle) holds the most lit houses and dressed pines */
+function findLitHouse(W, H) {
+	let best;
+	let bestScore = -Infinity;
+	for (const h of world.solids) {
+		if (!litHouse(h) || h.w > 560 || h.h > 560) continue;
+		const cx = h.x + h.w / 2 - W * 0.12;
+		const cy = h.y + h.h / 2 - H * 0.14;
+		const view = { x: cx - W / 2, y: cy - H / 2, w: W, h: H };
+		if (!rectInTown(view)) continue;
+		// the part of the view under the title band is not counted: the lights have to show
+		const low = { x: view.x, y: view.y + H * 0.38, w: W, h: H * 0.62 };
+		const list = querySolids(world, low.x, low.y, low.x + low.w, low.y + low.h, []);
+		const lit = list.filter(litHouse).length;
+		const pines = list.filter(dressedPine).length;
+		const score = Math.min(lit, 3) * 5 + Math.min(pines, 3) * 3;
+		if (score > bestScore) {
+			bestScore = score;
+			best = { house: h, x: cx, y: cy };
+		}
+	}
+	return best;
+}
+
+/**
+ * X1. SURVIVE CHRISTMAS EVE. 19:00 on Christmas Eve in front of a house with its string of lights on the eaves, the snow
+ * falling: Santa and an elf in the front yard with their flashlights on, the walkers (some in Santa caps) coming
+ * across the snow from the street.
+ */
+function thumbChristmasEve() {
+	const zoom = 1.25;
+	const hour = 19;
+	const vwU = TW / zoom;
+	const vhU = TH / zoom;
+	const st = findLitHouse(vwU, vhU);
+	const h = st.house;
+	const sc = { vw: TW, vh: TH, zoom, cx: st.x, cy: st.y, hour, clock: 0.42 };
+	const f = NORMAL[h.doorSide ?? "bottom"];
+	const out = Math.atan2(f[1], f[0]);
+	const front = { x: h.x + h.w / 2 + f[0] * (h.w / 2 + 110), y: h.y + h.h / 2 + f[1] * (h.h / 2 + 110) };
+	const santa = freeSpot(front.x, front.y, 120, outdoors) ?? front;
+	const elf = freeSpot(santa.x - f[1] * 110, santa.y + f[0] * 110, 80, outdoors) ?? santa;
+	// the house and its front yard in the picture, the yard towards the middle, the title band over the far side
+	sc.cx = h.x + h.w / 2 + f[0] * vwU * 0.22 + vwU * 0.08;
+	sc.cy = h.y + h.h / 2 + f[1] * vhU * 0.22 - vhU * 0.1;
+	const screen = p => ({ x: (p.x - sc.cx) * zoom + TW / 2, y: (p.y - sc.cy) * zoom + TH / 2 });
+	const clear = p => {
+		const q = screen(p);
+		return q.x > 40 && q.x < TW - 40 && q.y > 300 && q.y < TH - 60 && !(q.x < 1200 && q.y < 470);
+	};
+	const rnd = prng(TOWN_SEED ^ 0x24c);
+	const cast = [];
+	for (let tries = 0; cast.length < 16 && tries < 8000; tries++) {
+		const d = 220 + rnd() * 600;
+		const a = out + (rnd() - 0.5) * 2.4;
+		const p = along(santa.x, santa.y, a, d);
+		if (!outdoors(p.x, p.y, 22) || !clear(p) || buildingAt(world, p.x, p.y) !== undefined) continue;
+		if (cast.some(q => Math.hypot(q.x - p.x, q.y - p.y) < 66)) continue;
+		cast.push({ ...p, d });
+	}
+	sc.survivors = [
+		{ ...santa, ...XMAS_KIT[0], phase: 0.4, amp: 0 },
+		{ ...elf, ...XMAS_KIT[1], phase: 1.6, amp: 0 },
+	];
+	const lead = cast.slice().sort((p, q) => p.d - q.d)[0];
+	for (const s of sc.survivors) {
+		const t = lead ?? { x: s.x + 100, y: s.y };
+		s.angle = Math.atan2(t.y - s.y, t.x - s.x) + (s === sc.survivors[1] ? 0.25 : 0);
+	}
+	sc.zombies = cast.map((c, i) =>
+		zombie(sc, {
+			...c,
+			type: [1, 1, 1, 4, 1, 1, 2, 1][i % 8],
+			cap: i % 3 !== 2,
+			aware: c.d < 600 ? 3 : 1,
+			angle: Math.atan2(santa.y - c.y, santa.x - c.x) + (rnd() - 0.5) * 0.4,
+			phase: rnd() * 6.28,
+		}),
+	);
+	sc.shots = fire(sc, santa.x, santa.y, sc.survivors[0].angle, 10, 0.16);
+	const img = drawMoment(sc);
+	vignette(img, 0.28);
+	topBand(img, 400, 0.6);
+	title(img, [[["SURVIVE", SNOWLIT]], [["CHRISTMAS EVE", BLOOD]]], 64, 56, 10);
+	cornerMark(img);
+	return img;
+}
+
+/** the open ground with a dressed pine nearest its middle and the most room round it (a park, a plaza, a yard) */
+function findPineGround(R) {
+	let best;
+	let bestScore = -Infinity;
+	for (const t of world.solids) {
+		if (!dressedPine(t)) continue;
+		if (!rectInTown({ x: t.x - R * 1.6, y: t.y - R, w: R * 3.2, h: R * 2 })) continue;
+		let room = 0;
+		for (let a = 0; a < 6.28; a += 0.4) {
+			for (let d = 120; d <= R; d += 60) {
+				const q = along(t.x, t.y, a, d);
+				if (outdoors(q.x, q.y, 18)) room++;
+			}
+		}
+		const trees = querySolids(world, t.x - R, t.y - R, t.x + R, t.y + R, []).filter(dressedPine).length;
+		const score = room + Math.min(trees, 4) * 6;
+		if (score > bestScore) {
+			bestScore = score;
+			best = t;
+		}
+	}
+	return best;
+}
+
+/**
+ * X2. SURVIVE TOGETHER. Six survivors (a full server: you and five friends, DESIGN.MAX_PLAYERS) in the season's
+ * outfits back to back round a dressed pine at dusk, the walkers closing in from every side.
+ */
+function thumbTogether() {
+	const zoom = 1.75;
+	const vwU = TW / zoom;
+	const vhU = TH / zoom;
+	const pine = findPineGround(520);
+	const c = { x: pine.x + 40, y: pine.y + 60 };
+	const sc = { vw: TW, vh: TH, zoom, cx: c.x + vwU * 0.12, cy: c.y - vhU * 0.08, hour: 18.75, clock: 0.21 };
+	const rnd = prng(TOWN_SEED ^ 0x6f6);
+	sc.survivors = [];
+	for (let i = 0; i < 6; i++) {
+		const a = (i / 6) * Math.PI * 2 + 0.3;
+		const p = freeSpot(c.x + Math.cos(a) * 120, c.y + Math.sin(a) * 120, 70, outdoors);
+		if (p === undefined) continue;
+		sc.survivors.push({ ...p, ...XMAS_KIT[i], angle: Math.atan2(p.y - c.y, p.x - c.x), phase: i * 0.9, amp: 0 });
+	}
+	const screen = p => ({ x: (p.x - sc.cx) * zoom + TW / 2, y: (p.y - sc.cy) * zoom + TH / 2 });
+	const cast = [];
+	for (let tries = 0; cast.length < 20 && tries < 9000; tries++) {
+		const a = rnd() * Math.PI * 2;
+		const d = 300 + rnd() * 380;
+		const p = along(c.x, c.y, a, d);
+		const q = screen(p);
+		if (q.x < 40 || q.x > TW - 40 || q.y < 300 || q.y > TH - 50 || (q.x < 1150 && q.y < 460)) continue;
+		if (!outdoors(p.x, p.y, 22) || cast.some(z => Math.hypot(z.x - p.x, z.y - p.y) < 70)) continue;
+		cast.push({ ...p, d });
+	}
+	sc.zombies = cast.map((z, i) =>
+		zombie(sc, {
+			...z,
+			type: [1, 1, 4, 1, 1, 2, 1, 3][i % 8],
+			cap: i % 3 !== 1,
+			aware: 3,
+			angle: Math.atan2(c.y - z.y, c.x - z.x) + (rnd() - 0.5) * 0.3,
+			phase: rnd() * 6.28,
+		}),
+	);
+	// each survivor turns on the nearest walker in front of them, and the armed ones fire
+	sc.shots = [];
+	for (const s of sc.survivors) {
+		const t = sc.zombies
+			.slice()
+			.sort((p, q) => Math.hypot(p.x - s.x, p.y - s.y) - Math.hypot(q.x - s.x, q.y - s.y))
+			.find(z => Math.cos(Math.atan2(z.y - s.y, z.x - s.x) - s.angle) > 0.2);
+		if (t !== undefined) s.angle = Math.atan2(t.y - s.y, t.x - s.x);
+		if (s.weapon !== 2) sc.shots.push(...fire(sc, s.x, s.y, s.angle, s.weapon, 0.14));
+	}
+	const img = drawMoment(sc);
+	vignette(img, 0.28);
+	topBand(img, 400, 0.6);
+	title(img, [[["SURVIVE", SNOWLIT]], [["TOGETHER", PINE]]], 64, 56, 10);
+	cornerMark(img);
+	return img;
+}
+
+const CLASSIC_THUMBS = {
 	"survive-the-night": { file: "01-survive-the-night.png", draw: thumbSurviveTheNight },
 	"build-barricade-hold": { file: "02-build-barricade-hold.png", draw: thumbBuildBarricadeHold },
 	"crack-the-vault": { file: "03-crack-the-vault.png", draw: thumbCrackTheVault },
 	"defeat-the-bosses": { file: "04-defeat-the-bosses.png", draw: () => thumbDefeatTheBosses() },
 	"new-town-every-world": { file: "05-new-town-every-world.png", draw: thumbNewTown },
 };
+const XMAS_THUMBS = {
+	"christmas-eve": { file: "01-survive-christmas-eve.png", draw: thumbChristmasEve },
+	"survive-together": { file: "02-survive-together.png", draw: thumbTogether },
+	"barricade-the-holidays": { file: "03-barricade-the-holidays.png", draw: thumbBuildBarricadeHold },
+	"sleigh-the-bosses": {
+		file: "04-sleigh-the-bosses.png",
+		draw: () => thumbDefeatTheBosses(Number(argOf("boss", 3)), Number(argOf("boss-hour", 19))),
+	},
+	"new-town-every-world": { file: "05-new-town-every-world.png", draw: thumbNewTown },
+};
+const THUMBS = XMAS ? XMAS_THUMBS : CLASSIC_THUMBS;
 
 // ---------------------------------------------------------------- the icon (512 x 512, shown down to ~50 px, cropped round)
 
@@ -1634,7 +1879,7 @@ function clearLane(size) {
  * and a flashlight lighting the walkers that have seen them (the red "!"). Positions are fractions of the square;
  * the survivor may stand outside it (the light comes from below the picture).
  */
-function iconMoment({ zoom = 5, you = [0.3, 0.74], them = [], hour = 22, shoot = false }) {
+function iconMoment({ zoom = 5, you = [0.3, 0.74], them = [], hour = 22, shoot = false, outfit = OutfitLook.None }) {
 	const vU = IW / zoom;
 	const c = clearLane(vU);
 	const P = ([fx, fy]) => ({ x: c.x + (fx - 0.5) * vU, y: c.y + (fy - 0.5) * vU });
@@ -1642,9 +1887,9 @@ function iconMoment({ zoom = 5, you = [0.3, 0.74], them = [], hour = 22, shoot =
 	const first = them.length > 0 ? P(them[0]) : { x: me.x + 100, y: me.y - 60 };
 	const sc = { vw: IW, vh: IW, zoom, cx: c.x, cy: c.y, hour, clock: 0.35 };
 	sc.survivors = [
-		{ ...me, angle: Math.atan2(first.y - me.y, first.x - me.x), weapon: 10, flashlight: true, phase: 0.5 },
+		{ ...me, angle: Math.atan2(first.y - me.y, first.x - me.x), weapon: 10, outfit, flashlight: true, phase: 0.5 },
 	];
-	sc.zombies = them.map(([fx, fy, type, fade], i) => {
+	sc.zombies = them.map(([fx, fy, type, fade, cap], i) => {
 		const p = P([fx, fy]);
 		return zombie(sc, {
 			...p,
@@ -1652,6 +1897,7 @@ function iconMoment({ zoom = 5, you = [0.3, 0.74], them = [], hour = 22, shoot =
 			angle: Math.atan2(me.y - p.y, me.x - p.x),
 			phase: 0.8 + i * 1.9,
 			fade: fade ?? 1,
+			cap,
 		});
 	});
 	sc.shots = shoot ? fire(sc, me.x, me.y, sc.survivors[0].angle, 10, 0.16) : [];
@@ -1714,8 +1960,46 @@ const ICONS = {
 		return img;
 	},
 };
+/** the Christmas icons (--set christmas): the same moments, the season in them */
+const XMAS_ICONS = {
+	/** X1: the horde coming into the light, every one of the three in the Santa cap (TEM-03) */
+	"icon-x1-capped-horde": () => {
+		const img = iconMoment({
+			zoom: 3.5,
+			you: [0.5, 1.25],
+			them: [
+				[0.24, 0.5, 1, 1, true],
+				[0.5, 0.42, 1, 1, true],
+				[0.76, 0.5, 1, 1, true],
+			],
+			shoot: false,
+		});
+		shade(img, 0, 0, IW, IW, [6, 7, 16], (x, y) => 0.72 * smooth((y - 300) / 80));
+		roundVignette(img, 0.6, 0.8);
+		iconWordmark(img, 7, 322);
+		return img;
+	},
+	/** X2: a survivor in the Santa outfit firing into a capped walker, the name over them */
+	"icon-x2-santa-shot": () => {
+		const img = iconMoment({
+			zoom: 3.5,
+			you: [0.28, 0.8],
+			them: [[0.7, 0.8, 1, 1, true]],
+			shoot: true,
+			outfit: OutfitLook.Santa,
+		});
+		shade(img, 0, 0, IW, IW, [6, 7, 16], (x, y) => 0.75 * (1 - smooth((y - 110) / 190)));
+		roundVignette(img, 0.6, 0.8);
+		iconWordmark(img, 7, 40);
+		return img;
+	},
+};
+if (XMAS) {
+	for (const k of Object.keys(ICONS)) delete ICONS[k];
+	Object.assign(ICONS, XMAS_ICONS);
+}
 /** the one the game page uses (docs/promo/README.md says why) */
-const ICON_PICK = "icon-c-horde";
+const ICON_PICK = XMAS ? "icon-x1-capped-horde" : "icon-c-horde";
 
 // ---------------------------------------------------------------- the readability previews
 
@@ -1787,7 +2071,8 @@ if (wants("icon") || wants("previews")) {
 	}
 	if (wants("icon")) writePNG(join(OUT, "icon", "icon.png"), icons[ICON_PICK], true);
 }
-if (wants("logo")) {
+// the logos are the same in every season: the Christmas set leaves them to the classic one
+if (wants("logo") && !XMAS) {
 	writePNG(join(OUT, "logo", "last-town-logo.png"), wordmark(12, { sub: true }), false);
 	writePNG(join(OUT, "logo", "last-town-logo-stacked.png"), wordmark(12, { sub: true, stacked: true }), false);
 	writePNG(join(OUT, "logo", "last-town-wordmark.png"), wordmark(6), false);
@@ -1823,14 +2108,15 @@ if (wants("previews")) {
 		}
 		return p;
 	};
-	writePNG(
-		join(OUT, "previews", "logos.png"),
-		sheet([
-			[
-				{ label: "on the night", img: panel([22, 26, 44]) },
-				{ label: "on a light page", img: panel([214, 222, 230]) },
-			],
-		]),
-		true,
-	);
+	if (!XMAS)
+		writePNG(
+			join(OUT, "previews", "logos.png"),
+			sheet([
+				[
+					{ label: "on the night", img: panel([22, 26, 44]) },
+					{ label: "on a light page", img: panel([214, 222, 230]) },
+				],
+			]),
+			true,
+		);
 }
