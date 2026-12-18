@@ -14,6 +14,7 @@
  *
  * Nothing allocates per call: one scratch SpriteOpts, reset by `flat()`, filled and handed to the renderer.
  */
+import { BARS, BLINDS, SHOP_GOODS, windowStyle } from "./windowStyles";
 import { COLORS, Z } from "shared/engine/colors";
 import { Camera, ViewRect } from "shared/engine/camera";
 import { TOWN } from "shared/engine/constants";
@@ -64,14 +65,12 @@ const HOLE_DARK = COLORS.carGlass.Lerp(BLACK, 0.55);
 const WIN_TEXEL = 4;
 /** the window's depth into the roof: a texel of frame, two of glass, a texel of frame */
 const WIN_DEPTH = 4 * WIN_TEXEL;
-/** the glass: the room behind it, and the sky on its outer texel */
-const PANE_DEEP = COLORS.carGlass.Lerp(COLORS.glassCold, 0.18);
-const PANE_SKY = COLORS.carGlass.Lerp(COLORS.glassCold, 0.55);
-/** the stone sill on the ground outside */
-const SILL = COLORS.windowFrame.Lerp(COLORS.curb, 0.35);
 /** the share of intact windows (of 100) with a curtain behind the glass, then up to this with a cracked pane */
 const WIN_CURTAIN = 22;
 const WIN_CRACKED = 38;
+/** of 100: the intact windows with blinds half down (an office, a school), or with goods on show (a shop front) */
+const WIN_BLINDS = 60;
+const WIN_GOODS = 70;
 /** the curtains: faded red, mustard, linen */
 const CURTAINS: Array<Color3> = [
 	COLORS.rug.Lerp(COLORS.windowFrame, 0.15),
@@ -758,7 +757,7 @@ export class InteriorView {
 			// a door's lintel in the entrances' art (ART-17): the house's hood, the shop's header, the bay's hood...
 			if (door && this.entrances.lintel(r, cam, b, o, a)) continue;
 			if (!door) {
-				this.drawWindowMark(r, cam, o, a, glint);
+				this.drawWindowMark(r, cam, o, a, glint, bt);
 				continue;
 			}
 			const nx = normalX(o.side);
@@ -789,7 +788,8 @@ export class InteriorView {
 	 * curtain drawn behind the glass or a crack across one pane: the town a few days after the outbreak (APO-01).
 	 * Never boards: boards are the barricade of EDI-13, a solid of their own, and a drawn one would lie about the way in.
 	 */
-	private drawWindowMark(r: Renderer, cam: Camera, o: Opening, a: number, glint: boolean): void {
+	private drawWindowMark(r: Renderer, cam: Camera, o: Opening, a: number, glint: boolean, bt: number): void {
+		const st = windowStyle(bt);
 		const nx = normalX(o.side);
 		const ny = normalY(o.side);
 		const across = nx !== 0;
@@ -808,54 +808,83 @@ export class InteriorView {
 		};
 		const half = len / 2;
 		const intact = paneIntact(o);
-		// the sill on the ground, with its shadow one texel further out
-		put(0, -WIN_TEXEL - 2, len + 2 * WIN_TEXEL, 2, BLACK, Z.roof + 1, 0.28);
-		put(0, -WIN_TEXEL, len + 2 * WIN_TEXEL, WIN_TEXEL, SILL, Z.roof + 2);
+		// the sill on the ground (a shop front has none: its glass stands on the pavement), with its shadow one texel out
+		if (st.sill !== undefined) {
+			const sillLen = len + 2 * st.sillOver * WIN_TEXEL;
+			put(0, -WIN_TEXEL - 2, sillLen, 2, BLACK, Z.roof + 1, 0.28);
+			put(0, -WIN_TEXEL, sillLen, WIN_TEXEL, st.sill, Z.roof + 2);
+		} else {
+			put(0, -2, len, 2, BLACK, Z.roof + 1, 0.22);
+		}
 		// the frame: the whole window, a texel round the glass
-		put(0, 0, len, WIN_DEPTH, COLORS.windowFrame, Z.roof + 2);
+		put(0, 0, len, WIN_DEPTH, st.frame, Z.roof + 2);
 		const glassLen = len - 2 * WIN_TEXEL;
-		const pane = (glassLen - WIN_TEXEL) / 2;
+		const n = st.mullions + 1;
+		const pane = (glassLen - st.mullions * WIN_TEXEL) / n;
 		const glassD = WIN_TEXEL;
 		const glassT = WIN_DEPTH - 2 * WIN_TEXEL;
-		put(0, glassD, glassLen, glassT, intact ? PANE_DEEP : HOLE_DARK, Z.roof + 3);
+		put(0, glassD, glassLen, glassT, intact ? st.deep : HOLE_DARK, Z.roof + 3);
 		// where the window is decides its look: the same pick on every client, every frame
 		const pick = (math.floor(o.x / 4) * 37 + math.floor(o.y / 4) * 101) % 100;
-		// the two panes' middles along the wall
-		const p0 = -half + WIN_TEXEL + pane / 2;
-		const p1 = half - WIN_TEXEL - pane / 2;
+		// the panes' middles along the wall
+		const mids: Array<number> = [];
+		for (let i = 0; i < n; i++) mids.push(-half + WIN_TEXEL + pane / 2 + i * (pane + WIN_TEXEL));
+		const p0 = mids[0];
+		const pl = mids[n - 1];
 		if (intact) {
 			// the outer texel of the glass catches the sky; the inner one is the room
-			put(0, glassD, glassLen, WIN_TEXEL, PANE_SKY, Z.roof + 3, 0.85);
-			if (pick < WIN_CURTAIN) {
-				// a curtain drawn behind the glass: the inner texel of both panes
+			put(0, glassD, glassLen, WIN_TEXEL, st.sky, Z.roof + 3, 0.85);
+			if (pick < WIN_CURTAIN && st.behind === "curtain") {
+				// a curtain drawn behind the glass: the inner texel of every pane
 				const c = CURTAINS[pick % CURTAINS.size()];
-				put(p0, glassD + WIN_TEXEL, pane, glassT - WIN_TEXEL, c, Z.roof + 4);
-				put(p1, glassD + WIN_TEXEL, pane, glassT - WIN_TEXEL, c, Z.roof + 4);
+				for (const m of mids) put(m, glassD + WIN_TEXEL, pane, glassT - WIN_TEXEL, c, Z.roof + 4);
+			} else if (pick < WIN_BLINDS && st.behind === "blinds") {
+				// blinds half down: pale slats on the inner texel, a dark gap every other texel
+				for (const m of mids) {
+					put(m, glassD + WIN_TEXEL, pane, glassT - WIN_TEXEL, BLINDS, Z.roof + 4, 0.9);
+					for (let t = -pane / 2 + WIN_TEXEL; t < pane / 2 - 1; t += 2 * WIN_TEXEL) {
+						put(m + t, glassD + WIN_TEXEL, 1, glassT - WIN_TEXEL, BLACK, Z.roof + 4, 0.25);
+					}
+				}
+			} else if (pick < WIN_GOODS && st.behind === "goods") {
+				// the shop's goods on a shelf behind the glass: a coloured block in each light
+				for (let i = 0; i < n; i++) {
+					const c = SHOP_GOODS[(pick + i) % SHOP_GOODS.size()];
+					put(mids[i], glassD + WIN_TEXEL, pane - 2 * WIN_TEXEL, glassT - WIN_TEXEL, c, Z.roof + 4, 0.9);
+				}
 			}
 			const cracked = pick >= WIN_CURTAIN && pick < WIN_CRACKED;
 			if (cracked) {
-				// a crack across the second pane: three pale texels stepping across the glass
-				const c0 = p1 - pane / 4;
+				// a crack across the last pane: three pale texels stepping across the glass
+				const c0 = pl - pane / 4;
 				put(c0, glassD, WIN_TEXEL, WIN_TEXEL, GLINT, Z.roof + 4, 0.9);
 				put(c0 + WIN_TEXEL, glassD + WIN_TEXEL, WIN_TEXEL, WIN_TEXEL, GLINT, Z.roof + 4, 0.75);
 				put(c0 + 3 * WIN_TEXEL, glassD + WIN_TEXEL, WIN_TEXEL, WIN_TEXEL, GLINT, Z.roof + 4, 0.6);
 			}
+			if (st.wired) {
+				// wired glass: the wire's grid, faint, through every pane
+				for (const m of mids) {
+					for (let t = -pane / 2 + 3; t < pane / 2; t += WIN_TEXEL + 2) {
+						put(m + t, glassD, 1, glassT, BLACK, Z.roof + 4, 0.22);
+					}
+				}
+				put(0, glassD + WIN_TEXEL - 0.5, glassLen, 1, BLACK, Z.roof + 4, 0.22);
+			}
 			if (glint) {
 				// the reflection, a diagonal stroke from the top left (ART-02): two texels on the first pane, one on
-				// the second unless it is cracked
+				// the last unless it is cracked
 				const g0 = p0 - pane / 4;
 				put(g0, glassD, WIN_TEXEL, WIN_TEXEL, GLINT, Z.roof + 4, 0.85);
 				put(g0 + WIN_TEXEL, glassD + WIN_TEXEL, WIN_TEXEL, WIN_TEXEL, GLINT, Z.roof + 4, 0.55);
-				if (!cracked) put(p1 - pane / 4, glassD, WIN_TEXEL, WIN_TEXEL, GLINT, Z.roof + 4, 0.7);
+				if (!cracked) put(pl - pane / 4, glassD, WIN_TEXEL, WIN_TEXEL, GLINT, Z.roof + 4, 0.7);
 			}
 		} else {
-			// the teeth of glass left in the frame: against each jamb and on each side of the mullion, a long one and a
+			// the teeth of glass left in the frame: against each jamb and on each side of the mullions, a long one and a
 			// short one, never the same two windows alike
 			const flip = pick % 2 === 0 ? 1 : -1;
-			for (const [mid, sgn] of [
-				[p0, 1],
-				[p1, -1],
-			] as Array<[number, number]>) {
+			for (let i = 0; i < n; i++) {
+				const mid = mids[i];
+				const sgn = i === n - 1 && n > 1 ? -1 : 1;
 				const jamb = mid - (sgn * pane) / 2 + (sgn * WIN_TEXEL) / 2;
 				const far = mid + (sgn * pane) / 2 - (sgn * WIN_TEXEL) / 2;
 				// the long tooth: both texels against the frame, a third on the lit row beside it
@@ -881,7 +910,18 @@ export class InteriorView {
 				);
 			}
 		}
-		// the mullion, over the glass or over the hole
-		put(0, glassD, WIN_TEXEL, glassT, COLORS.windowFrame, Z.roof + 4);
+		// the mullions, over the glass or over the hole
+		for (let i = 0; i < st.mullions; i++) {
+			put(mids[i] + pane / 2 + WIN_TEXEL / 2, glassD, WIN_TEXEL, glassT, st.frame, Z.roof + 4);
+		}
+		// bars, over the glass or over the hole (a broken pane behind bars is still no way in for a hand, but it is for the
+		// horde: the bars are the drawing, the window is the same solid, EDI-26)
+		if (st.bars) {
+			for (const m of mids) {
+				for (let t = -pane / 2 + WIN_TEXEL; t < pane / 2 - 1; t += WIN_TEXEL + 2) {
+					put(m + t, glassD - 1, 2, glassT + 2, BARS, Z.roof + 4, 0.95);
+				}
+			}
+		}
 	}
 }

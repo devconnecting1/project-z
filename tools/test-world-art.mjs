@@ -4642,14 +4642,17 @@ section("14) window glass (EDI-18): intact and broken read apart from the street
 		);
 		// the window from outside (ART-19): its frame and sill, then the glass or the hole, the teeth of glass left in a
 		// broken one, and the mullion over either
-		const FRAME = key(COLORS.windowFrame);
-		const PANE = key(COLORS.carGlass.Lerp(COLORS.glassCold, 0.18));
+		// in the building's own window style (EDI-26: a home's white frame, a shop front's aluminium, the bank's stone...)
+		const ST = require(join(SRC, "client/view/windowStyles.ts")).windowStyle(b.buildingType ?? 1);
+		const FRAME = key(ST.frame);
+		const PANE = key(ST.deep);
+		const lights = ST.mullions + 1;
 		const at = (o, z, col) => around(cs, o, 50, c => c[7] === z && colour(c) === col).length;
 		check(
-			every(panes, o => at(o, Z.roof + 2, FRAME) === 1 && at(o, Z.roof + 4, FRAME) === 1) &&
+			every(panes, o => at(o, Z.roof + 2, FRAME) === 1 && at(o, Z.roof + 4, FRAME) === ST.mullions) &&
 				every(intact, o => at(o, Z.roof + 3, PANE) === 1 && at(o, Z.roof + 4, GLASS) === 0) &&
-				every(broken, o => at(o, Z.roof + 3, HOLE) === 1 && at(o, Z.roof + 4, GLASS) === 6),
-			"flat, roof on: every window from the street is a frame with its mullion; glass in it, or the hole with six teeth of glass left in a broken one (ART-19)",
+				every(broken, o => at(o, Z.roof + 3, HOLE) === 1 && at(o, Z.roof + 4, GLASS) === 3 * lights),
+			`flat, roof on: every window from the street is a frame with its mullion${ST.mullions > 1 ? "s" : ""} (${ST.kind}); glass in it, or the hole with three teeth of glass a light left in a broken one (ART-19, EDI-26)`,
 			`${intact.length} + ${broken.length} windows`,
 		);
 		void DARK;
