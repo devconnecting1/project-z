@@ -917,6 +917,38 @@ const walk = measure(() => {
 	for (let i = 0; i < 600; i++) nav.update(world, px - 3000 + i * 10, py - 2000 + i * 7, s, 20 + i * 0.25);
 });
 check("600 passos pela cidade nao criam nem destroem Instance", zero(walk), cost(walk));
+{
+	// the minimap slides every frame (the owner, 2026-12-17: "fluídos ao invés de andarem pulando"): a step of 6 u in
+	// one frame moves the drawn town under the window by 6 u, with no redraw; it is drawn again only near its margin
+	const canvas = nav.map.GetDescendants().find(d => d.Name === "Map");
+	nav.update(world, px, py, s, 1000);
+	const roofs = () =>
+		canvas
+			.GetChildren()
+			.filter(c => c.Name === "Block" && c.Visible)
+			.map(c => `${c.Position.X.Scale},${c.Position.Y.Scale}`)
+			.join("|");
+	const drawn = roofs();
+	const u0 = canvas.Position.X.Scale;
+	const v0 = canvas.Position.Y.Scale;
+	let steps = 0;
+	for (let i = 1; i <= 30; i++) {
+		nav.update(world, px + i * 6, py - i * 3, s, 1000 + i / 100);
+		const du = u0 - canvas.Position.X.Scale;
+		const dv = v0 - canvas.Position.Y.Scale;
+		if (near(du, (i * 6) / 3200, 1e-9) && near(dv, (-i * 3) / 3200, 1e-9)) steps++;
+	}
+	check(
+		"o minimapa desliza a cada quadro: 30 quadros de 6 u, a cidade anda 6 u por quadro sob a janela",
+		steps === 30 && roofs() === drawn,
+		`${steps}/30 quadros no lugar, redesenhado: ${roofs() !== drawn}`,
+	);
+	nav.update(world, px + 1000, py, s, 1001);
+	check(
+		"e longe da margem ele e desenhado de novo em volta do sobrevivente",
+		near(canvas.Position.X.Scale, -400 / 3200, 1e-9),
+	);
+}
 
 // ---------------------------------------------------------------- 5. the wires
 console.log("\n5) os fios: a tecla M e o save\n");
@@ -1053,8 +1085,10 @@ console.log("\n6) o mapa e a cidade: pegadas, cores, arvores, ruas e quadras do 
 	flush();
 	const wellN = nav2.map.GetDescendants().find(d => d.Name === "Map");
 	const shown = n => wellN.GetChildren().filter(c => c.Name === n && c.Visible).length;
+	// the minimap draws a canvas round the survivor (MAP_DRAW_RANGE: the window and its margin) and slides it every frame
+	const { MAP_DRAW_RANGE: R, MAX_BLOCKS } = require(join(SRC, "client/ui/hudNav.ts"));
 	const found = [];
-	querySolids(w, spot[0] - 1600, spot[1] - 1600, spot[0] + 1600, spot[1] + 1600, found);
+	querySolids(w, spot[0] - R, spot[1] - R, spot[0] + R, spot[1] + R, found);
 	let wantParts = 0;
 	let wantTrees = 0;
 	for (const x of found) {
@@ -1064,8 +1098,8 @@ console.log("\n6) o mapa e a cidade: pegadas, cores, arvores, ruas e quadras do 
 		if (x.kind === "building") wantParts += x.parts !== undefined && x.parts.length > 0 ? x.parts.length : 1;
 	}
 	check(
-		"o minimapa desenha as pegadas que a janela de 3.200 u cruza, e nenhuma arvore",
-		shown("Block") === Math.min(96, wantParts) &&
+		`o minimapa desenha as pegadas que a tela de ${R * 2} u cruza (a janela e a margem), e nenhuma arvore`,
+		shown("Block") === Math.min(MAX_BLOCKS, wantParts) &&
 			wantTrees > 0 &&
 			wellN.GetChildren().filter(c => c.Name === "Tree").length === 0,
 		`${shown("Block")}/${wantParts} pedacos, ${wantTrees} arvores na janela e nenhuma desenhada`,

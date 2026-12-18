@@ -306,7 +306,7 @@ export class MapStage {
 		this.marks = { you, camp, allies };
 	}
 
-	/** the camp, the allies and you, where the feed says (read ten times a second; writes only what moved) */
+	/** the camp, the allies and you, where the feed says (read every frame; writes only what moved) */
 	updateMarkers(player: [number, number], allies: Array<[number, number]>, camp: [number, number] | undefined): void {
 		const m = this.marks;
 		if (m === undefined) return;
