@@ -48,7 +48,8 @@ const { showWorldMap, CHIPS, drawTown, mapHeightFor } = require(join(SRC, "clien
 const { HudNav } = require(join(SRC, "client/ui/hudNav.ts"));
 const { EQUIP_NAV } = require(join(SRC, "shared/data/equips.ts"));
 const { LANG_TABLE } = require(join(SRC, "shared/data/lang.ts"));
-const { MAP } = require(join(SRC, "shared/engine/mapColors.ts"));
+const { MAP, MAP_WINTER, mapRoof } = require(join(SRC, "shared/engine/mapColors.ts"));
+const THEMES = require(join(SRC, "shared/data/theme.ts"));
 const { defaultSettings } = require(join(SRC, "shared/game/save.ts"));
 const save = require(join(SRC, "shared/game/save.ts"));
 flush();
@@ -973,6 +974,8 @@ console.log("\n6) o mapa e a cidade: pegadas, cores, arvores, ruas e quadras do 
 	host.Size = UDim2.fromOffset(MW, MH);
 	host.SetAttribute("DesignW", MW);
 	host.SetAttribute("DesignH", MH);
+	// the town's own colours in the normal look; the Christmas look is checked below (TEM-06)
+	THEMES.setMapTheme("normal");
 	const made = drawTown(host, w, model, MW, MH, 1, true);
 	const kids = host.GetChildren();
 	const by = name => kids.filter(k => k.Name === name);
@@ -1073,6 +1076,62 @@ console.log("\n6) o mapa e a cidade: pegadas, cores, arvores, ruas e quadras do 
 			lowMade < made - solidTrees.length,
 		`${lowMade} Frames contra ${made}`,
 	);
+	// Christmas (TEM-06, owner 2026-12-17: "o mapa nao esta refletindo o mapa real... Natal"): the same town under snow
+	THEMES.setMapTheme("christmas");
+	const xm = ui.makeInstance("Frame", false);
+	xm.SetAttribute("DesignW", MW);
+	xm.SetAttribute("DesignH", MH);
+	drawTown(xm, w, model, MW, MH, 1, true);
+	const xk = xm.GetChildren();
+	const xby = name => xk.filter(k => k.Name === name);
+	const xYards = xby("Yard");
+	const xRoofs = xby("Roof");
+	const xLots = k => w.lots.map((l, i) => ({ l, f: xYards[i] })).filter(({ l }) => k(l));
+	check(
+		"no Natal o chao do mapa e o da cidade nevada: quintais e parques de neve, o parque um tom mais azul, a floresta nevada",
+		xLots(l => l.kind === "block" && l.zone === "residential").every(({ f }) =>
+			sameC(f.BackgroundColor3, MAP_WINTER.blockResidential),
+		) &&
+			xLots(l => l.kind === "park").every(({ f }) => sameC(f.BackgroundColor3, MAP_WINTER.park)) &&
+			!sameC(MAP_WINTER.park, MAP_WINTER.blockResidential) &&
+			sameC(xby("Forest")[0].BackgroundColor3, MAP_WINTER.forest) &&
+			xby("Median").every(f => sameC(f.BackgroundColor3, MAP_WINTER.median)) &&
+			xby("Tree").every(f => sameC(f.BackgroundColor3, MAP_WINTER.tree)),
+	);
+	check(
+		"...as ruas no asfalto (limpas pelo limpa-neve): a malha de ruas se le como no verao",
+		[...xby("Street"), ...xby("Avenue")].every(f => sameC(f.BackgroundColor3, MAP.road)),
+	);
+	const hueOf = c => {
+		const mx = Math.max(c.R, c.G, c.B);
+		const mn = Math.min(c.R, c.G, c.B);
+		if (mx - mn < 1e-6) return -1;
+		let h =
+			mx === c.R
+				? (c.G - c.B) / (mx - mn)
+				: mx === c.G
+					? 2 + (c.B - c.R) / (mx - mn)
+					: 4 + (c.R - c.G) / (mx - mn);
+		return (((h * 60) % 360) + 360) % 360;
+	};
+	// a strong colour (a shop's signature) keeps its hue; a grey or beige roof may only drift toward the snow's blue
+	const satOf = c => {
+		const mx = Math.max(c.R, c.G, c.B);
+		return mx <= 0 ? 0 : (mx - Math.min(c.R, c.G, c.B)) / mx;
+	};
+	const hueGap = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+	check(
+		"...e cada telhado mais branco, com o matiz do telhado do predio (a cor de cada loja ainda se le)",
+		parts.every(
+			({ b }, i) =>
+				b.roof === undefined ||
+				(sameC(xRoofs[i].BackgroundColor3, mapRoof(b.roof)) &&
+					(satOf(b.roof) < 0.25 || hueGap(hueOf(xRoofs[i].BackgroundColor3), hueOf(b.roof)) < 12)),
+		) &&
+			[...new Set(xRoofs.map(f => `${f.BackgroundColor3.R.toFixed(3)},${f.BackgroundColor3.G.toFixed(3)}`))]
+				.length >= 30,
+	);
+	THEMES.setMapTheme(THEMES.MAP_THEME);
 	// the minimap: what it draws at a place is what the town has there (the footprints the window crosses), and no tree
 	// (the owner, 2026-12-16: "não faça as árvores aparecer no minimap")
 	const { querySolids } = require(join(SRC, "shared/game/world.ts"));
@@ -1108,6 +1167,17 @@ console.log("\n6) o mapa e a cidade: pegadas, cores, arvores, ruas e quadras do 
 		"... e sua sombra e curta: 1 a 2 px de uma janela de 144",
 		wellN.GetChildren().filter(c => c.Name === "Shadow" && c.Visible).length === shown("Block"),
 	);
+	{
+		// the minimap draws the season too (TEM-06): its yards are the map's yards, snowed on at Christmas
+		const P = THEMES.isChristmas() ? MAP_WINTER : MAP;
+		const yardsN = wellN.GetChildren().filter(c => c.Name === "LotYard" && c.Visible);
+		const tones = [P.blockResidential, P.park, P.plaza, P.blockCommercial, P.blockCivic];
+		check(
+			`o minimapa pinta os quintais na estacao do mapa (${THEMES.mapTheme()})`,
+			yardsN.length > 0 && yardsN.every(f => tones.some(t => sameC(f.BackgroundColor3, t))),
+			`${yardsN.length} quintais`,
+		);
+	}
 	ctx.hudLayer.ClearAllChildren();
 	flush();
 }

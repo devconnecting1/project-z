@@ -10,7 +10,7 @@
  * map: the ground, two kinds of shadow, the roofs and the trees, so a zoom level can switch the trees off with one write and
  * every shadow is offset by moving its layer, not by rewriting a thousand Frames.
  */
-import { MAP } from "shared/engine/mapColors";
+import { MAP, mapPalette, mapRoof } from "shared/engine/mapColors";
 import { TOWN } from "shared/engine/constants";
 import { MapBuilding, MapLandmarkKind, MapModel, MapRect, isCivicType } from "shared/game/mapModel";
 import { WorldData } from "shared/game/world";
@@ -53,9 +53,10 @@ export function mapHeightFor(world: { width: number; height: number }, mapW: num
 
 /** the colour a building's roof takes on the map: its own (what the player sees from the street), else the map's tone for its kind */
 function roofTone(b: MapBuilding): Color3 {
-	if (b.roof !== undefined) return b.roof;
-	if (isCivicType(b.type)) return MAP.civic;
-	return b.type <= 2 ? MAP.house : MAP.shop;
+	if (b.roof !== undefined) return mapRoof(b.roof);
+	const M = mapPalette();
+	if (isCivicType(b.type)) return M.civic;
+	return b.type <= 2 ? M.house : M.shop;
 }
 
 /** a frame over the world rect (x, y, w, h) at `s` map pixels per world unit, at least one pixel on each side */
@@ -91,20 +92,22 @@ function shadowPx(lift: number): number {
 
 /** the colour of a lot's yard, the way worldView paints it: a downtown block paved, a park its own grass, the rest grass */
 function yardTone(kind: string, zone: string): Color3 {
-	if (kind === "plaza") return MAP.plaza;
-	if (zone === "commercial") return MAP.blockCommercial;
-	if (kind === "park") return MAP.park;
-	if (zone === "civic") return MAP.blockCivic;
-	return MAP.blockResidential;
+	const M = mapPalette();
+	if (kind === "plaza") return M.plaza;
+	if (zone === "commercial") return M.blockCommercial;
+	if (kind === "park") return M.park;
+	if (zone === "civic") return M.blockCivic;
+	return M.blockResidential;
 }
 
 function specialTone(kind: string): Color3 {
-	if (kind === "parking") return MAP.parking;
-	if (kind === "apron") return MAP.apron;
-	if (kind === "playground") return MAP.playground;
+	const M = mapPalette();
+	if (kind === "parking") return M.parking;
+	if (kind === "apron") return M.apron;
+	if (kind === "playground") return M.playground;
 	// a pocket park's planted bed: grass in the paving, and the map says so (owner, 2026-12-10: "no minimapa não é gramado")
-	if (kind === "bed") return MAP.park;
-	return MAP.waste;
+	if (kind === "bed") return M.park;
+	return M.waste;
 }
 
 /** the layers the full-screen map draws the town into (each a Frame over the whole world, drawn in this order) */
@@ -162,20 +165,22 @@ export function drawTown(
 	layers?: TownLayers,
 ): number {
 	const s = mapW / world.width;
+	// the town in the season drawn (TEM-06): under snow at Christmas
+	const M = mapPalette();
 	const ground = layers?.ground ?? into;
 	let z = z0;
 	let drawn = 0;
-	makeFrame(ground, "Sea", 0, 0, mapW, mapH, MAP.sea, { zIndex: z });
-	makeFrame(ground, "Forest", 0, 0, mapW, mapH, MAP.forest, { zIndex: z + 1 });
+	makeFrame(ground, "Sea", 0, 0, mapW, mapH, M.sea, { zIndex: z });
+	makeFrame(ground, "Forest", 0, 0, mapW, mapH, M.forest, { zIndex: z + 1 });
 	const b = TOWN.BORDER * s;
-	makeFrame(ground, "ForestEdge", b - 2, b - 2, mapW - b * 2 + 4, mapH - b * 2 + 4, MAP.forestEdge, {
+	makeFrame(ground, "ForestEdge", b - 2, b - 2, mapW - b * 2 + 4, mapH - b * 2 + 4, M.forestEdge, {
 		zIndex: z + 1,
 	});
-	makeFrame(ground, "Land", b, b, mapW - b * 2, mapH - b * 2, MAP.blockResidential, { zIndex: z + 2 });
+	makeFrame(ground, "Land", b, b, mapW - b * 2, mapH - b * 2, M.blockResidential, { zIndex: z + 2 });
 	z += 3;
 	drawn += 4;
 	for (const lot of world.lots) {
-		worldRect(ground, "Lot", s, lot, MAP.sidewalk, z);
+		worldRect(ground, "Lot", s, lot, M.sidewalk, z);
 		worldRect(ground, "Yard", s, lot.yard, yardTone(lot.kind, lot.zone), z + 1);
 		drawn += 2;
 	}
@@ -186,10 +191,10 @@ export function drawTown(
 	}
 	z += 1;
 	for (const road of world.roads) {
-		worldRect(ground, road.avenue ? "Avenue" : "Street", s, road, road.avenue ? MAP.avenue : MAP.road, z);
+		worldRect(ground, road.avenue ? "Avenue" : "Street", s, road, road.avenue ? M.avenue : M.road, z);
 		drawn++;
 		for (const m of road.medians) {
-			worldRect(ground, "Median", s, m, MAP.median, z + 1);
+			worldRect(ground, "Median", s, m, M.median, z + 1);
 			drawn++;
 		}
 	}
@@ -200,7 +205,7 @@ export function drawTown(
 			const host = layers === undefined ? into : tall ? layers.shadowTall : layers.shadowShort;
 			const d = layers === undefined ? shadowPx(bld.lift) : 0;
 			for (const p of bld.parts) {
-				worldRect(host, "Shadow", s, p, MAP.shadow, z, 0.55, d);
+				worldRect(host, "Shadow", s, p, M.shadow, z, 0.55, d);
 				drawn++;
 			}
 		}
@@ -220,7 +225,7 @@ export function drawTown(
 		// a crown is 84 to 200 world units across (shared/data/trees.ts): its own size on the map, never under 2 px
 		const d = math.max(2, TREE_CROWN * s);
 		for (const tr of model.trees) {
-			makeFrame(trees, "Tree", tr.x * s - d / 2, tr.y * s - d / 2, d, d, MAP.tree, { zIndex: z });
+			makeFrame(trees, "Tree", tr.x * s - d / 2, tr.y * s - d / 2, d, d, M.tree, { zIndex: z });
 			drawn++;
 		}
 	}
