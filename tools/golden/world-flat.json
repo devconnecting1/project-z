@@ -67,19 +67,19 @@
 			}
 		},
 		"gas": {
-			"count": 2330,
-			"sha1": "10e7c8a3bef53ec107ab8a7dfdc3af3cc2dc00b7",
+			"count": 2334,
+			"sha1": "d8dc30419dc02e92e787ac772daa865d8fa7e078",
 			"noSigns": {
-				"count": 2083,
-				"sha1": "88454b200dad61c54a9d59c34b6bdb40ee458177"
+				"count": 2087,
+				"sha1": "a07f894e591a0cfbd177f110f326617c05094117"
 			},
 			"noTrees": {
 				"count": 2222,
 				"sha1": "0b0a488035d208605d253573b6439d4e29644cc0"
 			},
 			"noSquares": {
-				"count": 2330,
-				"sha1": "10e7c8a3bef53ec107ab8a7dfdc3af3cc2dc00b7"
+				"count": 2334,
+				"sha1": "d8dc30419dc02e92e787ac772daa865d8fa7e078"
 			}
 		},
 		"street-night": {
@@ -99,19 +99,19 @@
 			}
 		},
 		"overview": {
-			"count": 7498,
-			"sha1": "3ded3fdf08e818d600deff254bfff9abfda00d02",
+			"count": 7502,
+			"sha1": "0bc8f71e6eb22b1d7eb84b8c6a26c9c45d0bb6ee",
 			"noSigns": {
-				"count": 7017,
-				"sha1": "fe3abe5176f8201ad2cfe3695a65e9b3b0336896"
+				"count": 7021,
+				"sha1": "01141706836910734b9c7940451a663d9ad5a5c7"
 			},
 			"noTrees": {
 				"count": 6242,
 				"sha1": "1e456c16f869041e039f740eac6c730f495104c8"
 			},
 			"noSquares": {
-				"count": 7498,
-				"sha1": "3ded3fdf08e818d600deff254bfff9abfda00d02"
+				"count": 7502,
+				"sha1": "0bc8f71e6eb22b1d7eb84b8c6a26c9c45d0bb6ee"
 			}
 		},
 		"border": {

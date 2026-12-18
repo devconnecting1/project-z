@@ -16,7 +16,8 @@
  *      marks and shards on the windows born broken (with none born broken, every scene was the old golden's). The window seen
  *      from outside as a window (ART-19: frame, sill, glass or the hole and its teeth) re-recorded every scene and
  *      the interiors' golden. The vans, box trucks and buses in real car paints (VEI-06, VEI-04) re-recorded every
- *      scene with parked cars and the interiors' golden. A
+ *      scene with parked cars and the interiors' golden. The fruit trees in the yards (VEG-07) re-recorded gas,
+ *      overview and the interiors' golden; with the trees stubbed out every scene is still the old town. A
  *      second digest per scene, with the signage hook stubbed out, still equals 8725b0b's with its emblem stubbed
  *      out: the signs are the only change. And not one
  *      sprite shows an image.
@@ -5238,7 +5239,16 @@ section(
 						q.l.ImageRectOffset.Y === TA.TREE_TRUNK_CELL[1],
 				);
 				const bad = [];
-				if (frames.length !== (sp.low ? 3 : 4)) bad.push(`${frames.length} sprites`);
+				// a fruit tree's fruit (VEG-07, summer here) is one sprite more over the shade
+				const carries = require(join(SRC, "client/view/seasonArt.ts")).crownCarries(
+					"summer",
+					k,
+					TD.treeLook(s.variant),
+					s.x,
+					s.y,
+				);
+				const want = (sp.low ? 3 : 4) + (carries !== undefined ? 1 : 0);
+				if (frames.length !== want) bad.push(`${frames.length} sprites`);
 				if (frames.some(f => Math.abs(f.Rotation) > 1e-9)) bad.push("a turned sprite");
 				if (crown === undefined || shade === undefined) bad.push("no crown or light");
 				else {
@@ -5262,7 +5272,7 @@ section(
 	setArt({});
 	check(
 		drawn.length === 0,
-		"a tree is its cell at its size, never turned: 4 sprites (shadow, trunk, crown, light), a shrub 3 under the bodies; without the atlas, the flat tree",
+		"a tree is its cell at its size, never turned: 4 sprites (shadow, trunk, crown, light; a fruit tree's fruit one more), a shrub 3 under the bodies; without the atlas, the flat tree",
 		drawn.slice(0, 3).join("; ") || cost.slice(0, SPECIES.length).join(", "),
 	);
 
