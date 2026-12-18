@@ -1221,7 +1221,7 @@ function busStop(kit: TownKit, e: LotEdge, range: { a: number; b: number }): voi
 
 // ---------------------------------------------------------------------------------------------- the mansion (EDI-28)
 
-/** the big house (1068 x 1068, about one a town) is the town's mansion: wider than any other house by a third */
+/** the big house (1068 x 1068, some four a town) is a mansion: wider than any other house by a third */
 export const MANSION_MIN = 1000;
 
 /** Is this building the town's mansion (EDI-28)? */
@@ -1272,7 +1272,7 @@ const MANSION_COLUMN = BANK_COLUMN;
 const MANSION_COLUMN_AT: ReadonlyArray<number> = [112, 240];
 
 /**
- * The mansion's front (EDI-28): a portico of four columns before its door under a pediment roof (the bank's
+ * The mansion's front (EDI-28): a portico of four columns before its door under a pediment roof (when nothing stands before it: 9 in 10) (the bank's
  * "portico" canopy, without the alarm bell: no `bankId`), on a paved terrace the width of the colonnade. The columns
  * stand BANK_COLUMN_GAP off the facade (no body fits behind one, as at the bank) and the walk to the door runs between
  * the middle pair. Laid with the backyards, before the insides are planned, so no window opens behind a column; and
@@ -1305,6 +1305,13 @@ function mansionPortico(kit: TownKit, lot: Lot, e: LotEdge, b: Solid): void {
 		}
 	}
 	if (spots.size() < 4) return;
+	// the colonnade must close off no ground a body reached (CID-05): a tree of the front yard standing before it sealed
+	// the bay between two columns against the facade (seeds 240600691, 378184614, 1763603783). Nothing standing within
+	// two bodies of the column fronts, and the colonnade as one block closes no pocket; else no portico
+	const band = edgeRect(e, lo, hi, c0, c1);
+	const before = edgeRect(e, lo - 24, hi + 24, c0 - 96, c0);
+	for (const q of kit.solidsIn(before.x, before.y, before.w, before.h)) if (standing(q)) return;
+	if (closesPocket(kit, band)) return;
 	// the paved terrace under the colonnade, from the column fronts to the facade (the footpath to the door crosses it)
 	const terrace = edgeRect(e, lo - 24, hi + 24, c0 - 16, face);
 	lot.ground.push({ ...terrace, kind: "patio" });

@@ -159,7 +159,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				title: "Real roofs and a mansion",
 				items: [
 					"Houses have real shingle roofs now, mostly greys and browns with the odd red, green or terracotta, instead of candy colours. The map shows them the same way.",
-					"Every town has a mansion: a slate roof with attic windows and chimneys, four stone columns at its front door and, when its garden has room, a pool.",
+					"Every town has a few mansions: a slate roof with attic windows and chimneys, four stone columns at the front door and, when the garden has room, a pool.",
 				],
 			},
 			{
