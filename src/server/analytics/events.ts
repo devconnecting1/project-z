@@ -257,7 +257,7 @@ export function roomWaitName(wait: number): string {
 	return "Longer";
 }
 
-/** a room's headcount, in four steps (a room holds at most 8: shared/rooms/roomWire.ts ROOM_MAX) */
+/** a room's headcount, in four steps (a room holds at most 4: shared/rooms/roomWire.ts ROOM_MAX) */
 export function membersBucket(n: number): string {
 	if (n <= 1) return "1";
 	if (n <= 3) return "2-3";

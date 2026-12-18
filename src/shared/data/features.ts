@@ -18,7 +18,8 @@ export type FeatureId = "shop" | "wardrobe" | "achievements" | "titles" | "rooms
 
 export const PUBLIC_FEATURES: Record<FeatureId, boolean> = {
 	shop: false,
-	wardrobe: false,
+	/** the Wardrobe (MON-04): open to everyone since the owner's order of 2026-12-18 ("coloca o Wardrobe aberto ao público") */
+	wardrobe: true,
 	achievements: false,
 	titles: false,
 	/**

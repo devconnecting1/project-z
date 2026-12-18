@@ -111,7 +111,7 @@ const view = (over = {}) => ({
 	code: "",
 	kind: "public",
 	state: "open",
-	max: 8,
+	max: 4,
 	members: [member(1, "Tester", true, true)],
 	left: 90,
 	askSolo: false,
@@ -130,10 +130,10 @@ function roomOf(n, asHost, over = {}) {
 	return view({ members, host: asHost, ...over });
 }
 const ROOMS = [
-	listing("ROOM0001", "Ana", "public", 2, 8, 74),
+	listing("ROOM0001", "Ana", "public", 2, 4, 74),
 	listing("ROOM0002", "Bruno", "friends", 1, 4, 20),
-	listing("ROOM0003", "Carla", "public", 8, 8, 5),
-	listing("ROOM0004", "Diego", "public", 3, 6, 120),
+	listing("ROOM0003", "Carla", "public", 4, 4, 5),
+	listing("ROOM0004", "Diego", "public", 3, 4, 120),
 ];
 
 // ---------------------------------------------------------------- finding things
@@ -200,7 +200,7 @@ const C = RC.roomsClient();
 	const RN = RC.readRoomsNotice;
 	check(
 		"le as cinco mensagens do servidor",
-		RN({ k: "list", rooms: [listing("ROOM0001", "Ana", "public", 2, 8, 74)] })?.k === "list" &&
+		RN({ k: "list", rooms: [listing("ROOM0001", "Ana", "public", 2, 4, 74)] })?.k === "list" &&
 			RN({ k: "room", room: view() })?.k === "room" &&
 			RN({ k: "left", why: "closed" })?.why === "closed" &&
 			RN({ k: "go", s: "going" })?.s === "going" &&
@@ -242,12 +242,12 @@ const C = RC.roomsClient();
 	const list = RN({
 		k: "list",
 		rooms: [
-			listing("ROOM0001", "Ana", "public", 2, 8, 74),
-			listing("x", "Short id", "public", 1, 8, 5),
-			listing("ROOM0002", "", "public", 1, 8, 5),
-			listing("ROOM0003", "Bruno", "vip", 1, 8, 5),
-			listing("ROOM0004", "Carla", "friends", 9, 8, 5),
-			listing("ROOM0005", "Diego", "private", 1, 8, -3),
+			listing("ROOM0001", "Ana", "public", 2, 4, 74),
+			listing("x", "Short id", "public", 1, 4, 5),
+			listing("ROOM0002", "", "public", 1, 4, 5),
+			listing("ROOM0003", "Bruno", "vip", 1, 4, 5),
+			listing("ROOM0004", "Carla", "friends", 5, 4, 5),
+			listing("ROOM0005", "Diego", "private", 1, 4, -3),
 		],
 	});
 	check(
@@ -262,7 +262,7 @@ const C = RC.roomsClient();
 		"a lista tem teto (um servidor nao inunda o cliente)",
 		RN({
 			k: "list",
-			rooms: Array.from({ length: 300 }, (_, i) => listing(`ROOM${1000 + i}`, "H", "public", 1, 8, 5)),
+			rooms: Array.from({ length: 300 }, (_, i) => listing(`ROOM${1000 + i}`, "H", "public", 1, 4, 5)),
 		}).rooms.length === 100,
 	);
 	check(
@@ -464,12 +464,12 @@ check(
 		"cada linha: o nome do anfitriao, o tipo em palavra, n / max e o relogio em m:ss",
 		texts[0].includes("Ana") &&
 			texts[0].includes("Public") &&
-			texts[0].includes("2 / 8") &&
+			texts[0].includes("2 / 4") &&
 			texts[0].includes("1:14") &&
 			texts[1].includes("Friends") &&
 			texts[1].includes("1 / 4") &&
 			texts[1].includes("0:20") &&
-			texts[2].includes("8 / 8") &&
+			texts[2].includes("4 / 4") &&
 			texts[3].includes("2:00"),
 		texts.map(t => t.join("|")).join(" ; "),
 	);
@@ -488,8 +488,8 @@ check(
 			!shown(control("SpawnNote")),
 	);
 	check(
-		"o lobby tem LOBBY_MAX = 32 e a sala ROOM_MAX = 8 (constantes diferentes)",
-		R.LOBBY_MAX === 32 && W.ROOM_MAX === 8 && R.LOBBY_MAX !== W.ROOM_MAX,
+		"o lobby tem LOBBY_MAX = 32 e a sala ROOM_MAX = 4 (constantes diferentes)",
+		R.LOBBY_MAX === 32 && W.ROOM_MAX === 4 && R.LOBBY_MAX !== W.ROOM_MAX,
 	);
 	check(
 		"a contagem do lobby diz 'n / 32 in the lobby' com os jogadores deste servidor",
@@ -508,7 +508,7 @@ check(
 	advance(1);
 	// rooms of other servers: nothing is filtered, whoever the host is and whatever the count
 	const faraway = Array.from({ length: 24 }, (_, i) =>
-		listing(`FAR${1000 + i}`, `Host${i}`, i % 3 === 0 ? "friends" : "public", 1 + (i % 7), 8, 30 + i),
+		listing(`FAR${1000 + i}`, `Host${i}`, i % 3 === 0 ? "friends" : "public", 1 + (i % 4), 4, 30 + i),
 	);
 	server.say({ k: "list", rooms: faraway });
 	check(
@@ -704,8 +704,8 @@ console.log("\n3) a sala de espera: membros, relogio, botoes do anfitriao, pergu
 		`${row(0).join("|")} ; ${row(1).join("|")}`,
 	);
 	check(
-		"a contagem de membros: 3 / 8 (o maximo da SALA)",
-		labelText("Headcount") === "3 / 8",
+		"a contagem de membros: 3 / 4 (o maximo da SALA)",
+		labelText("Headcount") === "3 / 4",
 		labelText("Headcount"),
 	);
 	check(
@@ -1309,9 +1309,9 @@ console.log("\n6) tudo cabe: cada texto inteiro na sua caixa, sem sobreposicao, 
 		["lista vazia", () => server.say({ k: "list", rooms: [] })],
 		[
 			"sala cheia, anfitriao, codigo",
-			() => server.say({ k: "room", room: roomOf(8, true, { code: "K7MQ2X", kind: "private", left: 299 }) }),
+			() => server.say({ k: "room", room: roomOf(4, true, { code: "K7MQ2X", kind: "private", left: 299 }) }),
 		],
-		["convidado", () => server.say({ k: "room", room: roomOf(5, false, { left: 12 }) })],
+		["convidado", () => server.say({ k: "room", room: roomOf(3, false, { left: 12 }) })],
 		["pergunta solo", () => server.say({ k: "room", room: roomOf(1, true, { askSolo: true, left: 0 }) })],
 		["falha da viagem", () => server.say({ k: "go", s: "failed", why: "flooded" })],
 	];

@@ -85,7 +85,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "new",
 				title: "Rooms",
 				items: [
-					"Rooms live on the Survivor screen. The server you join first is where survivors meet: there is no town on it, so Rooms is the main button there. Create a room (public, friends only or private with a code) or join one: a room holds up to 8 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server.",
+					"Rooms live on the Survivor screen. The server you join first is where survivors meet: there is no town on it, so Rooms is the main button there. Create a room (public, friends only or private with a code) or join one: a room holds up to 4 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server.",
 					"When the countdown ends, the whole room travels together to a new town on a server of its own, at day 1 with a new life for everyone, and everybody starts at the same spot. Nobody else can join that town while you play, except a survivor of the room who dropped and comes back.",
 					"A room of one takes you to a town of your own on the day your life has reached; this replaces the Play solo button. In a town of your own or a room's town, the Survivor screen shows Enter the city. On a private server Rooms sits beside Home and Enter the city.",
 					"Rooms are open to everyone. The Rooms plate and Restart town left the main menu; the Servers list stays there to find your friends.",
@@ -283,7 +283,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				title: "Dying alone, and what is still being built",
 				items: [
 					"When nobody else is standing, the death screen is just You died, a line telling when a new town begins, and two buttons: Home and New game.",
-					"The Shop, the Wardrobe, the Achievements and the earned titles are still being built, so they read In development for now and open to everyone when they are ready.",
+					"The Wardrobe is open to everyone: wear and buy costumes and pets there. The Shop, the Achievements and the earned titles are still being built, so they read In development for now and open to everyone when they are ready.",
 				],
 			},
 			{
@@ -304,6 +304,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"A pocket park's planted lawn is drawn as grass on the minimap and the world map, not as paving.",
 					"The loading bar on the title screen no longer runs past its track on a phone.",
 					"District names are no longer written on the minimap or the world map, so they never cover the streets or the letter chips.",
+					"In a shared town, a survivor who stood up again at daybreak could keep the death card on screen while alive and playing. It now closes the moment the server stands you up, and only the server can say you died.",
 					"The touch height sliders did nothing in their lower half; they now lower the control as well as raise it. A setting changed while your save was still arriving could be lost; it now goes into the save that arrives.",
 					"The school's roof sign has a darker chalkboard, easy to tell from the lawn in front of it.",
 					"The Wardrobe's outfits no longer run past the bottom of the window: the grid scrolls, with a finger, the mouse wheel or a controller, so every outfit can be seen and bought. Your own look is the first tile now: Default outfit and No pet take you back to it in one tap.",

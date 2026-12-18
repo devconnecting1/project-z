@@ -862,7 +862,10 @@ section("5) a janela: cada linha pelo caminho real, as secoes, a busca, o Clear,
 	);
 	// the closed features leave Collection
 	setAdmin(false);
+	// nothing open (the Wardrobe closed again for this check: it is open to the public since 2026-12-18)
+	F.PUBLIC_FEATURES.wardrobe = false;
 	const pub = W.statItems(save, tr, os.time());
+	F.PUBLIC_FEATURES.wardrobe = true;
 	check(
 		"o publico (nada aberto): a secao Collection nem aparece, e nenhum numero de recurso fechado vaza",
 		!pub.some(i => i.section === "collection") && pub.some(i => i.key === "kills"),
@@ -871,9 +874,23 @@ section("5) a janela: cada linha pelo caminho real, as secoes, a busca, o Clear,
 			.map(i => i.label)
 			.join(","),
 	);
+	const today = W.statItems(save, tr, os.time());
+	check(
+		"o publico hoje (o Wardrobe aberto, 2026-12-18): Collection tem so trajes e pets",
+		today
+			.filter(i => i.section === "collection" && !i.head)
+			.map(i => i.key)
+			.join() === "outfits,pets",
+		today
+			.filter(i => i.section === "collection" && !i.head)
+			.map(i => i.key)
+			.join(),
+	);
+	F.PUBLIC_FEATURES.wardrobe = false;
 	F.PUBLIC_FEATURES.titles = true;
 	const oneOpen = W.statItems(save, tr, os.time());
 	F.PUBLIC_FEATURES.titles = false;
+	F.PUBLIC_FEATURES.wardrobe = true;
 	check(
 		"com so os titulos abertos: Collection tem so a linha dos titulos",
 		oneOpen
