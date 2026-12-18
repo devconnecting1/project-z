@@ -277,14 +277,14 @@
 			"x": 8472,
 			"y": 13336,
 			"count": 1750,
-			"sha1": "22551f16fe2c81997fe63714a5dfe53433ac186b",
+			"sha1": "5eb9e30af508a5fc551a08ae151195658230208b",
 			"noTrees": {
 				"count": 1444,
-				"sha1": "80b2ba23c8573e75aaf53793d541e57b4ef7fe27"
+				"sha1": "743fdd65f2fa9b07ff99fb19f93254251b5bf4ee"
 			},
 			"noSquares": {
 				"count": 1540,
-				"sha1": "6a9aaf25aa2069626f9a29bff2687d68c9213ad1"
+				"sha1": "5f7e2b8fd93277b6a2d4a36bb94a9ab968d01bcb"
 			}
 		},
 		"type20": {
