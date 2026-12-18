@@ -50,7 +50,7 @@ import { applyPowerSet, resetPowerMirror } from "../systems/powerMirror";
 import { RemotePlayerView } from "./netTypes";
 import { ClockSync } from "./clockSync";
 import { CommandStream, RawInput } from "./commands";
-import { Prediction } from "./prediction";
+import { Prediction, serverLife } from "./prediction";
 import { RemoteBoss, RemoteState, RemoteZombie, SnapshotBuffer } from "./snapshotBuffer";
 import { FxTimeline } from "./fxTimeline";
 import { createRawInput, readRawInput } from "./localInput";
@@ -340,6 +340,8 @@ let malformed = 0;
 let lastSelfTick = -math.huge;
 /** the local survivor's last reliable life state (§7.3), and whether it still has to reach refs.player */
 let localLife = LifeState.Up as number;
+/** a PlayerLife for this survivor arrived since the session bound: `localLife` is the server's word, not the default */
+let localLifeHeard = false;
 let localLifeDirty = false;
 /**
  * UI-13: why the local survivor last died, as the server told them alone (`Announce{Died}`, protocol note 24) -- the
@@ -581,6 +583,7 @@ function applyWorldEvent(e: WorldEvent, batchTick: number): void {
 		if (e.slot === mySlot) {
 			localLife = e.state;
 			localLifeDirty = true;
+			localLifeHeard = true;
 			// back on their feet: the last death's cause is not the next one's
 			if (e.state === LifeState.Up) {
 				deathNote = undefined;
@@ -792,12 +795,21 @@ export function netUpdate(refs: GameRefs, dt: number): void {
 	drainMirror(refs.world);
 	const now = os.clock();
 	applyLife(refs);
+	const deadBefore = refs.player.dead;
 	const tick = clock.update(dt, Workspace.GetServerTimeNow());
 	// before this frame's snapshots are measured against the corrected clock: the render time ignores the correction
 	snapshots.clockCorrected(clock.lastCorrection());
 	applyClock(refs, tick);
 	reconcile(now);
 	predict(refs, dt);
+	// MP-21: only the server kills, and a survivor it stood up with hp is standing (prediction.ts `serverLife`)
+	refs.player.dead = serverLife(
+		deadBefore,
+		refs.player.dead,
+		localLife === LifeState.Dead,
+		localLife === LifeState.Up && localLifeHeard,
+		refs.player.hp,
+	);
 	// LUZ-05: the storm's flash is drawn at the render time -- where the horde is drawn -- and a strike that lights the
 	// town there shows the bodies it lights at once (client/systems/daynight.ts `renderLagS`, `reveal`)
 	refs.daynight.renderLagS = snapshots.delay();
@@ -1096,6 +1108,7 @@ export function netReset(): void {
 	lastSelfTick = -math.huge;
 	localLife = LifeState.Up;
 	localLifeDirty = false;
+	localLifeHeard = false;
 	deathNote = undefined;
 	breakNudge = false;
 	watch.target = SpectateWire.SPECTATE_NONE;

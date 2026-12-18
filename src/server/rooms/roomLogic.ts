@@ -50,7 +50,7 @@ import { MAX_PLAYERS } from "shared/net/mpConfig";
  */
 export const LOBBY_MAX = 32;
 /**
- * The seats a room opens with: the contract's ceiling (ROOM_MAX_SAFE, 8 since the owner's order) held to what a match
+ * The seats a room opens with: the contract's ceiling (ROOM_MAX_SAFE, 4 since the owner's order of 2026-12-18) held to what a match
  * server's town can admit at once (MAX_PLAYERS bodies, shared/net/mpConfig.ts): a seat whose member could never enter
  * the town is not a seat. When MAX_PLAYERS is raised (a protocol and simulation change, measured: docs/ROOMS.md §6),
  * this follows by itself; lowering ROOM_MAX_SAFE is the way back.

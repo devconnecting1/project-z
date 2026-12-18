@@ -9,7 +9,7 @@
 ## 1. O pedido, em uma frase
 
 Um **gerenciador de salas**: o jogador cria uma sala (pública, só de amigos ou privada por código) ou entra na de
-outro; até **8 jogadores** (com o anfitrião; eram 15 no pedido de 2026-12-10, o dono reduziu para 8 no mesmo dia); uma **contagem regressiva**; no zero, **todos vão juntos para um servidor
+outro; até **4 jogadores** (com o anfitrião; eram 15 no pedido de 2026-12-10, o dono reduziu para 8 no mesmo dia e para 4 em 2026-12-18: "até 4 jogadores por room criados ao invés de 8"); uma **contagem regressiva**; no zero, **todos vão juntos para um servidor
 novo, onde a cidade é gerada, só com quem estava na sala**. Quem joga solo já faz isso hoje (Play solo).
 
 **Como se chama:** é um **lobby de pré-jogo (_party_)** com **servidor de partida** separado — o que o Roblox chama de
@@ -55,7 +55,7 @@ servidor)}`. Toda mudança é um `UpdateAsync` cuja função é pura (`server/ro
 1. O anfitrião cria a sala: `startsAt = agora + ROOM_WAIT_S` (**recomendo 90 s**; o anfitrião escolhe 30/60/90/120).
    A hora é absoluta (`os.time()` no servidor que a gravou): todo cliente mostra o mesmo relógio.
 2. Enquanto espera: lista dos membros, botão **Start now** (só o anfitrião), **Leave**, **Kick** (só o anfitrião), o
-   relógio. Sala cheia (8) **não** larga antes: espera o relógio, a menos que o anfitrião aperte **Start now**.
+   relógio. Sala cheia (4) **não** larga antes: espera o relógio, a menos que o anfitrião aperte **Start now**.
 3. **No zero** o servidor do anfitrião (ou, se ele caiu, o de menor `jobId` entre os membros: um só decide) faz, nesta
    ordem: marca a sala `starting` → `ReserveServerAsync` (o código **nunca vai ao cliente**) → grava o código na sala →
    publica `RoomGo {id}` no **MessagingService**. Cada servidor que tem membros da sala lê o código e **teleporta os seus
@@ -92,19 +92,18 @@ servidor)}`. Toda mudança é um `UpdateAsync` cuja função é pura (`server/ro
 - **Fim:** quando a cidade cai (MP-22) a sala **acaba**: todos voltam ao lobby (teleporte de volta ao place público) com o
   placar da partida (MP-23); quem quer joga de novo criando outra sala. Sem entrada tardia (a sala já largou) — ver §8.
 
-## 6. Capacidade: 8 é mais do que o servidor foi medido (6)
+## 6. Capacidade: 4 por sala (o servidor foi medido para 6)
 
 **Lobby: 32 jogadores** (pedido do dono, 2026-12-10: MaxPlayers do place = 32 no Creator Hub, `LOBBY_MAX`). **Atenção:
 a cidade de um servidor admite só `MAX_PLAYERS` = 6 corpos de uma vez** (`shared/net/mpConfig.ts`: slots, máscaras e o
-snapshot do protocolo): num lobby de 32, os outros esperam no lobby. E pela mesma razão **uma sala abre com
-`ROOM_SEATS = min(ROOM_MAX_SAFE, MAX_PLAYERS)` = 6 lugares hoje** (`server/rooms/roomLogic.ts`): um 7º e um 8º membro
-nunca entrariam na cidade da partida. Abrir o 7º e o 8º é subir `MAX_PLAYERS` para 8 (mudança de protocolo e de
-simulação, com a medição abaixo); o `ROOM_SEATS` acompanha sozinho.
+snapshot do protocolo): num lobby de 32, os outros esperam no lobby. Uma sala abre com
+`ROOM_SEATS = min(ROOM_MAX_SAFE, MAX_PLAYERS)` = **4 lugares** (`server/rooms/roomLogic.ts`; eram 6 enquanto a sala
+pedia 8: um 7º e um 8º membro nunca entrariam na cidade da partida).
 
 O desenho de CPU e de rede é de **6 sobreviventes** (`docs/MULTIPLAYER.md` §3.2; `docs/ROADMAP.md` §2 ainda manda medir
 6 espalhados). Com 8: o teto de 150 zumbis dá ~19 por jogador, a banda por cliente sobe (interesse por jogador
-ajuda), o flow field multi-fonte cresce com as fontes. **Recomendação:** `ROOM_MAX = 8` como constante, mas só liberar
-acima de 6 depois de `test:server-sim` / `test:replication` / `test:ai` com 8 sobreviventes (p95 ≤ 6 ms por tick); a sala já abre com 8 (`ROOM_MAX_SAFE` = 8, decisão do dono de 2026-12-10); se a medição mostrar tick estourado, baixe a constante. O **MaxPlayers do place** (Creator Hub →
+ajuda), o flow field multi-fonte cresce com as fontes. **Hoje (2026-12-18, pedido do dono):** `ROOM_MAX = ROOM_MAX_SAFE = 4`, então
+`ROOM_SEATS` = 4 e a medição com 8 deixou de ser pendência; subir de novo passa pela medição acima (p95 ≤ 6 ms por tick). O **MaxPlayers do place** (Creator Hub →
 Game Settings → Places) é **32** (o lobby; uma partida de sala nunca recebe mais que os seus membros) — só o dono muda.
 
 ## 7. Segurança e limites (o mesmo rigor do Play solo)
@@ -145,7 +144,7 @@ Game Settings → Places) é **32** (o lobby; uma partida de sala nunca recebe m
 4. **Quanto esperar.** **90 s por padrão**, escolha do anfitrião 30–120 s; sala de amigos e privada podem esperar mais
    (até 5 min) porque o anfitrião convida por fora.
 5. **Um segundo place?** **Não** (§2).
-6. **8 já?** **Sim (o dono pediu, 2026-12-10)**: `ROOM_MAX = ROOM_MAX_SAFE = 8`. O servidor foi medido para 6; a medição com 8 (§6) continua pendente, e baixar `ROOM_MAX_SAFE` é o caminho de volta.
+6. **8 já?** Sim em 2026-12-10 (`ROOM_MAX = ROOM_MAX_SAFE = 8`); **em 2026-12-18 o dono baixou para 4** (`ROOM_MAX = ROOM_MAX_SAFE = 4`): bem dentro dos 6 sobreviventes para os quais o servidor foi medido, e a medição com 8 (§6) deixou de ser pendência.
 
 ## 9. Como dividir o trabalho (≤ 2 agentes, depois da sua resposta)
 
@@ -168,7 +167,7 @@ Game Settings → Places) é **32** (o lobby; uma partida de sala nunca recebe m
   `npm run test:rooms-ui`. O `main.client.ts` não mudou (o lobby liga o cliente).
 - **A lista é global** (pedido do dono, 2026-12-10): mostra o que o servidor responde a `list` — as salas públicas abertas de **todos** os
   servidores do lobby —, com o cabeçalho "Rooms from every server"; nada na janela assume que a sala é local. O lobby público comporta
-  `LOBBY_MAX` = 32 (a janela mostra "n / 32 in the lobby"); uma sala comporta `ROOM_MAX` = 8.
+  `LOBBY_MAX` = 32 (a janela mostra "n / 32 in the lobby"); uma sala comporta `ROOM_MAX` = 4.
 - **A sala de espera** diz onde todos aparecem ("Everyone starts at the same spot.").
 - **Lacunas do fio que a janela contorna sem inventar** (decisão do dono, se quiser fechá-las): não há pedido "Keep waiting" para a
   pergunta "start solo?" (sem resposta o servidor vai solo em `ROOM_SOLO_ASK_S`; a janela oferece só **Start solo** e **Leave room**) nem

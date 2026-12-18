@@ -163,7 +163,7 @@ export function roomsNote(lang: number): string {
 }
 
 /**
- * How many survivors the public lobby holds (the owner, 2026-12-10): a ROOM holds at most ROOM_MAX (8), the lobby that
+ * How many survivors the public lobby holds (the owner, 2026-12-10): a ROOM holds at most ROOM_MAX (4), the lobby that
  * hosts the rooms' list up to this many. Defined here until shared/rooms/roomWire.ts carries it.
  */
 export const LOBBY_MAX = 32;
@@ -180,8 +180,11 @@ const ROW_H = 30;
 /** a cell's text inset from its edges: tighter than the kit's, so a header like "Players" is whole on a phone */
 const CELL_PAD = 6;
 const HEADER_H = 26;
-/** the table holds a full room without scrolling, whatever the cap is */
-const ROWS_SHOWN = ROOM_MAX;
+/**
+ * The table holds eight rows: eight rooms of the list at a glance, and a full room's members (ROOM_MAX, 4 since
+ * 2026-12-18) with room to spare. Its height is the page's: the Create column beside it is laid out to it.
+ */
+const ROWS_SHOWN = math.max(8, ROOM_MAX);
 const TABLE_H = TABLE_PAD * 2 + HEADER_H + TABLE_GAP + ROWS_SHOWN * ROW_H + (ROWS_SHOWN - 1) * TABLE_GAP;
 const SECTION_H = Kit.sectionHeight(TABLE_H);
 const FOOT_H = 44;

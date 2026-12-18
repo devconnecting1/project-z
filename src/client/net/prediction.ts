@@ -122,6 +122,27 @@ export const WAIT_MARGIN_S = 0.25;
 const HP_WIRE_HALF = 0.005;
 
 /**
+ * MP-21, §7.3: only the server says this survivor is dead. The prediction can still step a body to 0 hp -- a self
+ * block from just before a daybreak revive, overtaken by the reliable PlayerLife Up and replayed after it -- and the
+ * shared step then marks it dead; nothing would ever stand it up again, and the death card stayed over a survivor
+ * with 21 hp (the owner's playtest, 2026-12-18). So a death the prediction found this frame, `deadNow` after
+ * `deadBefore` false, stands only when the server already said Dead; and a body the server says is Up and that has
+ * hp again is not dead (`serverUp`: a PlayerLife Up arrived since the session bound, so a body waiting for its first
+ * word -- a New game entering dead -- is left as it is).
+ */
+export function serverLife(
+	deadBefore: boolean,
+	deadNow: boolean,
+	serverDead: boolean,
+	serverUp: boolean,
+	hp: number,
+): boolean {
+	if (deadNow && !deadBefore && !serverDead) return false;
+	if (deadNow && serverUp && hp > 0) return false;
+	return deadNow;
+}
+
+/**
  * The self block's hunger is a rounded u8. The predicted value at the ack is moved as little as that allows: by a
  * whole number when the two are a whole item apart (something was eaten: the fraction the prediction carries is still
  * right), then into the rounding's interval. At the ack the prediction therefore always rounds as the server does --

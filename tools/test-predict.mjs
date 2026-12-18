@@ -1587,6 +1587,53 @@ console.log(`\n[vitals] VIT-01: the client draws the server's HP -- no healing t
 	else fail("the food gate is not the FOOD bar's rounding");
 }
 
+// ---- MP-21: only the server kills. The owner's playtest (2026-12-18): stood up at daybreak, the survivor kept the
+// death card over 21 hp a whole day later -- a self block from before the revive (hp 0), reconciled after the reliable
+// PlayerLife Up, stepped the body to 0 hp, the shared step marked it dead, and nothing ever stood it up again.
+console.log(
+	`\n[life] MP-21: a stale block replayed after a revive does not kill; the server's Up with hp stands the body up`,
+);
+{
+	const scene = buildScene(SEED);
+	const save = defaultSave();
+	const p = createPlayer(save, scene.lane.x, scene.lane.y);
+	const prediction = new Prediction();
+	prediction.attach(scene.world, p, save);
+	const sp = makeServerPlayer(0, scene.lane.x, scene.lane.y);
+	// the server's body just before daybreak: dead, 0 hp (the block the client may still hold)
+	sp.state.hp = 0;
+	const stale = P.decodeSnapshotPart(
+		P.encodeSnapshot({ tick: 3, self: selfBlockOf(sp), players: [], zombies: [], bosses: [] }).parts[0],
+	).self;
+	// the client has just applied the PlayerLife Up: standing, with the hp the revive gave
+	p.dead = false;
+	p.hp = 40;
+	const deadBefore = p.dead;
+	const cmd = SIM.makeCommand(1, 0, 0, 0, 0, 0, 0);
+	prediction.step(cmd);
+	prediction.reconcile(stale, [cmd], 1);
+	prediction.step(SIM.makeCommand(2, 0, 0, 0, 0, 0, 0));
+	const predicted = p.dead;
+	p.dead = PR.serverLife(deadBefore, p.dead, false, true, p.hp);
+	if (!p.dead)
+		ok(
+			`the prediction ${predicted ? "marked the body dead" : "left the body standing"}; the server's word keeps it up`,
+		);
+	else fail("a death only the prediction found was kept: the death card would stay over a living survivor");
+	// and the server's own word is never undone, nor a body still waiting for its first word
+	const cases = [
+		[false, true, true, false, 0, true, "the server said Dead: dead"],
+		[true, true, false, false, 0, true, "a body waiting for its first word (a New game entering dead): left dead"],
+		[true, true, false, true, 21, false, "dead locally, the server said Up and the body has 21 hp: standing"],
+		[true, true, false, true, 0, true, "the server said Up, but no hp yet: left as it is until the block arrives"],
+		[false, false, false, true, 50, false, "alive stays alive"],
+	];
+	const bad = cases.filter(([b, n, d, u, hp, want]) => PR.serverLife(b, n, d, u, hp) !== want);
+	if (bad.length === 0)
+		ok("serverLife: the server's Dead stands, a waiting body is left, an Up with hp stands it up");
+	else fail(`serverLife: ${bad.map(c => c[6]).join("; ")}`);
+}
+
 const secs = ((Date.now() - started) / 1000).toFixed(1);
 if (failures > 0) {
 	console.log(`\n[test-predict] ${failures} failure(s) in ${secs}s`);
