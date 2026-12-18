@@ -134,7 +134,11 @@ export type FurnitureKind =
 	// the town hall's meeting hall (EDI-19): a row of folding chairs
 	| "foldchairs"
 	// a special house (EDI-29): the Christmas tree in the living room (a potted plant out of season)
-	| "xmastree";
+	| "xmastree"
+	// a home's own (EDI-31): the coffee table before the sofa, a chest of drawers, a pot plant in a corner
+	| "coffeetable"
+	| "dresser"
+	| "plant";
 
 export type DecorKind =
 	| "rug"
@@ -237,6 +241,11 @@ export interface PlanInput {
 	seed: number;
 	/** a rare special house (EDI-29): "prepper" (shelves of cans), "xmas" (the tree in the living room) */
 	special?: string;
+	/**
+	 * A house's style (EDI-31), 0..2 by where it stands: one set of fabrics and one wood for every room of it, so the
+	 * sofa, the armchair, the beds and the cupboards match (`Piece.variant`); undefined: each piece its own look
+	 */
+	style?: number;
 	/**
 	 * A secondary door would open onto `approach` (world, the ground right outside it): answer whether that ground
 	 * is free. The town asks once it is complete (trees, bins and cars placed), so the answer is final. The main
@@ -2852,12 +2861,52 @@ class Planner {
 			if (culprit < 0) culprit = nearest;
 			// a pocket that only walls make: nothing to take out (tools/validate-world.mjs names it)
 			if (culprit < 0) return;
+			// the piece whose taking out opens it, if one does: the latest placed first (EDI-31: a desk across the way to
+			// a bathroom closed a pocket in its corner, and the nearest pieces -- the toilet, the tub, the basin, then
+			// the dining table -- went one by one before the desk did)
+			const cure = this.curingPiece(g, walls, pieces, seedX, seedY, sealed);
+			if (cure >= 0) {
+				this.pieces.remove(cure);
+				continue;
+			}
+			// the trials marked the grid: flood it again as found, for `otherCulprit`
+			this.survivorPocket(g, walls, pieces, seedX, seedY);
+			if (!sealed) this.hordePocket(g, walls, pieces);
 			if (this.lastDefining(culprit)) {
 				const other = this.otherCulprit(g, pocket, sealed, pieces);
 				if (other >= 0) culprit = other;
 			}
 			this.pieces.remove(culprit);
 		}
+	}
+
+	/**
+	 * The one piece (of the last CURE_TRIES placed, the latest first) whose taking out leaves no pocket of the kind
+	 * just found on grid `g`, or -1. Only a building with a pocket pays for it, one flood a piece tried.
+	 */
+	private curingPiece(
+		g: PocketGrid,
+		walls: Array<Rect>,
+		pieces: Array<Rect>,
+		seedX: number,
+		seedY: number,
+		sealed: boolean,
+	): number {
+		const n = pieces.size();
+		const rest: Array<Rect> = [];
+		for (let k = n - 1; k >= 0 && k >= n - CURE_TRIES; k--) {
+			// never the last piece saying what its room is (EDI-08)
+			if (this.lastDefining(k)) continue;
+			rest.clear();
+			for (let q = 0; q < n; q++) if (q !== k) rest.push(pieces[q]);
+			const left = sealed
+				? this.survivorPocket(g, walls, rest, seedX, seedY)
+				: this.survivorPocket(g, walls, rest, seedX, seedY) < 0
+					? this.hordePocket(g, walls, rest)
+					: 0;
+			if (left < 0) return k;
+		}
+		return -1;
 	}
 
 	/**
@@ -3387,6 +3436,8 @@ const POCKET_CELL = 8;
 const BODY = 18;
 /** at most this many pieces come out of one building for its pockets */
 const POCKET_TRIES = 24;
+/** how many of the latest placed pieces a pocket tries taking out one at a time before the nearest goes (EDI-31) */
+const CURE_TRIES = 12;
 /** a pocket's cells counted this far at most, when its neighbouring pieces are looked for (`otherCulprit`) */
 const POCKET_AREA_MAX = 4096;
 /**
@@ -3561,6 +3612,31 @@ const PIECES: Record<FurnitureKind, PieceInfo> = {
 	// the vault's deposit boxes (EDI-24) are a container of their own (world.ts `bankVault`): no loot spot of the bank
 	deposit: { low: false, loot: false },
 	foldchairs: { low: true, loot: false },
+	// a home's own (EDI-31): the chest of drawers holds what a wardrobe would; a coffee table and a pot plant hold
+	// nothing, and a bullet flies over both
+	coffeetable: { low: true, loot: false },
+	dresser: { low: true, loot: true },
+	plant: { low: true, loot: false },
+};
+
+/** the pieces of a house that take its style (EDI-31): one fabric, one wood for the whole house */
+const STYLED: Partial<Record<FurnitureKind, true>> = {
+	sofa: true,
+	armchair: true,
+	bed: true,
+	nightstand: true,
+	wardrobe: true,
+	dresser: true,
+	coffeetable: true,
+	table: true,
+	cabinet: true,
+	bookcase: true,
+	desk: true,
+	counter: true,
+	stove: true,
+	fridge: true,
+	tub: true,
+	toilet: true,
 };
 
 /** the pieces that say what a room is: a window takes their place only as a last resort (`forceWindow`) */
@@ -3848,11 +3924,34 @@ function furnish(pl: Planner, ctx: RoomCtx, bt: number): void {
 	const k = ctx.kind;
 	const rng = pl.rng;
 	if (k === "living") {
-		if (!pl.againstWall(ctx, "sofa", 136, 52)) pl.againstWall(ctx, "sofa", 100, 48);
-		pl.roomWindow(ctx);
-		pl.againstWall(ctx, "tv", 96, 28);
-		if (rng.chance(0.7)) pl.againstWall(ctx, "bookcase", 88, 28);
-		if (rng.chance(0.5)) pl.againstWall(ctx, "armchair", 52, 52);
+		// three ways a living room is set (EDI-31), each with what makes it one first (EDI-08)
+		const lay = rng.int(0, 2);
+		if (lay === 1) {
+			// the reading room: a pair of armchairs, books on the walls, a coffee table between them
+			if (!pl.againstWall(ctx, "armchair", 52, 52)) pl.againstWall(ctx, "sofa", 100, 48);
+			pl.roomWindow(ctx);
+			pl.againstWall(ctx, "bookcase", 88, 28);
+			pl.againstWall(ctx, "armchair", 52, 52);
+			if (rng.chance(0.6)) pl.againstWall(ctx, "bookcase", 88, 28);
+			if (!pl.island(ctx, "coffeetable", 64, 40, true)) pl.island(ctx, "coffeetable", 64, 40, false);
+			pl.againstWall(ctx, "plant", 40, 40);
+		} else if (lay === 2) {
+			// the family room: the long sofa and a second, shorter one, the television between them
+			if (!pl.againstWall(ctx, "sofa", 136, 52)) pl.againstWall(ctx, "sofa", 100, 48);
+			pl.roomWindow(ctx);
+			if (!pl.againstWall(ctx, "tv", 96, 28)) pl.againstWall(ctx, "tv", 72, 24);
+			pl.againstWall(ctx, "sofa", 100, 48);
+			if (rng.chance(0.6)) pl.againstWall(ctx, "plant", 40, 40);
+		} else {
+			// the television room: the sofa, the set across from it, the coffee table on the rug between
+			if (!pl.againstWall(ctx, "sofa", 136, 52)) pl.againstWall(ctx, "sofa", 100, 48);
+			pl.roomWindow(ctx);
+			if (!pl.againstWall(ctx, "tv", 96, 28)) pl.againstWall(ctx, "tv", 72, 24);
+			if (!pl.island(ctx, "coffeetable", 72, 40, true)) pl.island(ctx, "coffeetable", 72, 40, false);
+			if (rng.chance(0.6)) pl.againstWall(ctx, "bookcase", 88, 28);
+			if (rng.chance(0.5)) pl.againstWall(ctx, "armchair", 52, 52);
+			if (rng.chance(0.4)) pl.againstWall(ctx, "plant", 40, 40);
+		}
 	} else if (k === "kitchen") {
 		const counter =
 			pl.againstWall(ctx, "counter", 200, 40) ||
@@ -3874,8 +3973,18 @@ function furnish(pl: Planner, ctx: RoomCtx, bt: number): void {
 		}
 		pl.roomWindow(ctx);
 		if (!fridge) pl.againstWall(ctx, "fridge", 48, 44);
-		if (counter) pl.againstWall(ctx, "stove", 56, 40);
-		if (rng.chance(0.6)) pl.island(ctx, "table", 88, 64, true);
+		// the stove beside the counter, a narrower one where the wide one does not fit (EDI-31)
+		if (counter && !pl.againstWall(ctx, "stove", 56, 40)) pl.againstWall(ctx, "stove", 44, 36);
+		// where they ate (EDI-31): a kitchen table, a breakfast bar, or a second run of counter and the table on a wall
+		const lay = rng.int(0, 2);
+		if (lay === 0) {
+			if (rng.chance(0.7)) pl.island(ctx, "table", 88, 64, true);
+		} else if (lay === 1) {
+			if (!pl.island(ctx, "counter", 96, 48, true)) pl.island(ctx, "table", 88, 64, true);
+		} else {
+			pl.againstWall(ctx, "counter", 96, 40);
+			pl.againstWall(ctx, "table", 88, 64);
+		}
 	} else if (k === "dining") {
 		// a table in the middle with room to walk round it, or pushed against a wall in a narrow room
 		const along = rng.chance(0.5);
@@ -3886,18 +3995,46 @@ function furnish(pl: Planner, ctx: RoomCtx, bt: number): void {
 			pl.island(ctx, "table", 112, 60, !along);
 		if (!placed) pl.againstWall(ctx, "table", 120, 64);
 		pl.roomWindow(ctx);
-		pl.againstWall(ctx, "cabinet", 88, 32);
+		// the sideboard, two cupboards and a plant, or the books (EDI-31)
+		const lay = rng.int(0, 2);
+		if (lay === 2) pl.againstWall(ctx, "bookcase", 88, 28);
+		else pl.againstWall(ctx, "cabinet", 88, 32);
+		if (lay === 1) pl.againstWall(ctx, "cabinet", 72, 36);
+		if (lay !== 0) pl.againstWall(ctx, "plant", 40, 40);
 	} else if (k === "bedroom") {
-		// a double bed with its head on the back wall, else a single one: head on a wall, or its side on it
-		const bed =
-			pl.againstWall(ctx, "bed", 104, 124, "K") ||
-			pl.againstWall(ctx, "bed", 76, 116) ||
-			pl.againstWall(ctx, "bed", 116, 76) ||
-			pl.againstWall(ctx, "bed", 64, 108) ||
-			pl.againstWall(ctx, "bed", 108, 64);
-		pl.roomWindow(ctx);
-		if (bed) pl.againstWall(ctx, "nightstand", 32, 28);
-		pl.againstWall(ctx, "wardrobe", 88, 40);
+		// three ways a bedroom is set (EDI-31): the bed first, always (EDI-08)
+		const lay = rng.int(0, 2);
+		if (lay === 2) {
+			// a child's room, or a lodger's: a single bed, a desk to work at, a shelf of books
+			const single =
+				pl.againstWall(ctx, "bed", 76, 116) ||
+				pl.againstWall(ctx, "bed", 116, 76) ||
+				pl.againstWall(ctx, "bed", 64, 108) ||
+				pl.againstWall(ctx, "bed", 108, 64) ||
+				pl.againstWall(ctx, "bed", 104, 124, "K");
+			pl.roomWindow(ctx);
+			if (single) pl.againstWall(ctx, "desk", 88, 44);
+			pl.againstWall(ctx, "bookcase", 72, 28);
+		} else {
+			// a double bed with its head on the back wall, else a single one: head on a wall, or its side on it
+			const bed =
+				pl.againstWall(ctx, "bed", 104, 124, "K") ||
+				pl.againstWall(ctx, "bed", 76, 116) ||
+				pl.againstWall(ctx, "bed", 116, 76) ||
+				pl.againstWall(ctx, "bed", 64, 108) ||
+				pl.againstWall(ctx, "bed", 108, 64);
+			pl.roomWindow(ctx);
+			if (bed) pl.againstWall(ctx, "nightstand", 32, 28);
+			if (lay === 0) {
+				// the couple's room: the wardrobe, and a second nightstand where a wall is left
+				pl.againstWall(ctx, "wardrobe", 88, 40);
+				if (bed) pl.againstWall(ctx, "nightstand", 32, 28);
+			} else {
+				// the chest of drawers instead of the wardrobe, a plant by the window
+				if (!pl.againstWall(ctx, "dresser", 72, 36)) pl.againstWall(ctx, "wardrobe", 88, 40);
+				pl.againstWall(ctx, "plant", 40, 40);
+			}
+		}
 	} else if (k === "bath") {
 		pl.againstWall(ctx, "tub", 124, 60);
 		pl.againstWall(ctx, "toilet", 32, 40);
@@ -4282,8 +4419,12 @@ export function planBuilding(inp: PlanInput): BuildingPlan {
 			out.doorY = r.y + r.h / 2;
 		}
 	}
+	// a house's pieces in its style (EDI-31); the draw is kept, so the rest of the plan stays as it was
+	const style = inp.type === 1 || inp.type === 2 ? inp.style : undefined;
 	for (const p of pl.pieces) {
-		out.furniture.push({ ...f.rect(p), kind: p.kind, low: p.low, face: f.world(p.face), variant: rng.int(0, 3) });
+		const own = rng.int(0, 3);
+		const variant = style !== undefined && STYLED[p.kind] === true ? style : own;
+		out.furniture.push({ ...f.rect(p), kind: p.kind, low: p.low, face: f.world(p.face), variant });
 	}
 	for (const d of pl.decor) out.decor.push({ ...f.rect(d), kind: d.kind, rot: d.rot });
 	for (const s of pl.loot) out.loot.push({ x: f.x(s.u, s.v), y: f.y(s.u, s.v) });

@@ -1,21 +1,21 @@
 {
 	"note": "draw-call digests of WorldView.drawGround + drawSolids with no world art (tools/test-world-art.mjs --golden); noSigns: the same with the building-signage hook stubbed out; noTrees: the same with the trees' drawing stubbed out (VEG-06); both in the town without its downtown squares, and noSquares: that town drawn whole (MOB-07)",
-	"recordedFrom": "claude/pisos (EDI-30: floors that say which building it is)",
+	"recordedFrom": "a home's style and its rooms' layouts (EDI-31)",
 	"scenes": {
 		"street": {
-			"count": 1181,
-			"sha1": "c7d2f558e975450bf91f5cdb42c3e6d4160d7922",
+			"count": 1224,
+			"sha1": "8d38a15b6c5f263aef6bd384e36f0646cd424905",
 			"noSigns": {
-				"count": 1181,
-				"sha1": "c7d2f558e975450bf91f5cdb42c3e6d4160d7922"
+				"count": 1224,
+				"sha1": "8d38a15b6c5f263aef6bd384e36f0646cd424905"
 			},
 			"noTrees": {
-				"count": 1005,
-				"sha1": "341ba580825aab7188db7279c2dcc8e0729a2fa3"
+				"count": 1048,
+				"sha1": "05a916892d2dad8d29f9b186c99eb61d11d73f11"
 			},
 			"noSquares": {
-				"count": 1181,
-				"sha1": "c7d2f558e975450bf91f5cdb42c3e6d4160d7922"
+				"count": 1224,
+				"sha1": "8d38a15b6c5f263aef6bd384e36f0646cd424905"
 			}
 		},
 		"downtown": {
@@ -83,51 +83,51 @@
 			}
 		},
 		"street-night": {
-			"count": 1178,
-			"sha1": "b3bdd6474e8ccfced4182dfe5ed020c3ba2941de",
+			"count": 1221,
+			"sha1": "a0c0f28fecd78e3a85044ff8cef2c435c611ecc7",
 			"noSigns": {
-				"count": 1178,
-				"sha1": "b3bdd6474e8ccfced4182dfe5ed020c3ba2941de"
+				"count": 1221,
+				"sha1": "a0c0f28fecd78e3a85044ff8cef2c435c611ecc7"
 			},
 			"noTrees": {
-				"count": 1002,
-				"sha1": "85c9985c088f7553c06e27e5be76462de6b60a57"
+				"count": 1045,
+				"sha1": "05455499d546a041752559281a4ed70c3efb5f98"
 			},
 			"noSquares": {
-				"count": 1178,
-				"sha1": "b3bdd6474e8ccfced4182dfe5ed020c3ba2941de"
+				"count": 1221,
+				"sha1": "a0c0f28fecd78e3a85044ff8cef2c435c611ecc7"
 			}
 		},
 		"overview": {
-			"count": 7619,
-			"sha1": "50441fe123e9546105e5d0cd3cbe5dd05e0b8219",
+			"count": 7537,
+			"sha1": "562d26542ee7bebf015b6dc4cd29fb6d35523d98",
 			"noSigns": {
-				"count": 7138,
-				"sha1": "cb0543b240ef1011494427bb5ff18754539647f8"
+				"count": 7056,
+				"sha1": "0df330cdeb5ff588c04b78891e2d41b3191704d8"
 			},
 			"noTrees": {
-				"count": 6359,
-				"sha1": "057a6576506a4076b6cceb6d9ca8d0ecd1fe58ae"
+				"count": 6277,
+				"sha1": "e55bb4829d7a4cb9766f4497a2feff7cdb358d09"
 			},
 			"noSquares": {
-				"count": 7619,
-				"sha1": "50441fe123e9546105e5d0cd3cbe5dd05e0b8219"
+				"count": 7537,
+				"sha1": "562d26542ee7bebf015b6dc4cd29fb6d35523d98"
 			}
 		},
 		"border": {
-			"count": 1113,
-			"sha1": "cd66e4f9771afb594f8ebbfd59dfdb5c46842dc3",
+			"count": 1038,
+			"sha1": "3e9d366cba66372291b1fad7ec1864f7562a6b48",
 			"noSigns": {
-				"count": 1113,
-				"sha1": "cd66e4f9771afb594f8ebbfd59dfdb5c46842dc3"
+				"count": 1038,
+				"sha1": "3e9d366cba66372291b1fad7ec1864f7562a6b48"
 			},
 			"noTrees": {
-				"count": 1021,
-				"sha1": "01bbc43b2ab99a5fd32a77875ae014ce236c80ec"
+				"count": 946,
+				"sha1": "2fb47d32c570fd62b9675aced4ae338451b60cf9"
 			},
 			"noSquares": {
-				"count": 1113,
-				"sha1": "cd66e4f9771afb594f8ebbfd59dfdb5c46842dc3"
+				"count": 1038,
+				"sha1": "3e9d366cba66372291b1fad7ec1864f7562a6b48"
 			}
 		}
 	}

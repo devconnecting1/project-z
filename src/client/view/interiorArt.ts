@@ -55,6 +55,8 @@ const OUTER_WALL = 20;
 const INNER_WALL = 16;
 
 const BLOOD: Array<WorldArtName> = ["blood0", "blood1"];
+/** a house's rug by its style (EDI-31): "rug:<n>" of the atlas (0 red, 1 blue, 2 cream) */
+const RUG_BY_STYLE: ReadonlyArray<number> = [0, 2, 1];
 const PAPERS = 3;
 const FALLEN = 4;
 /** the kinds a chair is pulled up to */
@@ -316,7 +318,12 @@ export class InteriorArt {
 			return planCell("", `${k}:${side}`, x, y, w, h);
 		}
 		if (k === "rug") {
-			const c = math.floor(hash01(d.x, d.y, 37) * RUG_COLOURS) % RUG_COLOURS;
+			// a house's rugs in its style (EDI-31): red with the tan sofa, cream with the green, blue with the grey
+			const style = b.style;
+			const c =
+				style !== undefined
+					? RUG_BY_STYLE[style % RUG_BY_STYLE.size()] % RUG_COLOURS
+					: math.floor(hash01(d.x, d.y, 37) * RUG_COLOURS) % RUG_COLOURS;
 			return planCell("", `rug:${c}:${along}`, d.x, d.y, d.w, d.h);
 		}
 		return NONE;

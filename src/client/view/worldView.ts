@@ -290,6 +290,15 @@ const SEAM_RIM_FLAT = 4;
 /** a back room's concrete floor: the sidewalk's concrete texture, darkened to COLORS.floorConcrete (test:world-art §6) */
 export const CONCRETE_FLOOR_TINT = Color3.fromRGB(214, 214, 212);
 /**
+ * A house's wood floor in its style (EDI-31): the honey boards as painted, a darker walnut, a weathered grey-brown.
+ * Only a little darker each, so a zombie on the boards reads as well as before (ART-02).
+ */
+const WOOD_FLOOR_TINT: ReadonlyArray<Color3 | undefined> = [
+	undefined,
+	Color3.fromRGB(214, 194, 178),
+	Color3.fromRGB(226, 220, 212),
+];
+/**
  * A tree's crown -- and a gas station's canopy and price pylon (EDI-16) -- while a body stands under it: the opacity
  * the loop eases it to (gameLoop `updateCanopy`, VEG-04; the original obj_tree1 fades near the player).
  */
@@ -928,7 +937,12 @@ export class WorldView {
 			const name = FLOOR_ART[q.floor];
 			const id = art ? artId(name) : undefined;
 			if (id !== undefined) {
-				const tint = q.floor === "concrete" ? CONCRETE_FLOOR_TINT : undefined;
+				const tint =
+					q.floor === "concrete"
+						? CONCRETE_FLOOR_TINT
+						: q.floor === "wood" && s.style !== undefined
+							? WOOD_FLOOR_TINT[s.style % WOOD_FLOOR_TINT.size()]
+							: undefined;
 				this.tileRect(r, cam, q.x, q.y, q.w, q.h, v, name, id, Z.floor, tint, 1);
 				continue;
 			}

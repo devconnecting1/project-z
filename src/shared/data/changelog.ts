@@ -173,6 +173,15 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Homes that look lived in",
+				items: [
+					"Every house has a style of its own: the sofa, the armchairs, the beds and the rugs match, and its wooden floor has its own shade.",
+					"Living rooms, bedrooms, kitchens and dining rooms are set in different ways: a TV room, a reading room or a family room, a couple's bedroom, one with a chest of drawers or a child's room with a desk.",
+					"New in homes: coffee tables, chests of drawers and pot plants.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Floors that fit the building",
 				items: [
 					"Marble in the bank's and the town hall's lobbies and in a mansion's front hall, oak parquet in a mansion's living and dining rooms, checker tiles in the diner, linoleum in the school, the hospital, the offices and the police station, and terracotta tiles in the bakery.",
