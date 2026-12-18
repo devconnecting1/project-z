@@ -87,6 +87,7 @@ import {
 	SNOW_SHADE,
 } from "./seasonArt";
 import { isChristmas, Season, townSeason } from "shared/data/theme";
+import { drawFlatRoofSnow, drawSidewalkSnow, drawSlopeSnow, drawStreetBanks } from "./snowView";
 import { bodyLength, bodyWidth, CAR_STYLES, doorHinge, VEHICLE_STYLES } from "shared/data/vehicles";
 
 const WHITE = COLORS.white;
@@ -475,6 +476,23 @@ export class WorldView {
 						zIndex: Z.ground,
 					});
 				}
+				// Christmas (TEM-07): the sidewalk shovelled, a thin patch of snow here and there
+				if (isChristmas()) {
+					drawSidewalkSnow(
+						r,
+						cam,
+						v,
+						lot.x,
+						lot.y,
+						lot.w,
+						lot.h,
+						y.x,
+						y.y,
+						y.w,
+						y.h,
+						lot.zone === "commercial" || lot.kind === "plaza",
+					);
+				}
 			}
 			const paved = lot.zone === "commercial";
 			if (!this.drawYardArt(r, cam, lot, v)) {
@@ -643,11 +661,24 @@ export class WorldView {
 		const kerbLow = artId(vertical ? "kerbW" : "kerbN");
 		const kerbHigh = artId(vertical ? "kerbE" : "kerbS");
 		const art = artId("asphalt") !== undefined;
+		// Christmas (TEM-07): the street ploughed, its snow banked along the kerbs, clear before each crossing
+		const xmas = isChristmas();
+		const bankGap = TOWN.SIDEWALK + 24;
 		for (const st of stretches) {
 			if (art) this.drawRoadDetail(r, cam, v, road, base, size, st.a, st.b, st.ja, st.jb);
 			if (kerbLow !== undefined && kerbHigh !== undefined) {
 				this.drawKerbs(r, cam, v, vertical, base, size, st.a, st.b, kerbLow, kerbHigh);
+				if (xmas) {
+					const a0 = st.ja ? st.a + bankGap : st.a;
+					const b0 = st.jb ? st.b - bankGap : st.b;
+					drawStreetBanks(r, cam, v, vertical, base, size, a0, b0, KERB_W - 4);
+				}
 				continue;
+			}
+			if (xmas) {
+				const a0 = st.ja ? st.a + bankGap : st.a;
+				const b0 = st.jb ? st.b - bankGap : st.b;
+				drawStreetBanks(r, cam, v, vertical, base, size, a0, b0, curb);
 			}
 			for (const off of [0, size - curb]) {
 				if (vertical) {
@@ -1963,7 +1994,10 @@ export class WorldView {
 			this.drawPlainEntrance(r, cam, s, -1, BLACK);
 		}
 		if (roofA <= 0.01) return true;
-		const roof = roofColor(s.roofColor ?? COLORS.roofGray);
+		// at Christmas the roof keeps its own colour (EDI-03) and the snow lies on it as a blanket (TEM-07): the colour
+		// shows at the eaves and along the ridge
+		const xmas = isChristmas();
+		const roof = s.roofColor ?? COLORS.roofGray;
 		const shades = this.roofShadesOf(s, roof);
 		const sun = this.shadow(cx, cy, 1);
 		const sunX = sun.x;
@@ -1990,6 +2024,18 @@ export class WorldView {
 					this.tileRect(r, cam, p.x, p.y, p.w / 2, p.h, v, tex, id, Z.roof, first, roofA);
 					this.tileRect(r, cam, px, p.y, p.w / 2, p.h, v, tex, id, Z.roof, second, roofA);
 				}
+				if (xmas) {
+					// the snow of each slope, the lit one whiter (the shade index of each slope picks its snow)
+					const t1 = d > 0.25 ? 0 : d < -0.25 ? 2 : 1;
+					const t2 = 2 - t1;
+					if (alongX) {
+						drawSlopeSnow(r, cam, p.x, p.y, p.w, p.h / 2, true, false, t1, roofA);
+						drawSlopeSnow(r, cam, p.x, py, p.w, p.h / 2, true, true, t2, roofA);
+					} else {
+						drawSlopeSnow(r, cam, p.x, p.y, p.w / 2, p.h, false, false, t1, roofA);
+						drawSlopeSnow(r, cam, px, p.y, p.w / 2, p.h, false, true, t2, roofA);
+					}
+				}
 				// ridge cap along the wing's long axis: half-lit, with a dark edge on both sides
 				r.drawRect(cam, px, py, {
 					w: alongX ? p.w - 8 : 12,
@@ -2011,6 +2057,7 @@ export class WorldView {
 				const id = artId(flatTex);
 				if (id === undefined) continue;
 				this.tileRect(r, cam, p.x, p.y, p.w, p.h, v, flatTex, id, Z.roof, roof, roofA);
+				if (xmas) drawFlatRoofSnow(r, cam, p.x, p.y, p.w, p.h, roofA, Z.roof);
 				// the parapet facing the light throws a band of shadow onto the roof (LUZ-01): along the axis the
 				// light mostly comes from, one sprite per part
 				const inset = 12;
@@ -2049,6 +2096,7 @@ export class WorldView {
 			if (id !== undefined) {
 				for (const q of this.seamsOf(s, SEAM_RIM_ART)) {
 					this.tileRect(r, cam, q.x, q.y, q.w, q.h, v, flatTex, id, Z.roof + 3, roof, roofA);
+					if (xmas) drawFlatRoofSnow(r, cam, q.x, q.y, q.w, q.h, roofA, Z.roof + 3, 0);
 				}
 			}
 		}

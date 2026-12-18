@@ -2013,11 +2013,16 @@ check(
 );
 // a roof is either flat (the Frame's own colour) or, once its texture is uploaded (ART-01..06), a grey image TINTED
 // with the roof's colour or one of its shades (worldView.ts roofShadesOf: the sunlit slope, the shaded one, the ridge),
-// in the season drawn (seasonArt.roofColor: at Christmas lifted toward the snow, TEM-03)
+// in the season drawn: with the texture the roof keeps its own colour and the snow lies on it (TEM-07); flat, the
+// fallback is lifted toward the snow (seasonArt.roofColor, TEM-03)
 const { roofColor: seasonRoof } = require(join(SRC, "client/view/seasonArt.ts"));
 const roofTones = town.solids
 	.filter(s => s.kind === "building" && s.roofColor !== undefined)
-	.flatMap(s => [0, 0.1, 0.24, 0.4].map(k => seasonRoof(s.roofColor).Lerp(Color3.fromRGB(0, 0, 0), k)));
+	.flatMap(s =>
+		[s.roofColor, seasonRoof(s.roofColor)].flatMap(c =>
+			[0, 0.1, 0.24, 0.4].map(k => c.Lerp(Color3.fromRGB(0, 0, 0), k)),
+		),
+	);
 const toneOf = f => {
 	const img = f.FindFirstChild("I");
 	return img !== undefined && img.Visible !== false && img.Image !== "" ? img.ImageColor3 : f.BackgroundColor3;
