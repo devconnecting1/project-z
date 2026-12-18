@@ -562,8 +562,9 @@ export class HudNav {
 		for (const lot of world.lots) {
 			if (n >= MAX_LOTS) break;
 			if (!this.placeRect(this.lotSidewalks[n], x0, y0, lot.x, lot.y, lot.w, lot.h)) continue;
-			if (this.lotSidewalks[n].BackgroundColor3 !== M.sidewalk)
+			if (this.lotSidewalks[n].BackgroundColor3 !== M.sidewalk) {
 				this.lotSidewalks[n].BackgroundColor3 = M.sidewalk;
+			}
 			this.placeRect(this.lotYards[n], x0, y0, lot.yard.x, lot.yard.y, lot.yard.w, lot.yard.h);
 			let tone = M.blockResidential;
 			if (lot.kind === "plaza") tone = M.plaza;
