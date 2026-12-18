@@ -24,6 +24,7 @@ import { Camera } from "shared/engine/camera";
 import { Renderer, SpriteOpts } from "shared/engine/renderer";
 import type { Decor, Opening } from "shared/game/interiors";
 import { hash01, Solid, WorldData } from "shared/game/world";
+import { isChristmas } from "shared/data/theme";
 import { artId, artSize, artSlice } from "./worldArt";
 import { WORLD_TEXEL, WorldArtName } from "./worldArtAssets";
 import {
@@ -244,7 +245,8 @@ export class InteriorArt {
 		const looks = FURNITURE_LOOKS[art];
 		if (looks === undefined) return NONE;
 		const face = s.face ?? "bottom";
-		const look = (s.variant ?? 0) % looks;
+		// the special house's tree (EDI-29): decorated at Christmas, a pot plant the rest of the year
+		const look = s.tags === "xmastree" ? (isChristmas() ? 1 : 0) % looks : (s.variant ?? 0) % looks;
 		const plan = this.planFacing(art, s, face, look);
 		if (plan.size() > 0) return plan;
 		// a free-standing piece laid crosswise to its front (a range of the library's stacks, set in rows across the

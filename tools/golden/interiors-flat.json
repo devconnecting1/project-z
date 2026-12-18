@@ -1,6 +1,6 @@
 {
 	"note": "draw-call digests of each building type's first building seen from inside with no world art (tools/test-world-art.mjs --golden-interiors); noTrees: the same with the trees' drawing stubbed out (the town round the building, VEG-06), in the town without its downtown squares; noSquares: the town without its downtown squares (MOB-07), drawn whole",
-	"recordedFrom": "claude/casas-mansao (EDI-28: shingle roofs and the mansion)",
+	"recordedFrom": "claude/interiores (EDI-29: the mansion inside, the special houses)",
 	"scenes": {
 		"type1": {
 			"building": 106,

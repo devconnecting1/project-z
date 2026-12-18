@@ -1267,6 +1267,23 @@ export function houseRoof(pick: number, shade: number, mansion: boolean): Color3
 	return Color3.fromRGB(math.min(c[0] * k, 255), math.min(c[1] * k, 255), math.min(c[2] * k, 255));
 }
 
+/**
+ * The rare special houses (EDI-29; owner 2026-12-18: "1 e 2"): one house in about 600 is a prepper's (shelves of
+ * cans in the living room and the kitchen, and more food to find: spawns.ts PREPPER_LOOT), and about as many are the ones
+ * that put up their Christmas tree in the living room (a potted plant out of season). Never a mansion. `pick` is the
+ * house's own hash (world.ts planInteriors: by where it stands, never the town's rng); undefined for any other house.
+ */
+export const SPECIAL_SHARE = 0.0017;
+/** the Christmas house's share: the top of the hash is sparser than its bottom, so twice the prepper's (both ~1 town in 2) */
+export const XMAS_SHARE = 0.0034;
+export function houseSpecial(bt: number, pick: number, w: number, h: number): string | undefined {
+	if (bt !== 1 && bt !== 2) return undefined;
+	if (w >= MANSION_MIN && h >= MANSION_MIN) return undefined;
+	if (pick < SPECIAL_SHARE) return "prepper";
+	if (pick > 1 - XMAS_SHARE) return "xmas";
+	return undefined;
+}
+
 /** the mansion's columns: two pairs about its door, the bank's stone columns (EDI-24): clear of the door's approach, two bodies between them */
 const MANSION_COLUMN = BANK_COLUMN;
 const MANSION_COLUMN_AT: ReadonlyArray<number> = [112, 240];

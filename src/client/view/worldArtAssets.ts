@@ -638,8 +638,8 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	xmasCaps: { id: "rbxassetid://128902039228548", w: 640, h: 480 },
 	/** atlas: item icons: 99 icons, their dimmed copies and 12 glyphs (client/ui/itemIcon.ts) */
 	itemIcons: { id: "rbxassetid://117267120259744", w: 288, h: 244 },
-	/** atlas: interiors: 1707 cells of furniture, decoration and frames (client/view/interiorArt.ts) */
-	furniture: { id: "rbxassetid://129733888285282", w: 1024, h: 923 },
+	/** atlas: interiors: 1739 cells of furniture, decoration and frames (client/view/interiorArt.ts) */
+	furniture: { id: "", w: 1024, h: 937 },
 	/** atlas: combat blood: 44 cells of drops, splats and smears, matte and wet (client/view/bloodView.ts) */
 	blood: { id: "rbxassetid://129396957060701", w: 96, h: 264 },
 	/** atlas: the town's fixtures: 377 cells of market, street, park, backyard and building-site pieces and their ground (client/view/townPropArt.ts) */
