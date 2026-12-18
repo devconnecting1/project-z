@@ -230,7 +230,9 @@ function takeItem(refs: GameRefs, it: GroundItem): number {
  * stall, a pile or a shed its own table (EDI-21..MOB-06)
  */
 function rollLoot(s: Solid): void {
-	s.lootItems = isYardContainer(s) ? rollYardLoot(s) : rollBuildingLoot(s.buildingType ?? 0, s.lootSlots ?? 2);
+	s.lootItems = isYardContainer(s)
+		? rollYardLoot(s)
+		: rollBuildingLoot(s.buildingType ?? 0, s.lootSlots ?? 2, s.special);
 }
 
 /**

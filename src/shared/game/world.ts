@@ -91,6 +91,8 @@ export interface Solid {
 	open?: boolean;
 	/** loot slots */
 	lootSlots?: number;
+	/** a rare special house (EDI-29, townLots.ts houseSpecial): the prepper's, the one decorated for Christmas */
+	special?: string;
 	lootItems?: Array<{ kind: number; id: number; count: number }>;
 	lootTimer?: number;
 	powered?: boolean;
@@ -3015,7 +3017,10 @@ function planInteriors(g: Gen): void {
 		if (list === undefined) continue;
 		for (const p of list) {
 			const rec = p.solid;
+			// a rare special house (EDI-29): by where it stands, never by the town's rng
+			rec.special = TL.houseSpecial(p.def.type, hash01(rec.x, rec.y, 131), rec.w, rec.h);
 			const plan = planBuilding({
+				special: rec.special,
 				type: p.def.type,
 				rect: { x: rec.x, y: rec.y, w: rec.w, h: rec.h },
 				side: p.edge.side,
@@ -3063,6 +3068,10 @@ function planInteriors(g: Gen): void {
 				if (f.kind === "deposit") continue;
 				addPart(w, "furniture", f, id, f.kind, { low: f.low, face: f.face, variant: f.variant });
 			}
+			// a prepper's house is one whose racks of cans found a wall (EDI-29: no shelves, no extra food)
+			// (and the Christmas house one whose tree found its corner)
+			const mark = rec.special === "prepper" ? "shelf" : "xmastree";
+			if (rec.special !== undefined && !plan.furniture.some(f => f.kind === mark)) rec.special = undefined;
 			if (p.def.type === BANK_TYPE) bankVault(w, rec, plan);
 			// the notches of the footprint: a house's porch in front, a patio / loading bay / courtyard elsewhere
 			const house = p.def.type === 1 || p.def.type === 2;

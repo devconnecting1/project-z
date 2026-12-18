@@ -1068,6 +1068,65 @@ function nightstand(c, L, D, look, r, K) {
 	c.dot(L - 2, 1, "rubber", 3);
 }
 
+/**
+ * The special house's tree (EDI-29), in a corner of its living room. Look 1, at Christmas: a fir seen from above, three
+ * tiers, the star at the tip, baubles and lights, two presents at its foot. Look 0, the rest of the year: the family's
+ * big pot plant, where the tree stands in December (client/view/interiorArt.ts picks the look by the theme).
+ */
+function xmastree(c, L, D, look, r) {
+	const m = Math.floor(L / 2);
+	const n = Math.floor(D / 2);
+	if (look === 0) {
+		c.round(2, 2, L - 4, D - 4, "pot", 2);
+		for (const [dx, dy] of [
+			[-3, -2],
+			[2, -3],
+			[3, 2],
+			[-2, 3],
+			[0, 0],
+			[-4, 1],
+			[4, -1],
+			[1, 4],
+			[-1, -4],
+		]) {
+			c.disc(m + dx, n + dy, 3, "leaf", 5);
+		}
+		return;
+	}
+	c.round(1, 1, L - 2, D - 2, "leaf", 4, -1);
+	c.round(3, 3, L - 6, D - 6, "leaf", 6);
+	c.round(5, 5, L - 10, D - 10, "leaf", 8, 1);
+	const balls = ["fabricRed", "amber", "goodsA", "goodsB", "fabricRed", "goodsE"];
+	for (let i = 0; i < 10; i++) {
+		const x = 2 + Math.floor(r() * (L - 4));
+		const y = 2 + Math.floor(r() * (D - 4));
+		c.dot(x, y, balls[i % balls.length], 9);
+	}
+	c.dot(m, n, "amber", 10, 1);
+	c.dot(m - 1, n, "amber", 10);
+	// the presents at its foot, on the room's side
+	c.box(0, D - 4, 4, 4, "fabricRed", 3);
+	c.box(L - 4, D - 3, 3, 3, "goodsB", 3);
+}
+
+/**
+ * The prepper's shelves (EDI-29): a home-made wooden rack, every board packed with cans seen from above -- the round
+ * steel lids, a label's colour at one edge -- a gap here and there where some were taken.
+ */
+function shelfPantry(c, L, D, look, r) {
+	c.box(0, 0, L, D, "wood", 4);
+	c.box(1, 1, L - 2, D - 2, "woodDark", 2);
+	const labels = ["fabricRed", "goodsA", "goodsB", "goodsC", "amber", "fabricGreen"];
+	for (let x = 1; x + 2 <= L - 1; x += 3) {
+		for (let y = 1; y + 2 <= D - 1; y += 3) {
+			if (r() < 0.15) continue;
+			c.round(x, y, 2, 2, "steel", 5);
+			c.dot(x, y + 1, labels[Math.floor(r() * labels.length)], 5);
+		}
+	}
+	for (let x = 12; x < L - 2; x += 12) c.box(x, 0, 1, D, "wood", 4);
+}
+
 function wardrobe(c, L, D, look, r) {
 	c.box(0, 0, L, D, "wood", 5);
 	c.shadeBox(Math.floor(L / 2), 2, 1, D - 3, -1);
@@ -1648,6 +1707,8 @@ const KINDS = {
 	basin: { draw: basin, looks: 1 },
 	tub: { draw: tub, looks: 3 },
 	shelf: { draw: shelf, looks: 1, tall: true },
+	xmastree: { draw: xmastree, looks: 2, tall: true },
+	shelfPantry: { draw: shelfPantry, looks: 1, tall: true, from: "shelf" },
 	shelfMeds: { draw: (c, L, D, l, r, K) => shelf(c, L, D, l, r, K, "meds"), looks: 2, tall: true, from: "shelf" },
 	shelfClothes: {
 		draw: (c, L, D, l, r, K) => shelf(c, L, D, l, r, K, "clothes"),
@@ -1690,7 +1751,8 @@ const KINDS = {
  * means different things in different buildings. Written into the client's table (furnitureAtlas.ts).
  */
 export const ART_KIND_BY_TYPE = {
-	shelf: { 6: "shelfMeds", 10: "shelfClothes" },
+	// a house's only shelves are the prepper's (EDI-29): its rack of cans
+	shelf: { 1: "shelfPantry", 2: "shelfPantry", 6: "shelfMeds", 10: "shelfClothes" },
 	display: { 9: "displayGuns" },
 	// the town hall's one cabinet is its first-aid cabinet (EDI-19: the bandages it handed out)
 	cabinet: { 1: "sideboard", 2: "sideboard", 4: "cabinetMed", 23: "cabinetMed" },

@@ -164,6 +164,15 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Mansions inside and special houses",
+				items: [
+					"A mansion has nine rooms now: a front hall, living and dining rooms, a study, the kitchen and two bedrooms with their own bathrooms around the back courtyard.",
+					"Some towns hide a prepper's house, its walls lined with shelves of canned food. It always has more food to find.",
+					"Some families put up their Christmas tree, presents and all. Outside Christmas you will find a big pot plant in its corner.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Seasons, fruit trees and plants",
 				items: [
 					"Every town now has its own season: spring with lighter leaves and trees in blossom, summer, or autumn with yellow, orange and red trees and leaves on the ground. At Christmas the leafy trees stand bare with snow on their branches.",

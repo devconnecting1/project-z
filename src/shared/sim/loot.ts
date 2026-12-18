@@ -16,6 +16,8 @@
  * Pure: no Instances, no services; every roll goes through the shared rng (a test seeds it and replays it).
  */
 import {
+	PREPPER_LOOT,
+	PREPPER_SLOTS,
 	BUILDING_KITS,
 	BUILDING_SPAWNS,
 	CHOP_WOOD,
@@ -86,8 +88,11 @@ function rollKits(rows: Array<SpawnEntry> | undefined, out: Array<LootDrop>): Ar
 }
 
 /** the original's lazy loot: `slots` rolls of the building's table (an empty roll is an empty slot), then its kits */
-export function rollBuildingLoot(bt: number, slots: number): Array<LootDrop> {
-	return rollKits(BUILDING_KITS[bt], rollSlots(buildingLootRows(bt), slots));
+export function rollBuildingLoot(bt: number, slots: number, special?: string): Array<LootDrop> {
+	const out = rollKits(BUILDING_KITS[bt], rollSlots(buildingLootRows(bt), slots));
+	// the prepper's house (EDI-29): its shelves of cans on top of the house's own slots
+	if (special === "prepper") for (const d of rollSlots(PREPPER_LOOT, PREPPER_SLOTS)) out.push(d);
+	return out;
 }
 
 /** a pump island's fuel (shared/data/spawns.ts PUMP_LOOT): one slot, rolled like a building's (EDI-16) */

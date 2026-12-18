@@ -119,7 +119,9 @@ export type FurnitureKind =
 	// the bank's vault (EDI-24): the wall of safe deposit boxes -- the vault's own container, never a piece of the bank
 	| "deposit"
 	// the town hall's meeting hall (EDI-19): a row of folding chairs
-	| "foldchairs";
+	| "foldchairs"
+	// a special house (EDI-29): the Christmas tree in the living room (a potted plant out of season)
+	| "xmastree";
 
 export type DecorKind =
 	| "rug"
@@ -220,6 +222,8 @@ export interface PlanInput {
 	doorU: number;
 	/** building-local seed (integers only) */
 	seed: number;
+	/** a rare special house (EDI-29): "prepper" (shelves of cans), "xmas" (the tree in the living room) */
+	special?: string;
 	/**
 	 * A secondary door would open onto `approach` (world, the ground right outside it): answer whether that ground
 	 * is free. The town asks once it is complete (trees, bins and cars placed), so the answer is final. The main
@@ -537,29 +541,44 @@ const HOUSE_M_DEEP: Array<Template> = [
 	},
 ];
 
-/** the big house (1068 × 1068): U around a patio, en-suite master bedroom, open dining room */
+/**
+ * The mansion (1068 × 1068, EDI-28/EDI-29): the house behind the portico. The front door opens into a foyer, with the
+ * living room on one side and the dining room on the other; a gallery runs across the house behind them to the study,
+ * the kitchen (off the dining room, its own door out to the side) and the two bedroom wings, each with its own
+ * bathroom, round a back courtyard. Nine rooms where the big house had six, each sized like a house's room, not a hall.
+ */
+const MANSION_ROOMS: Record<string, RoomKind> = {
+	...HOUSE_ROOMS,
+	O: "office",
+	V: "bath",
+};
 const HOUSE_XL: Template = {
-	cols: [34, 32, 34],
-	rows: [34, 30, 36],
+	cols: [20, 14, 32, 14, 20],
+	rows: [28, 20, 32, 20],
 	map: [
-		["L", "L", "B"],
-		["D", "D", "b"],
-		["K", ".", "W"],
+		["L", "L", "H", "D", "D"],
+		["O", "H", "H", "H", "K"],
+		["B", "B", ".", "b", "b"],
+		["W", "W", ".", "V", "V"],
 	],
-	rooms: HOUSE_ROOMS,
-	main: [1, 0],
+	rooms: MANSION_ROOMS,
+	main: [2, 0],
+	// the study keeps its outside wall for its window and its desk: no side door there
 	doors: [
-		[0, 2, "R", 0.5],
-		[1, 1, "K", 0.5],
-		[0, 2, "K", 0.5],
+		[2, 1, "K", 0.5],
+		[4, 1, "R", 0.5],
 	],
 	extra: 2,
 	links: [
-		[0, 0, 0, 1, 1],
-		[2, 0, 1, 0, 0],
-		[1, 1, 2, 1, 0],
-		[0, 1, 0, 2, 0],
-		[2, 1, 2, 2, 0],
+		[1, 0, 2, 0, 0],
+		[2, 0, 3, 0, 0],
+		[4, 0, 4, 1, 0],
+		[3, 1, 4, 1, 0],
+		[1, 1, 0, 1, 0],
+		[1, 1, 1, 2, 0],
+		[3, 1, 3, 2, 0],
+		[0, 2, 0, 3, 0],
+		[4, 2, 4, 3, 0],
 	],
 };
 
@@ -3479,6 +3498,7 @@ const PIECES: Record<FurnitureKind, PieceInfo> = {
 	basin: { low: true, loot: false },
 	tub: { low: true, loot: false },
 	shelf: { low: false, loot: true },
+	xmastree: { low: false, loot: false },
 	gondola: { low: false, loot: true },
 	checkout: { low: true, loot: false },
 	coldcase: { low: false, loot: true },
@@ -3678,8 +3698,120 @@ function furnishTown(pl: Planner, ctx: RoomCtx, bt: number): boolean {
 	return false;
 }
 
+/**
+ * The mansion's rooms (EDI-29): what a big house holds that a small one has no room for -- the long dining table,
+ * two sofas and the armchairs round the living room, a double bed with a nightstand either side and a dresser, the
+ * study's desk and its walls of books, the consoles and a bookcase in the foyer and along the gallery. The mansion is the
+ * house with a study (its plan, HOUSE_XL, is the one house plan with an "office"). Answers false for any other room.
+ */
+function furnishMansion(pl: Planner, ctx: RoomCtx): boolean {
+	const k = ctx.kind;
+	if (k === "living") {
+		if (!pl.againstWall(ctx, "sofa", 136, 52)) pl.againstWall(ctx, "sofa", 100, 48);
+		pl.roomWindow(ctx);
+		pl.againstWall(ctx, "tv", 96, 28);
+		pl.againstWall(ctx, "sofa", 100, 48);
+		pl.againstWall(ctx, "armchair", 52, 52);
+		pl.againstWall(ctx, "armchair", 52, 52);
+		pl.againstWall(ctx, "bookcase", 88, 28);
+		return true;
+	}
+	if (k === "dining") {
+		const placed =
+			pl.island(ctx, "table", 176, 56, true) ||
+			pl.island(ctx, "table", 176, 56, false) ||
+			pl.island(ctx, "table", 120, 72, true) ||
+			pl.island(ctx, "table", 120, 72, false);
+		if (!placed) pl.againstWall(ctx, "table", 120, 64);
+		pl.roomWindow(ctx);
+		pl.againstWall(ctx, "cabinet", 88, 32);
+		pl.againstWall(ctx, "cabinet", 88, 32);
+		return true;
+	}
+	if (k === "bedroom") {
+		const bed = pl.againstWall(ctx, "bed", 104, 124, "K") || pl.againstWall(ctx, "bed", 104, 124);
+		if (!bed) pl.againstWall(ctx, "bed", 76, 116);
+		pl.roomWindow(ctx);
+		pl.againstWall(ctx, "nightstand", 32, 28);
+		pl.againstWall(ctx, "nightstand", 32, 28);
+		pl.againstWall(ctx, "wardrobe", 88, 40);
+		pl.againstWall(ctx, "cabinet", 72, 36);
+		return true;
+	}
+	if (k === "office") {
+		// the desk first, whatever size fits: it is what makes the room a study (EDI-08)
+		if (!pl.againstWall(ctx, "desk", 112, 56, "K") && !pl.againstWall(ctx, "desk", 96, 48)) {
+			if (!pl.againstWall(ctx, "desk", 88, 44)) pl.island(ctx, "desk", 88, 44, true);
+		}
+		pl.roomWindow(ctx);
+		pl.againstWall(ctx, "bookcase", 120, 32);
+		pl.againstWall(ctx, "bookcase", 96, 32);
+		pl.againstWall(ctx, "armchair", 52, 52);
+		return true;
+	}
+	if (k === "hall") {
+		pl.againstWall(ctx, "cabinet", 88, 32);
+		pl.againstWall(ctx, "bookcase", 88, 28);
+		pl.againstWall(ctx, "cabinet", 88, 32);
+		return true;
+	}
+	return false;
+}
+
+/**
+ * The rare special houses (EDI-29): the prepper's living room lined with shelves of cans instead of the TV and the
+ * books (its kitchen gets one more shelf: `furnish`), and the house that put up its tree, the tree first, in a corner
+ * of the living room, then the room as usual. Answers true when it furnished the room.
+ */
+/** the prepper's racks of cans (EDI-29): `n` of them along the room's free walls, the longest that fits each time */
+const PANTRY_SIZES: ReadonlyArray<[number, number]> = [
+	[140, 36],
+	[112, 36],
+	[96, 32],
+	[72, 32],
+];
+function pantryShelves(pl: Planner, ctx: RoomCtx, n: number): number {
+	let placed = 0;
+	for (let i = 0; i < n; i++) {
+		let ok = false;
+		for (const [len, depth] of PANTRY_SIZES) {
+			if (pl.againstWall(ctx, "shelf", len, depth)) {
+				ok = true;
+				break;
+			}
+		}
+		if (!ok) break;
+		placed++;
+	}
+	return placed;
+}
+
+function furnishSpecial(pl: Planner, ctx: RoomCtx, special: string): boolean {
+	if (ctx.kind !== "living") return false;
+	if (special === "prepper") {
+		// the sofa first: it is what makes the room a living room (EDI-08); the racks take the walls left
+		if (!pl.againstWall(ctx, "sofa", 100, 48)) pl.againstWall(ctx, "armchair", 52, 52);
+		pl.roomWindow(ctx);
+		pantryShelves(pl, ctx, 3);
+		return true;
+	}
+	if (special === "xmas") {
+		// the sofa first (EDI-08: what makes the room a living room), then the tree in a corner, then the rest
+		if (!pl.againstWall(ctx, "sofa", 136, 52)) pl.againstWall(ctx, "sofa", 100, 48);
+		if (!pl.againstWall(ctx, "xmastree", 56, 56)) pl.againstWall(ctx, "xmastree", 48, 48);
+		pl.roomWindow(ctx);
+		pl.againstWall(ctx, "tv", 96, 28);
+		if (pl.rng.chance(0.5)) pl.againstWall(ctx, "armchair", 52, 52);
+		return true;
+	}
+	return false;
+}
+
 function furnish(pl: Planner, ctx: RoomCtx, bt: number): void {
 	if (furnishTown(pl, ctx, bt)) return;
+	const special = pl.inp.special;
+	if (special !== undefined && furnishSpecial(pl, ctx, special)) return;
+	if ((bt === 1 || bt === 2) && pl.kinds.includes("office") && furnishMansion(pl, ctx)) return;
 	const k = ctx.kind;
 	const rng = pl.rng;
 	if (k === "living") {
@@ -3831,6 +3963,8 @@ function furnish(pl: Planner, ctx: RoomCtx, bt: number): void {
 	} else {
 		furnishCampus(pl, ctx);
 	}
+	// the prepper's kitchen and bedroom (EDI-29): one more rack of cans each, once the room has what makes it one
+	if (special === "prepper" && (k === "kitchen" || k === "bedroom")) pantryShelves(pl, ctx, 1);
 }
 
 /**

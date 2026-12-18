@@ -197,6 +197,20 @@ export const YARD_LOOT: Record<string, Array<SpawnEntry>> = {
 		{ building: -1, kind: 1, index: 2, min: 0.04, max: 0.04 },
 	],
 };
+
+/**
+ * The prepper's house (EDI-29): the shelves of cans in its living room and kitchen, two slots on top of the house's own
+ * every time it fills (MP-05): canned food, now and then bread or a bandage. ~6 more cans in a town that has one
+ * (one town in two), against ~96 food a town: worth the detour, never a jackpot.
+ */
+export const PREPPER_LOOT: Array<SpawnEntry> = [
+	{ building: 1, kind: 3, index: 9, min: 2, max: 4 },
+	{ building: 1, kind: 3, index: 9, min: 2, max: 4 },
+	{ building: 1, kind: 3, index: 4, min: 1, max: 2 },
+	{ building: 1, kind: 3, index: 12, min: 1, max: 2 },
+];
+export const PREPPER_SLOTS = 2;
+
 /**
  * The bank vault's deposit boxes (docs/DESIGN_RULES.md EDI-24): the best of the bank, and once a town. Every line is
  * a box and is rolled once (shared/sim/loot.ts `rollVaultLoot`: a chance line comes or not, a range line gives its
