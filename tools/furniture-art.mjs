@@ -710,7 +710,8 @@ function tableDiner(c, L, D, look, r, K) {
 }
 
 function bed(c, L, D, look, r, K) {
-	const cloth = ["fabric", "fabricRed", "fabricGreen"][look % 3];
+	// the house's style (EDI-31): look n is the sofa's fabric n (tan, green), and the grey sofa's red accent
+	const cloth = ["fabric", "fabricGreen", "fabricRed"][look % 3];
 	// draws a bed whose head is at the top of a w x h box, then stands it the right way
 	const paint = (cv, w, h) => {
 		cv.box(0, 0, w, h, "bedding", 2);
@@ -1066,6 +1067,65 @@ function nightstand(c, L, D, look, r, K) {
 	}
 	c.box(L - 4, D - 3, 3, 2, look === 2 ? "goodsA" : "goodsB", 3);
 	c.dot(L - 2, 1, "rubber", 3);
+}
+
+/**
+ * A home's coffee table (EDI-31), low, before the sofa: the planks of its top, and what was left on it -- a mug, a
+ * magazine, the remote. Look 1 is the darker wood.
+ */
+function coffeetable(c, L, D, look, r) {
+	c.box(0, 0, L, D, look === 1 ? "woodDark" : "wood", 2);
+	c.box(1, 1, L - 2, D - 2, look === 1 ? "woodDark" : "wood", 3);
+	const alongX = L >= D;
+	if (alongX) for (let y = 3; y < D - 2; y += 3) c.shadeBox(2, y, L - 4, 1, -1);
+	else for (let x = 3; x < L - 2; x += 3) c.shadeBox(x, 2, 1, D - 4, -1);
+	const m = Math.floor(L / 2);
+	const n = Math.floor(D / 2);
+	c.box(alongX ? m - 4 : 2, alongX ? 2 : n - 3, 4, 3, look === 2 ? "goodsA" : "paper", 4);
+	c.disc(alongX ? m + 3 : L - 4, alongX ? n : n + 3, 1, "porcelain", 4);
+	if (r() < 0.6) c.box(alongX ? L - 5 : 2, alongX ? D - 3 : D - 4, 2, 1, "rubber", 4);
+}
+
+/**
+ * A home's chest of drawers (EDI-31), against a wall: the wood of the house, the drawers' line and knobs along its
+ * front, a lamp, a framed photo and a jewellery box on top.
+ */
+function dresser(c, L, D, look, r) {
+	c.box(0, 0, L, D, look === 2 ? "wood" : "woodDark", 3);
+	c.shadeBox(1, D - 2, L - 2, 1, -1);
+	const n = L >= 16 ? 3 : 2;
+	for (let k = 1; k < n; k++) c.shadeBox(Math.round((L * k) / n), D - 3, 1, 2, -1);
+	for (let k = 0; k < n; k++) c.dot(Math.round((L * (k + 0.5)) / n), D - 2, "steel", 4);
+	c.disc(3, 3, 2, "shade", 5);
+	c.box(L - 6, 1, 3, 2, look === 1 ? "goodsB" : "goodsA", 5);
+	if (L >= 12) c.box(Math.floor(L / 2) - 1, 1, 3, 2, "paper", 5);
+}
+
+/**
+ * A home's pot plant (EDI-31) in a corner: the terracotta pot's rim all round, the dark soil, the leaves in a star
+ * that leaves the rim showing (a plant, never a green blot a zombie could hide by: ART-02)
+ */
+function pottedPlant(c, L, D) {
+	const m = Math.floor(L / 2);
+	const n = Math.floor(D / 2);
+	c.round(1, 1, L - 2, D - 2, "pot", 3);
+	c.round(2, 2, L - 4, D - 4, "woodDark", 2);
+	for (const [dx, dy] of [
+		[0, 0],
+		[-1, 0],
+		[0, -1],
+		[1, 0],
+		[0, 1],
+		[-2, -1],
+		[-1, -2],
+		[2, -2],
+		[2, 1],
+		[1, 2],
+		[-2, 2],
+		[-3, 0],
+	]) {
+		c.dot(m + dx, n + dy, "leaf", 5, dx + dy < 0 ? 1 : dx + dy > 0 ? -1 : 0);
+	}
 }
 
 /**
@@ -1708,6 +1768,9 @@ const KINDS = {
 	tub: { draw: tub, looks: 3 },
 	shelf: { draw: shelf, looks: 1, tall: true },
 	xmastree: { draw: xmastree, looks: 2, tall: true },
+	coffeetable: { draw: coffeetable, looks: 3 },
+	dresser: { draw: dresser, looks: 3 },
+	plant: { draw: pottedPlant, looks: 1 },
 	shelfPantry: { draw: shelfPantry, looks: 1, tall: true, from: "shelf" },
 	shelfMeds: { draw: (c, L, D, l, r, K) => shelf(c, L, D, l, r, K, "meds"), looks: 2, tall: true, from: "shelf" },
 	shelfClothes: {

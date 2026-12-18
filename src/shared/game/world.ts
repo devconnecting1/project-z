@@ -93,6 +93,8 @@ export interface Solid {
 	lootSlots?: number;
 	/** a rare special house (EDI-29, townLots.ts houseSpecial): the prepper's, the one decorated for Christmas */
 	special?: string;
+	/** a house's style (EDI-31, interiors.ts PlanInput.style): its fabrics, its wood floor's tone, its rugs */
+	style?: number;
 	lootItems?: Array<{ kind: number; id: number; count: number }>;
 	lootTimer?: number;
 	powered?: boolean;
@@ -3019,8 +3021,11 @@ function planInteriors(g: Gen): void {
 			const rec = p.solid;
 			// a rare special house (EDI-29): by where it stands, never by the town's rng
 			rec.special = TL.houseSpecial(p.def.type, hash01(rec.x, rec.y, 131), rec.w, rec.h);
+			// a house's style (EDI-31): by where it stands too
+			if (p.def.type === 1 || p.def.type === 2) rec.style = math.floor(hash01(rec.x, rec.y, 137) * 3) % 3;
 			const plan = planBuilding({
 				special: rec.special,
+				style: rec.style,
 				type: p.def.type,
 				rect: { x: rec.x, y: rec.y, w: rec.w, h: rec.h },
 				side: p.edge.side,
