@@ -1229,6 +1229,44 @@ export function isMansion(s: { buildingType?: number; w: number; h: number }): b
 	return s.buildingType === 2 && s.w >= MANSION_MIN && s.h >= MANSION_MIN;
 }
 
+/**
+ * A house's roof (EDI-28): the asphalt shingles of a North American street, not Dead Town's candy pastels (the
+ * real-world logic outranks the fidelity, DESIGN_RULES' order). One of nine shingle colours, each a touch lighter or
+ * darker from house to house, so a street is mostly greys and browns with a red, a green or a terracotta here and
+ * there. `pick` and `shade` are the house's own hashes (world.ts: by where it stands, never the town's rng); the
+ * mansion's roof is dark blue-grey slate, the one roof of the street that is not shingles. Here and not in world.ts:
+ * world.ts's chunk is at Luau's limit of locals.
+ */
+const HOUSE_SHINGLES: Array<[number, number, number, number]> = [
+	// r, g, b, weight
+	[86, 88, 94, 3], // charcoal
+	[104, 112, 124, 3], // slate grey
+	[124, 98, 78, 3], // weathered brown
+	[96, 82, 72, 2], // dark brown
+	[140, 136, 128, 2], // driftwood grey
+	[146, 72, 60, 1.5], // barn red
+	[84, 106, 88, 1.5], // forest green
+	[172, 104, 74, 1], // terracotta
+	[86, 108, 138, 1], // dusty blue
+];
+const HOUSE_SHINGLE_TOTAL = HOUSE_SHINGLES.reduce((a, c) => a + c[3], 0);
+const MANSION_SLATE = Color3.fromRGB(72, 80, 96);
+
+export function houseRoof(pick: number, shade: number, mansion: boolean): Color3 {
+	if (mansion) return MANSION_SLATE;
+	let left = pick * HOUSE_SHINGLE_TOTAL;
+	let c = HOUSE_SHINGLES[HOUSE_SHINGLES.size() - 1];
+	for (const s of HOUSE_SHINGLES) {
+		if (left < s[3]) {
+			c = s;
+			break;
+		}
+		left -= s[3];
+	}
+	const k = 0.92 + shade * 0.16;
+	return Color3.fromRGB(math.min(c[0] * k, 255), math.min(c[1] * k, 255), math.min(c[2] * k, 255));
+}
+
 /** the mansion's columns: two pairs about its door, the bank's stone columns (EDI-24): clear of the door's approach, two bodies between them */
 const MANSION_COLUMN = BANK_COLUMN;
 const MANSION_COLUMN_AT: ReadonlyArray<number> = [112, 240];

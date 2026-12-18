@@ -695,43 +695,6 @@ export function treeHash(x: number, y: number, salt: number): number {
 	return s / TREE_P;
 }
 
-/**
- * A house's roof (EDI-28): the asphalt shingles of a North American street, not Dead Town's candy pastels (the
- * real-world logic outranks the fidelity, DESIGN_RULES' order). One of nine shingle colours by where the house
- * stands, each a touch lighter or darker from house to house, so a street is mostly greys and browns with a red,
- * a green or a terracotta here and there -- and still no two neighbours alike.
- */
-const HOUSE_SHINGLES: Array<[number, number, number, number]> = [
-	// r, g, b, weight
-	[86, 88, 94, 3], // charcoal
-	[104, 112, 124, 3], // slate grey
-	[124, 98, 78, 3], // weathered brown
-	[96, 82, 72, 2], // dark brown
-	[140, 136, 128, 2], // driftwood grey
-	[146, 72, 60, 1.5], // barn red
-	[84, 106, 88, 1.5], // forest green
-	[172, 104, 74, 1], // terracotta
-	[86, 108, 138, 1], // dusty blue
-];
-const HOUSE_SHINGLE_TOTAL = HOUSE_SHINGLES.reduce((a, c) => a + c[3], 0);
-
-/** the mansion's roof (EDI-28): dark blue-grey slate, the one roof of the street that is not shingles */
-const MANSION_SLATE = Color3.fromRGB(72, 80, 96);
-
-function houseShingles(x: number, y: number, salt: number): Color3 {
-	let pick = hash01(x, y, salt) * HOUSE_SHINGLE_TOTAL;
-	let c = HOUSE_SHINGLES[HOUSE_SHINGLES.size() - 1];
-	for (const s of HOUSE_SHINGLES) {
-		if (pick < s[3]) {
-			c = s;
-			break;
-		}
-		pick -= s[3];
-	}
-	const k = 0.92 + hash01(x, y, salt + 3) * 0.16;
-	return Color3.fromRGB(math.min(c[0] * k, 255), math.min(c[1] * k, 255), math.min(c[2] * k, 255));
-}
-
 interface BuildingDef {
 	type: number;
 	w: number;
@@ -1232,9 +1195,11 @@ function addBuilding(g: Gen, lot: Lot, b: BuildingDef, r: Rect, e: LotEdge, door
 	else doorX = r.x + r.w - T / 2;
 	const roof =
 		SHOP_ROOF[b.type] ??
-		(b.type === 2 && r.w >= TL.MANSION_MIN && r.h >= TL.MANSION_MIN
-			? MANSION_SLATE
-			: houseShingles(r.x, r.y, b.type));
+		TL.houseRoof(
+			hash01(r.x, r.y, b.type),
+			hash01(r.x, r.y, b.type + 3),
+			b.type === 2 && r.w >= TL.MANSION_MIN && r.h >= TL.MANSION_MIN,
+		);
 	const rec = addSolid(w, {
 		kind: "building",
 		x: r.x,
