@@ -563,10 +563,10 @@ const HOUSE_XL: Template = {
 	],
 	rooms: MANSION_ROOMS,
 	main: [2, 0],
+	// the study keeps its outside wall for its window and its desk: no side door there
 	doors: [
 		[2, 1, "K", 0.5],
 		[4, 1, "R", 0.5],
-		[0, 1, "L", 0.5],
 	],
 	extra: 2,
 	links: [
@@ -3739,7 +3739,10 @@ function furnishMansion(pl: Planner, ctx: RoomCtx): boolean {
 		return true;
 	}
 	if (k === "office") {
-		pl.againstWall(ctx, "desk", 112, 56, "K") || pl.againstWall(ctx, "desk", 96, 48);
+		// the desk first, whatever size fits: it is what makes the room a study (EDI-08)
+		if (!pl.againstWall(ctx, "desk", 112, 56, "K") && !pl.againstWall(ctx, "desk", 96, 48)) {
+			if (!pl.againstWall(ctx, "desk", 88, 44)) pl.island(ctx, "desk", 88, 44, true);
+		}
 		pl.roomWindow(ctx);
 		pl.againstWall(ctx, "bookcase", 120, 32);
 		pl.againstWall(ctx, "bookcase", 96, 32);
