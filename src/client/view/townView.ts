@@ -285,7 +285,8 @@ export function drawPortico(r: Renderer, cam: Camera, s0: Solid, v: ViewRect, sh
 		alpha: a,
 		zIndex: Z.roof + 2,
 	});
-	// the alarm bell's box, in the middle of the cornice
+	// the alarm bell's box, in the middle of the cornice: the bank's only (a mansion's portico has none, EDI-28)
+	if (s0.bankId === undefined) return;
 	const bx = street.x + street.w / 2;
 	const by = street.y + street.h / 2;
 	r.drawRect(cam, bx, by, {

@@ -156,6 +156,14 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Real roofs and a mansion",
+				items: [
+					"Houses have real shingle roofs now, mostly greys and browns with the odd red, green or terracotta, instead of candy colours. The map shows them the same way.",
+					"Every town has a mansion: a slate roof with attic windows and chimneys, four stone columns at its front door and, when its garden has room, a pool.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Seasons, fruit trees and plants",
 				items: [
 					"Every town now has its own season: spring with lighter leaves and trees in blossom, summer, or autumn with yellow, orange and red trees and leaves on the ground. At Christmas the leafy trees stand bare with snow on their branches.",
