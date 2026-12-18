@@ -71,7 +71,20 @@ export type RoomKind =
 	// the bank's vault (EDI-24): its only way in is the vault door
 	| "vault";
 
-export type FloorKind = "wood" | "tile" | "shop" | "carpet" | "kitchen" | "bath" | "concrete";
+export type FloorKind =
+	| "wood"
+	| "tile"
+	| "shop"
+	| "carpet"
+	| "kitchen"
+	| "bath"
+	| "concrete"
+	// the floors that say which building it is (EDI-30)
+	| "marble"
+	| "parquet"
+	| "checker"
+	| "lino"
+	| "terracotta";
 
 export type FurnitureKind =
 	| "sofa"
@@ -1465,6 +1478,26 @@ const ROOM_INFO: Record<RoomKind, RoomInfo> = {
 	// the bank's vault (EDI-24): steel-lined, windowless
 	vault: { floor: "concrete", win: 0, early: false },
 };
+
+/**
+ * A room's floor (EDI-30; owner 2026-12-18: "novos/alterar pisos ... pra cada construção"): its kind's own
+ * (ROOM_INFO), unless the building says otherwise -- the mansion's marble hall and parquet living and dining rooms, the
+ * bank's and the town hall's marble lobbies, the diner's black and white checker, the linoleum of the school, the
+ * hospital, the offices and the police station, the bakery's terracotta.
+ */
+function floorFor(kind: RoomKind, bt: number, mansion: boolean): FloorKind {
+	if (mansion) {
+		if (kind === "hall") return "marble";
+		if (kind === "living" || kind === "dining") return "parquet";
+	}
+	if ((bt === 22 || bt === 23) && kind === "lobby") return "marble";
+	if (kind === "diner") return "checker";
+	if (bt === 3 && (kind === "classroom" || kind === "corridor")) return "lino";
+	if (bt === 4 && (kind === "ward" || kind === "corridor" || kind === "lobby")) return "lino";
+	if ((bt === 25 || bt === 26) && kind === "lobby") return "lino";
+	if (bt === 19 && kind === "sales") return "terracotta";
+	return ROOM_INFO[kind].floor;
+}
 
 // ---------------------------------------------------------------------------------------------- local geometry
 
@@ -4230,10 +4263,11 @@ export function planBuilding(inp: PlanInput): BuildingPlan {
 	};
 	for (const p of pl.merged((i, j) => pl.at(i, j) >= 0)) out.parts.push(f.rect(p));
 	for (const p of pl.merged((i, j) => pl.at(i, j) < 0)) out.yards.push({ ...f.rect(p), front: p.v0 < 1 });
+	const mansion = (inp.type === 1 || inp.type === 2) && pl.kinds.includes("office");
 	for (let id = 0; id < pl.kinds.size(); id++) {
 		const kind = pl.kinds[id];
 		for (const p of pl.merged((i, j) => pl.at(i, j) === id)) {
-			out.rooms.push({ ...f.rect(p), kind, floor: ROOM_INFO[kind].floor, room: id });
+			out.rooms.push({ ...f.rect(p), kind, floor: floorFor(kind, inp.type, mansion), room: id });
 		}
 	}
 	for (const w of pl.walls) out.walls.push({ ...f.rect(w.r), inner: w.inner });

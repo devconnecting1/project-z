@@ -1198,6 +1198,46 @@
 			"description": "bathroom / cold room: small tiles"
 		},
 		{
+			"name": "floorMarble",
+			"file": "floorMarble.png",
+			"kind": "tile",
+			"w": 32,
+			"h": 32,
+			"description": "mansion hall, bank and town hall lobby: marble slabs"
+		},
+		{
+			"name": "floorParquet",
+			"file": "floorParquet.png",
+			"kind": "tile",
+			"w": 32,
+			"h": 32,
+			"description": "mansion living and dining: oak parquet"
+		},
+		{
+			"name": "floorChecker",
+			"file": "floorChecker.png",
+			"kind": "tile",
+			"w": 32,
+			"h": 32,
+			"description": "diner and restaurant: black and white checker tiles"
+		},
+		{
+			"name": "floorLino",
+			"file": "floorLino.png",
+			"kind": "tile",
+			"w": 32,
+			"h": 32,
+			"description": "school, hospital, offices: linoleum"
+		},
+		{
+			"name": "floorTerracotta",
+			"file": "floorTerracotta.png",
+			"kind": "tile",
+			"w": 16,
+			"h": 16,
+			"description": "bakery: terracotta tiles"
+		},
+		{
 			"name": "wallShade",
 			"file": "wallShade.png",
 			"kind": "slice",

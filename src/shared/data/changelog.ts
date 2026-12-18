@@ -173,6 +173,13 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Floors that fit the building",
+				items: [
+					"Marble in the bank's and the town hall's lobbies and in a mansion's front hall, oak parquet in a mansion's living and dining rooms, checker tiles in the diner, linoleum in the school, the hospital, the offices and the police station, and terracotta tiles in the bakery.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Seasons, fruit trees and plants",
 				items: [
 					"Every town now has its own season: spring with lighter leaves and trees in blossom, summer, or autumn with yellow, orange and red trees and leaves on the ground. At Christmas the leafy trees stand bare with snow on their branches.",

@@ -42,6 +42,11 @@ export const FLOOR_FLAT: Record<FloorKind, Color3> = {
 	kitchen: COLORS.floorKitchen,
 	bath: COLORS.floorBath,
 	concrete: COLORS.floorConcrete,
+	marble: COLORS.floorMarble,
+	parquet: COLORS.floorParquet,
+	checker: COLORS.floorChecker,
+	lino: COLORS.floorLino,
+	terracotta: COLORS.floorTerracotta,
 };
 
 const WALL_INNER_HOUSE = COLORS.wallHouse.Lerp(WHITE, 0.18);
