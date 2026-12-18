@@ -1,5 +1,5 @@
 {
-	"uploadedAt": "2026-12-16",
+	"uploadedAt": "2026-12-17",
 	"source": "tools/gen-world-art.mjs + npm run cloud -- upload-art (Open Cloud Assets API)",
 	"owner": "user:8424325451",
 	"ids": {
@@ -218,7 +218,8 @@
 		"carSnow3": "rbxassetid://84228712531777",
 		"carSnow4": "rbxassetid://120658169458017",
 		"carSnow5": "rbxassetid://123738153491944",
-		"carSnow6": "rbxassetid://134863404686238"
+		"carSnow6": "rbxassetid://134863404686238",
+		"xmasCaps": "rbxassetid://128902039228548"
 	},
 	"sha1": {
 		"asphalt": "1fdd11ece41556e020ccd9dce6df52694cf3fc1f",
@@ -436,7 +437,8 @@
 		"carSnow3": "95c634ec823c2d2eaabf94a30959b81e684557bf",
 		"carSnow4": "fd436317cf65e5c5e91181579c7499eebce93e1f",
 		"carSnow5": "cafe3e7011bb83005036e91459e9b471af189276",
-		"carSnow6": "88800a4fc740cd45beae84e1c9532d064e827080"
+		"carSnow6": "88800a4fc740cd45beae84e1c9532d064e827080",
+		"xmasCaps": "6f7e6776f4f54cd6210e1537cbdac982ec4eff51"
 	},
 	"creator": {
 		"asphalt": "user:8424325451",
@@ -653,6 +655,7 @@
 		"carSnow3": "user:8424325451",
 		"carSnow4": "user:8424325451",
 		"carSnow5": "user:8424325451",
-		"carSnow6": "user:8424325451"
+		"carSnow6": "user:8424325451",
+		"xmasCaps": "user:8424325451"
 	}
 }
