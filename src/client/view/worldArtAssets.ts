@@ -528,15 +528,15 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	/** tile: bathroom / cold room: small tiles */
 	floorBath: { id: "rbxassetid://115804815350665", w: 16, h: 16 },
 	/** tile: mansion hall, bank and town hall lobby: marble slabs */
-	floorMarble: { id: "", w: 32, h: 32 },
+	floorMarble: { id: "rbxassetid://77101805208678", w: 32, h: 32 },
 	/** tile: mansion living and dining: oak parquet */
-	floorParquet: { id: "", w: 32, h: 32 },
+	floorParquet: { id: "rbxassetid://75204805525518", w: 32, h: 32 },
 	/** tile: diner and restaurant: black and white checker tiles */
-	floorChecker: { id: "", w: 32, h: 32 },
+	floorChecker: { id: "rbxassetid://124703400760271", w: 32, h: 32 },
 	/** tile: school, hospital, offices: linoleum */
-	floorLino: { id: "", w: 32, h: 32 },
+	floorLino: { id: "rbxassetid://90100712531756", w: 32, h: 32 },
 	/** tile: bakery: terracotta tiles */
-	floorTerracotta: { id: "", w: 16, h: 16 },
+	floorTerracotta: { id: "rbxassetid://127939698845046", w: 16, h: 16 },
 	/** slice: an interior wall's outline (its centre, tinted) and the shadow at its foot */
 	wallShade: { id: "rbxassetid://126927189130117", w: 7, h: 7, slice: [3, 3, 4, 4] },
 	/** sheet: survivors, plain and Santa: 4 grips x 3 strides, 5 swings, 3 crawls, whole body and arms in one cell (ART-09) */
