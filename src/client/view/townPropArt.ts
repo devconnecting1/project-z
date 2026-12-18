@@ -86,6 +86,9 @@ const FLOOR_DECALS: Record<string, boolean> = {
 	leaves: true,
 	vigil: true,
 	chalk: true,
+	flowers: true,
+	tallgrass: true,
+	leafLitter: true,
 };
 /** a market tent that came down (townLots.ts TENT_DOWN; `variant` = stripe + 3 × state) */
 const TENT_DOWN = 3;

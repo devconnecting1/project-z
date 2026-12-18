@@ -128,6 +128,16 @@ function propMaterials(C) {
 	add("leafYellow", [180, 142, 66], { soft: true });
 	add("leafGreen", [104, 124, 60], { soft: true });
 	add("wax", [196, 184, 150], { soft: true });
+	// what grows in the town on its own (VEG-07): a yard's flower bed (muted petals: LEG-03, darker and smaller than
+	// anything to pick up, and never the survivor's red, LEG-02), and long grass gone to seed, green or autumn's straw
+	add("bedLeaf", [74, 112, 56], { soft: true });
+	add("flowerPink", [188, 126, 150], { soft: true });
+	add("flowerViolet", [128, 110, 164], { soft: true });
+	add("grassTall", [44, 68, 30], { soft: true });
+	add("grassTallLight", [132, 160, 70], { soft: true });
+	add("leafRust", [168, 80, 40], { soft: true });
+	add("straw", [138, 118, 64], { soft: true });
+	add("strawLight", [176, 158, 92], { soft: true });
 	m.chalkLine = { ...ramp([214, 216, 206], { soft: true }), alpha: 120 };
 	return m;
 }
@@ -1191,6 +1201,96 @@ function leaves(c, L, D, look, r) {
 }
 
 /**
+ * Autumn's litter at a tree's crown rim (VEG-07): a loose drift of fallen leaves, thick at its middle and thinning to
+ * single leaves at its edge, in one of three mixes (look 0 brown and yellow, look 1 rust and brown, look 2 yellow) --
+ * flat on the ground and dull, never something to pick up (LEG-03); the view lays it only in an autumn town
+ */
+function leafLitter(c, L, D, look, r) {
+	const tones = [
+		["leafBrown", "leafYellow", "leafRust"],
+		["leafRust", "leafBrown", "leafYellow"],
+		["leafYellow", "leafRust", "leafYellow"],
+	][look % 3];
+	const cx = (L - 1) / 2;
+	const cy = (D - 1) / 2;
+	// one leaf: two or three texels in one tone, heaped in the middle and single at the edge
+	const n = 30 + Math.floor(r() * 8);
+	for (let k = 0; k < n; k++) {
+		const a = r() * Math.PI * 2;
+		const d = Math.sqrt(r()) * 0.92;
+		const x = Math.round(cx + Math.cos(a) * d * cx);
+		const y = Math.round(cy + Math.sin(a) * d * cy);
+		const m = tones[k % 3];
+		c.dot(x, y, m, 1);
+		if (x + 1 < L && r() < 0.8) c.dot(x + 1, y, m, 1);
+		if (y + 1 < D && r() < 0.5) c.dot(x, y + 1, m, 1);
+	}
+}
+
+/**
+ * A yard's flower bed (VEG-07) along a house's front wall: a low mass of leaves and the petals over it, in one of three
+ * plantings (look 0 pink and cream, look 1 yellow and orange, look 2 violet and cream) -- flat, low and muted, so it
+ * never reads as something to pick up (LEG-03)
+ */
+function flowers(c, L, D, look, r) {
+	const petals = [
+		["flowerPink", "flowerCream"],
+		["flowerYellow", "flowerOrange"],
+		["flowerViolet", "flowerCream"],
+	][look % 3];
+	// the bed's dark earth, its corners rounded off
+	for (let y = 0; y < D; y++) {
+		for (let x = 0; x < L; x++) {
+			const corner = (x === 0 || x === L - 1) && (y === 0 || y === D - 1);
+			if (!corner) c.dot(x, y, "soil", 1);
+		}
+	}
+	// the plants: leafy clumps over most of it, the earth showing between them
+	for (let y = 1; y < D - 1; y++) {
+		for (let x = 1; x < L - 1; x++) if (r() < 0.62) c.dot(x, y, "bedLeaf", 2);
+	}
+	// the flowers over the leaves
+	for (let y = 1; y < D - 1; y++) {
+		for (let x = 1; x < L - 1; x++) if (r() < 0.3) c.dot(x, y, petals[r() < 0.6 ? 0 : 1], 3);
+	}
+}
+
+/**
+ * Long grass gone to seed (VEG-07): tufts of blades leaning every way, thicker in the middle, in a vacant lot, a park's
+ * edge, a yard nobody mows any more. Looks 0..2 are green; looks 3..5 the same tufts in autumn's straw (the view picks
+ * them by the town's season). Low: a zombie in it stands over it, whole (VEG-04's rule for what is low).
+ */
+function tallgrass(c, L, D, look, r) {
+	const dry = look >= 3;
+	const dark = dry ? "straw" : "grassTall";
+	const light = dry ? "strawLight" : "grassTallLight";
+	const cx = (L - 1) / 2;
+	const cy = (D - 1) / 2;
+	// the clump: thick in the middle, ragged at its edge (a different outline per look)
+	const k = look % 3;
+	for (let y = 0; y < D; y++) {
+		for (let x = 0; x < L; x++) {
+			const dx = (x - cx) / (cx + 0.5);
+			const dy = (y - cy) / (cy + 0.5);
+			const d = Math.sqrt(dx * dx * (1 + 0.25 * k) + dy * dy * (1.25 - 0.2 * k));
+			if (d > 1 || r() < d * d * 0.5) continue;
+			c.dot(x, y, r() < 0.3 ? light : dark, 2 + Math.round((1 - d) * 2));
+		}
+	}
+	// blades sticking out of it, their tips lit
+	const blades = 8 + k * 2;
+	for (let b = 0; b < blades; b++) {
+		const a = r() * Math.PI * 2;
+		const x0 = Math.round(cx + Math.cos(a) * cx * 0.6);
+		const y0 = Math.round(cy + Math.sin(a) * cy * 0.6);
+		const x = Math.round(x0 + Math.cos(a) * 2);
+		const y = Math.round(y0 + Math.sin(a) * 2 - 1);
+		if (x < 0 || y < 0 || x >= L || y >= D) continue;
+		c.dot(x, y, light, 4);
+	}
+}
+
+/**
  * What people left at the memorial's foot in the first days: bouquets in their paper, flowers, candles burnt down to
  * their wicks, a framed photo -- small, flat and dull (LEG-03: nothing here reads as something to pick up)
  */
@@ -1344,6 +1444,10 @@ const GROUND = [
 	{ tag: "cracked", sizes: [[64, 48]], looks: 3, draw: cracked },
 	{ tag: "weeds", sizes: [[32, 32]], looks: 3, draw: weeds },
 	{ tag: "leaves", sizes: [[48, 48]], looks: 3, draw: leaves },
+	// what grows on its own (VEG-07): a yard's flower bed, long grass (three green looks, then the same three dry)
+	{ tag: "flowers", sizes: [[96, 24]], looks: 3, draw: flowers },
+	{ tag: "tallgrass", sizes: [[48, 48]], looks: 6, draw: tallgrass },
+	{ tag: "leafLitter", sizes: [[48, 48]], looks: 3, draw: leafLitter },
 	{ tag: "vigil", sizes: [[64, 32]], looks: 1, draw: vigil },
 	{ tag: "chalk", sizes: [[160, 48]], looks: 1, draw: chalk },
 ];

@@ -146,6 +146,15 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Seasons, fruit trees and plants",
+				items: [
+					"Every town now has its own season: spring with lighter leaves and trees in blossom, summer, or autumn with yellow, orange and red trees and leaves on the ground. At Christmas the leafy trees stand bare with snow on their branches.",
+					"Apple, orange and mango trees grow in some back yards, with fruit on them. They are only scenery.",
+					"Flower beds line the front of houses, and long grass and weeds grow in yards and around the parks. They stay low, so a zombie in them is always in plain sight.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Boss health bars",
 				items: [
 					"Bosses now have a health bar: a big bar at the top of the screen with the boss's name and how much is left, and a thin bar over the boss in the street. The bar shows up when a boss is awake near you or coming for you, and goes away a few seconds after it is out of sight.",

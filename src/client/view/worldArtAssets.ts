@@ -300,8 +300,8 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	parapet: { id: "rbxassetid://75633033915948", w: 12, h: 12, slice: [4, 4, 8, 8] },
 	/** slice: soft rectangular drop shadow */
 	shadowBox: { id: "rbxassetid://73911316559275", w: 16, h: 16, slice: [6, 6, 10, 10] },
-	/** atlas: trees: 41 crowns of 8 kinds (greyscale masks, tint: foliage; their light below) and the trunk (client/view/worldView.ts) */
-	trees: { id: "rbxassetid://78262635534273", w: 512, h: 266 },
+	/** atlas: trees: 47 crowns of 9 kinds (greyscale masks, tint: foliage; their light below) and the trunk (client/view/worldView.ts) */
+	trees: { id: "", w: 512, h: 704 },
 	/** mask: sedan: body (tint: paint) */
 	car0: { id: "rbxassetid://93054361697598", w: 50, h: 25 },
 	/** overlay: sedan: glass, lights, wheels, outline */
@@ -642,8 +642,8 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	furniture: { id: "rbxassetid://129733888285282", w: 1024, h: 923 },
 	/** atlas: combat blood: 44 cells of drops, splats and smears, matte and wet (client/view/bloodView.ts) */
 	blood: { id: "rbxassetid://129396957060701", w: 96, h: 264 },
-	/** atlas: the town's fixtures: 362 cells of market, street, park, backyard and building-site pieces and their ground (client/view/townPropArt.ts) */
-	townProps: { id: "rbxassetid://110713898456788", w: 1024, h: 702 },
+	/** atlas: the town's fixtures: 377 cells of market, street, park, backyard and building-site pieces and their ground (client/view/townPropArt.ts) */
+	townProps: { id: "", w: 1024, h: 704 },
 	/** atlas: the buildings' entrances: 836 cells of stoops, door leaves, frames and lintels, each side baked on its own (client/view/entranceArt.ts) */
 	entrances: { id: "rbxassetid://120219585976482", w: 1024, h: 176 },
 	/** ui: the LAST TOWN wordmark: three 86 x 13 cells top to bottom, the ink (tint: background), the fill of LAST (tint: brand) and of TOWN (tint: foreground) (client/ui/logo.ts) */

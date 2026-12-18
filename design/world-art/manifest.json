@@ -314,8 +314,8 @@
 			"file": "trees.png",
 			"kind": "atlas",
 			"w": 512,
-			"h": 266,
-			"description": "trees: 41 crowns of 8 kinds (greyscale masks, tint: foliage; their light below) and the trunk (client/view/worldView.ts)"
+			"h": 704,
+			"description": "trees: 47 crowns of 9 kinds (greyscale masks, tint: foliage; their light below) and the trunk (client/view/worldView.ts)"
 		},
 		{
 			"name": "car0",
@@ -1902,8 +1902,8 @@
 			"file": "townProps.png",
 			"kind": "atlas",
 			"w": 1024,
-			"h": 702,
-			"description": "the town's fixtures: 362 cells of market, street, park, backyard and building-site pieces and their ground (client/view/townPropArt.ts)"
+			"h": 704,
+			"description": "the town's fixtures: 377 cells of market, street, park, backyard and building-site pieces and their ground (client/view/townPropArt.ts)"
 		},
 		{
 			"name": "entrances",

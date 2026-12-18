@@ -16,7 +16,8 @@
  *      marks and shards on the windows born broken (with none born broken, every scene was the old golden's). The window seen
  *      from outside as a window (ART-19: frame, sill, glass or the hole and its teeth) re-recorded every scene and
  *      the interiors' golden. The vans, box trucks and buses in real car paints (VEI-06, VEI-04) re-recorded every
- *      scene with parked cars and the interiors' golden. A
+ *      scene with parked cars and the interiors' golden. The fruit trees in the yards (VEG-07) re-recorded gas,
+ *      overview and the interiors' golden; with the trees stubbed out every scene is still the old town. A
  *      second digest per scene, with the signage hook stubbed out, still equals 8725b0b's with its emblem stubbed
  *      out: the signs are the only change. And not one
  *      sprite shows an image.
@@ -130,6 +131,8 @@ const gui = installFakeGui();
 // the goldens were drawn in the normal season: the Christmas map (TEM-03) dresses the ground, the trees, the horde and
 // the survivors in snow and caps, so every comparison here runs on the normal theme
 require(join(SRC, "shared/data/theme.ts")).setMapTheme("normal");
+// ...and in summer, the green every town had before the seasons (VEG-07); §17 walks the other seasons
+require(join(SRC, "shared/data/theme.ts")).setTownSeason("summer");
 
 const { COLORS, Z } = require(join(SRC, "shared/engine/colors.ts"));
 const { Camera } = require(join(SRC, "shared/engine/camera.ts"));
@@ -5236,7 +5239,16 @@ section(
 						q.l.ImageRectOffset.Y === TA.TREE_TRUNK_CELL[1],
 				);
 				const bad = [];
-				if (frames.length !== (sp.low ? 3 : 4)) bad.push(`${frames.length} sprites`);
+				// a fruit tree's fruit (VEG-07, summer here) is one sprite more over the shade
+				const carries = require(join(SRC, "client/view/seasonArt.ts")).crownCarries(
+					"summer",
+					k,
+					TD.treeLook(s.variant),
+					s.x,
+					s.y,
+				);
+				const want = (sp.low ? 3 : 4) + (carries !== undefined ? 1 : 0);
+				if (frames.length !== want) bad.push(`${frames.length} sprites`);
 				if (frames.some(f => Math.abs(f.Rotation) > 1e-9)) bad.push("a turned sprite");
 				if (crown === undefined || shade === undefined) bad.push("no crown or light");
 				else {
@@ -5260,7 +5272,7 @@ section(
 	setArt({});
 	check(
 		drawn.length === 0,
-		"a tree is its cell at its size, never turned: 4 sprites (shadow, trunk, crown, light), a shrub 3 under the bodies; without the atlas, the flat tree",
+		"a tree is its cell at its size, never turned: 4 sprites (shadow, trunk, crown, light; a fruit tree's fruit one more), a shrub 3 under the bodies; without the atlas, the flat tree",
 		drawn.slice(0, 3).join("; ") || cost.slice(0, SPECIES.length).join(", "),
 	);
 
@@ -5271,6 +5283,93 @@ section(
 		"every tree, whatever its kind, is the same 44 u trunk to a body, a bullet and the flow field",
 		`${trunks.length} trees`,
 	);
+}
+
+section(
+	"17) the seasons (VEG-07): one a town, winter at Christmas, the ground's green with them, the litter at the rim",
+);
+{
+	const TH = require(join(SRC, "shared/data/theme.ts"));
+	const SA = require(join(SRC, "client/view/seasonArt.ts"));
+	const TD = require(join(SRC, "shared/data/trees.ts"));
+	const TA = require(join(SRC, "client/view/treeAtlas.ts"));
+	const { TOWN_PROP_CELLS } = require(join(SRC, "client/view/townPropAtlas.ts"));
+
+	// --- one season a town, from its seed alone (TEM-02: only the look), all three common; Christmas is winter
+	TH.setTownSeason(undefined);
+	const seen = { spring: 0, summer: 0, autumn: 0, winter: 0 };
+	let steady = true;
+	for (let seed = 1; seed <= 600; seed++) {
+		const a = TH.townSeason(seed);
+		if (TH.townSeason(seed) !== a) steady = false;
+		seen[a]++;
+	}
+	check(
+		steady && seen.winter === 0 && seen.spring >= 120 && seen.summer >= 120 && seen.autumn >= 120,
+		"a Normal town's season is its seed's: spring, summer or autumn, each common, never winter",
+		JSON.stringify(seen),
+	);
+	TH.setMapTheme("christmas");
+	const xmas = [1, 2, 3, 77, 7331].every(seed => TH.townSeason(seed) === "winter");
+	TH.setMapTheme("normal");
+	check(xmas, "at Christmas every town is in winter");
+
+	// --- what grows on its own: in the atlas, in the town, low, gone in winter and dry in autumn
+	const cellsOk =
+		[0, 1, 2].every(l => TOWN_PROP_CELLS[`flowers:96x24:-:${l}`] !== undefined) &&
+		[0, 1, 2, 3, 4, 5].every(l => TOWN_PROP_CELLS[`tallgrass:48x48:-:${l}`] !== undefined) &&
+		[0, 1, 2].every(l => TOWN_PROP_CELLS[`leafLitter:48x48:-:${l}`] !== undefined);
+	check(
+		cellsOk,
+		"flower beds (3 plantings), long grass (3 looks, green and dry) and leaf litter (3) in the town's atlas",
+	);
+	const grown = world.lots.flatMap(l => l.ground.filter(g => g.kind === "flowers" || g.kind === "tallgrass"));
+	const beds = grown.filter(g => g.kind === "flowers").length;
+	check(
+		beds > 0 && grown.length > beds && world.solids.every(s => s.kind !== "flowers" && s.kind !== "tallgrass"),
+		"the town grows flower beds and long grass, ground only (COL-02: nothing of them collides)",
+		`${beds} beds, ${grown.length - beds} clumps`,
+	);
+	const clump = grown.find(g => g.kind === "tallgrass");
+	const bed = grown.find(g => g.kind === "flowers");
+	SA.setDrawnSeason("winter");
+	const winter = SA.seasonalGround(clump) === undefined && SA.seasonalGround(bed) === undefined;
+	SA.setDrawnSeason("autumn");
+	const dry = SA.seasonalGround(clump);
+	const autumn = dry !== undefined && dry.variant >= 3 && dry.x === clump.x && SA.seasonalGround(bed) === bed;
+	SA.setDrawnSeason("summer");
+	const summer = SA.seasonalGround(clump) === clump && SA.seasonalGround(bed) === bed;
+	check(winter && autumn && summer, "under winter's snow no bed or grass; in autumn the grass dry, in its own place");
+
+	// --- autumn's litter: only under trees that lose their leaves, at the crown's rim, never a shrub's
+	const trees = world.solids.filter(s => s.kind === "tree");
+	const lookOf = s => TD.treeLook(s.variant ?? 0) % TA.TREE_CELLS[TD.treeSpecies(s.variant ?? 0)].length;
+	SA.setDrawnSeason("summer");
+	const none = trees.every(s => SA.fallenLeaves(s, TD.treeSpecies(s.variant ?? 0), lookOf(s)) === undefined);
+	SA.setDrawnSeason("autumn");
+	let littered = 0;
+	const wrong = [];
+	for (const s of trees) {
+		const k = TD.treeSpecies(s.variant ?? 0);
+		const f = SA.fallenLeaves(s, k, lookOf(s));
+		if (f === undefined) continue;
+		littered++;
+		if (!TD.treeLosesLeaves(k, lookOf(s)) || k === TD.TREE_SHRUB) wrong.push(`${TD.TREE_SPECIES[k].name} #${s.id}`);
+		const cx = s.x + s.w / 2;
+		const cy = s.y + s.h / 2;
+		for (const g of f) {
+			const d = Math.hypot(g.x + g.w / 2 - cx, g.y + g.h / 2 - cy);
+			if (g.kind !== "leafLitter" || d < (s.canopyR ?? 80) * 0.9 || d > (s.canopyR ?? 80) * 1.2)
+				wrong.push(`#${s.id} patch at ${Math.round(d)} u`);
+		}
+	}
+	SA.setDrawnSeason("summer");
+	check(
+		none && littered > 0 && wrong.length === 0,
+		"leaf litter only in autumn, only under a tree that drops its leaves, two or three patches at its crown's rim",
+		wrong.slice(0, 3).join("; ") || `${littered} trees`,
+	);
+	TH.setTownSeason("summer");
 }
 
 console.log(failures === 0 ? "\nworld-art: all checks passed" : `\nworld-art: ${failures} FAILED`);

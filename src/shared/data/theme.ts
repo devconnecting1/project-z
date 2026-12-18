@@ -36,3 +36,33 @@ export function isChristmas(): boolean {
 export function setMapTheme(theme: MapTheme): void {
 	current = theme;
 }
+
+/**
+ * The season of the town's green (owner, 2026-12-16: "cores das árvores como primavera, outono, verão, etc... árvores
+ * sem folhas"; DESIGN_RULES VEG-07). At Christmas it is winter everywhere: the broadleaf trees bare with snow on their
+ * limbs, the evergreens green under frost. In the normal look every town has ONE of spring, summer and autumn, from its
+ * seed: in a real town every tree is in the same season, and a street of autumn beside a street of spring would read as
+ * a mistake. Like the theme, it is a look and nothing else (TEM-02): no solid, no light, no number of the simulation.
+ */
+export type Season = "spring" | "summer" | "autumn" | "winter";
+
+const NORMAL_SEASONS: ReadonlyArray<Season> = ["spring", "summer", "autumn"];
+
+let seasonOverride: Season | undefined;
+
+/** the season a town of `seed` is drawn in: winter at Christmas, else spring, summer or autumn from its seed */
+export function townSeason(seed: number): Season {
+	if (seasonOverride !== undefined) return seasonOverride;
+	if (current === "christmas") return "winter";
+	// exact integer arithmetic (every client the same season for the same town); a seed is a whole number
+	const s = math.abs(math.floor(seed)) % 1000003;
+	return NORMAL_SEASONS[(s * 7919 + 13) % 3];
+}
+
+/**
+ * Draw one season whatever the seed: only the render tools (tools/render-map.mjs `--season`) and the tests call this;
+ * undefined goes back to the town's own.
+ */
+export function setTownSeason(season: Season | undefined): void {
+	seasonOverride = season;
+}
