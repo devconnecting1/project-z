@@ -146,6 +146,14 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Windows and roofs that fit the building",
+				items: [
+					"Every kind of building has its own windows now: a white frame and curtains at home, a silver shop front on the high street, tall stone windows at the bank and the town hall, bars at the police station, the gun shop and the pawn shop, and wired glass at the fire station and the garage. A window is still a window: it breaks and lets you in the same way everywhere.",
+					"The town hall has its clock tower on the roof, the fire station its hose tower and the police station its radio mast, and the bank and the town hall a stone cornice, so you can tell them apart from above.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Seasons, fruit trees and plants",
 				items: [
 					"Every town now has its own season: spring with lighter leaves and trees in blossom, summer, or autumn with yellow, orange and red trees and leaves on the ground. At Christmas the leafy trees stand bare with snow on their branches.",

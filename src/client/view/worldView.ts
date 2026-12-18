@@ -87,6 +87,7 @@ import {
 	SNOW_SHADE,
 } from "./seasonArt";
 import { isChristmas, Season, townSeason } from "shared/data/theme";
+import { drawCivicTower, drawCornice, hasCornice } from "./civicRoofs";
 import { bodyLength, bodyWidth, CAR_STYLES, doorHinge, VEHICLE_STYLES } from "shared/data/vehicles";
 
 const WHITE = COLORS.white;
@@ -2041,6 +2042,8 @@ export class WorldView {
 					o.alpha = roofA;
 					r.drawRect(cam, px, py, o);
 				}
+				// the bank's and the town hall's dressed-stone cornice over the parapet (EDI-27)
+				if (hasCornice(bt)) drawCornice(r, cam, p, roofA, isChristmas());
 			}
 		}
 		if (!isHouse) {
@@ -2090,7 +2093,10 @@ export class WorldView {
 				this.drawXmasLights(r, cam, parts, wx, wy, v, roofA);
 			}
 		} else {
-			this.drawRoofUnits(r, cam, wing, s.doorSide, wx, wy, roofA);
+			this.drawRoofUnits(r, cam, wing, s.doorSide, wx, wy, roofA, bt);
+			// the clock tower, the hose tower, the radio mast (EDI-27), on the vent's side of the back
+			const flip = hash01(wing.x, wing.y, 71) < 0.5 ? 1 : -1;
+			drawCivicTower(r, cam, bt, wing, s.doorSide, flip, sunX, sunY, roofA, isChristmas());
 		}
 		// darker eaves over the doorways and dark glass over the windows: the entrances read from above (with the art, the
 		// glass catches the light: EDI-18)
@@ -2143,6 +2149,7 @@ export class WorldView {
 		cx: number,
 		cy: number,
 		a: number,
+		bt = 0,
 	): void {
 		const ac = artId("acUnit");
 		const vent = artId("vent");
@@ -2157,7 +2164,8 @@ export class WorldView {
 			const big = k < 0;
 			const id = big ? ac : vent;
 			if (id === undefined) continue;
-			if (!big && h > 0.85) continue;
+			// the vent's corner holds the fire station's hose tower and the police mast (EDI-27)
+			if (!big && (h > 0.85 || bt === 24 || bt === 25)) continue;
 			const size = artSize(big ? "acUnit" : "vent");
 			const along = k * flip * (alongX ? s.w : s.h) * (0.26 + 0.06 * hash01(s.x, s.y + k, 72));
 			const back = (alongX ? s.h : s.w) * (0.24 + 0.06 * hash01(s.x + k, s.y, 73));
