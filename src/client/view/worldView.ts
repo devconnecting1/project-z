@@ -89,6 +89,8 @@ import {
 import { isChristmas, Season, townSeason } from "shared/data/theme";
 import { drawCivicTower, drawCornice, hasCornice } from "./civicRoofs";
 import { drawFlatRoofSnow, drawSidewalkSnow, drawSlopeSnow, drawStreetBanks } from "./snowView";
+import { drawDormers } from "./mansionRoof";
+import { isMansion } from "shared/game/townLots";
 import { bodyLength, bodyWidth, CAR_STYLES, doorHinge, VEHICLE_STYLES } from "shared/data/vehicles";
 
 const WHITE = COLORS.white;
@@ -2103,10 +2105,28 @@ export class WorldView {
 				}
 			}
 		}
-		if (isHouse) {
+		if (isHouse && isMansion(s)) {
+			// the mansion (EDI-28): a chimney at both ends of its main ridge and one on every other wing, and the
+			// dormers of the attic along the slope towards the street
+			let gable: Rect = wing;
+			for (const p of parts) {
+				if (wx >= p.x && wx <= p.x + p.w && wy >= p.y && wy <= p.y + p.h) gable = p;
+			}
+			drawDormers(r, cam, gable, s.doorSide, shades, roofA, xmas);
+			for (const p of parts) {
+				const alongX = p.w >= p.h;
+				const ks = p === gable ? [-0.4, 0.4] : [0];
+				for (const k of ks) {
+					const chx = alongX ? p.x + p.w / 2 + p.w * k : p.x + p.w / 2 + 22;
+					const chy = alongX ? p.y + p.h / 2 - 22 : p.y + p.h / 2 + p.h * k;
+					this.drawChimney(r, cam, chx, chy, roofA);
+				}
+			}
+			// at Christmas the mansion is always lit up (TEM-03)
+			if (isChristmas()) this.drawXmasLights(r, cam, parts, wx, wy, v, roofA);
+		} else if (isHouse) {
 			// a brick chimney on most houses, a quarter along the ridge of the roof part over the main wing
 			const hc = hash01(s.x, s.y, 61);
-			const chimney = artId("chimney");
 			if (hc < 0.7) {
 				let gable: Rect = wing;
 				for (const p of parts) {
@@ -2118,22 +2138,7 @@ export class WorldView {
 				const k = hc < 0.35 ? -0.28 : 0.28;
 				const chx = alongX ? gx + gable.w * k : gx + 22;
 				const chy = alongX ? gy - 22 : gy + gable.h * k;
-				if (chimney !== undefined) {
-					const o = artOpts(chimney, 32, 32, Z.roof + 3);
-					o.alpha = roofA;
-					r.drawRect(cam, chx, chy, o);
-				} else {
-					r.drawRect(cam, chx, chy, {
-						w: 28,
-						h: 28,
-						color: CHIMNEY,
-						alpha: roofA,
-						stroke: BLACK,
-						strokeAlpha: 0.5 * roofA,
-						strokeThickness: 2,
-						zIndex: Z.roof + 3,
-					});
-				}
+				this.drawChimney(r, cam, chx, chy, roofA);
 			}
 			// Christmas (TEM-03): a string of lights along both long eaves of the main gable, on most houses -- two
 			// sprites a house, static, and no light the horde reads (TEM-02)
@@ -2151,6 +2156,27 @@ export class WorldView {
 		if (s.openings !== undefined) this.interior.drawRoofMarks(r, cam, s, roofA, shades[3], v, true);
 		else this.drawPlainEntrance(r, cam, s, roofA, shades[3]);
 		return true;
+	}
+
+	/** a house's brick chimney at (x, y) on its roof: the art, or a flat brick square */
+	private drawChimney(r: Renderer, cam: Camera, x: number, y: number, a: number): void {
+		const chimney = artId("chimney");
+		if (chimney !== undefined) {
+			const o = artOpts(chimney, 32, 32, Z.roof + 3);
+			o.alpha = a;
+			r.drawRect(cam, x, y, o);
+			return;
+		}
+		r.drawRect(cam, x, y, {
+			w: 28,
+			h: 28,
+			color: CHIMNEY,
+			alpha: a,
+			stroke: BLACK,
+			strokeAlpha: 0.5 * a,
+			strokeThickness: 2,
+			zIndex: Z.roof + 3,
+		});
 	}
 
 	/** Christmas (TEM-03): lights along the two long eaves of the gable over the main wing (point wx, wy) */

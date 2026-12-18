@@ -1219,6 +1219,120 @@ function busStop(kit: TownKit, e: LotEdge, range: { a: number; b: number }): voi
 	}
 }
 
+// ---------------------------------------------------------------------------------------------- the mansion (EDI-28)
+
+/** the big house (1068 x 1068, some four a town) is a mansion: wider than any other house by a third */
+export const MANSION_MIN = 1000;
+
+/** Is this building the town's mansion (EDI-28)? */
+export function isMansion(s: { buildingType?: number; w: number; h: number }): boolean {
+	return s.buildingType === 2 && s.w >= MANSION_MIN && s.h >= MANSION_MIN;
+}
+
+/**
+ * A house's roof (EDI-28): the asphalt shingles of a North American street, not Dead Town's candy pastels (the
+ * real-world logic outranks the fidelity, DESIGN_RULES' order). One of nine shingle colours, each a touch lighter or
+ * darker from house to house, so a street is mostly greys and browns with a red, a green or a terracotta here and
+ * there. `pick` and `shade` are the house's own hashes (world.ts: by where it stands, never the town's rng); the
+ * mansion's roof is dark blue-grey slate, the one roof of the street that is not shingles. Here and not in world.ts:
+ * world.ts's chunk is at Luau's limit of locals.
+ */
+const HOUSE_SHINGLES: Array<[number, number, number, number]> = [
+	// r, g, b, weight
+	[86, 88, 94, 3], // charcoal
+	[104, 112, 124, 3], // slate grey
+	[124, 98, 78, 3], // weathered brown
+	[96, 82, 72, 2], // dark brown
+	[140, 136, 128, 2], // driftwood grey
+	[146, 72, 60, 1.5], // barn red
+	[84, 106, 88, 1.5], // forest green
+	[172, 104, 74, 1], // terracotta
+	[86, 108, 138, 1], // dusty blue
+];
+const HOUSE_SHINGLE_TOTAL = HOUSE_SHINGLES.reduce((a, c) => a + c[3], 0);
+const MANSION_SLATE = Color3.fromRGB(72, 80, 96);
+
+export function houseRoof(pick: number, shade: number, mansion: boolean): Color3 {
+	if (mansion) return MANSION_SLATE;
+	let left = pick * HOUSE_SHINGLE_TOTAL;
+	let c = HOUSE_SHINGLES[HOUSE_SHINGLES.size() - 1];
+	for (const s of HOUSE_SHINGLES) {
+		if (left < s[3]) {
+			c = s;
+			break;
+		}
+		left -= s[3];
+	}
+	const k = 0.92 + shade * 0.16;
+	return Color3.fromRGB(math.min(c[0] * k, 255), math.min(c[1] * k, 255), math.min(c[2] * k, 255));
+}
+
+/** the mansion's columns: two pairs about its door, the bank's stone columns (EDI-24): clear of the door's approach, two bodies between them */
+const MANSION_COLUMN = BANK_COLUMN;
+const MANSION_COLUMN_AT: ReadonlyArray<number> = [112, 240];
+
+/**
+ * The mansion's front (EDI-28): a portico of four columns before its door under a pediment roof (when nothing stands before it: 9 in 10) (the bank's
+ * "portico" canopy, without the alarm bell: no `bankId`), on a paved terrace the width of the colonnade. The columns
+ * stand BANK_COLUMN_GAP off the facade (no body fits behind one, as at the bank) and the walk to the door runs between
+ * the middle pair. Laid with the backyards, before the insides are planned, so no window opens behind a column; and
+ * from the house's own rect, never from the town's rng (every other solid of the town is the one it was).
+ */
+function mansionPortico(kit: TownKit, lot: Lot, e: LotEdge, b: Solid): void {
+	const ax = alongX(e.side);
+	const u0 = ax ? b.x : b.y;
+	const u1 = u0 + (ax ? b.w : b.h);
+	const near = ax ? b.y : b.x;
+	const far = near + (ax ? b.h : b.w);
+	const face = e.inward > 0 ? near - e.curb : e.curb - far;
+	const c1 = face - BANK_COLUMN_GAP;
+	const c0 = c1 - MANSION_COLUMN;
+	// a body walks between the sidewalk and the columns
+	if (c0 < TOWN.SIDEWALK + 48) return;
+	const door = (ax ? b.doorX : b.doorY) ?? (u0 + u1) / 2;
+	const spots: Array<Rect> = [];
+	let lo = door;
+	let hi = door;
+	for (const at of MANSION_COLUMN_AT) {
+		for (const sgn of [-1, 1]) {
+			const c = door + sgn * at;
+			if (c - MANSION_COLUMN / 2 < u0 + 8 || c + MANSION_COLUMN / 2 > u1 - 8) continue;
+			const r = edgeRect(e, c - MANSION_COLUMN / 2, c + MANSION_COLUMN / 2, c0, c1);
+			if (!kit.canPlace(r.x, r.y, r.w, r.h, 0)) continue;
+			spots.push(r);
+			lo = math.min(lo, c - MANSION_COLUMN / 2);
+			hi = math.max(hi, c + MANSION_COLUMN / 2);
+		}
+	}
+	if (spots.size() < 4) return;
+	// the colonnade must close off no ground a body reached (CID-05): a tree of the front yard standing before it sealed
+	// the bay between two columns against the facade (seeds 240600691, 378184614, 1763603783). Nothing standing within
+	// two bodies of the column fronts, and the colonnade as one block closes no pocket; else no portico
+	const band = edgeRect(e, lo, hi, c0, c1);
+	const before = edgeRect(e, lo - 24, hi + 24, c0 - 96, c0);
+	for (const q of kit.solidsIn(before.x, before.y, before.w, before.h)) if (standing(q)) return;
+	if (closesPocket(kit, band)) return;
+	// the paved terrace under the colonnade, from the column fronts to the facade (the footpath to the door crosses it)
+	const terrace = edgeRect(e, lo - 24, hi + 24, c0 - 16, face);
+	lot.ground.push({ ...terrace, kind: "patio" });
+	for (const r of spots) prop(kit, "column", r, false);
+	const roof = edgeRect(e, lo - BANK_PORTICO_EAVE, hi + BANK_PORTICO_EAVE, c0 + BANK_PORTICO_SHOW, face);
+	kit.add({
+		kind: "canopy",
+		x: roof.x,
+		y: roof.y,
+		w: roof.w,
+		h: roof.h,
+		hp: 999999,
+		hpMax: 999999,
+		destructible: false,
+		tags: "portico",
+		passable: true,
+		face: e.side,
+		canopyAlpha: 1,
+	});
+}
+
 // ---------------------------------------------------------------------------------------------- backyards (MOB-06)
 
 /** what a backyard may hold: tags, along, deep, low, the share of houses that have one, a container? */
@@ -1275,8 +1389,12 @@ export function furnishBackyards(kit: TownKit, lot: Lot): void {
 			}
 			return undefined;
 		};
+		const mansion = isMansion(b);
+		if (mansion) mansionPortico(kit, lot, e, b);
 		for (const [tags, along, deep, low, share, box] of YARD_THINGS) {
-			if (!kit.rng.chance(share)) continue;
+			// the mansion always has its pool (EDI-28); the roll is made all the same, so the town's rng runs as before
+			const rolled = kit.rng.chance(share);
+			if (!rolled && !(mansion && tags === "pool")) continue;
 			const r = tryAt(along, deep, true);
 			if (r !== undefined) {
 				prop(kit, tags, r, low, box ? { face: inwardSide(e.side), ...holds() } : { face: inwardSide(e.side) });

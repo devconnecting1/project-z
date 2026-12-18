@@ -695,12 +695,6 @@ export function treeHash(x: number, y: number, salt: number): number {
 	return s / TREE_P;
 }
 
-/** Dead Town colour recipe: make_colour_hsv(floor(irandom(250)/10)*10, 70, 190) */
-function deadTownHsv(x: number, y: number, salt: number): Color3 {
-	const hue = (math.floor(hash01(x, y, salt) * 26) * 10) / 255;
-	return Color3.fromHSV(hue, 70 / 255, 190 / 255);
-}
-
 interface BuildingDef {
 	type: number;
 	w: number;
@@ -1199,7 +1193,13 @@ function addBuilding(g: Gen, lot: Lot, b: BuildingDef, r: Rect, e: LotEdge, door
 	else if (side === "bottom") doorY = r.y + r.h - T / 2;
 	else if (side === "left") doorX = r.x + T / 2;
 	else doorX = r.x + r.w - T / 2;
-	const roof = SHOP_ROOF[b.type] ?? deadTownHsv(r.x, r.y, b.type);
+	const roof =
+		SHOP_ROOF[b.type] ??
+		TL.houseRoof(
+			hash01(r.x, r.y, b.type),
+			hash01(r.x, r.y, b.type + 3),
+			b.type === 2 && r.w >= TL.MANSION_MIN && r.h >= TL.MANSION_MIN,
+		);
 	const rec = addSolid(w, {
 		kind: "building",
 		x: r.x,
