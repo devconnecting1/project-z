@@ -19,6 +19,13 @@ export const COLORS = {
 	floorKitchen: Color3.fromRGB(176, 164, 140),
 	floorBath: Color3.fromRGB(184, 196, 200),
 	floorConcrete: Color3.fromRGB(128, 128, 124),
+	// the floors that say which building it is (EDI-30)
+	floorMarble: Color3.fromRGB(214, 208, 196),
+	floorParquet: Color3.fromRGB(150, 112, 72),
+	floorChecker: Color3.fromRGB(140, 138, 134),
+	// warm beige, never green: the zombies are green, and they must read on every floor (legibility first)
+	floorLino: Color3.fromRGB(190, 180, 160),
+	floorTerracotta: Color3.fromRGB(176, 104, 72),
 	/** furniture: wood, dark wood, upholstery, sheets, porcelain, steel, glass, rugs, paper, a chalkboard */
 	furnWood: Color3.fromRGB(128, 90, 58),
 	furnDark: Color3.fromRGB(74, 56, 44),

@@ -278,6 +278,11 @@ const FLOOR_ART: Record<FloorKind, WorldArtName> = {
 	kitchen: "floorKitchen",
 	bath: "floorBath",
 	concrete: "concrete",
+	marble: "floorMarble",
+	parquet: "floorParquet",
+	checker: "floorChecker",
+	lino: "floorLino",
+	terracotta: "floorTerracotta",
 };
 /** half the width of a flat roof's seam cover: the parapet's rim (4 texels), the flat drawing's stroke (3 px) */
 const SEAM_RIM_ART = 16;

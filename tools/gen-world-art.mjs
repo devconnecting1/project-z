@@ -820,6 +820,97 @@ function floorTiles(size, tile, base, seed, checker, { chips = 0 } = {}) {
 }
 
 /**
+ * Marble (EDI-30): big cream slabs, each a touch warmer or cooler, soft grey veins wandering across them, and a fine
+ * grout line -- the mansion's front hall, the bank's and the town hall's lobbies.
+ */
+function marble(size, base, seed) {
+	const t = new Tex(size, size, true);
+	const r = rng(seed);
+	const slab = 16;
+	const n = size / slab;
+	const tones = [];
+	for (let i = 0; i < n * n; i++) tones.push((r() - 0.5) * 8);
+	for (let y = 0; y < size; y++) {
+		for (let x = 0; x < size; x++) {
+			const tx = Math.floor(x / slab);
+			const ty = Math.floor(y / slab);
+			let c = add(base, tones[ty * n + tx] + (r() - 0.5) * 3);
+			const u = x % slab;
+			const v = y % slab;
+			if (u === 1 || v === 1) c = add(c, 4);
+			if (u === 0 || v === 0) c = add(base, -20);
+			t.set(x, y, c);
+		}
+	}
+	// the veins: one faint random walk a slab, a little darker and greyer than the stone (never a crack)
+	for (let s = 0; s < n * n; s++) {
+		let x = Math.floor(r() * size);
+		let y = Math.floor(r() * size);
+		const len = 6 + Math.floor(r() * 8);
+		const dx = r() < 0.5 ? 1 : -1;
+		for (let i = 0; i < len; i++) {
+			if (x % slab !== 0 && y % slab !== 0) t.set(x, y, mix(add(base, -10), [170, 170, 176], 0.25));
+			x = (x + (r() < 0.6 ? dx : 0) + size) % size;
+			y = (y + (r() < 0.7 ? 1 : 0)) % size;
+		}
+	}
+	return t;
+}
+
+/**
+ * Parquet (EDI-30): oak blocks laid in a basket weave -- squares of three short boards, every other square turned --
+ * each board its own tone, a dark joint between them. The mansion's living and dining rooms.
+ */
+function parquet(size, base, seed) {
+	const t = new Tex(size, size, true);
+	const r = rng(seed);
+	const sq = 8;
+	const board = sq / 2;
+	const n = size / sq;
+	const tones = [];
+	for (let i = 0; i < n * n * 2; i++) tones.push((r() - 0.5) * 18);
+	for (let y = 0; y < size; y++) {
+		for (let x = 0; x < size; x++) {
+			const bx = Math.floor(x / sq);
+			const by = Math.floor(y / sq);
+			const turned = (bx + by) % 2 === 1;
+			const along = turned ? y % sq : x % sq;
+			const across = turned ? x % sq : y % sq;
+			const b = Math.floor(across / board);
+			let c = add(base, tones[(by * n + bx) * 2 + b] + (r() - 0.5) * 4);
+			if (across % board === board - 1) c = add(c, -20);
+			else if (across % board === 0) c = add(c, 5);
+			if (along === sq - 1) c = add(c, -12);
+			t.set(x, y, c);
+		}
+	}
+	return t;
+}
+
+/** Checker tiles (EDI-30): the diner's dining room, cream and slate rather than black and white -- muted so a zombie
+ * or an item on the floor still reads at a glance (legibility first) -- worn a little */
+function checkerTiles(size, seed) {
+	const t = new Tex(size, size, true);
+	const r = rng(seed);
+	const tile = 8;
+	const light = [204, 198, 186];
+	const dark = [104, 104, 112];
+	for (let y = 0; y < size; y++) {
+		for (let x = 0; x < size; x++) {
+			const odd = (Math.floor(x / tile) + Math.floor(y / tile)) % 2 === 1;
+			let c = add(odd ? dark : light, (r() - 0.5) * 6);
+			const u = x % tile;
+			const v = y % tile;
+			if (u === 1 || v === 1) c = add(c, 6);
+			else if (u === tile - 1 || v === tile - 1) c = add(c, -6);
+			if (u === 0 || v === 0) c = [120, 118, 112];
+			t.set(x, y, c);
+		}
+	}
+	return t;
+}
+
+/**
  * An interior wall's outline and the shadow at its foot (ART-12), one 9-slice drawn round every wall: its centre is
  * the wall's own rect, opaque WHITE (tinted to the outline's colour, `imageTint`: the dark rect the plaster sits on,
  * showing a texel wide where the wall is free), and its three-texel border the shadow on the floor, dark at the
@@ -2769,6 +2860,17 @@ function build() {
 	add_("floorCarpet", "tile", carpet(16, C.floorCarpet, 47), "bedroom / office carpet: a low loop pile");
 	add_("floorKitchen", "tile", floorTiles(16, 8, C.floorKitchen, 45, true), "kitchen floor: checker tiles");
 	add_("floorBath", "tile", floorTiles(16, 4, C.floorBath, 46, false), "bathroom / cold room: small tiles");
+	// the floors that say which building it is (EDI-30)
+	add_("floorMarble", "tile", marble(32, C.floorMarble, 81), "mansion hall, bank and town hall lobby: marble slabs");
+	add_("floorParquet", "tile", parquet(32, C.floorParquet, 82), "mansion living and dining: oak parquet");
+	add_("floorChecker", "tile", checkerTiles(32, 83), "diner and restaurant: black and white checker tiles");
+	add_(
+		"floorLino",
+		"tile",
+		floorTiles(32, 16, C.floorLino, 84, false, { chips: 0.06 }),
+		"school, hospital, offices: linoleum",
+	);
+	add_("floorTerracotta", "tile", floorTiles(16, 8, C.floorTerracotta, 85, false), "bakery: terracotta tiles");
 	add_(
 		"wallShade",
 		"slice",
