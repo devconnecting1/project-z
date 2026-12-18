@@ -33,7 +33,7 @@
  * test:items).
  */
 import { EQUIP_NAV, EquipNav } from "shared/data/equips";
-import { MAP } from "shared/engine/mapColors";
+import { MAP, mapPalette, mapRoof } from "shared/engine/mapColors";
 import { buildingLift, isCivicType } from "shared/game/mapModel";
 import { TOWN } from "shared/engine/constants";
 import type { PlayerSaveData } from "shared/game/save";
@@ -537,9 +537,15 @@ export class HudNav {
 		const x0 = x - MAP_DRAW_RANGE;
 		const y0 = y - MAP_DRAW_RANGE;
 		const span = MAP_DRAW_RANGE * 2;
+		// the town in the season drawn (TEM-06): under snow at Christmas
+		const M = mapPalette();
 		// the forest of the border and the land inside it
-		if (this.forest !== undefined) this.placeRect(this.forest, x0, y0, 0, 0, world.width, world.height);
+		if (this.forest !== undefined) {
+			this.placeRect(this.forest, x0, y0, 0, 0, world.width, world.height);
+			if (this.forest.BackgroundColor3 !== M.forest) this.forest.BackgroundColor3 = M.forest;
+		}
 		if (this.land !== undefined) {
+			if (this.land.BackgroundColor3 !== M.blockResidential) this.land.BackgroundColor3 = M.blockResidential;
 			this.placeRect(
 				this.land,
 				x0,
@@ -556,12 +562,14 @@ export class HudNav {
 		for (const lot of world.lots) {
 			if (n >= MAX_LOTS) break;
 			if (!this.placeRect(this.lotSidewalks[n], x0, y0, lot.x, lot.y, lot.w, lot.h)) continue;
+			if (this.lotSidewalks[n].BackgroundColor3 !== M.sidewalk)
+				this.lotSidewalks[n].BackgroundColor3 = M.sidewalk;
 			this.placeRect(this.lotYards[n], x0, y0, lot.yard.x, lot.yard.y, lot.yard.w, lot.yard.h);
-			let tone = MAP.blockResidential;
-			if (lot.kind === "plaza") tone = MAP.plaza;
-			else if (lot.zone === "commercial") tone = MAP.blockCommercial;
-			else if (lot.kind === "park") tone = MAP.park;
-			else if (lot.zone === "civic") tone = MAP.blockCivic;
+			let tone = M.blockResidential;
+			if (lot.kind === "plaza") tone = M.plaza;
+			else if (lot.zone === "commercial") tone = M.blockCommercial;
+			else if (lot.kind === "park") tone = M.park;
+			else if (lot.zone === "civic") tone = M.blockCivic;
 			if (this.lotYards[n].BackgroundColor3 !== tone) this.lotYards[n].BackgroundColor3 = tone;
 			n++;
 			// what the lot holds besides grass: a parking lot, a forecourt, a school yard, bare earth
@@ -579,14 +587,14 @@ export class HudNav {
 				if (!this.placeRect(this.specials[sp], x0, y0, g.x, g.y, g.w, g.h)) continue;
 				const st =
 					g.kind === "parking"
-						? MAP.parking
+						? M.parking
 						: g.kind === "apron"
-							? MAP.apron
+							? M.apron
 							: g.kind === "playground"
-								? MAP.playground
+								? M.playground
 								: g.kind === "bed"
-									? MAP.park
-									: MAP.waste;
+									? M.park
+									: M.waste;
 				if (this.specials[sp].BackgroundColor3 !== st) this.specials[sp].BackgroundColor3 = st;
 				sp++;
 			}
@@ -615,7 +623,14 @@ export class HudNav {
 			const lift = buildingLift(btype);
 			// 1 or 2 px of the well, whatever the canvas's size
 			const shift = ((lift >= 64 ? 2 : 1) / MAP_SIDE) * MAP_RANGE * 2;
-			const tone = s.roofColor ?? (btype <= 2 ? MAP.house : isCivicType(btype) ? MAP.civic : MAP.shop);
+			const tone =
+				s.roofColor !== undefined
+					? mapRoof(s.roofColor)
+					: btype <= 2
+						? M.house
+						: isCivicType(btype)
+							? M.civic
+							: M.shop;
 			const parts = s.parts !== undefined && s.parts.size() > 0 ? s.parts : [s];
 			for (const p of parts) {
 				if (b >= MAX_BLOCKS) break;

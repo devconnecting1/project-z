@@ -1,3 +1,4 @@
+import { isChristmas } from "shared/data/theme";
 import { COLORS } from "./colors";
 
 /**
@@ -51,3 +52,46 @@ export const MAP = {
 	ally: Color3.fromRGB(240, 240, 240),
 	camp: Color3.fromRGB(240, 170, 40),
 } as const;
+
+/** the snow of the town at Christmas, the same tones as the lawn art (client/view/seasonArt.ts SNOW, SNOW_LIT, SNOW_SHADE) */
+const SNOW = Color3.fromRGB(226, 232, 238);
+const SNOW_LIT = Color3.fromRGB(244, 247, 250);
+const SNOW_SHADE = Color3.fromRGB(190, 202, 216);
+/** how far a roof goes toward the snow on the map: from above most of a roof is snow, its colour shows at the eaves (TEM-03) */
+export const MAP_ROOF_SNOW = 0.5;
+
+/**
+ * The maps at Christmas (TEM-06): the same town under snow, as worldView draws it -- the lawns, the parks, the medians and
+ * the border forest snowed on, the sidewalks dusted, the roofs mostly white with their own hue kept, the crowns frosted.
+ * The streets stay their asphalt (ploughed), so the street grid reads as well as in summer; the chips and the markers
+ * keep their colours.
+ */
+export const MAP_WINTER: typeof MAP = {
+	...MAP,
+	forest: COLORS.borderForest.Lerp(SNOW_SHADE, 0.45),
+	forestEdge: COLORS.borderForest.Lerp(SNOW_SHADE, 0.45).Lerp(SNOW, 0.35),
+	sidewalk: COLORS.sidewalk.Lerp(SNOW, 0.3),
+	blockResidential: SNOW,
+	// a park a shade bluer than a yard: the one big snowfield still reads as the park
+	park: SNOW.Lerp(SNOW_SHADE, 0.45),
+	plaza: COLORS.sidewalk.Lerp(SNOW, 0.45),
+	blockCommercial: COLORS.sidewalk.Lerp(SNOW, 0.45),
+	blockCivic: COLORS.sidewalk.Lerp(SNOW, 0.45),
+	median: SNOW,
+	tree: COLORS.treeLeaf.Lerp(Color3.fromRGB(214, 226, 230), 0.34),
+	playground: COLORS.dirtPath.Lerp(SNOW, 0.6),
+	waste: COLORS.dirtPath.Lerp(SNOW, 0.5),
+	house: Color3.fromRGB(226, 218, 200).Lerp(SNOW_LIT, MAP_ROOF_SNOW),
+	shop: Color3.fromRGB(236, 206, 150).Lerp(SNOW_LIT, MAP_ROOF_SNOW),
+	civic: Color3.fromRGB(232, 232, 236).Lerp(SNOW_LIT, MAP_ROOF_SNOW),
+};
+
+/** the maps' palette in the season drawn (TEM-06): MAP, or MAP_WINTER at Christmas */
+export function mapPalette(): typeof MAP {
+	return isChristmas() ? MAP_WINTER : MAP;
+}
+
+/** a building's own roof colour as the maps draw it: at Christmas most of it white, its hue kept (TEM-06) */
+export function mapRoof(c: Color3): Color3 {
+	return isChristmas() ? c.Lerp(SNOW_LIT, MAP_ROOF_SNOW) : c;
+}
