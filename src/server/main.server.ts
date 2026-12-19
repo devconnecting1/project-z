@@ -2266,7 +2266,8 @@ startRooms({ match, host: () => mpHost, floodDrop: (player, malformed) => floodD
 			if (kind === "room") return activeRooms()?.match.roomKind() === "public" ? "public" : "private";
 			return "private";
 		},
-		warn: (what, detail) => warn(`[${GAME_NAME}] ${what}: ${detail}`),
+		// a fixed sentence: the error text changes between occurrences (test:analytics, the warn() rule)
+		warn: what => warn(`[${GAME_NAME}] ${what}`),
 	});
 }
 
