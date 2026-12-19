@@ -2694,6 +2694,30 @@ class Planner {
 	}
 
 	/**
+	 * A block of `cols` pieces side by side along u and two rows back to back (EDI-33: clothes rails, glass cases),
+	 * free standing like an island near the middle (moved by du, dv): the front row faces the front, the back row the
+	 * back. The pieces of a block touch (EDI-11's no-gap case); the block keeps PATH to the walls and everything else.
+	 */
+	block(ctx: RoomCtx, kind: FurnitureKind, len: number, depth: number, cols: number, du = 0, dv = 0): boolean {
+		const r = biggest(ctx).inner;
+		const w = len * cols;
+		const h = depth * 2;
+		const cu = (r.u0 + r.u1) / 2 + du;
+		const cv = (r.v0 + r.v1) / 2 + dv;
+		for (const [ou, ov] of ISLAND_OFFSETS) {
+			const u0 = math.floor(cu + ou - w / 2);
+			const v0 = math.floor(cv + ov - h / 2);
+			if (!this.fits(lr(u0, u0 + w, v0, v0 + h), r, true)) continue;
+			for (let i = 0; i < cols; i++) {
+				this.place(ctx, lr(u0 + i * len, u0 + (i + 1) * len, v0, v0 + depth), kind, "F");
+				this.place(ctx, lr(u0 + i * len, u0 + (i + 1) * len, v0 + depth, v0 + h), kind, "K");
+			}
+			return true;
+		}
+		return false;
+	}
+
+	/**
 	 * Two pieces back to back, out from a wall (EDI-32: the offices' desks): one block of `2 × depth` along the wall and
 	 * `len` out from it, placed like any piece against a wall, then split down the middle so each half faces its own
 	 * open side (its chair there). The halves touch (EDI-11's no-gap case); the block keeps PATH to everything else.
@@ -3896,6 +3920,9 @@ function furnishTown(pl: Planner, ctx: RoomCtx, bt: number): boolean {
 		pl.againstWall(ctx, "rack", 160, 44, "K");
 		pl.againstWall(ctx, "counter", 136, 44);
 		pl.againstWall(ctx, "cabinet", 56, 36);
+		// EDI-33: the mechanics' lockers and a second rack of parts and tyres
+		pl.againstWall(ctx, "lockers", 128, 32);
+		pl.againstWall(ctx, "rack", 112, 44);
 		return true;
 	}
 	if (k === "galley" && bt === 19) {
@@ -3938,20 +3965,31 @@ function furnishTown(pl: Planner, ctx: RoomCtx, bt: number): boolean {
 		pl.againstWall(ctx, "shelf", 180, 36, "K");
 		pl.againstWall(ctx, "rack", 140, 44);
 		pl.aisles(ctx, "gondola", 48);
+		// EDI-33: the paint and the fittings on the walls left over
+		pl.againstWall(ctx, "shelf", 140, 36);
+		pl.againstWall(ctx, "rack", 112, 44);
 		return true;
 	}
 	if (bt === 17) {
 		// the auto repair shop's counter: the till and a shelf of parts
 		pl.againstWall(ctx, "checkout", 112, 52, "K");
 		pl.againstWall(ctx, "shelf", 112, 36);
+		// EDI-33: the bench to wait on, the drinks machine, the parts on a second wall
+		pl.againstWall(ctx, "bench", 112, 36);
+		pl.againstWall(ctx, "vending", 56, 44);
+		pl.againstWall(ctx, "shelf", 140, 36);
 		return true;
 	}
 	if (bt === 18) {
 		// electronics: wall shelves, a display table in the middle, the till by the door
 		pl.againstWall(ctx, "shelf", 180, 36, "K");
 		pl.againstWall(ctx, "shelf", 140, 36);
-		pl.island(ctx, "display", 150, 44, true, 0, 30);
+		// EDI-33: two tables of phones and consoles back to back (one where they do not fit)
+		if (!pl.block(ctx, "display", 150, 44, 1, 0, 30)) pl.island(ctx, "display", 150, 44, true, 0, 30);
 		pl.againstWall(ctx, "checkout", 112, 52, "L");
+		// EDI-33: the wall of television sets
+		pl.againstWall(ctx, "tv", 96, 28);
+		pl.againstWall(ctx, "tv", 96, 28);
 		return true;
 	}
 	if (bt === 19) {
@@ -3959,6 +3997,11 @@ function furnishTown(pl: Planner, ctx: RoomCtx, bt: number): boolean {
 		pl.island(ctx, "display", 180, 44, true, 0, -20);
 		pl.againstWall(ctx, "shelf", 160, 36, "K");
 		pl.againstWall(ctx, "checkout", 96, 44, "L");
+		// EDI-33: the drinks fridge, a café table or two by the window, a plant
+		pl.againstWall(ctx, "coldcase", 96, 44);
+		pl.againstWall(ctx, "table", 72, 72);
+		pl.againstWall(ctx, "table", 72, 72);
+		pl.filler(ctx, "plant", 40, 40);
 		return true;
 	}
 	if (bt === 20) {
@@ -3967,6 +4010,9 @@ function furnishTown(pl: Planner, ctx: RoomCtx, bt: number): boolean {
 		pl.island(ctx, "display", 140, 44, true, 90, 10);
 		pl.againstWall(ctx, "shelf", 160, 36, "K");
 		pl.againstWall(ctx, "checkout", 96, 44, "L");
+		// EDI-33: a television someone pawned, a second shelf of whatever was brought in
+		pl.againstWall(ctx, "tv", 72, 24);
+		pl.againstWall(ctx, "shelf", 140, 36);
 		return true;
 	}
 	if (bt === 21) {
@@ -4216,17 +4262,32 @@ function furnish(pl: Planner, ctx: RoomCtx, bt: number): void {
 			pl.againstWall(ctx, "shelf", 180, 36, "K");
 			pl.againstWall(ctx, "shelf", 160, 36);
 			pl.againstWall(ctx, "shelf", 140, 36);
-			pl.island(ctx, "display", 150, 44, true, 0, 40);
+			// EDI-33: two glass cases back to back of what was sold over the counter (one where they do not fit), the
+			// till by the door, a bench to wait for the prescription on
+			if (!pl.block(ctx, "display", 150, 44, 1, 0, 40)) pl.island(ctx, "display", 150, 44, true, 0, 40);
+			pl.againstWall(ctx, "checkout", 112, 52, "L");
+			pl.againstWall(ctx, "bench", 112, 36);
+			pl.filler(ctx, "plant", 40, 40);
 		} else if (bt === 9) {
 			pl.againstWall(ctx, "gunrack", 180, 28, "K");
 			pl.againstWall(ctx, "gunrack", 150, 28);
 			pl.againstWall(ctx, "gunrack", 120, 28);
 			pl.island(ctx, "display", 170, 44, true);
+			// EDI-33: the till by the door, a second glass case of handguns
+			pl.againstWall(ctx, "checkout", 112, 52, "L");
+			pl.againstWall(ctx, "display", 140, 44);
 		} else if (bt === 10) {
 			pl.againstWall(ctx, "shelf", 160, 36, "K");
-			pl.island(ctx, "clothesrack", 110, 32, true, -80, 0);
-			pl.island(ctx, "clothesrack", 110, 32, true, 80, 0);
+			// EDI-33: four rails in a block, two back to back (the two apart where the block does not fit)
+			if (!pl.block(ctx, "clothesrack", 110, 32, 2)) {
+				pl.island(ctx, "clothesrack", 110, 32, true, -80, 0);
+				pl.island(ctx, "clothesrack", 110, 32, true, 80, 0);
+			}
 			pl.againstWall(ctx, "checkout", 112, 52, "L");
+			// EDI-33: the folded shelves on a side wall, the fitting room's bench, a plant
+			pl.againstWall(ctx, "shelf", 140, 36);
+			pl.againstWall(ctx, "bench", 112, 36);
+			pl.filler(ctx, "plant", 40, 40);
 		} else {
 			// markets and the gas station shop: cold cases along the back wall, checkouts, aisles
 			const cold =
@@ -4235,6 +4296,10 @@ function furnish(pl: Planner, ctx: RoomCtx, bt: number): void {
 				pl.againstWall(ctx, "coldcase", 140, 44);
 			if (cold && bt === 7) pl.againstWall(ctx, "coldcase", 200, 44);
 			pl.aisles(ctx, "gondola", 48);
+			// EDI-33: the walls the aisles leave, shelves of snacks and newspapers; the gas station's drinks fridge
+			pl.againstWall(ctx, "shelf", 180, 36);
+			if (!pl.againstWall(ctx, "shelf", 160, 36)) pl.againstWall(ctx, "shelf", 140, 36);
+			if (bt === 5) pl.againstWall(ctx, "coldcase", 96, 44);
 		}
 	} else if (k === "stock") {
 		if (!pl.againstWall(ctx, "rack", 160, 44, "K")) pl.againstWall(ctx, "rack", 112, 44);
