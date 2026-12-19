@@ -436,6 +436,8 @@ export type ShadowFn = (x: number, y: number, len: number) => { x: number; y: nu
 /** draws an electric build where it stands, or answers false (client/view/machinesView.ts, ELE-01..08) */
 export interface MachineDrawer {
 	draw(r: Renderer, cam: Camera, s: Solid): boolean;
+	/** the builds that are not machines (ART-20): the desks, barricades, doors, fires, trap and furnace */
+	drawBuild?(r: Renderer, cam: Camera, s: Solid): boolean;
 }
 
 export class WorldView {
@@ -839,7 +841,7 @@ export class WorldView {
 					drawVaultDoor(r, cam, s, world);
 				} else if (
 					this.machines === undefined ||
-					(!this.machines.draw(r, cam, s) && !this.machines.drawBuild(r, cam, s))
+					(!this.machines.draw(r, cam, s) && this.machines.drawBuild?.(r, cam, s) !== true)
 				) {
 					this.drawStructure(r, cam, s);
 				}
