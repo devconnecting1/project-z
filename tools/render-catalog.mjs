@@ -2141,11 +2141,10 @@ section(
 					`kind ${def.kind} x${k}`,
 				);
 			}
-			// the build ghost: a flat green/red box (client/systems/build.ts draw), whatever is being placed
-			sheet.head(
-				"the placement ghost (build.ts): the same flat box for every build, green = valid, red = invalid",
-			);
-			for (const id of [2, 4, 10, 14]) {
+			// the build ghost (client/systems/build.ts draw): the piece itself, see-through, in a green or red box
+			sheet.head("the placement ghost (build.ts): the piece itself, see-through, in a green (valid) or red box");
+			const ghostArt = new MachinesView(() => ({ x: 0, y: 0 }));
+			for (const id of [0, 2, 4, 10, 14, 17]) {
 				const def = PL.PLACEABLES[id];
 				const rect = { x: 90000, y: 90000, w: def.w * 2 + 60, h: Math.max(def.h, 64) + 40 };
 				const k = 3;
@@ -2153,12 +2152,19 @@ section(
 				st.r.beginFrame();
 				groundTile(st, rect, "grass", COLORS.grass);
 				for (const [i, color] of [COLORS.uiGreen, COLORS.uiRed].entries()) {
-					st.r.drawRect(st.cam, rect.x + 30 + def.w / 2 + i * (def.w + 0), rect.y + rect.h / 2, {
+					const cx = rect.x + 30 + def.w / 2 + i * (def.w + 0);
+					const cy = rect.y + rect.h / 2;
+					const art =
+						typeof ghostArt.ghost === "function" &&
+						ghostArt.ghost(st.r, st.cam, def.tag, cx, cy, false, 0.55, Z.outline);
+					st.r.drawRect(st.cam, cx, cy, {
 						w: def.w,
 						h: def.h,
 						color,
-						alpha: 0.45,
-						zIndex: Z.outline,
+						alpha: art ? (i === 0 ? 0.2 : 0.4) : 0.45,
+						stroke: art ? color : undefined,
+						strokeThickness: 2,
+						zIndex: Z.outline + 6,
 					});
 				}
 				sheet.add(

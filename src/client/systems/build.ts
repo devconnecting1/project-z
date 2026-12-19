@@ -8,6 +8,7 @@ import { ItemKind } from "shared/data/kinds";
 import { countItem, removeItem } from "shared/sim/inventory";
 import { buildUnconfirmed, noteBuildEdge, serverOwnsWorld } from "../net/authority";
 import { notePlaced, noteRefused } from "./buildCues";
+import { MachinesView } from "../view/machinesView";
 import { GameRefs } from "./types";
 
 /*
@@ -34,6 +35,9 @@ export interface Ghost {
 	valid: boolean;
 }
 
+/** the ghost's drawing: the build's own sprite (no shadow: a ghost casts none) */
+const GHOST_ART = new MachinesView(() => ({ x: 0, y: 0 }));
+
 export class BuildSystem {
 	/** the ghost's cell on the placement grid (the sticky deadband's memory), before any snap into an opening */
 	private gridX = 0;
@@ -43,6 +47,9 @@ export class BuildSystem {
 	private ghostW = 0;
 	private ghostH = 0;
 	private ghostValid = false;
+	/** what the ghost is (its tag) and whether it stands turned a quarter (a rotated or snapped barricade or door) */
+	private ghostTag = "";
+	private ghostTurned = false;
 	/** false until the first frame of build mode, so the ghost does not stick to a stale cell */
 	private hasGhost = false;
 	private rot = 0;
@@ -117,6 +124,8 @@ export class BuildSystem {
 		this.ghostY = g.y;
 		this.ghostW = g.w;
 		this.ghostH = g.h;
+		this.ghostTag = def.tag;
+		this.ghostTurned = def.rotatable && g.w !== def.w;
 		this.hasGhost = true;
 		this.ghostValid = placementValid(refs.world, g, refs.players, refs.zombies, def);
 	}
@@ -171,12 +180,19 @@ export class BuildSystem {
 	draw(renderer: Renderer, cam: Camera): void {
 		if (!this.active || this.ghostW <= 0) return;
 		const color = this.ghostValid ? COLORS.uiGreen : COLORS.uiRed;
-		renderer.drawRect(cam, this.ghostX + this.ghostW / 2, this.ghostY + this.ghostH / 2, {
+		const cx = this.ghostX + this.ghostW / 2;
+		const cy = this.ghostY + this.ghostH / 2;
+		// the piece itself, see-through (the owner, 2026-12-19: it was the same flat box for every build), in a box of
+		// the verdict's colour: green where it can stand, red where it cannot
+		const art = GHOST_ART.ghost(renderer, cam, this.ghostTag, cx, cy, this.ghostTurned, 0.55, Z.outline);
+		renderer.drawRect(cam, cx, cy, {
 			w: this.ghostW,
 			h: this.ghostH,
 			color,
-			alpha: 0.45,
-			zIndex: Z.outline,
+			alpha: art ? (this.ghostValid ? 0.2 : 0.4) : 0.45,
+			stroke: color,
+			strokeThickness: 2,
+			zIndex: Z.outline + 6,
 		});
 	}
 

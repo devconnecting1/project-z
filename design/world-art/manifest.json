@@ -1174,6 +1174,102 @@
 			"description": "the cooker: a steel top with two plates and the knobs"
 		},
 		{
+			"name": "buildWorkbench",
+			"file": "buildWorkbench.png",
+			"kind": "sprite",
+			"w": 24,
+			"h": 18,
+			"description": "the craft desk: a wooden bench of planks, a vise, a saw and a hammer on it"
+		},
+		{
+			"name": "buildWorkbenchPro",
+			"file": "buildWorkbenchPro.png",
+			"kind": "sprite",
+			"w": 28,
+			"h": 20,
+			"description": "the pro craft desk: a steel bench, the blue tool drawers, a red vise and a drill"
+		},
+		{
+			"name": "buildBarricadeWood",
+			"file": "buildBarricadeWood.png",
+			"kind": "sprite",
+			"w": 32,
+			"h": 8,
+			"description": "the wooden barricade: two planks nailed to two short boards"
+		},
+		{
+			"name": "buildBarricadeSteel",
+			"file": "buildBarricadeSteel.png",
+			"kind": "sprite",
+			"w": 32,
+			"h": 8,
+			"description": "the steel barricade: a ribbed steel plate, riveted"
+		},
+		{
+			"name": "buildDoorWood",
+			"file": "buildDoorWood.png",
+			"kind": "sprite",
+			"w": 24,
+			"h": 6,
+			"description": "the wooden door, seen from above: its planks and the handle"
+		},
+		{
+			"name": "buildDoorSteel",
+			"file": "buildDoorSteel.png",
+			"kind": "sprite",
+			"w": 24,
+			"h": 6,
+			"description": "the steel door, seen from above: the plate, the groove and the handle"
+		},
+		{
+			"name": "buildCampfire",
+			"file": "buildCampfire.png",
+			"kind": "sprite",
+			"w": 16,
+			"h": 16,
+			"description": "the campfire: a ring of stones, two crossed logs on the coal"
+		},
+		{
+			"name": "buildBrazier",
+			"file": "buildBrazier.png",
+			"kind": "sprite",
+			"w": 16,
+			"h": 16,
+			"description": "the brazier: a round steel bowl of coal"
+		},
+		{
+			"name": "buildFlame",
+			"file": "buildFlame.png",
+			"kind": "sprite",
+			"w": 10,
+			"h": 10,
+			"description": "the fire over a lit campfire or brazier (it flickers)"
+		},
+		{
+			"name": "buildTrap",
+			"file": "buildTrap.png",
+			"kind": "sprite",
+			"w": 16,
+			"h": 16,
+			"description": "the trap: an open bear trap, the jaws and their teeth round the pan"
+		},
+		{
+			"name": "buildFurnace",
+			"file": "buildFurnace.png",
+			"kind": "sprite",
+			"w": 14,
+			"h": 12,
+			"description": "the electric furnace: a steel box, its mouth and the blue control strip"
+		},
+		{
+			"name": "buildFurnaceGlow",
+			"file": "buildFurnaceGlow.png",
+			"kind": "sprite",
+			"w": 8,
+			"h": 3,
+			"description": "the electric furnace's mouth, glowing while it works"
+		},
+		{
 			"name": "floorCarpet",
 			"file": "floorCarpet.png",
 			"kind": "tile",

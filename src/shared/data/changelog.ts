@@ -193,6 +193,14 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Builds you can recognise",
+				items: [
+					"The craft desks, the wooden and steel barricades and doors, the campfire, the brazier, the trap and the electric furnace have their own pixel art: a workbench with its vise and tools, planks and steel plates, stones round a fire that flickers when it is lit.",
+					"While you place a build you see the piece itself, see-through, in a green box where it can go and a red one where it cannot.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Fuller shops",
 				items: [
 					"The clothing store has a block of four clothes rails, the folded shelves, a bench by the fitting room and a plant.",

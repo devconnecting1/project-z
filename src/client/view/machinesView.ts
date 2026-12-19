@@ -221,6 +221,28 @@ const BASE_SPRITE: Record<string, string> = {
 	cooker: "cooker",
 };
 
+/**
+ * The builds that are not machines, by tag: their sprite, and what is drawn over it while it works (ART-02, the owner
+ * 2026-12-19). A night desk is a desk (the same tag), so it looks like one.
+ */
+const BUILD_SPRITE: Record<string, string> = {
+	craftdesk: "workbench",
+	craftdesk_pro: "workbenchPro",
+	barricade: "barricadeWood",
+	iron_barricade: "barricadeSteel",
+	door: "doorWood",
+	iron_door: "doorSteel",
+	campfire: "campfire",
+	brazier: "brazier",
+	trap: "trap",
+	furnace: "furnace",
+};
+
+/** a build's body sprite by its tag (a machine's or another build's), or undefined (the vehicles: drawn elsewhere) */
+export function buildSpriteOf(tag: string): string | undefined {
+	return BUILD_SPRITE[tag] ?? BASE_SPRITE[tag];
+}
+
 export class MachinesView {
 	private readonly shadow: ShadowFn;
 	private readonly opts: SpriteOpts = {};
@@ -491,6 +513,63 @@ export class MachinesView {
 		const by = s.y - 10;
 		this.rect(r, cam, cx, by, bw, 6, INK.k, Z.actorFx, 0.6);
 		this.rect(r, cam, cx - (bw * (1 - k)) / 2, by, math.max(1, bw * k), 4, INK.r.Lerp(LED_ON, k), Z.actorFx + 1, 1);
+	}
+
+	/**
+	 * worldView's hook for the builds that are not machines (the desks, the barricades and doors, the fires, the trap, the
+	 * furnace): draws `s` and answers true, or false for anything else (the old drawing runs). A piece turned a quarter
+	 * (rot 1 or 3) is the same sprite turned; an open door is see-through, as before; a lit fire flickers over its coal.
+	 */
+	drawBuild(r: Renderer, cam: Camera, s: Solid): boolean {
+		const key = BUILD_SPRITE[s.tags];
+		if (key === undefined) return false;
+		const t = this.clock;
+		let cx = s.x + s.w / 2;
+		let cy = s.y + s.h / 2;
+		const hit = s.hitShake ?? 0;
+		if (hit > 0 && !this.reduceMotion) {
+			const amp = 4 * math.min(1, hit / 0.25);
+			cx += math.sin(t * 70) * amp;
+			cy += math.cos(t * 55) * amp * 0.6;
+		}
+		const turned = (s.rot ?? 0) % 2 === 1;
+		const flat = s.tags === "trap";
+		const open = (s.kind === "door" || s.kind === "iron_door") && s.open === true;
+		if (!flat) {
+			const so = this.shadow(cx, cy, 8);
+			this.rect(r, cam, cx + so.x, cy + so.y, s.w, s.h, INK.k, Z.shadow, open ? 0.12 : 0.3);
+		}
+		// a trap lies flat on the floor (zombies walk over it): under the bodies, as before
+		const z = flat ? Z.item : Z_BASE;
+		this.sprite(r, cam, key, cx, cy, turned ? math.pi / 2 : 0, z, open ? 0.35 : 1);
+		if ((s.tags === "campfire" || s.tags === "brazier") && s.powered === true) {
+			// the fire: it breathes a little, never with Reduce Motion (BEM-08)
+			const k = this.reduceMotion ? 0 : math.sin(t * 9 + s.id) * 0.5 + math.sin(t * 23 + s.id * 2) * 0.5;
+			this.sprite(r, cam, "flame", cx, cy - 2 + k, 0, Z_BASE + MAX_LAYER + 1, 0.85 + k * 0.1);
+		}
+		if (s.tags === "furnace") this.sprite(r, cam, "furnaceGlow", cx, cy - 8, 0, Z_BASE + MAX_LAYER + 1, 0.9);
+		this.drawHp(r, cam, s, cx);
+		return true;
+	}
+
+	/**
+	 * The build ghost (client/systems/build.ts, the owner 2026-12-19): the piece itself, see-through, where it would
+	 * stand -- the body sprite of `tag`, turned a quarter when `turned`. False when the tag has no sprite (a vehicle).
+	 */
+	ghost(
+		r: Renderer,
+		cam: Camera,
+		tag: string,
+		cx: number,
+		cy: number,
+		turned: boolean,
+		alpha: number,
+		z: number,
+	): boolean {
+		const key = buildSpriteOf(tag);
+		if (key === undefined) return false;
+		this.sprite(r, cam, key, cx, cy, turned ? math.pi / 2 : 0, z, alpha);
+		return true;
 	}
 
 	// ------------------------------------------------------------------ the air, the cables, the way home
