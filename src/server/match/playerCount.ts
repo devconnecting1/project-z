@@ -42,11 +42,12 @@ export const READ_EVERY_S = 60;
 export const READ_PAGE = 200;
 export const READ_PAGES = 5;
 
+/** the map's three calls, as plain functions (roblox-ts: the wiring fills them with arrow functions) */
 export interface CountStore {
-	set(key: string, value: PlayerEntry, ttl: number): void;
-	remove(key: string): void;
+	set: (key: string, value: PlayerEntry, ttl: number) => void;
+	remove: (key: string) => void;
 	/** one page of entries after `after` (undefined: from the start), in key order */
-	page(count: number, after: string | undefined): ReadonlyArray<{ key: string; value: unknown }>;
+	page: (count: number, after: string | undefined) => ReadonlyArray<{ key: string; value: unknown }>;
 }
 
 export interface PlayerCountHost {
