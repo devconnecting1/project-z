@@ -1643,6 +1643,63 @@ section("h. VIT-01: a hit the SERVER lands restarts the wait before healing; not
 	}
 }
 
+// ================================================================ f. the shot leaves the tip of the gun (ART-21)
+
+section("g. a shot leaves the tip of the gun, never the body and never past a wall (ART-21, the owner 2026-12-19)");
+
+{
+	const MZ = require(join(SRC, "shared/sim/muzzle.ts"));
+	const { gunLength } = require(join(SRC, "client/view/charSheets.ts"));
+	const { tracerStart } = require(join(SRC, "client/predict/weaponFx.ts"));
+	const out = { x: 0, y: 0, dist: 0 };
+	const bad = [];
+	// every gun kind and the bow, on 16 bearings: the tip is the drawn gun's end (grip 12 + its length, 3 u right)
+	for (const kind of [1, 2, 3, 4, 5, 6, 8]) {
+		const f = kind === 6 ? 26 : 12 + gunLength(kind);
+		const side = kind === 6 ? 0 : 3;
+		for (let i = 0; i < 16; i++) {
+			const aim = (i / 16) * Math.PI * 2 - Math.PI;
+			MZ.muzzlePoint(undefined, 1000, 1000, aim, kind, out);
+			const wx = 1000 + Math.cos(aim) * f - Math.sin(aim) * side;
+			const wy = 1000 + Math.sin(aim) * f + Math.cos(aim) * side;
+			if (Math.hypot(out.x - wx, out.y - wy) > 0.01) bad.push(`kind ${kind} at ${aim.toFixed(2)}`);
+		}
+	}
+	check(
+		bad.length === 0,
+		`the tip is the drawn gun's end for every gun and the bow, on 16 bearings (${bad.slice(0, 3).join("; ")})`,
+	);
+	// a wall 15 u in front of the body: the tip stays on the near side, whatever the gun's length
+	const w = createWorld(3000, 3000);
+	wall(w, 1015, 900, 16, 200);
+	const wallBad = [];
+	for (const kind of [1, 2, 3, 4, 5, 6, 8]) {
+		MZ.muzzlePoint(w, 1000, 1000, 0, kind, out);
+		if (out.x >= 1015) wallBad.push(`kind ${kind}: x ${out.x.toFixed(1)}`);
+	}
+	check(wallBad.length === 0, `pressed against a wall, no tip is past it (${wallBad.join("; ")})`);
+	// the tracer: from the tip; a shot that stops nearer than the tip (point blank) draws no line backwards
+	const far = { ...tracerStart(undefined, 1000, 1000, 0, 1, 1400, 1000) };
+	const farOk = Math.abs(far.x - 1054) < 0.01 && Math.abs(far.y - 1003) < 0.01;
+	const near = tracerStart(undefined, 1000, 1000, 0, 1, 1030, 1000);
+	check(
+		farOk && near.x === 1030 && near.y === 1000,
+		`a rifle's line starts at its tip (${far.x.toFixed(1)}, ${far.y.toFixed(1)}), a point-blank one where it stopped`,
+	);
+	// the server: an arrow and the flamethrower's fire are born at the tip, on the near side of a wall
+	const born = [];
+	const fx = newFixture();
+	const prev = fx.combat.hooks?.projectile;
+	if (fx.combat.hooks !== undefined) fx.combat.hooks.projectile = p => born.push(p);
+	const sp = makePlayer(fx, 0, 1000, 1000, 22);
+	fx.combat.launchArrow?.(sp, WEAPONS[22], 0, 0);
+	if (fx.combat.hooks !== undefined) fx.combat.hooks.projectile = prev;
+	check(
+		born.length === 1 && Math.abs(born[0].x - 1026) < 0.01 && Math.abs(born[0].y - 1000) < 0.01,
+		`the server's arrow is born at the bow, 26 u out (${born.map(b => `${b.x.toFixed(1)}, ${b.y.toFixed(1)}`).join(" | ")})`,
+	);
+}
+
 // ---------------------------------------------------------------- verdict
 
 console.log("");

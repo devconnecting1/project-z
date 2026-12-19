@@ -15,7 +15,8 @@ import { windowIntact } from "shared/game/windows";
 import { hitMapItem } from "./interaction";
 import { took } from "./pickups";
 import { fxBlood, fxDebris, fxShake, fxTracer, GameRefs, SPEED_SCALE } from "./types";
-import { isHitscan, predictedSpread, WeaponFx } from "../predict/weaponFx";
+import { isHitscan, predictedSpread, tracerStart, WeaponFx } from "../predict/weaponFx";
+import { MuzzlePoint, muzzlePoint } from "shared/sim/muzzle";
 import { HOLSTER_AWAY, HOLSTER_DRAW, IntentKind } from "shared/net/intentWire";
 import { meleeSweepLeftS, meleeSweepStep } from "shared/sim/meleeSweep";
 import { noteReserveSpent, sendBagVerb, serverOwnsWorld } from "../net/authority";
@@ -35,6 +36,8 @@ import { noteReserveSpent, sendBagVerb, serverOwnsWorld } from "../net/authority
  * a reader can see in one place which half of the file is authoritative in which phase.
  */
 
+/** where a projectile is born (shared/sim/muzzle.ts): module scratch, read at once */
+const TIP: MuzzlePoint = { x: 0, y: 0, dist: 0 };
 const DEG = math.pi / 180;
 
 // knockback in px/frame @30fps (reaction_speed += …)
@@ -551,8 +554,6 @@ export class Combat {
 			// crossbow: magazine weapon that shoots an arrow
 			this.launchArrow(refs, w, aim, baseSpread);
 		} else {
-			const mx = p.x + math.cos(aim) * DESIGN.PLAYER_ARM;
-			const my = p.y + math.sin(aim) * DESIGN.PLAYER_ARM;
 			for (let i = 0; i < w.pellets; i++) {
 				const a = aim + this.spreadRoll(refs) * baseSpread * DEG;
 				const hit = traceShot(refs, p.x, p.y, a, w.range);
@@ -567,7 +568,9 @@ export class Combat {
 					if (hit.solid.kind === "car" && hit.solid.tags === "car") hitMapItem(refs, hit.solid, false);
 					else localGlass(refs, hit.solid);
 				}
-				fxTracer(refs, mx, my, hit.x, hit.y, "bullet", TRACER_LIFE);
+				// from the tip of the gun (ART-21), never past a wall; the hit is still judged from the body
+				const m = tracerStart(refs.world, p.x, p.y, aim, w.kind, hit.x, hit.y);
+				fxTracer(refs, m.x, m.y, hit.x, hit.y, "bullet", TRACER_LIFE);
 			}
 		}
 		if (w.kind !== WeaponKind.Bow) {
@@ -581,10 +584,12 @@ export class Combat {
 	private fireFlame(refs: GameRefs, w: WeaponDef, aim: number, spread: number): void {
 		const p = refs.player;
 		const a = aim + this.spreadRoll(refs) * spread * DEG;
+		// born at the flamethrower's tip (ART-21), on the near side of a wall
+		const tip = muzzlePoint(refs.world, p.x, p.y, aim, w.kind, TIP);
 		const b: Bullet = {
 			id: 200000 + math.random(1, 99999),
-			x: p.x + math.cos(aim) * DESIGN.PLAYER_ARM,
-			y: p.y + math.sin(aim) * DESIGN.PLAYER_ARM,
+			x: tip.x,
+			y: tip.y,
 			angle: a,
 			range: w.range,
 			travel: 0,
@@ -652,10 +657,12 @@ export class Combat {
 		const p = refs.player;
 		const robin = refs.save.skillLevels[6] > 0;
 		const a = aim + this.spreadRoll(refs) * spread * (robin ? 0.5 : 1) * DEG;
+		// nocked at the bow (ART-21), on the near side of a wall
+		const tip = muzzlePoint(refs.world, p.x, p.y, aim, w.kind, TIP);
 		const b: Bullet = {
 			id: 300000 + math.random(1, 99999),
-			x: p.x + math.cos(aim) * DESIGN.PLAYER_ARM,
-			y: p.y + math.sin(aim) * DESIGN.PLAYER_ARM,
+			x: tip.x,
+			y: tip.y,
 			angle: a,
 			range: w.range,
 			travel: 0,

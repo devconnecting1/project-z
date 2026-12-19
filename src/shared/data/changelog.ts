@@ -337,6 +337,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"The touch height sliders did nothing in their lower half; they now lower the control as well as raise it. A setting changed while your save was still arriving could be lost; it now goes into the save that arrives.",
 					"The school's roof sign has a darker chalkboard, easy to tell from the lawn in front of it.",
 					"The Wardrobe's outfits no longer run past the bottom of the window: the grid scrolls, with a finger, the mouse wheel or a controller, so every outfit can be seen and bought. Your own look is the first tile now: Default outfit and No pet take you back to it in one tap.",
+					"A shot now leaves the tip of your gun, not your body: the bullet's line, its flash, the arrow and the flamethrower's fire start where the barrel or the bow is, facing any way, and never on the far side of a wall you stand against. What a shot hits and how far it goes are unchanged.",
 				],
 			},
 			{

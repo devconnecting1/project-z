@@ -59,7 +59,6 @@ import * as Net from "shared/net/protocol";
 import * as Phys from "shared/game/physics";
 import * as Ply from "shared/game/player";
 import * as Wp from "shared/data/weapons";
-import { DESIGN } from "shared/engine/constants";
 import { WeaponKind } from "shared/data/kinds";
 import { PlayStat } from "shared/data/stats";
 import { angleDiff } from "shared/engine/vec2";
@@ -67,6 +66,7 @@ import { isFiniteNumber, unwrapTick } from "shared/net/codec";
 import { ownsWeapon } from "shared/game/save";
 import type { PlayerSaveData } from "shared/game/save";
 import { querySolids, Solid, WorldData } from "shared/game/world";
+import { MuzzlePoint, muzzlePoint } from "shared/sim/muzzle";
 import { windowIntact } from "shared/game/windows";
 import { SPEED_SCALE } from "shared/sim/types";
 import { meleeSweepLeftS, meleeSweepStep } from "shared/sim/meleeSweep";
@@ -337,6 +337,8 @@ export class ServerCombat {
 	private readonly candBX = new Array<number>();
 	private readonly candBY = new Array<number>();
 	private readonly point = { x: 0, y: 0 };
+	/** where a projectile is born (shared/sim/muzzle.ts) */
+	private readonly tip: MuzzlePoint = { x: 0, y: 0, dist: 0 };
 	private readonly solidBuf = new Array<Solid>();
 	private readonly hit: TraceHit = { t: 0, x: 0, y: 0 };
 	/** server seconds, derived from the tick: the assist window of §3.6 needs a clock, not a wall clock */
@@ -920,13 +922,15 @@ export class ServerCombat {
 
 	private launchArrow(sp: ServerPlayer, w: Wp.WeaponDef, aim: number, spread: number): void {
 		const p = sp.state;
+		// nocked at the bow (ART-21): born where it is drawn, never past a wall
+		const tip = muzzlePoint(this.world, p.x, p.y, aim, w.kind, this.tip);
 		const robin = sp.save.skillLevels[6] > 0;
 		const a = aim + this.spreadRoll(sp) * spread * (robin ? 0.5 : 1) * DEG;
 		this.hooks.projectile?.({
 			kind: Net.ProjKind.Arrow,
 			ownerSlot: sp.slot,
-			x: p.x + math.cos(aim) * DESIGN.PLAYER_ARM,
-			y: p.y + math.sin(aim) * DESIGN.PLAYER_ARM,
+			x: tip.x,
+			y: tip.y,
 			angle: a,
 			speed: robin ? ARROW_SPEED_SKILL : ARROW_SPEED,
 			damage: w.dmg,
@@ -937,11 +941,13 @@ export class ServerCombat {
 
 	private launchFire(sp: ServerPlayer, w: Wp.WeaponDef, aim: number, spread: number): void {
 		const p = sp.state;
+		// out of the flamethrower's nozzle (ART-21), never past a wall
+		const tip = muzzlePoint(this.world, p.x, p.y, aim, w.kind, this.tip);
 		this.hooks.projectile?.({
 			kind: Net.ProjKind.Fire,
 			ownerSlot: sp.slot,
-			x: p.x + math.cos(aim) * DESIGN.PLAYER_ARM,
-			y: p.y + math.sin(aim) * DESIGN.PLAYER_ARM,
+			x: tip.x,
+			y: tip.y,
 			angle: aim + this.spreadRoll(sp) * spread * DEG,
 			speed: FIRE_SPEED,
 			damage: w.dmg,

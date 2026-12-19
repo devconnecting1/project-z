@@ -1242,6 +1242,46 @@ section(
 	},
 );
 
+section("shots", "where a shot starts: each gun and the bow, fired on 4 bearings (ART-21)", () => {
+	const sheet = new Sheet("09b-shots", "Shots: the line of each gun and the arrow, from where the game starts it");
+	let WFX;
+	try {
+		WFX = require(join(SRC, "client/predict/weaponFx.ts"));
+	} catch {
+		WFX = undefined;
+	}
+	const ARM = 20;
+	const GUNS = WEAPONS.filter(w => [10, 13, 16, 18, 20, 22].includes(w.id));
+	sheet.add(
+		lineup({
+			rows: GUNS.length,
+			cols: 4,
+			gap: 230,
+			zoom: 2,
+			draw: (st, shadow, x, y, i, j) => {
+				const w = GUNS[j];
+				const aim = FACINGS[[0, 2, 4, 5][i]];
+				const tx = x + Math.cos(aim) * 110;
+				const ty = y + Math.sin(aim) * 110;
+				// the start the game uses: the tip of the gun where this checkout knows it, else the old 20 u arm
+				let sx = x + Math.cos(aim) * ARM;
+				let sy = y + Math.sin(aim) * ARM;
+				if (WFX?.tracerStart !== undefined) {
+					const m = WFX.tracerStart(undefined, x, y, aim, w.kind, tx, ty);
+					sx = m.x;
+					sy = m.y;
+				}
+				drawLook(st, survivorLook(x, y, aim, { weapon: w.id }), shadow);
+				st.r.drawSegment(st.cam, sx, sy, tx, ty, { h: 3, color: BULLET, alpha: 1, zIndex: Z.projectile + 50 });
+			},
+			rowLabel: j => GUNS[j].name,
+		}),
+		"each gun and the bow on 4 bearings",
+		"the line starts where the game starts it",
+	);
+	done(sheet);
+});
+
 section("pets", "the five zombie types, the pets and the four bosses", () => {
 	const sheet = new Sheet("10-zombies-pets-bosses", "Zombies (5 types, 8 facings), pets, bosses");
 	const rows = [
