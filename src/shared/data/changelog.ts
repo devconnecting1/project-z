@@ -183,6 +183,16 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Workplaces that look worked in",
+				items: [
+					"Offices have desks in pairs, the copier, filing cabinets and a water cooler, and some have the manager's office with its big desk and bookcase.",
+					"The police station has desks in its officers' room, lockers in the armoury and two benches in the holding cell.",
+					"The fire station has bunk beds, the crew's gear lockers, a hose rack in the engine bay and the table they ate at.",
+					"The bank manager's office has chairs for the customers, the post office has its wall of P.O. boxes and a sorting room, and there are pot plants in the lobbies.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Floors that fit the building",
 				items: [
 					"Marble in the bank's and the town hall's lobbies and in a mansion's front hall, oak parquet in a mansion's living and dining rooms, checker tiles in the diner, linoleum in the school, the hospital, the offices and the police station, and terracotta tiles in the bakery.",

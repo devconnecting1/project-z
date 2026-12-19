@@ -1129,6 +1129,112 @@ function pottedPlant(c, L, D) {
 }
 
 /**
+ * The office copier (EDI-32), against a wall: the beige body, the dark glass lid, the panel of buttons and its little
+ * screen along the front, the paper tray on one side with a sheet in it. Look 1 jammed: sheets fanned out on top.
+ */
+function copier(c, L, D, look, r, K) {
+	c.box(0, 0, L, D, "porcelain", 4);
+	c.box(1, 1, L - 2, D - 4, "glassDark", 5);
+	c.shadeBox(1, D - 3, L - 2, 1, -1);
+	c.box(2, D - 3, 3, 2, "screen", 5);
+	for (let x = 6; x < L - 2; x += 2) c.dot(x, D - 2, x % 4 === 0 ? "goodsB" : "steel", 5);
+	c.box(L - 4, 2, 3, D - 6, "paper", 6);
+	if (look === 1) {
+		c.box(2, 2, 5, 4, "paper", 6);
+		c.box(4, 3, 5, 4, "paper", 7);
+		c.inkBox(5, 4, 3, 1, K.text);
+	}
+}
+
+/**
+ * The water cooler (EDI-32): the white stand, the blue jug upside down on it (the water's line, the light on the
+ * plastic), the cups on its side. Look 1 empty: the jug's plastic only.
+ */
+function watercooler(c, L, D, look) {
+	const m = Math.floor(L / 2);
+	const n = Math.floor(D / 2);
+	c.round(0, 0, L, D, "porcelain", 4);
+	c.disc(m, n, Math.max(2, Math.floor(Math.min(L, D) / 2) - 1), look === 1 ? "glass" : "plastic", 6);
+	c.dot(m, n, "porcelain", 7);
+	c.dot(m - 1, n - 2, "glass", 7, 2);
+	c.dot(L - 1, D - 2, "paper", 5);
+}
+
+/**
+ * The fire crew's gear lockers (EDI-32, the fire station's lockers): open cubbies, each with its turnout coat (the
+ * mustard cloth, the reflective band), the helmet on the shelf above, the boots below.
+ */
+function gearLockers(c, L, D, look, r) {
+	c.box(0, 0, L, D, "steelDark", 3);
+	const bay = 6;
+	for (let x = 0; x < L; x += bay) {
+		c.box(x, 0, 1, D, "steel", 5);
+		const w = Math.min(bay - 1, L - x - 1);
+		if (w < 3) continue;
+		if (r() < 0.15) continue;
+		c.box(x + 1, 1, w, D - 3, "fabricMustard", 4);
+		c.box(x + 1, Math.floor(D / 2), w, 1, "paper", 4);
+		c.disc(x + 1 + Math.floor(w / 2), 2, 1, r() < 0.3 ? "fabricRed" : "fabricMustard", 6);
+		c.box(x + 1, D - 2, w, 1, "rubber", 2);
+	}
+	c.box(L - 1, 0, 1, D, "steel", 5);
+}
+
+/**
+ * The fire station's hose rack (EDI-32, its racks): the steel frame, the hoses rolled flat in coils (the canvas'
+ * cream, the brass couplings), a spare helmet and an axe on the end.
+ */
+function hoseRack(c, L, D, look, r) {
+	c.box(0, 0, L, D, "steel", 2);
+	const rr = Math.max(2, Math.floor(D / 2) - 1);
+	let x = rr + 1;
+	while (x + rr < L - 3) {
+		c.disc(x, Math.floor(D / 2), rr, r() < 0.3 ? "fabricRed" : "rugCream", 4);
+		c.disc(x, Math.floor(D / 2), Math.max(1, rr - 2), "steelDark", 3);
+		c.dot(x + rr, Math.floor(D / 2), "amber", 5);
+		x += rr * 2 + 1;
+	}
+	c.disc(L - 3, 3, 2, look === 1 ? "fabricMustard" : "fabricRed", 6);
+	c.box(L - 3, D - 4, 1, 3, "woodLight", 5);
+	c.dot(L - 2, D - 4, "steelDark", 6);
+}
+
+/**
+ * The post office's sorting rack (EDI-32, its racks): a wooden frame of pigeonholes, letters and parcels in them,
+ * a canvas mail sack slumped at one end.
+ */
+function sortingRack(c, L, D, look, r) {
+	c.box(0, 0, L, D, "wood", 3);
+	for (let x = 0; x < L; x += 3) c.box(x, 0, 1, D - 2, "woodDark", 5);
+	for (let y = 0; y < D - 2; y += 3) c.box(0, y, L, 1, "woodDark", 5);
+	for (let x = 1; x < L - 1; x += 3) {
+		for (let y = 1; y < D - 3; y += 3) {
+			if (r() < 0.35) continue;
+			c.box(x, y, 2, 2, r() < 0.2 ? "cardboard" : "paper", 4);
+		}
+	}
+	c.box(0, D - 2, L, 2, "woodDark", 4);
+	c.round(L - 6, D - 5, 5, 5, "fabricBrown", 6);
+	c.shadeBox(L - 5, D - 4, 3, 1, -1);
+}
+
+/**
+ * The wall of P.O. boxes (EDI-32, the post office's shelves): rows of little brass doors, each with its window and
+ * its keyhole; a few left open, a letter still inside.
+ */
+function poBoxes(c, L, D, look, r) {
+	c.box(0, 0, L, D, "woodDark", 4);
+	for (let x = 1; x < L - 2; x += 3) {
+		for (let y = 1; y < D - 1; y += 3) {
+			const open = r() < 0.12;
+			c.box(x, y, 2, 2, open ? "woodDark" : "amber", open ? 2 : 5);
+			if (open && r() < 0.6) c.dot(x, y, "paper", 3);
+			else if (!open) c.dot(x + 1, y + 1, "steelDark", 5);
+		}
+	}
+}
+
+/**
  * The special house's tree (EDI-29), in a corner of its living room. Look 1, at Christmas: a fir seen from above, three
  * tiers, the star at the tip, baubles and lights, two presents at its foot. Look 0, the rest of the year: the family's
  * big pot plant, where the tree stands in December (client/view/interiorArt.ts picks the look by the theme).
@@ -1771,6 +1877,13 @@ const KINDS = {
 	coffeetable: { draw: coffeetable, looks: 3 },
 	dresser: { draw: dresser, looks: 3 },
 	plant: { draw: pottedPlant, looks: 1 },
+	// the town's workplaces (EDI-32)
+	copier: { draw: copier, looks: 2 },
+	watercooler: { draw: watercooler, looks: 2 },
+	gearLockers: { draw: gearLockers, looks: 1, tall: true, from: "lockers" },
+	hoseRack: { draw: hoseRack, looks: 1, tall: true, from: "rack" },
+	sortingRack: { draw: sortingRack, looks: 1, tall: true, from: "rack" },
+	poBoxes: { draw: poBoxes, looks: 1, tall: true, from: "shelf" },
 	shelfPantry: { draw: shelfPantry, looks: 1, tall: true, from: "shelf" },
 	shelfMeds: { draw: (c, L, D, l, r, K) => shelf(c, L, D, l, r, K, "meds"), looks: 2, tall: true, from: "shelf" },
 	shelfClothes: {
@@ -1815,7 +1928,10 @@ const KINDS = {
  */
 export const ART_KIND_BY_TYPE = {
 	// a house's only shelves are the prepper's (EDI-29): its rack of cans
-	shelf: { 1: "shelfPantry", 2: "shelfPantry", 6: "shelfMeds", 10: "shelfClothes" },
+	shelf: { 1: "shelfPantry", 2: "shelfPantry", 6: "shelfMeds", 10: "shelfClothes", 21: "poBoxes" },
+	// the town's workplaces (EDI-32): the fire crew's gear and hoses, the post office's sorting racks
+	lockers: { 24: "gearLockers" },
+	rack: { 21: "sortingRack", 24: "hoseRack" },
 	display: { 9: "displayGuns" },
 	// the town hall's one cabinet is its first-aid cabinet (EDI-19: the bandages it handed out)
 	cabinet: { 1: "sideboard", 2: "sideboard", 4: "cabinetMed", 23: "cabinetMed" },

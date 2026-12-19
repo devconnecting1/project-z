@@ -1926,8 +1926,8 @@
 			"file": "furniture.png",
 			"kind": "atlas",
 			"w": 1024,
-			"h": 958,
-			"description": "interiors: 1819 cells of furniture, decoration and frames (client/view/interiorArt.ts)"
+			"h": 995,
+			"description": "interiors: 1911 cells of furniture, decoration and frames (client/view/interiorArt.ts)"
 		},
 		{
 			"name": "blood",

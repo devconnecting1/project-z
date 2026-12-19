@@ -1,6 +1,6 @@
 {
 	"note": "draw-call digests of WorldView.drawGround + drawSolids with no world art (tools/test-world-art.mjs --golden); noSigns: the same with the building-signage hook stubbed out; noTrees: the same with the trees' drawing stubbed out (VEG-06); both in the town without its downtown squares, and noSquares: that town drawn whole (MOB-07)",
-	"recordedFrom": "a home's style and its rooms' layouts (EDI-31)",
+	"recordedFrom": "the town's workplaces furnished (EDI-32)",
 	"scenes": {
 		"street": {
 			"count": 1224,

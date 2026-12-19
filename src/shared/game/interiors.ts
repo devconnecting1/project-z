@@ -138,7 +138,10 @@ export type FurnitureKind =
 	// a home's own (EDI-31): the coffee table before the sofa, a chest of drawers, a pot plant in a corner
 	| "coffeetable"
 	| "dresser"
-	| "plant";
+	| "plant"
+	// the town's workplaces (EDI-32): the office copier, the water cooler
+	| "copier"
+	| "watercooler";
 
 export type DecorKind =
 	| "rug"
@@ -2673,6 +2676,44 @@ class Planner {
 		return false;
 	}
 
+	/**
+	 * A small piece that only fills a wall (EDI-32: a pot plant, the water cooler, the copier), taken back out if it
+	 * stands where a survivor would search the room (a loot spot, EDI-03): what the room holds always comes first.
+	 */
+	filler(ctx: RoomCtx, kind: FurnitureKind, len: number, depth: number): boolean {
+		if (!this.againstWall(ctx, kind, len, depth)) return false;
+		for (const p of this.pieces) {
+			if (p.room !== ctx.id || !p.loot) continue;
+			const s = this.lootSpot(p);
+			if (!this.standable(s.u, s.v)) {
+				this.pieces.pop();
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Two pieces back to back, out from a wall (EDI-32: the offices' desks): one block of `2 × depth` along the wall and
+	 * `len` out from it, placed like any piece against a wall, then split down the middle so each half faces its own
+	 * open side (its chair there). The halves touch (EDI-11's no-gap case); the block keeps PATH to everything else.
+	 */
+	wallPod(ctx: RoomCtx, kind: FurnitureKind, len: number, depth: number): boolean {
+		if (!this.againstWall(ctx, kind, depth * 2, len)) return false;
+		const b = this.pieces.pop();
+		if (b === undefined) return false;
+		if (b.face === "F" || b.face === "K") {
+			const um = (b.u0 + b.u1) / 2;
+			this.place(ctx, lr(b.u0, um, b.v0, b.v1), kind, "L");
+			this.place(ctx, lr(um, b.u1, b.v0, b.v1), kind, "R");
+		} else {
+			const vm = (b.v0 + b.v1) / 2;
+			this.place(ctx, lr(b.u0, b.u1, b.v0, vm), kind, "F");
+			this.place(ctx, lr(b.u0, b.u1, vm, b.v1), kind, "K");
+		}
+		return true;
+	}
+
 	place(ctx: RoomCtx, p: LR, kind: FurnitureKind, face: LSide): void {
 		const info = PIECES[kind];
 		const piece: LPiece = { ...p, kind, low: info.low, face, loot: info.loot, room: ctx.id };
@@ -3455,7 +3496,7 @@ const ROOM_DEFINED_BY: Partial<Record<RoomKind, ReadonlyArray<FurnitureKind>>> =
 	living: ["sofa", "armchair"],
 	kitchen: ["counter", "stove", "fridge"],
 	dining: ["table"],
-	bedroom: ["bed"],
+	bedroom: ["bed", "bunk"],
 	bath: ["toilet", "tub", "basin"],
 	sales: ["shelf", "gondola", "gunrack", "clothesrack", "display", "coldcase", "checkout"],
 	stock: ["rack"],
@@ -3617,6 +3658,9 @@ const PIECES: Record<FurnitureKind, PieceInfo> = {
 	coffeetable: { low: true, loot: false },
 	dresser: { low: true, loot: true },
 	plant: { low: true, loot: false },
+	// a workplace's own (EDI-32): waist high, a bullet flies over both, and neither held anything worth taking
+	copier: { low: true, loot: false },
+	watercooler: { low: true, loot: false },
 };
 
 /** the pieces of a house that take its style (EDI-31): one fabric, one wood for the whole house */
@@ -3665,6 +3709,146 @@ const DEFINING: Array<FurnitureKind> = [
 // ---------------------------------------------------------------------------------------------- furnishing by room
 
 /**
+ * The town's workplaces (EDI-32; the owner, 2026-12-18: "novos imóveis/decorações de cada construção ... estão muito
+ * repetitivos"): what made each one a place people worked in, past the one piece that says what the room is (EDI-08).
+ * The offices' floors of desks with the copier and the filing cabinets, set two ways, and the manager's office; the
+ * police officers' room and its armoury; the fire crew's bunk room and the gear and hose racks of the engine bay; the
+ * bank manager's office; the post office's counter, its wall of P.O. boxes and the sorting room behind; the
+ * hospital's front hall. Pot plants and a water cooler where walls are left. Answers whether it furnished the
+ * room (false: `furnishTown`'s own rooms, then `furnish`).
+ */
+function furnishWork(pl: Planner, ctx: RoomCtx, bt: number): boolean {
+	const k = ctx.kind;
+	const rng = pl.rng;
+	if (k === "office" && (bt === 26 || bt === 25)) {
+		// offices (26) set three ways; the police officers' room (25) is the open floor, with the wanted board (decorate)
+		const lay = bt === 25 ? 0 : rng.int(0, 2);
+		if (lay === 2) {
+			// the manager's office: the big desk facing the door, books, a chair for the visitor
+			if (!pl.againstWall(ctx, "desk", 112, 56, "K")) pl.againstWall(ctx, "desk", 96, 48);
+			pl.roomWindow(ctx);
+			pl.againstWall(ctx, "bookcase", 88, 28);
+			pl.againstWall(ctx, "armchair", 52, 52);
+			pl.againstWall(ctx, "cabinet", 56, 36);
+			pl.filler(ctx, "plant", 40, 40);
+			return true;
+		}
+		// the open floor: pods of two desks back to back, out from the walls (a desk on the back wall where no pod
+		// fits), then the window, the copier and the filing cabinets along the walls
+		const pod = pl.wallPod(ctx, "desk", 96, 48);
+		if (!pod && !pl.againstWall(ctx, "desk", 96, 48, "K")) pl.againstWall(ctx, "desk", 88, 44);
+		pl.roomWindow(ctx);
+		pl.againstWall(ctx, "cabinet", 56, 36);
+		if (pod) pl.wallPod(ctx, "desk", 96, 48);
+		pl.filler(ctx, "copier", 64, 44);
+		if (lay === 1 || bt === 25) pl.filler(ctx, "watercooler", 32, 32);
+		if (lay !== 1) pl.filler(ctx, "plant", 40, 40);
+		if (bt === 25) pl.againstWall(ctx, "cabinet", 56, 36);
+		return true;
+	}
+	if (k === "lobby" && bt === 26) {
+		// an office's reception: the desk across the hall, a sofa to wait on, the water cooler, plants
+		if (!pl.island(ctx, "reception", 168, 52, true)) pl.island(ctx, "reception", 120, 48, true);
+		pl.roomWindow(ctx);
+		if (!pl.againstWall(ctx, "sofa", 136, 52)) pl.againstWall(ctx, "sofa", 100, 48);
+		// the filing cabinet behind the desk: the offices' loot (EDI-03) is never left to the desks' floors alone
+		pl.againstWall(ctx, "cabinet", 56, 36);
+		pl.filler(ctx, "watercooler", 32, 32);
+		pl.filler(ctx, "plant", 40, 40);
+		if (rng.chance(0.6)) pl.filler(ctx, "plant", 40, 40);
+		return true;
+	}
+	if (k === "lobby" && bt === 25) {
+		// the police front desk: a bench to wait on, the filing cabinet, the wanted board (decorate)
+		pl.island(ctx, "reception", 168, 52, true);
+		pl.roomWindow(ctx);
+		pl.againstWall(ctx, "bench", 112, 36);
+		pl.againstWall(ctx, "bench", 112, 36);
+		pl.filler(ctx, "plant", 40, 40);
+		return true;
+	}
+	if (k === "secure" && bt === 25) {
+		// the armoury: the safe, the gun racks, the officers' lockers
+		pl.againstWall(ctx, "safe", 56, 56, "K");
+		pl.againstWall(ctx, "gunrack", 120, 28);
+		if (!pl.againstWall(ctx, "lockers", 128, 32)) pl.againstWall(ctx, "lockers", 96, 32);
+		pl.againstWall(ctx, "rack", 112, 44);
+		return true;
+	}
+	if (k === "cell") {
+		// the holding cell: a bench on two walls, the steel toilet and its basin
+		pl.againstWall(ctx, "bench", 112, 36, "K");
+		pl.againstWall(ctx, "toilet", 32, 40);
+		pl.againstWall(ctx, "basin", 40, 28);
+		pl.againstWall(ctx, "bench", 112, 36);
+		return true;
+	}
+	if (k === "bedroom" && bt === 24) {
+		// the fire crew's bunk room: bunks along the walls, their lockers, the table they ate at
+		const bunk = pl.againstWall(ctx, "bunk", 64, 124) || pl.againstWall(ctx, "bunk", 124, 64);
+		pl.roomWindow(ctx);
+		if (bunk) pl.againstWall(ctx, "bunk", 64, 124);
+		pl.againstWall(ctx, "lockers", 96, 32);
+		if (!pl.island(ctx, "table", 88, 64, true)) pl.againstWall(ctx, "table", 88, 64);
+		return true;
+	}
+	if (k === "garage" && bt === 24) {
+		// the engine bay stays open (the engine left on its last call); the crew's gear lockers, the hose rack, a bench
+		pl.againstWall(ctx, "lockers", 160, 32, "K");
+		pl.againstWall(ctx, "lockers", 128, 32);
+		pl.againstWall(ctx, "rack", 112, 44);
+		pl.againstWall(ctx, "bench", 112, 36);
+		return true;
+	}
+	if (k === "office" && bt === 24) {
+		// the station office: the desk, the filing cabinet, the call board (decorate)
+		pl.againstWall(ctx, "desk", 112, 56, "K");
+		pl.roomWindow(ctx);
+		pl.againstWall(ctx, "cabinet", 56, 36);
+		pl.filler(ctx, "plant", 40, 40);
+		return true;
+	}
+	if (k === "office" && bt === 22) {
+		// the bank manager's office: the desk, two armchairs for the customers, the filing cabinet, a plant
+		if (!pl.againstWall(ctx, "desk", 112, 56, "K")) pl.againstWall(ctx, "desk", 96, 48);
+		pl.roomWindow(ctx);
+		pl.againstWall(ctx, "armchair", 52, 52);
+		pl.againstWall(ctx, "armchair", 52, 52);
+		pl.againstWall(ctx, "cabinet", 56, 36);
+		pl.filler(ctx, "plant", 40, 40);
+		return true;
+	}
+	if (k === "sales" && bt === 21) {
+		// the post office: the counter across the back, the wall of P.O. boxes, the table to write the labels at
+		pl.againstWall(ctx, "counter", 200, 44, "K");
+		pl.againstWall(ctx, "shelf", 160, 36);
+		if (!pl.againstWall(ctx, "shelf", 160, 36)) pl.againstWall(ctx, "shelf", 112, 36);
+		pl.againstWall(ctx, "bench", 112, 36);
+		if (!pl.island(ctx, "table", 96, 60, true)) pl.againstWall(ctx, "table", 96, 60);
+		pl.filler(ctx, "plant", 40, 40);
+		return true;
+	}
+	if (k === "stock" && bt === 21) {
+		// the sorting room: the pigeonhole racks and the sorting table in the middle
+		if (!pl.againstWall(ctx, "rack", 160, 44, "K")) pl.againstWall(ctx, "rack", 112, 44);
+		pl.againstWall(ctx, "rack", 112, 44);
+		if (!pl.island(ctx, "table", 120, 64, true)) pl.island(ctx, "table", 88, 64, true);
+		return true;
+	}
+	if (k === "lobby" && bt === 4) {
+		// the hospital's front hall: the front desk, the waiting seats, the water cooler and plants
+		pl.island(ctx, "reception", 168, 52, true);
+		pl.againstWall(ctx, "bench", 128, 36);
+		pl.againstWall(ctx, "cabinet", 56, 36);
+		pl.filler(ctx, "watercooler", 32, 32);
+		pl.filler(ctx, "plant", 40, 40);
+		if (rng.chance(0.5)) pl.filler(ctx, "plant", 40, 40);
+		return true;
+	}
+	return false;
+}
+
+/**
  * The everyday town's rooms (EDI-19), each with the piece that says what it is (EDI-08): the hardware store's shelves
  * and lumber rack, the pawn shop's glass cases, the post office's counter and sorting racks, the bank's tellers'
  * counter and the vault's deposit boxes, the town hall's council table and folding chairs, its clerk's counter and
@@ -3673,6 +3857,7 @@ const DEFINING: Array<FurnitureKind> = [
  * `furnish`, does).
  */
 function furnishTown(pl: Planner, ctx: RoomCtx, bt: number): boolean {
+	if (furnishWork(pl, ctx, bt)) return true;
 	const k = ctx.kind;
 	if (k === "meeting") {
 		// the town hall's meeting hall: the council table against the back wall, two blocks of folding chairs facing it
@@ -3692,6 +3877,7 @@ function furnishTown(pl: Planner, ctx: RoomCtx, bt: number): boolean {
 		pl.roomWindow(ctx);
 		pl.againstWall(ctx, "cabinet", 56, 36);
 		pl.againstWall(ctx, "bench", 112, 36);
+		pl.filler(ctx, "plant", 40, 40);
 		return true;
 	}
 	if (bt === 23 && k === "office") {
@@ -3701,24 +3887,15 @@ function furnishTown(pl: Planner, ctx: RoomCtx, bt: number): boolean {
 		pl.roomWindow(ctx);
 		pl.againstWall(ctx, "bookcase", 120, 32);
 		pl.againstWall(ctx, "bookcase", 96, 32);
+		if (pl.rng.chance(0.6)) pl.filler(ctx, "plant", 40, 40);
 		return true;
 	}
 	if (k === "garage") {
 		// the bay stays open (an engine or a car on the lift); racks, lockers and the bench along its walls
-		if (bt === 24) {
-			pl.againstWall(ctx, "lockers", 160, 32, "K");
-			pl.againstWall(ctx, "lockers", 128, 32);
-			pl.againstWall(ctx, "rack", 112, 44);
-		} else {
-			pl.againstWall(ctx, "rack", 160, 44, "K");
-			pl.againstWall(ctx, "counter", 136, 44);
-			pl.againstWall(ctx, "cabinet", 56, 36);
-		}
-		return true;
-	}
-	if (k === "cell") {
-		pl.againstWall(ctx, "bench", 112, 36, "K");
-		pl.againstWall(ctx, "toilet", 32, 40);
+		// (the fire station's bay: furnishWork)
+		pl.againstWall(ctx, "rack", 160, 44, "K");
+		pl.againstWall(ctx, "counter", 136, 44);
+		pl.againstWall(ctx, "cabinet", 56, 36);
 		return true;
 	}
 	if (k === "galley" && bt === 19) {
@@ -3750,14 +3927,9 @@ function furnishTown(pl: Planner, ctx: RoomCtx, bt: number): boolean {
 		pl.againstWall(ctx, "bench", 112, 36);
 		pl.againstWall(ctx, "bench", 112, 36);
 		pl.againstWall(ctx, "cabinet", 56, 36);
-		return true;
-	}
-	if (k === "lobby" && (bt === 25 || bt === 26)) {
-		// the tellers' counter, the police front desk, an office's reception; a bench to wait on
-		pl.island(ctx, "reception", 168, 52, true);
-		pl.roomWindow(ctx);
-		pl.againstWall(ctx, "bench", 112, 36);
-		if (bt !== 25) pl.againstWall(ctx, "cabinet", 56, 36);
+		// EDI-32: a pot plant either side of the hall, where walls are left
+		pl.filler(ctx, "plant", 40, 40);
+		pl.filler(ctx, "plant", 40, 40);
 		return true;
 	}
 	if (k !== "sales") return false;
@@ -4257,6 +4429,14 @@ function decorate(pl: Planner, ctx: RoomCtx): void {
 	}
 	// the town hall's (EDI-19): the meeting's agenda and the town's notices, in the lobby and the meeting hall
 	if (bt === 23 && (k === "lobby" || k === "meeting")) noticeBoard(pl, ctx);
+	// EDI-32: the police's wanted board, the fire station's call board, the post office's rates, the offices' memos
+	if (
+		((bt === 25 || bt === 26) && (k === "office" || k === "lobby")) ||
+		(bt === 24 && k === "office") ||
+		(bt === 21 && k === "sales")
+	) {
+		noticeBoard(pl, ctx);
+	}
 	// chairs round every table and desk (flat, EDI-12: a chair is clutter, not a wall), a few knocked over
 	for (const p of pl.pieces) {
 		if (p.room !== ctx.id) continue;
