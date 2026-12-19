@@ -1056,7 +1056,7 @@ function onTown(notice: TownNotice): void {
 	// the everyday case: the InitBegin of an entry confirms the town this client already built
 	if (fellOn === undefined && notice.seed === loop.townSeed) return;
 	// MP-22 (2026-12-18): a town that fell here sends everybody to the public lobby a moment later (the server's
-	// trip, server/rooms/roomMatch.ts): the survivor waits for it in the lobby, never in the new town it will not play
+	// trip, the room match on the server): the survivor waits for it in the lobby, never in the new town it will not play
 	if (fellOn !== undefined && notice.restarted !== true && townFallSendsHome()) {
 		closeDawnWait();
 		closePause();
