@@ -73,6 +73,7 @@
 		"test:cache": "node tools/test-cache.mjs",
 		"test:seed": "node tools/test-seed.mjs",
 		"test:serverlist": "node tools/test-serverlist.mjs",
+		"test:playercount": "node tools/test-playercount.mjs",
 		"test:rooms": "node tools/test-rooms.mjs",
 		"test:assets-ci": "node tools/test-assets-ci.mjs",
 		"test:worldmap": "node tools/test-worldmap.mjs",

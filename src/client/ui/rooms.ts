@@ -29,6 +29,13 @@
  * No text outline (UI-04), colours only from the theme (UI-01), texts through lang.ts (UI-03: no text is ever upper- or
  * lower-cased in code, so a typed code is shown as typed and sent as `cleanRoomCode` returns it).
  */
+import {
+	PLAYERS_LOBBY_ATTRIBUTE,
+	PLAYERS_PRIVATE_ATTRIBUTE,
+	PLAYERS_PUBLIC_ATTRIBUTE,
+	PLAYERS_TOTAL_ATTRIBUTE,
+	PlayerTotals,
+} from "shared/net/playerCount";
 import { GameContext } from "shared/game/context";
 import { langGet } from "shared/data/lang";
 import { TripFailure } from "shared/match/matchWire";
@@ -157,6 +164,22 @@ export function waitLabel(seconds: number): string {
 	return clockText(seconds);
 }
 
+/**
+ * MP-30: the whole game's players, from the attributes this lobby's server writes (server/match/playerCount.ts), or
+ * undefined before its first count and where nobody counts them
+ */
+export function globalPlayers(): PlayerTotals | undefined {
+	const ws = game.GetService("Workspace");
+	const total = ws.GetAttribute(PLAYERS_TOTAL_ATTRIBUTE);
+	const lobby = ws.GetAttribute(PLAYERS_LOBBY_ATTRIBUTE);
+	const pub = ws.GetAttribute(PLAYERS_PUBLIC_ATTRIBUTE);
+	const priv = ws.GetAttribute(PLAYERS_PRIVATE_ATTRIBUTE);
+	if (!typeIs(total, "number") || !typeIs(lobby, "number") || !typeIs(pub, "number") || !typeIs(priv, "number")) {
+		return undefined;
+	}
+	return { total, lobby, public: pub, private: priv };
+}
+
 /** what the lobby's plate says under "Rooms": only when there is news (I am in a room) */
 export function roomsNote(lang: number): string {
 	return roomsClient().inRoom() ? langGet("In a room", lang) : "";
@@ -181,12 +204,18 @@ const ROW_H = 30;
 const CELL_PAD = 6;
 const HEADER_H = 26;
 /**
- * The table holds eight rows: eight rooms of the list at a glance, and a full room's members (ROOM_MAX, 4 since
- * 2026-12-18) with room to spare. Its height is the page's: the Create column beside it is laid out to it.
+ * The table holds eight rows: a full room's members (ROOM_MAX, 4 since 2026-12-18) with room to spare, and seven rooms
+ * of the list at a glance (its eighth row is the game's players, LIST_H). Its height is the page's: the Create column
+ * beside it is laid out to it.
  */
 const ROWS_SHOWN = math.max(8, ROOM_MAX);
 const TABLE_H = TABLE_PAD * 2 + HEADER_H + TABLE_GAP + ROWS_SHOWN * ROW_H + (ROWS_SHOWN - 1) * TABLE_GAP;
 const SECTION_H = Kit.sectionHeight(TABLE_H);
+/**
+ * MP-30: the list of open rooms gives its last row to the whole game's players ("Lobbies 40 · Public rooms 70 · Private
+ * 18"), a line as wide as the list; the section, and so the page and the Create column, keep their height.
+ */
+const LIST_H = TABLE_H - ROW_H - TABLE_GAP;
 const FOOT_H = 44;
 const PAGE_H = SECTION_H + GAP + FOOT_H;
 const STATUS_H = 40;
@@ -355,7 +384,7 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 		x: 16,
 		y: listSection.contentY,
 		w: LEFT_W - 32,
-		h: TABLE_H,
+		h: LIST_H,
 		rowH: ROW_H,
 		headerH: HEADER_H,
 		textSize: TEXT.base,
@@ -373,6 +402,20 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 		empty: tr("Looking for rooms..."),
 		zIndex: listSection.frame.ZIndex + 1,
 	});
+	// MP-30: where the game's players are, under the list (empty until this lobby's server has added them up)
+	const playersSplit = makeLabel(
+		listSection.frame,
+		"PlayersSplit",
+		"",
+		16,
+		listSection.contentY + LIST_H + TABLE_GAP,
+		LEFT_W - 32,
+		ROW_H,
+		TEXT.sm,
+		THEME.mutedForeground,
+		{ align: "left", zIndex: listSection.frame.ZIndex + 1 },
+	);
+	playersSplit.AutoLocalize = false;
 	const footY = SECTION_H + GAP;
 	const roomCount = makeLabel(
 		browse,
@@ -867,10 +910,25 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 		setButtonEnabled(codeButton, !busy);
 	};
 
-	/** "12 / 32 in the lobby": the players on this server (a number, written only when it changes) */
+	/**
+	 * MP-30: the whole game's players, as this lobby's server last added them up: "128 playing now" where the lobby's own
+	 * count was, and "Lobbies 40 · Public rooms 70 · Private 18" under the list. Before the first count, or where nobody
+	 * counts (Studio, a private server), this lobby's own "12 / 32 in the lobby" and no line under the list. A string only
+	 * when it changes (setText).
+	 */
 	const renderLobby = (): void => {
+		const totals = globalPlayers();
+		if (totals !== undefined) {
+			setText(lobbyCount, `${totals.total} ${tr("playing now")}`);
+			setText(
+				playersSplit,
+				`${tr("Lobbies")} ${totals.lobby} · ${tr("Public rooms")} ${totals.public} · ${tr("Private")} ${totals.private}`,
+			);
+			return;
+		}
 		const here = game.GetService("Players").GetPlayers().size();
 		setText(lobbyCount, `${here} / ${LOBBY_MAX} ${tr("in the lobby")}`);
+		setText(playersSplit, "");
 	};
 
 	const renderBrowse = (): void => {
