@@ -160,6 +160,18 @@ export type WorldArtName =
 	| "machineBeacon"
 	| "machineBeaconDish"
 	| "machineCooker"
+	| "buildWorkbench"
+	| "buildWorkbenchPro"
+	| "buildBarricadeWood"
+	| "buildBarricadeSteel"
+	| "buildDoorWood"
+	| "buildDoorSteel"
+	| "buildCampfire"
+	| "buildBrazier"
+	| "buildFlame"
+	| "buildTrap"
+	| "buildFurnace"
+	| "buildFurnaceGlow"
 	| "floorCarpet"
 	| "floorKitchen"
 	| "floorBath"
@@ -521,6 +533,30 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	machineBeaconDish: { id: "rbxassetid://114968015047560", w: 6, h: 7 },
 	/** sprite: the cooker: a steel top with two plates and the knobs */
 	machineCooker: { id: "rbxassetid://131094766882220", w: 14, h: 12 },
+	/** sprite: the craft desk: a wooden bench of planks, a vise, a saw and a hammer on it */
+	buildWorkbench: { id: "", w: 24, h: 18 },
+	/** sprite: the pro craft desk: a steel bench, the blue tool drawers, a red vise and a drill */
+	buildWorkbenchPro: { id: "", w: 28, h: 20 },
+	/** sprite: the wooden barricade: two planks nailed to two short boards */
+	buildBarricadeWood: { id: "", w: 32, h: 8 },
+	/** sprite: the steel barricade: a ribbed steel plate, riveted */
+	buildBarricadeSteel: { id: "", w: 32, h: 8 },
+	/** sprite: the wooden door, seen from above: its planks and the handle */
+	buildDoorWood: { id: "", w: 24, h: 6 },
+	/** sprite: the steel door, seen from above: the plate, the groove and the handle */
+	buildDoorSteel: { id: "", w: 24, h: 6 },
+	/** sprite: the campfire: a ring of stones, two crossed logs on the coal */
+	buildCampfire: { id: "", w: 16, h: 16 },
+	/** sprite: the brazier: a round steel bowl of coal */
+	buildBrazier: { id: "", w: 16, h: 16 },
+	/** sprite: the fire over a lit campfire or brazier (it flickers) */
+	buildFlame: { id: "", w: 10, h: 10 },
+	/** sprite: the trap: an open bear trap, the jaws and their teeth round the pan */
+	buildTrap: { id: "", w: 16, h: 16 },
+	/** sprite: the electric furnace: a steel box, its mouth and the blue control strip */
+	buildFurnace: { id: "", w: 14, h: 12 },
+	/** sprite: the electric furnace's mouth, glowing while it works */
+	buildFurnaceGlow: { id: "", w: 8, h: 3 },
 	/** tile: bedroom / office carpet: a low loop pile */
 	floorCarpet: { id: "rbxassetid://70766746008363", w: 16, h: 16 },
 	/** tile: kitchen floor: checker tiles */
@@ -811,6 +847,18 @@ export const WORLD_ART_NAMES: Array<WorldArtName> = [
 	"machineBeacon",
 	"machineBeaconDish",
 	"machineCooker",
+	"buildWorkbench",
+	"buildWorkbenchPro",
+	"buildBarricadeWood",
+	"buildBarricadeSteel",
+	"buildDoorWood",
+	"buildDoorSteel",
+	"buildCampfire",
+	"buildBrazier",
+	"buildFlame",
+	"buildTrap",
+	"buildFurnace",
+	"buildFurnaceGlow",
 	"floorCarpet",
 	"floorKitchen",
 	"floorBath",

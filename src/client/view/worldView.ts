@@ -837,7 +837,10 @@ export class WorldView {
 				} else if (vaultDoorSolid(s)) {
 					// the bank's vault door (EDI-24): a steel slab, not a built door
 					drawVaultDoor(r, cam, s, world);
-				} else if (this.machines === undefined || !this.machines.draw(r, cam, s)) {
+				} else if (
+					this.machines === undefined ||
+					(!this.machines.draw(r, cam, s) && !this.machines.drawBuild(r, cam, s))
+				) {
 					this.drawStructure(r, cam, s);
 				}
 			}
