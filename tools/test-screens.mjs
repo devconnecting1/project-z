@@ -1507,6 +1507,17 @@ console.log(
 				find("NewGame")?.Visible === false,
 			`${lineText} / Home ${find("Home")?.Visible} / NewGame ${find("NewGame")?.Visible}`,
 		);
+		// ...in its compact window: the title and the line, no empty row where the buttons were
+		const home = find("WindowHome");
+		const full = find("Window");
+		check(
+			"...numa janela so com o titulo e a linha, mais baixa que a dos botoes (sem a fileira vazia)",
+			home?.Visible === true &&
+				full?.Visible === false &&
+				find("HomeLine")?.Text === lineText &&
+				Number(home?.GetAttribute("DesignH")) < Number(full?.GetAttribute("DesignH")),
+			`home ${home?.Visible} ${home?.GetAttribute("DesignH")} / full ${full?.Visible} ${full?.GetAttribute("DesignH")}`,
+		);
 		s.close();
 		const t = openCase(CASES[2]);
 		const solo2 = layer.FindFirstChild("RunOverSolo");

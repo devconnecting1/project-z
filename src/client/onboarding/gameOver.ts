@@ -648,6 +648,28 @@ function buildDeathScreen(
 		});
 		dress(soloNew, "restart", tr("New game"), soloW - PAD * 2 - HOME_W - GAP, soloBtnH, "default");
 	}
+	// MP-22: the falling card where the fall sends everybody home -- the title and the line only, so no empty row is left
+	// where the buttons were (its own window, built now: switching creates nothing)
+	const homeRect = centredRect(soloW, top + SUB_H + PAD);
+	const homeWin = Window(soloScreen.body, "WindowHome", { ...homeRect, title: "", titleSize: TITLE_SIZE }).frame;
+	const homeTitle = homeWin.FindFirstChild("Title") as TextLabel;
+	const homeLine = makeLabel(
+		homeWin,
+		"HomeLine",
+		"",
+		PAD,
+		top,
+		soloW - PAD * 2,
+		SUB_H,
+		TEXT.sm,
+		THEME.mutedForeground,
+		{
+			zIndex: homeWin.ZIndex + 1,
+		},
+	);
+	setVisible(homeWin, false);
+	let shownHome = "";
+	let shownHomeLine = "";
 	setVisible(soloScreen.root, false);
 	let shownSolo = "";
 	let shownSoloLine = "";
@@ -757,10 +779,18 @@ function buildDeathScreen(
 					? `${tr("A new town begins in")} ${countdown(left)}`
 					: `${tr("Day")} ${fmtInt(summary.days)} · ${tr("Level")} ${fmtInt(summary.level)}`;
 			shownSoloLine = write(soloLine, line, shownSoloLine);
+			if (goingHome) {
+				shownHome = write(homeTitle, newLife ? tr("New life at first light") : tr("You died"), shownHome);
+				shownHomeLine = write(homeLine, line, shownHomeLine);
+			}
 			if (goingHome !== soloButtonsHidden) {
 				soloButtonsHidden = goingHome;
 				setVisible(soloHome, !goingHome);
 				if (soloNew !== undefined) setVisible(soloNew, !goingHome);
+				// the compact window in place of the one with the buttons
+				setVisible(soloWin, !goingHome);
+				setVisible(homeWin, goingHome);
+				soloScreen.setContent(goingHome ? homeRect : soloRect);
 			}
 		}
 

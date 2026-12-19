@@ -110,7 +110,8 @@ function useDevice(touch) {
 
 const noop = () => {};
 /** the handlers main.client.ts passes; `cause`: why the server said this survivor died (UI-13, an older checkout ignores it) */
-const handlers = (newRun = true, cause = undefined, watch = undefined) => ({
+const handlers = (newRun = true, cause = undefined, watch = undefined, home = false) => ({
+	goesHome: home ? () => true : undefined,
 	onRebirth: noop,
 	onNewRun: newRun ? noop : undefined,
 	onHome: noop,
@@ -156,6 +157,14 @@ const CASES = [
 		save: { money: 60, deathCount: 1, runRev: 4, lifeDeaths: 1, day: 5, bestDay: 5 },
 		summary: { days: 5, bestDay: 5, level: 6, kills: 64, bosses: 0, first: false, record: true },
 		wait: { seconds: 150, night: true, standing: 0, later: 6 },
+		cause: { kind: BOSS, night: true },
+	},
+	{
+		// MP-22 (2026-12-18): a room's, a solo or a private town that falls sends everybody to the public lobby
+		name: "town-falls-home",
+		save: { money: 60, deathCount: 1, runRev: 4, lifeDeaths: 1, day: 5, bestDay: 5 },
+		summary: { days: 5, bestDay: 5, level: 6, kills: 64, bosses: 0, first: false, record: true },
+		wait: { seconds: 150, night: true, standing: 0, later: 6, home: true },
 		cause: { kind: BOSS, night: true },
 	},
 	{
@@ -215,7 +224,7 @@ function open(c) {
 	const handle = GO.showDaybreakWait(
 		ctx,
 		c.summary,
-		handlers(w.newLife !== true, c.cause, w.watch),
+		handlers(w.newLife !== true, c.cause, w.watch, w.home === true),
 		w.newLife === true,
 		() => w.standing,
 	);
