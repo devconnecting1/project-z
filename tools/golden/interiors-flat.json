@@ -1,6 +1,6 @@
 {
 	"note": "draw-call digests of each building type's first building seen from inside with no world art (tools/test-world-art.mjs --golden-interiors); noTrees: the same with the trees' drawing stubbed out (the town round the building, VEG-06), in the town without its downtown squares; noSquares: the town without its downtown squares (MOB-07), drawn whole",
-	"recordedFrom": "a home's style and its rooms' layouts (EDI-31)",
+	"recordedFrom": "the town's workplaces furnished (EDI-32)",
 	"scenes": {
 		"type1": {
 			"building": 106,
@@ -51,15 +51,15 @@
 			"building": 399,
 			"x": 14624,
 			"y": 20512,
-			"count": 1745,
-			"sha1": "5cb6f9296fd3922863f60bb83982b44f18615b8f",
+			"count": 1752,
+			"sha1": "5ffbed22eadf33dfd855309f83dba7f3dd76ab97",
 			"noTrees": {
-				"count": 1605,
-				"sha1": "0bb6abb65d1bb7570c9ac77e3a3213c22ffa1986"
+				"count": 1612,
+				"sha1": "0f91acad6c4a64d85f9c1f7e24b37c1bb00503a8"
 			},
 			"noSquares": {
-				"count": 1745,
-				"sha1": "5cb6f9296fd3922863f60bb83982b44f18615b8f"
+				"count": 1752,
+				"sha1": "5ffbed22eadf33dfd855309f83dba7f3dd76ab97"
 			}
 		},
 		"type5": {
@@ -111,15 +111,15 @@
 			"building": 266,
 			"x": 10384,
 			"y": 11080,
-			"count": 2408,
-			"sha1": "3d6b76f2f9bdef5d3a92bb38fa994bdf86d14298",
+			"count": 2373,
+			"sha1": "ee3984d5fd41fc4c3697a15de720b8023875d8e6",
 			"noTrees": {
-				"count": 2254,
-				"sha1": "b27bc25e6f51e97c58304ac5b3040a436876a9a7"
+				"count": 2219,
+				"sha1": "1c19c373abaf7c34589e4f2948a4850589fb1303"
 			},
 			"noSquares": {
-				"count": 2282,
-				"sha1": "d2e7fd34253ecb3b0a72531d28272117bc891dfa"
+				"count": 2247,
+				"sha1": "deeee1cd38bba104f9c541482d476abee4bd2ac0"
 			}
 		},
 		"type9": {
@@ -261,15 +261,15 @@
 			"building": 377,
 			"x": 15312,
 			"y": 12648,
-			"count": 2306,
-			"sha1": "a4df8750f2003608441a68faf1dce919ff48c8aa",
+			"count": 2318,
+			"sha1": "e26be47f10e0be17bd29fb5543e4df976cb7278d",
 			"noTrees": {
-				"count": 2222,
-				"sha1": "3b17e432be319453f1820450763490ffb9b96618"
+				"count": 2234,
+				"sha1": "a1d91f73bfba89819e6cf38dedb6d46a5b5d61bc"
 			},
 			"noSquares": {
-				"count": 2306,
-				"sha1": "a4df8750f2003608441a68faf1dce919ff48c8aa"
+				"count": 2318,
+				"sha1": "e26be47f10e0be17bd29fb5543e4df976cb7278d"
 			}
 		},
 		"type19": {
@@ -306,90 +306,90 @@
 			"building": 370,
 			"x": 14576,
 			"y": 10488,
-			"count": 1535,
-			"sha1": "1599904bf901a26f842c09ac67cb5c5edf5529a9",
+			"count": 1563,
+			"sha1": "50b8a985fdf8fc9174025f111af21cc7e92473aa",
 			"noTrees": {
-				"count": 1338,
-				"sha1": "64540cd407df48449d51fb34b9f7ce63f6037973"
+				"count": 1366,
+				"sha1": "fba5225228cf377abeb2132ddc24b19cc84f95fa"
 			},
 			"noSquares": {
-				"count": 1458,
-				"sha1": "e41808f390ef95dc3e41d9b85b7913b0fe67097f"
+				"count": 1486,
+				"sha1": "b14481bfcda05f510dbb3ee87f58dcd9eb95137d"
 			}
 		},
 		"type22": {
 			"building": 326,
 			"x": 12820,
 			"y": 10760,
-			"count": 2382,
-			"sha1": "9880b7d5a5d6018053c77d3aeb51f9e9b66ca1ee",
+			"count": 2445,
+			"sha1": "4b5e8ea0957f106514c4b7eb16c6433883210bec",
 			"noTrees": {
-				"count": 2081,
-				"sha1": "b8bd80bdd2d442945a64b46d877c54dfdd661c9d"
+				"count": 2144,
+				"sha1": "e0b610a5e1f072825595903de2e644f70252c8a7"
 			},
 			"noSquares": {
-				"count": 2229,
-				"sha1": "ad51608dd34b4032489e63ea46bb3700dc9c6380"
+				"count": 2292,
+				"sha1": "898d7963065244913a7bd78374672f818d0d11d9"
 			}
 		},
 		"type23": {
 			"building": 105,
 			"x": 648,
 			"y": 1188,
-			"count": 1298,
-			"sha1": "54ba268c7ff322f8e626ce9f03c14275f758ccce",
+			"count": 1368,
+			"sha1": "48f034b5d1c79c680e59268c9c4541ea82970c91",
 			"noTrees": {
-				"count": 1146,
-				"sha1": "9d40366c8490dca9fb0fbe943814d85f4942e008"
+				"count": 1216,
+				"sha1": "df8c17be12ea4e08b10fefe02d7e622f2814710d"
 			},
 			"noSquares": {
-				"count": 1298,
-				"sha1": "54ba268c7ff322f8e626ce9f03c14275f758ccce"
+				"count": 1368,
+				"sha1": "48f034b5d1c79c680e59268c9c4541ea82970c91"
 			}
 		},
 		"type24": {
 			"building": 186,
 			"x": 4608,
 			"y": 10676,
-			"count": 1175,
-			"sha1": "d6214c091ed505515e61efa96eb34098ea7253f1",
+			"count": 1245,
+			"sha1": "82e6aecafd41b17c963d465d36b14fa0a2c31207",
 			"noTrees": {
-				"count": 895,
-				"sha1": "cf7b984e425d266919894e416101d246398ff825"
+				"count": 965,
+				"sha1": "a1dd07e701909e2b0d0690bf7f87badaae827b9c"
 			},
 			"noSquares": {
-				"count": 1175,
-				"sha1": "d6214c091ed505515e61efa96eb34098ea7253f1"
+				"count": 1245,
+				"sha1": "82e6aecafd41b17c963d465d36b14fa0a2c31207"
 			}
 		},
 		"type25": {
 			"building": 239,
 			"x": 8528,
 			"y": 11064,
-			"count": 1720,
-			"sha1": "17b434179836dad753dde7bafabcc72a6abdea6c",
+			"count": 1811,
+			"sha1": "10d6de5103ea9fc365db45aee9aebb869e4f7f87",
 			"noTrees": {
-				"count": 1551,
-				"sha1": "e618c157fe2b3662b0f75035163d6d6f579e1104"
+				"count": 1642,
+				"sha1": "ba0a37da20e8bf7d62d6d9dbcbc0b08da0e78f65"
 			},
 			"noSquares": {
-				"count": 1623,
-				"sha1": "ecde6ca8528ef0597abace0bb3308690c627e042"
+				"count": 1714,
+				"sha1": "5d1d94a44700b34307921038fd445ec67d9aab8d"
 			}
 		},
 		"type26": {
 			"building": 267,
 			"x": 10392,
 			"y": 10416,
-			"count": 1900,
-			"sha1": "02e036745fdcede03aadbed464cef479cdb41a11",
+			"count": 2082,
+			"sha1": "b17756dd900a06ecdf05dafcc05e0db6e5da3257",
 			"noTrees": {
-				"count": 1799,
-				"sha1": "450e4514fbc84957b5b510f4ea32477566bb4315"
+				"count": 1981,
+				"sha1": "3086ff7a2807673c4f2a27631e206689ec21be59"
 			},
 			"noSquares": {
-				"count": 1827,
-				"sha1": "e0fff9b25b93350adcdbaa117198370e92c4fce0"
+				"count": 2009,
+				"sha1": "6d8655257813c833e2c232797297a6ab25efaf9e"
 			}
 		}
 	}

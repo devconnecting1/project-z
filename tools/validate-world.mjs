@@ -478,7 +478,7 @@ const DEFINING = {
 	living: ["sofa", "armchair"],
 	kitchen: ["counter", "stove", "fridge"],
 	dining: ["table"],
-	bedroom: ["bed"],
+	bedroom: ["bed", "bunk"],
 	bath: ["toilet", "tub", "basin"],
 	sales: ["shelf", "gondola", "gunrack", "clothesrack", "display", "coldcase", "checkout"],
 	stock: ["rack"],

@@ -825,6 +825,18 @@ const INTERIOR_KINDS = [
 	{ name: "library", title: "Campus library", pick: b => b.buildingType === 13 },
 	{ name: "lab", title: "Science lab", pick: b => b.buildingType === 14 },
 	{ name: "dorm", title: "Dorm", pick: b => b.buildingType === 15 },
+	// the everyday town (EDI-19, EDI-32)
+	{ name: "hardware", title: "Hardware store", pick: b => b.buildingType === 16 },
+	{ name: "autorepair", title: "Auto repair", pick: b => b.buildingType === 17 },
+	{ name: "electronics", title: "Electronics store", pick: b => b.buildingType === 18 },
+	{ name: "bakery", title: "Bakery", pick: b => b.buildingType === 19 },
+	{ name: "pawn", title: "Pawn shop", pick: b => b.buildingType === 20 },
+	{ name: "postoffice", title: "Post office", pick: b => b.buildingType === 21 },
+	{ name: "bank", title: "Bank", pick: b => b.buildingType === 22 },
+	{ name: "townhall", title: "Town hall", pick: b => b.buildingType === 23 },
+	{ name: "firestation", title: "Fire station", pick: b => b.buildingType === 24 },
+	{ name: "police", title: "Police station", pick: b => b.buildingType === 25 },
+	{ name: "offices", title: "Offices", pick: b => b.buildingType === 26 },
 ];
 
 function sameBox(a, b) {
