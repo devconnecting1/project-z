@@ -654,7 +654,7 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	/** atlas: item icons: 99 icons, their dimmed copies and 12 glyphs (client/ui/itemIcon.ts) */
 	itemIcons: { id: "rbxassetid://117267120259744", w: 288, h: 244 },
 	/** atlas: interiors: 1911 cells of furniture, decoration and frames (client/view/interiorArt.ts) */
-	furniture: { id: "", w: 1024, h: 995 },
+	furniture: { id: "rbxassetid://94438034803078", w: 1024, h: 995 },
 	/** atlas: combat blood: 44 cells of drops, splats and smears, matte and wet (client/view/bloodView.ts) */
 	blood: { id: "rbxassetid://129396957060701", w: 96, h: 264 },
 	/** atlas: the town's fixtures: 377 cells of market, street, park, backyard and building-site pieces and their ground (client/view/townPropArt.ts) */
