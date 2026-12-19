@@ -1078,6 +1078,9 @@ export const LANG_TABLE: Array<string> = [
 	"BETA",
 	"MAP",
 	"A new town begins in",
+	// MP-22 (2026-12-18): a town that falls sends everybody back to the public lobby (client/onboarding/gameOver.ts)
+	"Back to the lobby in",
+	"The town has fallen. Back to the lobby...",
 	"In development",
 	"this is still being built and opens to everyone soon.",
 	"OK",

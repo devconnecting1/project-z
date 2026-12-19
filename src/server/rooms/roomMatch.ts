@@ -23,7 +23,9 @@
  *
  * THE END. When the town falls (MP-22: everybody dead, the host builds a new town) the room is over: every member is
  * told ("left", "ended"), the record ends, and RETURN_S later each is sent back to the public game (TeleportAsync to
- * this place, no reservation) after the save is written with its lock kept. One new room needs a new Create.
+ * this place, no reservation) after the save is written with its lock kept. One new room needs a new Create. A solo
+ * or private server's town that falls sends everybody home the same way (`townFell`, the owner's order of 2026-12-18:
+ * the public lobby, where the rooms are made, never a new town to restart in).
  */
 import { PlayerSaveData, SAVE_LIMITS } from "shared/game/save";
 import { PLAYER_RADIUS } from "shared/game/physics";
@@ -42,8 +44,12 @@ export const ARRIVAL_WAIT_S = 10;
 /** the record (and the members' way back) is renewed this often while the match runs (s) */
 export const MATCH_RENEW_S = 60;
 export const USER_RENEW_S = 300;
-/** the town fell: the members are sent home this long after (the end of the world is told first) (s) */
-export const RETURN_S = 8;
+/**
+ * The town fell: everybody is sent home this long after (the end of the world is told first) (s). 3 since the owner's
+ * order of 2026-12-18 ("direcionar os jogadores diretamente pro servidor publico de lobby automaticamente"): the
+ * fallen are not left standing in a town they are about to leave (MP-22)
+ */
+export const RETURN_S = 3;
 /** a trip home that throws is tried this many times, a second apart */
 export const HOME_TRIES = 3;
 /** what a stranger is told (shown by the Roblox kick screen; game texts are English) */
@@ -111,6 +117,8 @@ export class RoomMatch {
 	private renewAt = -math.huge;
 	private userAt = -math.huge;
 	private over = false;
+	/** a solo or private server's town fell and everybody is on the way home (`townFell`) */
+	private homeBound = false;
 	/** strangers kicked, since boot */
 	strangers = 0;
 
@@ -326,6 +334,20 @@ export class RoomMatch {
 			h.ended(p, this.members.size(), day);
 			h.notify(p, { k: "left", why: "ended" });
 		}
+		h.delay(RETURN_S, () => {
+			for (const p of h.players()) this.sendHome(p, 1);
+		});
+	}
+
+	/**
+	 * A solo or private server's town fell (MP-22; server/main.server.ts `onWorldWiped`, never a keeper's restart): no
+	 * new town to play on -- everybody goes back to the public lobby, as a room's members do (`end`). Once per server.
+	 */
+	townFell(): void {
+		if (this.answer === "room" || this.homeBound) return;
+		this.homeBound = true;
+		const h = this.host;
+		h.audit.add({ t: h.clock(), userId: 0, route: "room", what: "ended", detail: "the town fell: everybody home" });
 		h.delay(RETURN_S, () => {
 			for (const p of h.players()) this.sendHome(p, 1);
 		});

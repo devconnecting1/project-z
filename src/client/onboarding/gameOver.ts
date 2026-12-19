@@ -159,6 +159,12 @@ export interface RunSummaryHandlers {
 	 * no getter): the cause is not known, and the screen shows a general tip in its place.
 	 */
 	cause?: () => DeathNote | undefined;
+	/**
+	 * MP-22 (the owner's order of 2026-12-18): when this town falls everybody goes back to the public lobby (a room's
+	 * match, a solo town, a private server's: shared/match/matchWire.ts `fallSendsHome`). The falling card then says
+	 * when, and offers neither Home nor New game: there is no new town to restart in here.
+	 */
+	goesHome?: () => boolean;
 }
 
 /**
@@ -626,9 +632,12 @@ function buildDeathScreen(
 		onClick: (): void => handlers.onHome?.(),
 	});
 	dress(soloHome, "home", tr("Home"), HOME_W, soloBtnH, "secondary");
+	let soloNew: TextButton | undefined;
+	/** MP-22: the falling card where the fall sends everybody home has no buttons (`goesHome`) */
+	let soloButtonsHidden = false;
 	if (handlers.onNewRun !== undefined) {
 		const again = handlers.onNewRun;
-		const soloNew = Button(soloWin, "NewGame", "", {
+		soloNew = Button(soloWin, "NewGame", "", {
 			x: PAD + HOME_W + GAP,
 			y: soloRowY,
 			w: soloW - PAD * 2 - HOME_W - GAP,
@@ -740,11 +749,19 @@ function buildDeathScreen(
 		if (alone) {
 			shownSolo = write(soloTitle, newLife ? tr("New life at first light") : tr("You died"), shownSolo);
 			const left = math.max(0, wipeLeft ?? 0);
-			const line =
-				mode === "falls"
+			// MP-22: where the fall sends everybody to the public lobby, the card says when and offers no way to restart
+			const goingHome = mode === "falls" && handlers.goesHome?.() === true;
+			const line = goingHome
+				? `${tr("Back to the lobby in")} ${countdown(left)}`
+				: mode === "falls"
 					? `${tr("A new town begins in")} ${countdown(left)}`
 					: `${tr("Day")} ${fmtInt(summary.days)} · ${tr("Level")} ${fmtInt(summary.level)}`;
 			shownSoloLine = write(soloLine, line, shownSoloLine);
+			if (goingHome !== soloButtonsHidden) {
+				soloButtonsHidden = goingHome;
+				setVisible(soloHome, !goingHome);
+				if (soloNew !== undefined) setVisible(soloNew, !goingHome);
+			}
 		}
 
 		// the hero: the label, the number, the caption

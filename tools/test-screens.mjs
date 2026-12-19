@@ -1315,6 +1315,7 @@ console.log(
 			onNewRun: c.newLife ? undefined : () => calls.newRun++,
 			onHome: () => calls.home++,
 			cause: c.causeOf ?? (c.cause === undefined ? undefined : () => c.cause),
+			goesHome: c.goesHome ? () => true : undefined,
 		};
 		const summary = c.summary ?? base;
 		const who = { standing: c.standing };
@@ -1490,6 +1491,34 @@ console.log(
 			JSON.stringify({ back, again, moment, dawn }),
 		);
 		s.close();
+	}
+	{
+		// MP-22 (the owner, 2026-12-18): where the fall sends everybody to the public lobby (a room, a solo or a private
+		// town), the falling card says when, and offers neither Home nor New game
+		const s = openCase({ ...CASES[2], goesHome: true });
+		const solo = layer.FindFirstChild("RunOverSolo");
+		const find = name => solo?.GetDescendants().find(d => d.Name === name);
+		const lineText = find("Line")?.Text ?? "";
+		check(
+			'a cidade cai onde todos vao para o lobby: "Back to the lobby in 0:24", sem Home e sem New game',
+			solo?.Visible === true &&
+				lineText === `Back to the lobby in ${GO.countdown(GO.WORLD_WIPE_S - 6)}` &&
+				find("Home")?.Visible === false &&
+				find("NewGame")?.Visible === false,
+			`${lineText} / Home ${find("Home")?.Visible} / NewGame ${find("NewGame")?.Visible}`,
+		);
+		s.close();
+		const t = openCase(CASES[2]);
+		const solo2 = layer.FindFirstChild("RunOverSolo");
+		const find2 = name => solo2?.GetDescendants().find(d => d.Name === name);
+		check(
+			"...e onde a cidade nova nasce no mesmo servidor (Studio), Home e New game continuam",
+			find2("Home")?.Visible === true &&
+				find2("NewGame")?.Visible === true &&
+				(find2("Line")?.Text ?? "").startsWith("A new town begins in"),
+			`${find2("Line")?.Text}`,
+		);
+		t.close();
 	}
 	{
 		const s = openCase(CASES[3]);

@@ -89,7 +89,7 @@ servidor)}`. Toda mudança é um `UpdateAsync` cuja função é pura (`server/ro
   nascimento seguro escolhido uma vez para o grupo (`findSpawnPoint`, ≥ 900 u de zumbi, MP-04), em anéis de 48 u (6 por
   anel: dois corpos nunca se sobrepõem), em vez do nascimento seguro de cada um. Só nos 180 s depois do primeiro; quem volta
   depois de cair entra pela regra de sempre (perto de um aliado de pé, §7.1).
-- **Fim:** quando a cidade cai (MP-22) a sala **acaba**: todos voltam ao lobby (teleporte de volta ao place público) com o
+- **Fim:** quando a cidade cai (MP-22) a sala **acaba**: todos voltam ao lobby público 3 s depois (`RETURN_S`; teleporte de volta ao place público) com o
   placar da partida (MP-23); quem quer joga de novo criando outra sala. Sem entrada tardia (a sala já largou) — ver §8.
 
 ## 6. Capacidade: 4 por sala (o servidor foi medido para 6)
