@@ -69,6 +69,7 @@ import { DangerFlash } from "./ui/dangerFlash";
 import { Hud } from "./ui/hud";
 import { AdminHooks, startAdmin } from "./admin/adminClient";
 import { info } from "shared/log";
+import { SERVER_KIND_ATTRIBUTE, fallSendsHome, readServerKind } from "shared/match/matchWire";
 
 /*
  * Screen flow + run lifecycle.
@@ -760,6 +761,8 @@ function openDeath(): void {
 				onSpectateStep: watchable ? Watch.step : undefined,
 				spectating: watchable ? Watch.spectating : undefined,
 				spectated: watchable ? Watch.watchedName : undefined,
+				// MP-22: where the fall sends everybody to the public lobby, the falling card says so and offers no restart
+				goesHome: townFallSendsHome,
 			},
 			newLifeWaiting,
 		);
@@ -1008,6 +1011,14 @@ function buildRun(): void {
  *     already put this survivor's new body there — exactly as `newWorld` builds one, minus Leave/Enter. The same
  *     rebuild answers an InitBegin whose town is not the one this client built (it guessed before entering).
  */
+/**
+ * MP-22 (the owner's order of 2026-12-18): this server's town, when it falls, sends everybody back to the public lobby
+ * (a room's match, a solo town, a private server's), read off the kind the server publishes
+ */
+function townFallSendsHome(): boolean {
+	return fallSendsHome(readServerKind(game.GetService("Workspace").GetAttribute(SERVER_KIND_ATTRIBUTE)));
+}
+
 function onTown(notice: TownNotice): void {
 	const fellOn = notice.endedDay;
 	// MP-22 / MP-26, named (client/boot/serverTown.ts): the town a run in the street stood in, and the notice's new one
@@ -1044,6 +1055,16 @@ function onTown(notice: TownNotice): void {
 	}
 	// the everyday case: the InitBegin of an entry confirms the town this client already built
 	if (fellOn === undefined && notice.seed === loop.townSeed) return;
+	// MP-22 (2026-12-18): a town that fell here sends everybody to the public lobby a moment later (the server's
+	// trip, server/rooms/roomMatch.ts): the survivor waits for it in the lobby, never in the new town it will not play
+	if (fellOn !== undefined && notice.restarted !== true && townFallSendsHome()) {
+		closeDawnWait();
+		closePause();
+		deathShown = false;
+		goLobby();
+		toast(ctx, tr("The town has fallen. Back to the lobby..."));
+		return;
+	}
 	// a death this notice does not end stays a death — a survivor who entered to wait, whose town had to be built
 	// again; one not given a new life (never the case for a survivor in the world at a wipe). The PlayerLife that
 	// follows settles it either way; a rebuilt survivor must not stand in between

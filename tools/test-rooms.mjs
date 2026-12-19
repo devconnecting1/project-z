@@ -1475,6 +1475,25 @@ section("4) the match server: who it is, who gets in, the new life, THE GATHERIN
 		m.homes.length === 3 && m.prepared.length === 3,
 		`${RM.RETURN_S} s later everybody goes home (the save written first)`,
 	);
+	// MP-22 (the owner, 2026-12-18): a solo or private town that falls sends everybody to the public lobby too, once
+	const lone = makeMatch(world, { reserved: false, psid: "" });
+	lone.match.resolve();
+	lone.players.push({ UserId: 71, Name: "Ana" }, { UserId: 72, Name: "Bea" });
+	lone.match.townFell();
+	lone.match.townFell();
+	const later = timers.filter(t => t.at > clockNow);
+	clockNow += RM.RETURN_S + 0.1;
+	for (const t of later) if (t.at <= clockNow) t.fn();
+	check(
+		lone.homes.length === 2 && lone.prepared.length === 2,
+		`a solo or private town that fell: ${RM.RETURN_S} s later everybody goes to the public lobby, once (save first)`,
+	);
+	// ...and a room's match ignores it: its own end already sends its members home
+	const before = m.homes.length;
+	const queued = timers.length;
+	m.match.townFell();
+	check(timers.length === queued, "(a room's match queues no second trip home)");
+	check(m.homes.length === before, "a room's match: townFell sends nobody twice (the room's end does)");
 });
 
 // ================================================================ 5: the Roblox side (roomsHost.ts)
