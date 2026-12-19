@@ -193,6 +193,16 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Fuller shops",
+				items: [
+					"The clothing store has a block of four clothes rails, the folded shelves, a bench by the fitting room and a plant.",
+					"The pharmacy has two glass cases back to back, a till and a bench to wait for your prescription on, and the gun shop a till and a second glass case.",
+					"Electronics stores have a wall of TV sets, the bakery a drinks fridge and café tables, the pawn shop a TV someone pawned, and the auto repair shop a bench, a drinks machine and the mechanics' lockers.",
+					"Markets, gas stations and hardware stores have shelves on the walls their aisles left bare.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Floors that fit the building",
 				items: [
 					"Marble in the bank's and the town hall's lobbies and in a mansion's front hall, oak parquet in a mansion's living and dining rooms, checker tiles in the diner, linoleum in the school, the hospital, the offices and the police station, and terracotta tiles in the bakery.",
