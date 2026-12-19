@@ -338,6 +338,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"The school's roof sign has a darker chalkboard, easy to tell from the lawn in front of it.",
 					"The Wardrobe's outfits no longer run past the bottom of the window: the grid scrolls, with a finger, the mouse wheel or a controller, so every outfit can be seen and bought. Your own look is the first tile now: Default outfit and No pet take you back to it in one tap.",
 					"A shot now leaves the tip of your gun, not your body: the bullet's line, its flash, the arrow and the flamethrower's fire start where the barrel or the bow is, facing any way, and never on the far side of a wall you stand against. What a shot hits and how far it goes are unchanged.",
+					"A build can go on any free spot: the ghost follows your steps closely instead of jumping in long strides, so the gap between two beds or the corner of a yard takes a craft desk. Nothing can be built in a building's doorway any more, except a barricade or a door, and clicking on a red ghost tells you why it cannot stand there.",
 				],
 			},
 			{

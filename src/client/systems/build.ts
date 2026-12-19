@@ -3,13 +3,22 @@ import { Camera } from "shared/engine/camera";
 import { Renderer } from "shared/engine/renderer";
 import { InputState } from "shared/engine/input";
 import { addSolid } from "shared/game/world";
-import { ghostRectSticky, PLACEABLES, placedSolid, placementValid, snapToOpening } from "shared/sim/placement";
+import {
+	ghostRectSticky,
+	PLACEABLES,
+	PlaceBlock,
+	placeBlockText,
+	placedSolid,
+	placementBlocker,
+	snapToOpening,
+} from "shared/sim/placement";
+import { langGet } from "shared/data/lang";
 import { ItemKind } from "shared/data/kinds";
 import { countItem, removeItem } from "shared/sim/inventory";
 import { buildUnconfirmed, noteBuildEdge, serverOwnsWorld } from "../net/authority";
 import { notePlaced, noteRefused } from "./buildCues";
 import { MachinesView } from "../view/machinesView";
-import { GameRefs } from "./types";
+import { fxMessage, GameRefs } from "./types";
 
 /*
  * Build mode of the local survivor: the ghost, its rotation, confirm / cancel and drawing. WHAT can be placed and
@@ -50,6 +59,8 @@ export class BuildSystem {
 	/** what the ghost is (its tag) and whether it stands turned a quarter (a rotated or snapped barricade or door) */
 	private ghostTag = "";
 	private ghostTurned = false;
+	/** why the ghost is red (ITM-11), said on a refused click */
+	private ghostBlock?: PlaceBlock;
 	/** false until the first frame of build mode, so the ghost does not stick to a stale cell */
 	private hasGhost = false;
 	private rot = 0;
@@ -127,13 +138,17 @@ export class BuildSystem {
 		this.ghostTag = def.tag;
 		this.ghostTurned = def.rotatable && g.w !== def.w;
 		this.hasGhost = true;
-		this.ghostValid = placementValid(refs.world, g, refs.players, refs.zombies, def);
+		this.ghostBlock = placementBlocker(refs.world, g, refs.players, refs.zombies, def);
+		this.ghostValid = this.ghostBlock === undefined;
 	}
 
 	private confirm(refs: GameRefs): void {
 		if (!this.ghostValid) {
-			// heard, not only seen: the ghost is red (./buildCues.ts -> the build-deny sound)
+			// heard, not only seen: the ghost is red (./buildCues.ts -> the build-deny sound), and told why (ITM-11)
 			noteRefused();
+			if (this.ghostBlock !== undefined) {
+				fxMessage(refs, langGet(placeBlockText(this.ghostBlock), refs.save.settings.langType), refs.player);
+			}
 			return;
 		}
 		const def = PLACEABLES[refs.pendingPlace];

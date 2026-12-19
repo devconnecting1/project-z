@@ -1216,6 +1216,12 @@ export const LANG_TABLE: Array<string> = [
 	// ("E: Pick up Shotgun ammo ×8"), an item the save already holds as many of as it can keep ("Wood full (9999)"),
 	// and the lesson that teaches the two ways -- walked up for supplies, E for weapons and gear. The feedback line is
 	// a number and an item's name ("+12 Wood"), both already here
+	// a click on a red build ghost (shared/sim/placement.ts placeBlockText, DESIGN_RULES ITM-11): why it cannot stand there
+	"Something is in the way",
+	"Someone is standing there",
+	"A zombie is in the way",
+	"Keep the doorway clear",
+	"Too close to the edge of the town",
 	"Pick up",
 	"full",
 	"Nothing left",

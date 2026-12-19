@@ -101,9 +101,7 @@ const { raycast, blocksShots, rayCircle } = require(join(SRC, "shared/game/physi
 const { darkAlphaAt } = require(join(SRC, "shared/sim/clock.ts"));
 const SL = require(join(SRC, "shared/sim/survivorLight.ts"));
 const { STRUCTURE_LIGHT_R } = require(join(SRC, "shared/sim/ai/zombieTuning.ts"));
-const { PLACEABLES, PLACE_GRID, snapToOpening, placedSolid, placementValid } = require(
-	join(SRC, "shared/sim/placement.ts"),
-);
+const { PLACEABLES, snapToOpening, placedSolid, placementValid } = require(join(SRC, "shared/sim/placement.ts"));
 const { packPowerState, TURRET_MUZZLE } = require(join(SRC, "shared/data/power.ts"));
 const { applyPowerSet, resetPowerMirror } = require(join(SRC, "client/systems/powerMirror.ts"));
 const { WEAPONS } = require(join(SRC, "shared/data/weapons.ts"));
@@ -1043,7 +1041,8 @@ function thumbBuildBarricadeHold() {
 	// at Christmas the first hour of the night, so the snow and the lights on the eaves still read
 	const hour = XMAS ? 19.5 : 22;
 	const zoom = 1.5;
-	const G = PLACE_GRID;
+	// the barricade line of the shot: one barricade long apart (the build grid itself is finer since ITM-11)
+	const G = 128;
 	const f = NORMAL[b.doorSide ?? "bottom"];
 	const s = [-f[1], f[0]];
 	const across = f[0] !== 0 ? b.h : b.w;

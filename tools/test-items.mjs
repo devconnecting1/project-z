@@ -8172,6 +8172,68 @@ section(
 	},
 );
 
+section(
+	"G13. a build goes on any free spot, never in a doorway, and a red ghost says why (ITM-11, the owner 2026-12-19)",
+	() => {
+		const PLC = require(join(SRC, "shared/sim/placement.ts"));
+		const { LANG_TABLE } = require(join(SRC, "shared/data/lang.ts"));
+		const turret = PLACEABLES[2];
+		// the ghost walks in 32 u steps: aiming a little further moves it a little (it used to jump 128 u at a time)
+		const seen = {};
+		let cells = 0;
+		let onGrid = true;
+		for (let a = 0; a <= 64; a += 4) {
+			const x = PLC.ghostRect(turret, 1000 + a, 1000, 0, 0).x;
+			if (seen[x] === undefined) cells += 1;
+			seen[x] = true;
+			if (x % 32 !== 0) onGrid = false;
+		}
+		check(
+			PLC.PLACE_GRID === 32 && cells >= 3 && onGrid,
+			"the build grid is 32 u: a step of the survivor moves the ghost a step, on the grid",
+			`grid ${PLC.PLACE_GRID}, ${cells} cells over 64 u`,
+		);
+		// a house's front door: a turret in it, or just in front of it, is refused as the doorway; a barricade fills it
+		const town = W.generateTown(7331);
+		let door;
+		for (const s of town.solids) {
+			if (s.kind !== "building" || s.openings === undefined) continue;
+			door = s.openings.find(o => o.kind === "door");
+			if (door !== undefined) break;
+		}
+		const at = {
+			x: door.x + door.w / 2 - turret.w / 2,
+			y: door.y + door.h / 2 - turret.h / 2,
+			w: turret.w,
+			h: turret.h,
+		};
+		const barricade = PLACEABLES[10];
+		const snapped = PLC.snapToOpening(town, barricade, { x: at.x, y: at.y, w: barricade.w, h: barricade.h });
+		check(
+			PLC.placementBlocker(town, at, [], [], turret) !== undefined &&
+				PLC.placementBlocker(town, snapped, [], [], barricade) === undefined,
+			"a turret in a doorway is refused (the way in stays open); a barricade still fills it (EDI-13)",
+			`turret: ${PLC.placementBlocker(town, at, [], [], turret)}, barricade: ${PLC.placementBlocker(town, snapped, [], [], barricade)}`,
+		);
+		// every reason has its words, and they are in lang.ts
+		const reasons = ["edge", "solid", "doorway", "survivor", "zombie"].map(b => PLC.placeBlockText(b));
+		check(
+			reasons.every(t => LANG_TABLE.indexOf(t) >= 0) && reasons.every((t, i) => reasons.indexOf(t) === i),
+			"a refused click says why, in words of its own for each reason, every one in lang.ts (UI-03)",
+			reasons.join(" | "),
+		);
+		// open ground, nobody there: valid; a survivor on the spot: refused as such
+		const free = { x: 64, y: 64, w: turret.w, h: turret.h };
+		const empty = W.createWorld(2000, 2000);
+		const body = Ply.createPlayer(SAVE.defaultSave(), 96, 96);
+		check(
+			PLC.placementBlocker(empty, free, [], [], turret) === undefined &&
+				PLC.placementBlocker(empty, free, [body], [], turret) === "survivor",
+			"open ground takes it; a survivor standing there is the reason it does not",
+		);
+	},
+);
+
 // ---------------------------------------------------------------- verdict
 
 console.log("");
