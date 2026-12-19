@@ -303,7 +303,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "changed",
 				title: "Dying alone, and what is still being built",
 				items: [
-					"When nobody else is standing, the death screen is just You died and a line telling when you go back to the lobby. When everybody in a room's town, a town of your own or a private server is down, everyone goes back to the public lobby a few seconds after the town falls, to make a new room.",
+					"When nobody else is standing, the death screen is just You died and a line telling when you go back to the lobby. When everybody in a room's town, a town of your own or a private server is down, everyone goes back to the public lobby 10 seconds after the last survivor falls, to make a new room. The screen counts those 10 seconds.",
 					"The Wardrobe is open to everyone: wear and buy costumes and pets there. The Shop, the Achievements and the earned titles are still being built, so they read In development for now and open to everyone when they are ready.",
 				],
 			},

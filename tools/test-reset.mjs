@@ -1480,6 +1480,48 @@ section("8) New game never draws a living survivor the server holds dead (the ow
 	}
 });
 
+// ================================================================ 8b: home-bound servers fall faster
+
+section(
+	"8b) where the fall sends everybody home, the trip is 10 s after the last fall (MP-22, the owner 2026-12-19)",
+	() => {
+		const { HOME_WIPE_DECISION_S, WIPE_DECISION_S } = require(join(SRC, "server/sim/life.ts"));
+		const { LOBBY_RETURN_S, HOME_TRIP_S } = require(join(SRC, "shared/match/matchWire.ts"));
+		const { RETURN_S } = require(join(SRC, "server/rooms/roomMatch.ts"));
+		check(
+			LOBBY_RETURN_S === 10 && HOME_WIPE_DECISION_S + RETURN_S === LOBBY_RETURN_S && RETURN_S === HOME_TRIP_S,
+			"the window and the trip home add up to the owner's 10 s (life.ts HOME_WIPE_DECISION_S + roomMatch.ts RETURN_S)",
+			`${HOME_WIPE_DECISION_S} + ${RETURN_S} / ${LOBBY_RETURN_S}`,
+		);
+		const s = bootServer();
+		const wipes = s.wipes();
+		s.host.lives.decisionSeconds = () => HOME_WIPE_DECISION_S;
+		const a = s.join(newUser(), "home-a");
+		const b = s.join(newUser(), "home-b");
+		s.enter(a);
+		s.enter(b);
+		s.save(a).money = 500;
+		s.kill(a);
+		s.kill(b);
+		s.run(HOME_WIPE_DECISION_S - 1);
+		check(
+			wipes.length === 0,
+			`on a home-bound server nothing ends before ${HOME_WIPE_DECISION_S} s (a Rebirth still fits)`,
+		);
+		s.run(2);
+		check(
+			wipes.length === 1 && HOME_WIPE_DECISION_S < WIPE_DECISION_S,
+			`…and the town ends at ${HOME_WIPE_DECISION_S} s, not the public ${WIPE_DECISION_S} s`,
+			`${wipes.length} wipes`,
+		);
+		const gameOverSrc = readFileSync(join(SRC, "client/onboarding/gameOver.ts"), "utf8");
+		check(
+			/LOBBY_RETURN_S - HOME_TRIP_S/.test(gameOverSrc) && /\(wipeLeft \?\? 0\) \+ HOME_TRIP_S/.test(gameOverSrc),
+			"the falling card counts the same window, and its line runs to the trip itself (gameOver.ts)",
+		);
+	},
+);
+
 // ================================================================ 9: once per wipe
 
 section("9) onWorldWiped fires once per wipe, not once per death", () => {

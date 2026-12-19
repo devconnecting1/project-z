@@ -56,7 +56,7 @@ import * as TitleRecord from "./save/titleRecord";
 import * as Cadence from "./save/saveCadence";
 import { Income, onIncome, serverOwnsProgress, stripClientProgress } from "./sim/progress";
 import { serverOwnsBackpack, stripClientBackpack } from "./sim/backpack";
-import { runActionRefusal, stripClientLife } from "./sim/life";
+import { HOME_WIPE_DECISION_S, WIPE_DECISION_S, runActionRefusal, stripClientLife } from "./sim/life";
 import { stripClientAchievements } from "./save/achievements";
 import { kickOutOfDate, newerThanBuild } from "./save/newerSave";
 import { startProximityChat } from "./chat/proximityChat";
@@ -67,6 +67,7 @@ import { startPlayerCount } from "./match/playerCount";
 import * as Analytics from "./analytics/events";
 import { grantWelcomePack } from "./config/experiments";
 import { MatchHost, readKind, startMatch } from "./match/matchHost";
+import { fallSendsHome } from "shared/match/matchWire";
 import { activeRooms, startRooms } from "./rooms/roomsHost";
 import { soloWorldLog } from "./match/soloWorldLog";
 import { startLeaderboards } from "./board/boardServices";
@@ -2247,6 +2248,10 @@ match = startMatch({
 		guarded("save before a teleport", () => flush(s, false), s.key);
 	},
 });
+// MP-22 (the owner, 2026-12-19): where the fall sends everybody home, the trip is LOBBY_RETURN_S after the last fall
+if (mpHost !== undefined) {
+	mpHost.lives.decisionSeconds = () => (fallSendsHome(match?.kind) ? HOME_WIPE_DECISION_S : WIPE_DECISION_S);
+}
 
 // ---------------------------------------------------------------- rooms (docs/ROOMS.md, MP-27)
 

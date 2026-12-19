@@ -59,6 +59,7 @@ import { LifeState } from "shared/net/protocol";
 import { DAY_BREAK_HOUR, daybreakWaitSeconds, isNightAt } from "shared/sim/clock";
 import { isFuelWeapon } from "./combat";
 import { SPAWN_SHIELD_S, ServerPlayer, SpawnQuery, adoptSave, createServerPlayer, findSpawnPoint } from "./players";
+import { HOME_TRIP_S, LOBBY_RETURN_S } from "shared/match/matchWire";
 import { canEscape } from "./enclosure";
 import type { ServerSimulation } from "./simulation";
 import * as Analytics from "../analytics/events";
@@ -81,6 +82,12 @@ const KEPT_SPOT_TRIES = 8;
  * pay a Rebirth before it counts as lost (seconds).
  */
 export const WIPE_DECISION_S = 30;
+/**
+ * The same window where the fall sends everybody to the public lobby (a room's match, a solo town, a private server's:
+ * shared/match/matchWire.ts `fallSendsHome`): the owner wants the trip LOBBY_RETURN_S after the last fall (2026-12-19),
+ * and the trip itself takes HOME_TRIP_S of it.
+ */
+export const HOME_WIPE_DECISION_S = LOBBY_RETURN_S - HOME_TRIP_S;
 
 /**
  * Does the SERVER decide who is dead? From the phase its combat takes the hp (MP_PHASE 2, §2.3) — below it every
@@ -390,6 +397,11 @@ export class LifeKeeper {
 	 * they can enter it. Unset (a pure test): the records of the players still connected.
 	 */
 	connected?: () => number;
+	/**
+	 * Rule 6's window, in seconds: WIPE_DECISION_S, or HOME_WIPE_DECISION_S on a server whose fall sends everybody home
+	 * (server/main.server.ts sets it from the server's kind). Unset: WIPE_DECISION_S.
+	 */
+	decisionSeconds?: () => number;
 
 	private readonly sim: ServerSimulation;
 	private readonly wire: LifeWire;
@@ -1246,7 +1258,7 @@ export class LifeKeeper {
 			this.wipeIn = undefined;
 			return;
 		}
-		this.wipeIn = (this.wipeIn ?? WIPE_DECISION_S) - dt;
+		this.wipeIn = (this.wipeIn ?? this.decisionSeconds?.() ?? WIPE_DECISION_S) - dt;
 		const reason = waiting === 0 ? "declined" : this.wipeIn <= 0 ? "timeout" : undefined;
 		if (reason === undefined) return;
 		this.wipeIn = undefined;

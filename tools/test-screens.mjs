@@ -1500,9 +1500,10 @@ console.log(
 		const find = name => solo?.GetDescendants().find(d => d.Name === name);
 		const lineText = find("Line")?.Text ?? "";
 		check(
-			'a cidade cai onde todos vao para o lobby: "Back to the lobby in 0:24", sem Home e sem New game',
+			'a cidade cai onde todos vao para o lobby: "Back to the lobby in 0:04" (10 s da ultima queda ate a viagem, o dono 2026-12-19), sem Home e sem New game',
 			solo?.Visible === true &&
-				lineText === `Back to the lobby in ${GO.countdown(GO.WORLD_WIPE_S - 6)}` &&
+				lineText ===
+					`Back to the lobby in ${GO.countdown(require(join(SRC, "shared/match/matchWire.ts")).LOBBY_RETURN_S - 6)}` &&
 				find("Home")?.Visible === false &&
 				find("NewGame")?.Visible === false,
 			`${lineText} / Home ${find("Home")?.Visible} / NewGame ${find("NewGame")?.Visible}`,
