@@ -66,7 +66,7 @@ import { TownServices, startTownServices } from "./match/townServices";
 import * as Analytics from "./analytics/events";
 import { grantWelcomePack } from "./config/experiments";
 import { MatchHost, readKind, startMatch } from "./match/matchHost";
-import { startRooms } from "./rooms/roomsHost";
+import { activeRooms, startRooms } from "./rooms/roomsHost";
 import { soloWorldLog } from "./match/soloWorldLog";
 import { startLeaderboards } from "./board/boardServices";
 
@@ -2066,6 +2066,12 @@ if (MP_PHASE >= 1) {
 			else worldLog.record(outcome.ended);
 			// the next session of a private server opens on the NEW town (on its owner's life day, MP-13)
 			keptTown?.note({ seed: outcome.seed, startedAt: outcome.startedAt });
+			// MP-22 (the owner's order of 2026-12-18): a town that fell sends everybody to the public lobby -- a room's
+			// match does it itself (server/rooms/roomMatch.ts `end`); a solo or private server's here. A keeper's
+			// restart (MP-26) is a new town to play on, not a fall
+			if (report.reason !== "restart" && (match?.kind === "solo" || match?.kind === "private")) {
+				activeRooms()?.match.townFell();
+			}
 		},
 		// §8.2 "registrado" (audit L4): every automatic kick into the admin audit log, by UserId
 		onFloodKick: (player, reason) => admin?.floodKick(player, reason),

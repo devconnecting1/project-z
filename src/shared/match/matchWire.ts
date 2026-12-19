@@ -73,6 +73,15 @@ export function roomsFrom(kind: ServerKind | undefined): boolean {
 	return kind === "public" || kind === "private" || kind === "studio";
 }
 
+/**
+ * MP-22 (the owner's order of 2026-12-18): when this server's town falls, everybody goes back to the public lobby to
+ * make a room -- a room's match, a solo town, a private server's -- instead of a new town to restart in. Studio and
+ * the public meeting point (which has no town) keep the new town.
+ */
+export function fallSendsHome(kind: ServerKind | undefined): boolean {
+	return kind === "room" || kind === "solo" || kind === "private";
+}
+
 // ---------------------------------------------------------------- C→S
 
 export type MatchRequest = { k: "solo" } | { k: "offer"; yes: boolean };
