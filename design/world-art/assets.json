@@ -224,7 +224,19 @@
 		"floorMarble": "rbxassetid://77101805208678",
 		"floorParquet": "rbxassetid://75204805525518",
 		"floorLino": "rbxassetid://90100712531756",
-		"floorTerracotta": "rbxassetid://127939698845046"
+		"floorTerracotta": "rbxassetid://127939698845046",
+		"buildWorkbench": "rbxassetid://75623774388874",
+		"buildWorkbenchPro": "rbxassetid://90717241324978",
+		"buildBarricadeWood": "rbxassetid://87959590311426",
+		"buildBarricadeSteel": "rbxassetid://128120414162011",
+		"buildDoorWood": "rbxassetid://75909939365403",
+		"buildDoorSteel": "rbxassetid://111238997850638",
+		"buildCampfire": "rbxassetid://124389344054625",
+		"buildBrazier": "rbxassetid://81305314597195",
+		"buildFlame": "rbxassetid://103989932737185",
+		"buildTrap": "rbxassetid://109556600284769",
+		"buildFurnace": "rbxassetid://91371675263317",
+		"buildFurnaceGlow": "rbxassetid://108284516345216"
 	},
 	"sha1": {
 		"asphalt": "1fdd11ece41556e020ccd9dce6df52694cf3fc1f",
@@ -448,7 +460,19 @@
 		"floorMarble": "7822b5a3811c54c8f09638e7d7ac8259d99a157d",
 		"floorParquet": "3374d3ff363fc4a6b0f37485c0e6fffb7aea972b",
 		"floorLino": "a24fe400bbf9255270348ff4e804bf29eef2c1a0",
-		"floorTerracotta": "ec644d3a34b2caa802b505699acdb5dacddc0e2b"
+		"floorTerracotta": "ec644d3a34b2caa802b505699acdb5dacddc0e2b",
+		"buildWorkbench": "b4a9d77206a8280b9c0de06c714af5c11360c839",
+		"buildWorkbenchPro": "376660dd428b3be54485a52367180d4d242b6086",
+		"buildBarricadeWood": "5e22a78dea4ca4dcd31e48c19a83e90da3c6929e",
+		"buildBarricadeSteel": "3a8c9ed8e8d5afb0440ec9152d6f459b76cc0cec",
+		"buildDoorWood": "c962e1e97de06ac7693dbb8b70edc12c7bfe58b6",
+		"buildDoorSteel": "54c05578462109c8356182e4b1fbf51ed3fd1f71",
+		"buildCampfire": "494ebbf6818d0f6e765a7f80a34845b80eb9fc3e",
+		"buildBrazier": "39db112d44e1862d94e91db9672d5a8ca9d4f175",
+		"buildFlame": "3aeee06c2f78b0cb7cc9f5506e3df430cf89cad8",
+		"buildTrap": "d9aff5a5dd5b42cf98ba12e81ebfcb0c22d8844b",
+		"buildFurnace": "d8a0e1d4cbc45d04f0e3d52f517bb01b4f377aed",
+		"buildFurnaceGlow": "19f4c86575a1058bf65e82669eac08613095c792"
 	},
 	"creator": {
 		"asphalt": "user:8424325451",
@@ -671,6 +695,18 @@
 		"floorMarble": "user:8424325451",
 		"floorParquet": "user:8424325451",
 		"floorLino": "user:8424325451",
-		"floorTerracotta": "user:8424325451"
+		"floorTerracotta": "user:8424325451",
+		"buildWorkbench": "user:8424325451",
+		"buildWorkbenchPro": "user:8424325451",
+		"buildBarricadeWood": "user:8424325451",
+		"buildBarricadeSteel": "user:8424325451",
+		"buildDoorWood": "user:8424325451",
+		"buildDoorSteel": "user:8424325451",
+		"buildCampfire": "user:8424325451",
+		"buildBrazier": "user:8424325451",
+		"buildFlame": "user:8424325451",
+		"buildTrap": "user:8424325451",
+		"buildFurnace": "user:8424325451",
+		"buildFurnaceGlow": "user:8424325451"
 	}
 }
