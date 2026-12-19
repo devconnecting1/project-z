@@ -54,13 +54,13 @@ export function readPlayerEntry(v: unknown): PlayerEntry | undefined {
 /**
  * The totals of the entries read (any shape: each is checked), leaving out the ones older than `staleS` against
  * `now`. `here` is this server's own count, taken live in place of its entry (written up to a publish ago) under the
- * key `self`.
+ * key `selfKey`.
  */
 export function sumPlayers(
 	entries: ReadonlyArray<{ key: string; value: unknown }>,
 	now: number,
 	staleS: number,
-	self: string,
+	selfKey: string,
 	here: { n: number; p: PlayerPlace },
 ): PlayerTotals {
 	const out: PlayerTotals = { total: 0, lobby: 0, public: 0, private: 0 };
@@ -69,7 +69,7 @@ export function sumPlayers(
 		out[p] += n;
 	};
 	for (const item of entries) {
-		if (item.key === self) continue;
+		if (item.key === selfKey) continue;
 		const e = readPlayerEntry(item.value);
 		if (e === undefined || now - e.t > staleS) continue;
 		add(e.n, e.p);
