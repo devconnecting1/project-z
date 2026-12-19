@@ -82,6 +82,16 @@ export function fallSendsHome(kind: ServerKind | undefined): boolean {
 	return kind === "room" || kind === "solo" || kind === "private";
 }
 
+/**
+ * MP-22 (the owner, 2026-12-19: "Diminui pra voltar ao Lobby pra 10 segundos"): where the fall sends everybody home,
+ * the last survivor's fall is LOBBY_RETURN_S from the trip -- the falling card's "Back to the lobby in" counts it. It is
+ * the server's decision window (server/sim/life.ts `HOME_WIPE_DECISION_S`, for a Rebirth) and then HOME_TRIP_S for
+ * the save before the teleport (server/rooms/roomMatch.ts RETURN_S).
+ */
+export const LOBBY_RETURN_S = 10;
+/** the seconds between the town's end and the teleport home (the save is written in between) */
+export const HOME_TRIP_S = 3;
+
 // ---------------------------------------------------------------- C→S
 
 export type MatchRequest = { k: "solo" } | { k: "offer"; yes: boolean };

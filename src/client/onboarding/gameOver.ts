@@ -10,6 +10,7 @@ import {
 import { langGet } from "shared/data/lang";
 import { rebirthPrice } from "shared/data/shop";
 import { NIGHT_REAL_SECONDS } from "shared/sim/clock";
+import { HOME_TRIP_S, LOBBY_RETURN_S } from "shared/match/matchWire";
 import { inputDevice } from "../ui/device";
 import { PixelIcon, PixelIconKind } from "../ui/pixelIcon";
 import { paintPlate } from "../ui/plate";
@@ -648,6 +649,28 @@ function buildDeathScreen(
 		});
 		dress(soloNew, "restart", tr("New game"), soloW - PAD * 2 - HOME_W - GAP, soloBtnH, "default");
 	}
+	// MP-22: the falling card where the fall sends everybody home -- the title and the line only, so no empty row is left
+	// where the buttons were (its own window, built now: switching creates nothing)
+	const homeRect = centredRect(soloW, top + SUB_H + PAD);
+	const homeWin = Window(soloScreen.body, "WindowHome", { ...homeRect, title: "", titleSize: TITLE_SIZE }).frame;
+	const homeTitle = homeWin.FindFirstChild("Title") as TextLabel;
+	const homeLine = makeLabel(
+		homeWin,
+		"HomeLine",
+		"",
+		PAD,
+		top,
+		soloW - PAD * 2,
+		SUB_H,
+		TEXT.sm,
+		THEME.mutedForeground,
+		{
+			zIndex: homeWin.ZIndex + 1,
+		},
+	);
+	setVisible(homeWin, false);
+	let shownHome = "";
+	let shownHomeLine = "";
 	setVisible(soloScreen.root, false);
 	let shownSolo = "";
 	let shownSoloLine = "";
@@ -690,7 +713,10 @@ function buildDeathScreen(
 		let others: number | undefined;
 		if (waiting && standing !== undefined) others = standing();
 		if (waiting && others === 0) {
-			if (wipeAt === undefined) wipeAt = os.clock() + WORLD_WIPE_S;
+			if (wipeAt === undefined) {
+				// MP-22: where the fall sends everybody home the window is shorter (server/sim/life.ts HOME_WIPE_DECISION_S)
+				wipeAt = os.clock() + (handlers.goesHome?.() === true ? LOBBY_RETURN_S - HOME_TRIP_S : WORLD_WIPE_S);
+			}
 		} else {
 			wipeAt = undefined;
 		}
@@ -749,18 +775,27 @@ function buildDeathScreen(
 		if (alone) {
 			shownSolo = write(soloTitle, newLife ? tr("New life at first light") : tr("You died"), shownSolo);
 			const left = math.max(0, wipeLeft ?? 0);
-			// MP-22: where the fall sends everybody to the public lobby, the card says when and offers no way to restart
+			// MP-22: where the fall sends everybody to the public lobby, the card says when and offers no way to restart;
+			// its count runs to the trip itself, the save before it included (LOBBY_RETURN_S from the last fall)
 			const goingHome = mode === "falls" && handlers.goesHome?.() === true;
 			const line = goingHome
-				? `${tr("Back to the lobby in")} ${countdown(left)}`
+				? `${tr("Back to the lobby in")} ${countdown(math.max(0, (wipeLeft ?? 0) + HOME_TRIP_S))}`
 				: mode === "falls"
 					? `${tr("A new town begins in")} ${countdown(left)}`
 					: `${tr("Day")} ${fmtInt(summary.days)} · ${tr("Level")} ${fmtInt(summary.level)}`;
 			shownSoloLine = write(soloLine, line, shownSoloLine);
+			if (goingHome) {
+				shownHome = write(homeTitle, newLife ? tr("New life at first light") : tr("You died"), shownHome);
+				shownHomeLine = write(homeLine, line, shownHomeLine);
+			}
 			if (goingHome !== soloButtonsHidden) {
 				soloButtonsHidden = goingHome;
 				setVisible(soloHome, !goingHome);
 				if (soloNew !== undefined) setVisible(soloNew, !goingHome);
+				// the compact window in place of the one with the buttons
+				setVisible(soloWin, !goingHome);
+				setVisible(homeWin, goingHome);
+				soloScreen.setContent(goingHome ? homeRect : soloRect);
 			}
 		}
 

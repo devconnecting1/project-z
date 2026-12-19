@@ -28,6 +28,7 @@
  * the public lobby, where the rooms are made, never a new town to restart in).
  */
 import { PlayerSaveData, SAVE_LIMITS } from "shared/game/save";
+import { HOME_TRIP_S } from "shared/match/matchWire";
 import { PLAYER_RADIUS } from "shared/game/physics";
 import type { WorldData } from "shared/game/world";
 import { TripAudit } from "../match/rules";
@@ -49,7 +50,7 @@ export const USER_RENEW_S = 300;
  * order of 2026-12-18 ("direcionar os jogadores diretamente pro servidor publico de lobby automaticamente"): the
  * fallen are not left standing in a town they are about to leave (MP-22)
  */
-export const RETURN_S = 3;
+export const RETURN_S = HOME_TRIP_S;
 /** a trip home that throws is tried this many times, a second apart */
 export const HOME_TRIES = 3;
 /** what a stranger is told (shown by the Roblox kick screen; game texts are English) */

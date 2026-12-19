@@ -1350,7 +1350,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"Opening the Roblox menu or chat while walking no longer leaves the stick stuck, and a finger the game never heard lift is let go on the next frame. Closing the world map with its X no longer leaves the survivor unable to move or shoot. The map opens at once and the town is drawn right after, with no trees or shadows on a phone."
 ,,,"The title-screen menu lost its small drawings: its plates are now plain words, with a short note on the right where there is something to say. New key: M opens and closes the world map."
 ,,,"Dying alone, and what is still being built"
-,,,"When nobody else is standing, the death screen is just You died and a line telling when you go back to the lobby. When everybody in a room's town, a town of your own or a private server is down, everyone goes back to the public lobby a few seconds after the town falls, to make a new room."
+,,,"When nobody else is standing, the death screen is just You died and a line telling when you go back to the lobby. When everybody in a room's town, a town of your own or a private server is down, everyone goes back to the public lobby 10 seconds after the last survivor falls, to make a new room. The screen counts those 10 seconds."
 ,,,"The Wardrobe is open to everyone: wear and buy costumes and pets there. The Shop, the Achievements and the earned titles are still being built, so they read In development for now and open to everyone when they are ready."
 ,,,What a bigger map means for a night
 ,,,"The horde and the loose items still follow the survivors, so how many zombies you meet near you is the same on any map size: the town is bigger, not more crowded around you."
