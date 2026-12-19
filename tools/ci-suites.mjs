@@ -123,6 +123,11 @@ export const SHARDS = {
 		["power", "Power and defence (every machine a build, the grid, turrets and lamps on the server)", 6],
 		["cache", "The lobby's town goes to the match (sliced generation, zero regeneration, preload plan)", 15],
 		["serverlist", "The Servers list (who publishes, the list, the join checks, the MemoryStore quota)", 4],
+		[
+			"playercount",
+			"The game's player count in the public lobby (who publishes, the lobby adding up, paging, the quota)",
+			4,
+		],
 		["save", "Save v3 (migration from v2, rollback, and every field survives copySaveInto)", 5],
 		["footsteps", "Footstep cadence (the walk cycle drives the sound)", 1],
 		["audio", "Audio (catalogue, world sounds on the wire, loops that always end, no spam, our SFX banks)", 10],

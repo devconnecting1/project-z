@@ -448,6 +448,9 @@ const roomsHeard = new Set();
 function openRooms(setup) {
 	const Workspace = service("Workspace");
 	Workspace.SetAttribute("pz_server_kind", "public");
+	// MP-30: no count of the game's players unless a screen sets one (rooms-browse does)
+	for (const name of ["pz_players_total", "pz_players_lobby", "pz_players_public", "pz_players_private"])
+		Workspace.SetAttribute(name, undefined);
 	const lobby = showLobby(ctx, lobbyHandlers, { ...lobbyStatus, hosted: true }, "menu");
 	flush();
 	roomsHeard.clear();
@@ -510,6 +513,14 @@ if (RoomsUI !== undefined) {
 			wrapText: true,
 			open: () =>
 				openRooms((say, win) => {
+					// MP-30: the whole game's players, as the lobby's server writes them (a version without it ignores them)
+					for (const [name, n] of [
+						["pz_players_total", 46],
+						["pz_players_lobby", 12],
+						["pz_players_public", 26],
+						["pz_players_private", 8],
+					])
+						service("Workspace").SetAttribute(name, n);
 					say({ k: "list", rooms: demoRooms });
 					win.rooms.select("RMAB0001");
 					flush();

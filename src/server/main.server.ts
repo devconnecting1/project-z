@@ -63,6 +63,7 @@ import { startProximityChat } from "./chat/proximityChat";
 import { startWorldLog } from "./save/worldLog";
 import { keepPrivateTown } from "./save/privateTown";
 import { TownServices, startTownServices } from "./match/townServices";
+import { startPlayerCount } from "./match/playerCount";
 import * as Analytics from "./analytics/events";
 import { grantWelcomePack } from "./config/experiments";
 import { MatchHost, readKind, startMatch } from "./match/matchHost";
@@ -2255,6 +2256,26 @@ match = startMatch({
  * plugs itself into both hosts, and owns everything else in its own modules.
  */
 startRooms({ match, host: () => mpHost, floodDrop: (player, malformed) => floodDrop(player, malformed) });
+
+/*
+ * MP-30 (the owner, 2026-12-18): every live server says how many are on it and what kind of place it is; a public
+ * lobby adds them up for its players' Rooms window (server/match/playerCount.ts)
+ */
+{
+	const [studioOk, studio] = pcall(() => game.GetService("RunService").IsStudio());
+	startPlayerCount({
+		studio: studioOk && studio === true,
+		lobby: () => match?.kind === "public",
+		place: () => {
+			const kind = match?.kind;
+			if (kind === "public") return "lobby";
+			if (kind === "room") return activeRooms()?.match.roomKind() === "public" ? "public" : "private";
+			return "private";
+		},
+		// a fixed sentence: the error text changes between occurrences (test:analytics, the warn() rule)
+		warn: what => warn(`[${GAME_NAME}] ${what}`),
+	});
+}
 
 // ---------------------------------------------------------------- proximity chat (§4.3, §9.1)
 

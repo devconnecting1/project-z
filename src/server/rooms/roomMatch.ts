@@ -129,6 +129,11 @@ export class RoomMatch {
 	}
 
 	/** "room", "solo", or undefined while the record is being read */
+	/** a room's match: its room's kind (public, friends or private), for the game's player count (MP-30) */
+	roomKind(): RoomRecord["kind"] | undefined {
+		return this.answer === "room" ? this.room?.kind : undefined;
+	}
+
 	kind(): "room" | "solo" | undefined {
 		return this.answer;
 	}

@@ -972,6 +972,10 @@ export const LANG_TABLE: Array<string> = [
 	"Starts",
 	"Rooms from every server",
 	"in the lobby",
+	// MP-30: the whole game's players, in the Rooms window: "128 playing now" and "Lobbies 40 · Public rooms 70 · Private 18"
+	"playing now",
+	"Lobbies",
+	"Public rooms",
 	"Everyone starts at the same spot.",
 	"Starting solo in",
 	"The match could not start.",

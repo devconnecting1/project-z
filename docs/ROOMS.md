@@ -167,7 +167,7 @@ Game Settings → Places) é **32** (o lobby; uma partida de sala nunca recebe m
   `npm run test:rooms-ui`. O `main.client.ts` não mudou (o lobby liga o cliente).
 - **A lista é global** (pedido do dono, 2026-12-10): mostra o que o servidor responde a `list` — as salas públicas abertas de **todos** os
   servidores do lobby —, com o cabeçalho "Rooms from every server"; nada na janela assume que a sala é local. O lobby público comporta
-  `LOBBY_MAX` = 32 (a janela mostra "n / 32 in the lobby"); uma sala comporta `ROOM_MAX` = 4.
+  `LOBBY_MAX` = 32 (a janela mostrava "n / 32 in the lobby"; desde a MP-30, 2026-12-18, mostra quantos jogam o jogo inteiro, "46 playing now", e sob a lista "Lobbies 12 · Public rooms 26 · Private 8", com a contagem do lobby de volta onde ninguém soma: Studio, antes da primeira soma); uma sala comporta `ROOM_MAX` = 4.
 - **A sala de espera** diz onde todos aparecem ("Everyone starts at the same spot.").
 - **Lacunas do fio que a janela contorna sem inventar** (decisão do dono, se quiser fechá-las): não há pedido "Keep waiting" para a
   pergunta "start solo?" (sem resposta o servidor vai solo em `ROOM_SOLO_ASK_S`; a janela oferece só **Start solo** e **Leave room**) nem

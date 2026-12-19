@@ -160,6 +160,11 @@ const frame = (dt = 1 / 60) => {
 	RunService.Heartbeat.Fire(dt);
 	flush();
 };
+/** MP-30: the attributes the lobby's server writes with the whole game's players; no arguments clears them */
+const setGlobal = (...n) =>
+	["pz_players_total", "pz_players_lobby", "pz_players_public", "pz_players_private"].forEach((name, i) =>
+		Workspace.SetAttribute(name, n[i]),
+	);
 const advance = seconds => {
 	for (let t = 0; t < seconds; t += 1 / 4) frame(1 / 4);
 };
@@ -503,6 +508,21 @@ check(
 		"...e acompanha o lobby (12 jogadores: '12 / 32 in the lobby') sem criar Instance",
 		labelText("LobbyCount") === "12 / 32 in the lobby",
 		labelText("LobbyCount"),
+	);
+	// MP-30: once the lobby's server has added the whole game up, the line says so in place of this lobby's count
+	setGlobal(128, 40, 70, 18);
+	advance(1);
+	check(
+		"com a contagem do jogo inteiro (MP-30): '128 playing now' e, sob a lista, 'Lobbies 40 · Public rooms 70 · Private 18'",
+		labelText("LobbyCount") === "128 playing now" &&
+			labelText("PlayersSplit") === "Lobbies 40 · Public rooms 70 · Private 18",
+		`${labelText("LobbyCount")} | ${labelText("PlayersSplit")}`,
+	);
+	setGlobal();
+	advance(1);
+	check(
+		"...e sem ela (Studio, antes da primeira soma) volta a 'n / 32 in the lobby', sem linha sob a lista",
+		labelText("LobbyCount") === "12 / 32 in the lobby" && labelText("PlayersSplit") === "",
 	);
 	service("Players").GetPlayers = () => [{}];
 	advance(1);
@@ -1047,6 +1067,8 @@ console.log("\n4) as palavras: lang.ts, sem pausa, sem contorno, so cores do tem
 		/^\d+:\d\d$/.test(t) ||
 		/^\d+ rooms open$/.test(t) ||
 		/^\d+ \/ \d+ in the lobby$/.test(t) ||
+		/^\d+ playing now$/.test(t) ||
+		/^Lobbies \d+ · Public rooms \d+ · Private \d+$/.test(t) ||
 		(t.includes(" · ") && t.split(" · ").every(p => inTable.has(p)));
 	const states = [
 		["lista", () => server.say({ k: "list", rooms: ROOMS })],
@@ -1314,6 +1336,14 @@ console.log("\n6) tudo cabe: cada texto inteiro na sua caixa, sem sobreposicao, 
 		["convidado", () => server.say({ k: "room", room: roomOf(3, false, { left: 12 }) })],
 		["pergunta solo", () => server.say({ k: "room", room: roomOf(1, true, { askSolo: true, left: 0 }) })],
 		["falha da viagem", () => server.say({ k: "go", s: "failed", why: "flooded" })],
+		[
+			"lista com a contagem do jogo inteiro (MP-30, numeros grandes)",
+			() => {
+				setGlobal(12840, 3120, 6900, 2820);
+				server.say({ k: "list", rooms: ROOMS });
+				advance(1);
+			},
+		],
 	];
 	const drive = () => {
 		server.say({ k: "left", why: "closed" });
@@ -1330,6 +1360,8 @@ console.log("\n6) tudo cabe: cada texto inteiro na sua caixa, sem sobreposicao, 
 		let count = 0;
 		for (const [state, go] of STATES) {
 			connect();
+			setGlobal();
+			advance(1);
 			if (state === "falha da viagem") server.say({ k: "room", room: roomOf(3, true, { left: 80 }) });
 			go();
 			layoutGame(ui, ctx, 3);
