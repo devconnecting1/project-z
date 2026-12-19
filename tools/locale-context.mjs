@@ -368,7 +368,7 @@ export const CONTEXT = {
 	Kick: "button: the host removes a player from the room",
 	Public: "kind of room: listed for everybody",
 	Friends: "kind of room: listed only for the host's Roblox friends",
-	Private: "kind of room: not listed, joined only with a code; also, in the player count, players in private places",
+	Private: "kind of room (code only); also the player count of private places",
 	"playing now": "after a number: how many players are in the whole game right now",
 	Lobbies: "in the player count: players in the public lobby servers (before a number)",
 	"Public rooms": "in the player count: players in the towns of public rooms (before a number)",
