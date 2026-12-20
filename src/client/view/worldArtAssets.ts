@@ -687,8 +687,8 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	bossRafflesiaRim: { id: "rbxassetid://99602578871929", w: 816, h: 68 },
 	/** sheet: Christmas (TEM-03): the walkers', giant's (stride, lunge), hedgehog's and centipede's caps x 32 headings (two bands of 16), and the rafflesia's bow */
 	xmasCaps: { id: "rbxassetid://128902039228548", w: 640, h: 480 },
-	/** atlas: item icons: 99 icons, their dimmed copies and 12 glyphs (client/ui/itemIcon.ts) */
-	itemIcons: { id: "rbxassetid://117267120259744", w: 288, h: 244 },
+	/** atlas: item icons: 166 icons, their dimmed copies and 12 glyphs (client/ui/itemIcon.ts) */
+	itemIcons: { id: "", w: 288, h: 388 },
 	/** atlas: interiors: 1911 cells of furniture, decoration and frames (client/view/interiorArt.ts) */
 	furniture: { id: "rbxassetid://94438034803078", w: 1024, h: 995 },
 	/** atlas: combat blood: 44 cells of drops, splats and smears, matte and wet (client/view/bloodView.ts) */
