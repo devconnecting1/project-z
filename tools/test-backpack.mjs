@@ -600,6 +600,12 @@ const { EQUIPS } = require(join(SRC, "shared/data/equips.ts"));
 const { USABLES } = require(join(SRC, "shared/data/usables.ts"));
 const { ETC_ITEMS } = require(join(SRC, "shared/data/etcItems.ts"));
 const { CRAFT_RECIPES } = require(join(SRC, "shared/data/crafts.ts"));
+const { listedAt } = require(join(SRC, "shared/sim/craftRule.ts"));
+/** ITM-12: the fullest craft window is the Pro desk's (everything but the fires'); the Bag alone lists the hands' */
+const PRO_LIST = CRAFT_RECIPES.filter(r => listedAt(r, "pro"));
+const HAND_LIST = CRAFT_RECIPES.filter(r => listedAt(r, undefined));
+const DESK_LIST = CRAFT_RECIPES.filter(r => listedAt(r, "desk"));
+const FIRE_LIST = CRAFT_RECIPES.filter(r => listedAt(r, "campfire"));
 const { PLACEABLES, PLACEABLE_IDS } = require(join(SRC, "shared/sim/placement.ts"));
 const { countItem } = require(join(SRC, "shared/sim/inventory.ts"));
 const { SKILLS } = require(join(SRC, "shared/data/skills.ts"));
@@ -875,7 +881,18 @@ const ctx = newCtx(save);
  * client/systems/combat.ts `chooseWeapon` takes it (DESIGN_RULES ITM-06): the one in hand chosen again is put away, or
  * drawn back; any other is switched to, drawn. The hands are the body's (`hands.away`), never the save's.
  */
-function wire(pack, s, hands = { away: false }) {
+function wire(pack, s, hands = { away: false }, station = "pro") {
+	// ITM-12: these walks look at the fullest craft list, the Pro desk's window -- as if E had opened it at the desk
+	if (station !== null) {
+		const open = pack.open.bind(pack);
+		pack.open = () => {
+			if (pack.station === undefined) {
+				pack.station = station;
+				pack.stationTitle = "Pro craft desk";
+			}
+			open();
+		};
+	}
 	pack.nearbyDesk = true;
 	pack.nearbyPro = true;
 	pack.nearbyFire = true;
@@ -1078,7 +1095,7 @@ for (const cat of [1, 2, T_MATERIALS, T_BUILD, T_SKILLS]) {
 tab(T_CRAFT);
 check(
 	"Craft mostra as receitas, cada uma com o icone do que ela faz",
-	tilesOf(T_CRAFT).length === CRAFT_RECIPES.length &&
+	tilesOf(T_CRAFT).length === PRO_LIST.length &&
 		tilesOf(T_CRAFT)
 			.slice(0, 6)
 			.every(t => {
@@ -1328,7 +1345,7 @@ check(
 );
 check(
 	"o aviso da estacao virou uma linha compacta no painel",
-	deep(details(), "Nearby")?.Text?.startsWith("Near you") && deep(win(), "Notice") === undefined,
+	deep(details(), "Nearby")?.Text === "Every desk recipe is here." && deep(win(), "Notice") === undefined,
 	deep(details(), "Nearby")?.Text,
 );
 const undrawn = new Set(cellsOf(T_CRAFT).filter(t => iconKey(t) === ""));
@@ -1644,6 +1661,92 @@ console.log("\n8c) a aba Build (ITM-09): os kits de construcao da mochila, cada 
 	pack.onPlace = undefined;
 	pack.placeCheck = undefined;
 	tab(0);
+}
+
+// ---------------------------------------------------------------- 8d. ITM-12: the hands' list, and a station's window
+
+console.log(
+	"\n8d) ITM-12: o Bag sozinho lista o que se faz na mao; E na mesa abre a lista da mesa, com o botao dela\n",
+);
+{
+	const s3 = defaultSave();
+	const c3 = newCtx(s3);
+	const p3 = new Backpack(c3);
+	wire(p3, s3, { away: false }, null);
+	uiCtx = c3;
+	p3.open();
+	tab(T_CRAFT);
+	const keys = () => tilesOf(T_CRAFT).map(keyOf).sort().join(",");
+	const want = list =>
+		list
+			.map(r => `r:${r.id}`)
+			.sort()
+			.join(",");
+	check(
+		"o Bag sozinho: so as receitas da mao, com a linha do que a mesa abre",
+		keys() === want(HAND_LIST) &&
+			deep(details(), "Nearby")?.Text ===
+				`Hand recipes. Press E at a craft desk for more (+${DESK_LIST.length - HAND_LIST.length})`,
+		`${tilesOf(T_CRAFT).length} receitas; ${deep(details(), "Nearby")?.Text}`,
+	);
+	check(
+		"a mao faz o graveto, o machado de pedra, a mesa, a fogueira, o braseiro, a bandagem e a barricada de madeira",
+		HAND_LIST.map(r => `${r.resultKind}:${r.resultIndex}`)
+			.sort()
+			.join(",") === ["1:1", "1:27", "4:0", "4:14", "4:15", "3:12", "4:10"].sort().join(","),
+		HAND_LIST.map(r => `${r.resultKind}:${r.resultIndex}`).join(","),
+	);
+	const title = () => deep(win(), "Title")?.Text;
+	const act = () => deep(win(), "StationAct");
+	check(
+		"o titulo e Backpack, e o botao da estacao nao aparece",
+		title() === "Backpack" && act()?.Visible === false,
+		`${title()} / ${act()?.Visible}`,
+	);
+	let pressed = 0;
+	let action = undefined;
+	p3.stationAction = () => action;
+	p3.onStationAct = () => (pressed += 1);
+	p3.close();
+	flush();
+	p3.openStation("desk", "Craft desk");
+	flush();
+	check(
+		"E na mesa: a janela se chama Craft desk, abre em Craft e lista a mao e a mesa (nada da Pro, nada do fogo)",
+		title() === "Craft desk" && keys() === want(DESK_LIST) && act()?.Visible === false,
+		`${title()}; ${tilesOf(T_CRAFT).length} receitas; botao ${act()?.Visible}`,
+	);
+	check(
+		"...e diz quantas a Mesa Pro abre a mais",
+		deep(details(), "Nearby")?.Text === `Pro craft desk: +${PRO_LIST.length - DESK_LIST.length} more recipes`,
+		deep(details(), "Nearby")?.Text,
+	);
+	action = { text: "Repair (Wood)", enabled: true };
+	p3.close();
+	flush();
+	p3.openStation("desk", "Craft desk");
+	flush();
+	check(
+		"a mesa danificada: o conserto e o botao da janela, ao lado do X",
+		act()?.Visible === true && act()?.Text === "Repair (Wood)",
+		`${act()?.Visible} ${act()?.Text}`,
+	);
+	click(act(), "Repair");
+	check("o botao chama a acao da estacao", pressed === 1, `${pressed}`);
+	p3.close();
+	flush();
+	action = { text: "Put out", enabled: true };
+	p3.openStation("campfire", "Campfire");
+	flush();
+	check(
+		"E na fogueira: so o que se cozinha, e o botao de apagar",
+		title() === "Campfire" && keys() === want(FIRE_LIST) && act()?.Text === "Put out",
+		`${title()}; ${tilesOf(T_CRAFT).length} receitas; ${act()?.Text}`,
+	);
+	p3.close();
+	flush();
+	check("fechar acaba a janela da estacao: o proximo B e o Bag sozinho", p3.station === undefined, `${p3.station}`);
+	uiCtx = ctx;
 }
 
 // ---------------------------------------------------------------- 8b. the mouse's card and the pad's cursor
@@ -2891,13 +2994,13 @@ function fullPages(atlas) {
 	const drawn = () => tilesOf(T_CRAFT).filter(t => iconKey(t) !== "").length;
 	check(
 		`as receitas fora da tela ainda nao pagam o desenho do icone${tag}`,
-		drawn() < CRAFT_RECIPES.length && drawn() >= 25,
-		`${drawn()} de ${CRAFT_RECIPES.length} desenhadas`,
+		drawn() < PRO_LIST.length && drawn() >= 25,
+		`${drawn()} de ${PRO_LIST.length} desenhadas`,
 	);
 	// scroll to the end, a row at a time (the fake tree has no layout: the list gets its size on screen here)
 	const list = deep(page(T_CRAFT), "List");
 	list.AbsoluteSize = new Vector2(408, 408);
-	const rows = Math.ceil(CRAFT_RECIPES.length / 5);
+	const rows = Math.ceil(PRO_LIST.length / 5);
 	const scrolled = phase(`rola Craft ate o fim${tag}`, () => {
 		for (let y = 0; y <= rows * 80; y += 80) {
 			list.CanvasPosition = new Vector2(0, y);
@@ -2909,8 +3012,8 @@ function fullPages(atlas) {
 	console.log(`  rolar ate o fim: ${cost(scrolled)}; ${fmtCensus(out.craftAll)}`);
 	check(
 		`rolar desenha as linhas que chegam, ate a ultima${tag}`,
-		drawn() === CRAFT_RECIPES.length,
-		`${drawn()} de ${CRAFT_RECIPES.length}`,
+		drawn() === PRO_LIST.length,
+		`${drawn()} de ${PRO_LIST.length}`,
 	);
 	const again = phase(`rola de volta e de novo${tag}`, () => {
 		for (const y of [0, rows * 40, rows * 80, 0]) {

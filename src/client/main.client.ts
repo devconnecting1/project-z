@@ -40,7 +40,7 @@ import {
 } from "./onboarding";
 import { craft, craftBlocker, stationNear } from "./systems/craftSystem";
 import { chooseWeapon } from "./systems/combat";
-import { hintedItem, interactHint } from "./systems/interaction";
+import { hintedItem, interactHint, stationFrame, wireStationWindow } from "./systems/interaction";
 import { BREAK_CARD_WAIT_S, NightTally } from "./systems/nightReport";
 import { pickupCount } from "./systems/pickups";
 import * as net from "./systems/saveClient";
@@ -911,6 +911,8 @@ function mountRun(enterWorld = true): void {
 		const menuOpen =
 			pauseCleanup !== undefined || pack.isOpen() || dawnWait !== undefined || mapCleanup !== undefined;
 		input.setHeld(menuOpen || !alive);
+		// ITM-12: the station window's button, an E at the station (client/systems/interaction.ts `stationFrame`)
+		stationFrame(input, alive);
 		if (alive) {
 			warnNoAmmo();
 			trackBefore();
@@ -1321,6 +1323,15 @@ pack.onCraft = id => {
 	// magazine back to its pool -- the same rule as an admin patch that takes the weapon away (admin/patches.ts)
 	if (!ownsWeapon(ctx.save, refs.player.weapon.pointer)) chooseWeapon(refs, 0);
 };
+
+// ITM-12: E at a craft station opens its window (the Bag on its Craft tab, that station's list); its button does what
+// E did there. The wiring lives with the interaction (this file is at Luau's 200-local limit)
+wireStationWindow({
+	pack,
+	refs: () => loop.getRefs(),
+	canOpen: () => ctx.phase === "playing" && pauseCleanup === undefined && mapCleanup === undefined,
+	refresh: refreshDeskFlags,
+});
 
 pack.craftCheck = id => {
 	const r = CRAFT_RECIPES[id];

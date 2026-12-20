@@ -63,6 +63,7 @@ import { langGet } from "shared/data/lang";
 import { weaponReserve } from "shared/game/player";
 import { equipSlotOf, equippedIn, heldWeaponOf, ownsCostume, ownsEquip, ownsWeapon } from "shared/game/save";
 import { countItem } from "shared/sim/inventory";
+import { listedAt, StationWindow } from "shared/sim/craftRule";
 import { PLACEABLE_IDS } from "shared/sim/placement";
 import { BagGrid, BagTile, GRID_H, GRID_W, TileModel, gridCells } from "./bagGrid";
 import { BagPanel, PanelModel } from "./bagPanel";
@@ -111,6 +112,8 @@ const LAST_ITEM_CAT = CAT_BUILD;
 /** 1040 (it was 1000 with six tabs): the seventh, Build, on the same one bar, and 40 more for the panel */
 const WIN_W = 1040;
 const WIN_H = 585;
+/** the station's button in the header (ITM-12), left of the X */
+const ACT_W = 200;
 const PAD = space(6);
 const TAB_H = 38;
 const TAB_GAP = space(3);
@@ -133,7 +136,7 @@ const TIP_Z = 30;
 const HELP_TEXT = [
 	"Everything you carry, by kind. Pick an item to see what it is and what you can do with it.",
 	"Build holds the turrets, barricades and other constructions you carry: Place puts one in front of you.",
-	"Craft makes items from materials. Some recipes need a craft desk or a lit fire next to you.",
+	"Craft makes items from materials. Here you craft by hand; press E at a craft desk, a fire or a furnace to open its own recipes.",
 	"Level up to earn skill points, and spend them in Skills.",
 	"The backpack and the menu never stop the world: open them somewhere safe.",
 ].join("#");
@@ -272,6 +275,19 @@ export class Backpack {
 	nearbyFire = false;
 	/** a lit campfire or brazier, or a working cooker, is close (cooking recipes) */
 	nearbyCook = false;
+	/**
+	 * (ITM-12) The craft station whose window this is (E at it: main.client `openStation`), or undefined: the Bag alone,
+	 * whose Craft tab lists what the hands make. The station's own list replaces it while its window is open.
+	 */
+	station: StationWindow | undefined;
+	/** the station's name, the window's title while it is open ("Craft desk") */
+	private stationTitle = "";
+	/** what E used to do at the station, now the window's header button: its words and whether it can be done */
+	stationAction: (() => { text: string; enabled: boolean } | undefined) | undefined;
+	/** the header button pressed (main.client sends it to the server as an E at the station) */
+	onStationAct: (() => void) | undefined;
+	/** the open Bag's periodic check, before it redraws: main.client measures the stations near the survivor again */
+	onSync: (() => void) | undefined;
 	/** authoritative craft check from the game (craftSystem.craftBlocker): reason it can't be crafted, or undefined */
 	craftCheck: ((recipeId: number) => string | undefined) | undefined;
 	/**
@@ -304,6 +320,10 @@ export class Backpack {
 	private opened = false;
 	private cat = CAT_WEAPONS;
 	private headerSig = "";
+	/** the window's title (Kit.Window's header), and the station's button beside its X (ITM-12) */
+	private titleLabel: TextLabel | undefined;
+	private actBtn: TextButton | undefined;
+	private actSig = "";
 	private syncConn: RBXScriptConnection | undefined;
 	private syncClock = 0;
 	/** the item card over the grid: the tile under the mouse, if it is not the selected one */
@@ -361,13 +381,35 @@ export class Backpack {
 			this.syncClock += dt;
 			if (this.syncClock < SYNC_S) return;
 			this.syncClock = 0;
+			this.onSync?.();
 			this.rebuild();
 		});
+	}
+
+	/**
+	 * (ITM-12) E at a craft station: the Bag opens on its Craft tab with that station's list, titled with its name, and
+	 * the station's own button (repair, light) beside the X. Closing the Bag ends it; the next B is the Bag alone.
+	 */
+	openStation(w: StationWindow, title: string): void {
+		this.station = w;
+		this.stationTitle = title;
+		this.hoverTile = undefined;
+		if (this.cat !== CAT_CRAFT) {
+			this.cat = CAT_CRAFT;
+			this.selected[CAT_CRAFT] = "";
+		}
+		if (this.opened) {
+			this.rebuild();
+			this.focusSelection();
+		} else {
+			this.open();
+		}
 	}
 
 	close(): void {
 		if (!this.opened) return;
 		this.opened = false;
+		this.station = undefined;
 		this.syncConn?.Disconnect();
 		this.syncConn = undefined;
 		// hidden, not destroyed: the next open() shows this window again, as it is
@@ -424,6 +466,23 @@ export class Backpack {
 		});
 		this.win = win.frame;
 		this.closeBtn = win.close;
+		this.titleLabel = win.frame.FindFirstChild("Title", true) as TextLabel | undefined;
+		this.actSig = "";
+		const x = win.close;
+		this.actBtn =
+			x === undefined
+				? undefined
+				: W.Button(win.frame, "StationAct", "", {
+						x: x.Position.X.Scale * WIN_W - space(3) - ACT_W,
+						y: x.Position.Y.Scale * WIN_H,
+						w: ACT_W,
+						h: x.Size.Y.Scale * WIN_H,
+						variant: "secondary",
+						textSize: TEXT.lg,
+						zIndex: x.ZIndex,
+						onClick: (): void => this.onStationAct?.(),
+					});
+		if (this.actBtn !== undefined) this.actBtn.Visible = false;
 		this.winAt = win.frame.Position;
 		this.tabsY = win.contentY + space(1);
 		this.bodyY = this.tabsY + TAB_H + space(3);
@@ -525,7 +584,24 @@ export class Backpack {
 		else if (this.panel !== undefined) W.autoFocus(this.panel.button());
 	}
 
+	/** ITM-12: the title says which window this is, and the station's button says what it does there now */
+	private refreshStation(): void {
+		const act = this.station !== undefined ? this.stationAction?.() : undefined;
+		const sig = `${this.station ?? ""}|${this.stationTitle}|${act?.text ?? ""}|${act?.enabled === true}`;
+		if (sig === this.actSig) return;
+		this.actSig = sig;
+		const title = this.titleLabel;
+		if (title !== undefined) title.Text = this.tr(this.station !== undefined ? this.stationTitle : "Backpack");
+		const b = this.actBtn;
+		if (b === undefined) return;
+		b.Visible = act !== undefined;
+		if (act === undefined) return;
+		b.Text = act.text;
+		W.setButtonEnabled(b, act.enabled);
+	}
+
 	private refreshHeader(): void {
+		this.refreshStation();
 		const sp = this.ctx.save.skillPoint;
 		const sig = `${sp}|${this.cat}`;
 		if (sig === this.headerSig) return;
@@ -774,6 +850,8 @@ export class Backpack {
 		const missing: Array<CraftRecipe> = [];
 		const locked: Array<CraftRecipe> = [];
 		for (const r of CRAFT_RECIPES) {
+			// ITM-12: the Bag alone lists what the hands make; E at a station, that station's list
+			if (!listedAt(r, this.station)) continue;
 			if (!this.recipeAvailable(r)) locked.push(r);
 			else if (this.hasIngredients(r)) ready.push(r);
 			else missing.push(r);
@@ -1105,15 +1183,26 @@ export class Backpack {
 		return n === math.huge ? 0 : n;
 	}
 
-	/** the stations near the survivor, in one compact line */
+	/** how many recipes window `w` lists that `than` does not */
+	private moreAt(w: StationWindow, than: StationWindow | undefined): number {
+		let n = 0;
+		for (const r of CRAFT_RECIPES) if (listedAt(r, w) && !listedAt(r, than)) n += 1;
+		return n;
+	}
+
+	/** ITM-12: what this window lists, and what a better station adds, in one compact line */
 	private nearbyText(): string {
-		const near: Array<string> = [];
-		if (this.nearbyPro) near.push(this.tr("pro craft desk"));
-		else if (this.nearbyDesk) near.push(this.tr("craft desk"));
-		if (this.nearbyCook) near.push(this.tr("lit fire"));
-		if (this.nearbyFire) near.push(this.tr("smelter"));
-		if (near.size() === 0) return this.tr("Nothing near you: hand recipes only.");
-		return `${this.tr("Near you")}: ${near.join(", ")}`;
+		const st = this.station;
+		if (st === undefined) {
+			return `${this.tr("Hand recipes. Press E at a craft desk for more")} (+${this.moreAt("desk", undefined)})`;
+		}
+		if (st === "desk") {
+			return `${this.tr("Pro craft desk")}: +${this.moreAt("pro", "desk")} ${this.tr("more recipes")}`;
+		}
+		if (st === "pro") return this.tr("Every desk recipe is here.");
+		if (st === "brazier") return this.tr("Cooking and smelting");
+		if (st === "furnace") return this.tr("Smelting");
+		return this.tr("Cooking");
 	}
 
 	private recipePanel(r: CraftRecipe): [PanelModel, () => void] {
@@ -1151,7 +1240,7 @@ export class Backpack {
 		} else if (!avail && heat !== undefined && !heatNear) {
 			hint = heat[2];
 		} else if (!avail) {
-			hint = "Stand next to the right desk, then open the backpack again.";
+			hint = "Stand next to the right desk and press E on it.";
 		} else if (!enough) {
 			hint = "Gather what is missing (in red), then craft.";
 		}

@@ -1147,8 +1147,13 @@ export const LANG_TABLE: Array<string> = [
 	"pro craft desk",
 	"craft desk",
 	"lit fire",
-	"Near you",
-	"Nothing near you: hand recipes only.",
+	// ITM-12: the craft windows (the Bag alone, and E at a station)
+	"Hand recipes. Press E at a craft desk for more",
+	"more recipes",
+	"Every desk recipe is here.",
+	"Cooking and smelting",
+	"Cooking",
+	"Smelting",
 	"No desk needed",
 	"Pro craft desk nearby",
 	"Need a pro craft desk",
@@ -1164,7 +1169,7 @@ export const LANG_TABLE: Array<string> = [
 	"Need brazier",
 	"You can craft this here.",
 	"Light a campfire or brazier and stand next to it, then open the backpack again.",
-	"Stand next to the right desk, then open the backpack again.",
+	"Stand next to the right desk and press E on it.",
 	"Gather what is missing (in red), then craft.",
 	"Need fire",
 	"Need pro desk",
@@ -1181,7 +1186,7 @@ export const LANG_TABLE: Array<string> = [
 	"skill points to spend.",
 	"No skill points",
 	"No skill points to spend. Level up to earn more.",
-	"Everything you carry, by kind. Pick an item to see what it is and what you can do with it.#Build holds the turrets, barricades and other constructions you carry: Place puts one in front of you.#Craft makes items from materials. Some recipes need a craft desk or a lit fire next to you.#Level up to earn skill points, and spend them in Skills.#The backpack and the menu never stop the world: open them somewhere safe.",
+	"Everything you carry, by kind. Pick an item to see what it is and what you can do with it.#Build holds the turrets, barricades and other constructions you carry: Place puts one in front of you.#Craft makes items from materials. Here you craft by hand; press E at a craft desk, a fire or a furnace to open its own recipes.#Level up to earn skill points, and spend them in Skills.#The backpack and the menu never stop the world: open them somewhere safe.",
 	// the Records window (client/ui/records.ts, DESIGN_RULES UI-12): its two sections and the rows the table did not
 	// already have ("Best day", "Level", "Zombies put down", "Life day", "Nights survived in this life" are above)
 	"All time",

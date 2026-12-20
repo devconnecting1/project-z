@@ -8233,6 +8233,83 @@ section(
 		);
 	},
 );
+section("G14. E at a craft station opens its window, and what E did there is the window's button (ITM-12)", () => {
+	const RULE12 = require(join(SRC, "shared/sim/craftRule.ts"));
+	const CInter = require(join(SRC, "client/systems/interaction.ts"));
+	const tagsOf = { 0: "desk", 1: "pro", 14: "campfire", 15: "brazier", 39: "desk", 40: "pro" };
+	for (const [id, want] of Object.entries(tagsOf)) {
+		const r = { x: 1000, y: 1040, w: PLACEABLES[id].w, h: PLACEABLES[id].h };
+		const solid = { ...placedSolidOf(PLACEABLES[id], r, 0), placeable: Number(id), owner: 0 };
+		checkEq(RULE12.stationWindowOf(solid), want, `${ETC_ITEMS[id].name}: E opens the ${want} window`);
+	}
+	const world = W.createWorld(4000, 4000);
+	const save = bareSave();
+	const player = Ply.createPlayer(save, 1000, 1000);
+	const refs = {
+		world,
+		players: [player],
+		player,
+		save,
+		input: new InputState(),
+		zombies: [],
+		pendingPlace: -1,
+		fx: [],
+	};
+	W.addSolid(world, {
+		...placedSolidOf(PLACEABLES[0], { x: 960, y: 1020, w: 96, h: 72 }, 0),
+		placeable: 0,
+		owner: 0,
+	});
+	const desk = world.solids.find(x => x.tags === "craftdesk");
+	checkEq(
+		CInter.interactHint(refs),
+		"E: Open craft desk",
+		"the pill at an intact desk names the window, not a repair",
+	);
+	desk.hp = desk.hpMax / 2;
+	checkEq(CInter.interactHint(refs), "E: Open craft desk", "...and at a damaged one too: the repair is inside");
+	checkEq(
+		JSON.stringify(CInter.stationAction(refs, desk)),
+		JSON.stringify({ text: "Repair: needs Wood", enabled: false }),
+		"the window's button: the repair, greyed with its reason without wood",
+	);
+	INV.addItem(save, ItemKind.Etc, 23, 5);
+	checkEq(
+		JSON.stringify(CInter.stationAction(refs, desk)),
+		JSON.stringify({ text: "Repair (Wood)", enabled: true }),
+		"...and ready with wood",
+	);
+	let opened;
+	CInter.setStationOpener(sol => (opened = sol));
+	refs.input.actionPressed = true;
+	new CInter.Interaction().tryInteract(refs);
+	check(
+		opened === desk && refs.input.actionPressed === false && desk.hp === desk.hpMax / 2,
+		"E at the desk opens its window and the press goes no further: no repair, no E on the command for the server",
+		`opened ${opened === desk}, press ${refs.input.actionPressed}, hp ${desk.hp}`,
+	);
+	CInter.actStation(refs, desk);
+	check(desk.hp > desk.hpMax / 2, "the window's button repairs it (offline, this client's world)", `hp ${desk.hp}`);
+	CInter.setStationOpener(undefined);
+	// the recipes each window lists: hand < desk < pro; the fires list only theirs; the Bag alone lists the hand's
+	const list = w => CRAFT_RECIPES.filter(r => RULE12.listedAt(r, w));
+	const hand = list(undefined);
+	check(
+		hand.every(r => RULE12.isHandRecipe(r)) &&
+			hand.every(r => list("desk").includes(r)) &&
+			list("desk").every(r => list("pro").includes(r)) &&
+			list("pro").length < CRAFT_RECIPES.length &&
+			list("campfire").every(r => r.needsCook === true) &&
+			list("furnace").every(r => r.needsFire === true) &&
+			list("brazier").length === list("campfire").length + list("furnace").length,
+		"hand within desk within pro; a fire lists its own heat; the brazier cooks and smelts",
+		`hand ${hand.length}, desk ${list("desk").length}, pro ${list("pro").length}, campfire ${list("campfire").length}, furnace ${list("furnace").length}`,
+	);
+	check(
+		CRAFT_RECIPES.every(r => [undefined, "desk", "pro", "campfire", "furnace"].some(w => RULE12.listedAt(r, w))),
+		"every recipe is listed by some window (none lost)",
+	);
+});
 
 // ---------------------------------------------------------------- verdict
 
