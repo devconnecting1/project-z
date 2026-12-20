@@ -1415,8 +1415,19 @@ section("r) revisao de 5967a18: o E tem ritmo, porta e luz tem recarga, parede p
 	sim4.build.hold(0, 10, undefined);
 	sim4.build.rotate(0);
 	const turned = sim4.build.ghost(0, mason.state);
-	// something in the way of the ghost
-	W.addSolid(w4, { ...turned, kind: "structure", hp: 1, hpMax: 1, destructible: false, tags: "rock" });
+	// something in the way of the ghost, wider than the slide that would set it beside it (ITM-13 GHOST_NUDGE)
+	const pad = require(join(SRC, "shared/sim/placement.ts")).GHOST_NUDGE + 8;
+	W.addSolid(w4, {
+		x: turned.x - pad,
+		y: turned.y - pad,
+		w: turned.w + 2 * pad,
+		h: turned.h + 2 * pad,
+		kind: "structure",
+		hp: 1,
+		hpMax: 1,
+		destructible: false,
+		tags: "rock",
+	});
 	const turns = sim4.build.turnsOf(0);
 	const refused = sim4.build.place(0, mason.state, [mason.state], []);
 	const after = sim4.build.ghost(0, mason.state);

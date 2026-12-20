@@ -8178,21 +8178,55 @@ section(
 		const PLC = require(join(SRC, "shared/sim/placement.ts"));
 		const { LANG_TABLE } = require(join(SRC, "shared/data/lang.ts"));
 		const turret = PLACEABLES[2];
-		// the ghost walks in 32 u steps: aiming a little further moves it a little (it used to jump 128 u at a time)
+		// ITM-13: no grid -- the ghost follows the aim unit by unit; the deadband keeps it still under the server's wobble
 		const seen = {};
 		let cells = 0;
-		let onGrid = true;
 		for (let a = 0; a <= 64; a += 4) {
 			const x = PLC.ghostRect(turret, 1000 + a, 1000, 0, 0).x;
 			if (seen[x] === undefined) cells += 1;
 			seen[x] = true;
-			if (x % 32 !== 0) onGrid = false;
 		}
+		const still = PLC.ghostRectSticky(turret, 1000.7, 1000.4, 0, 0, 1000 + 96 - turret.w / 2, 1000 - turret.h / 2);
 		check(
-			PLC.PLACE_GRID === 32 && cells >= 3 && onGrid,
-			"the build grid is 32 u: a step of the survivor moves the ghost a step, on the grid",
-			`grid ${PLC.PLACE_GRID}, ${cells} cells over 64 u`,
+			PLC.PLACE_GRID === 1 &&
+				cells === 17 &&
+				still.x === 1000 + 96 - turret.w / 2 &&
+				still.y === 1000 - turret.h / 2,
+			"no grid: every 4 u of aim moves the ghost 4 u, and a sub-unit wobble leaves it where it was",
+			`grid ${PLC.PLACE_GRID}, ${cells} spots over 64 u, still at ${still.x},${still.y}`,
 		);
+		// aimed half onto a wall, the ghost slides to the nearest spot that fits; behind a wall from the builder: refused
+		{
+			const room = W.createWorld(3000, 3000);
+			W.addSolid(room, {
+				x: 1100,
+				y: 800,
+				w: 24,
+				h: 400,
+				kind: "wall_v",
+				hp: 1,
+				hpMax: 1,
+				destructible: false,
+				tags: "bwall",
+			});
+			const desk = PLACEABLES[0];
+			const aimed = { x: 1100 - desk.w / 2, y: 960, w: desk.w, h: desk.h };
+			const g = PLC.placeGhost(room, desk, aimed.x + desk.w / 2 - 96, aimed.y + desk.h / 2, 0, 0).rect;
+			check(
+				PLC.placementBlocker(room, aimed, [], [], desk) === "solid" &&
+					PLC.placementBlocker(room, g, [], [], desk) === undefined &&
+					g.x + g.w <= 1100 &&
+					1100 - (g.x + g.w) <= PLC.GHOST_NUDGE,
+				"a desk aimed half onto a wall slides back against it, on the builder's side",
+				`aimed ${aimed.x}, placed ${g.x}..${g.x + g.w}`,
+			);
+			const behind = { x: 1140, y: 960, w: desk.w, h: desk.h };
+			checkEq(
+				PLC.placementBlocker(room, behind, [], [], desk, { x: 1060, y: 1000 }),
+				"wall",
+				"the far side of a wall from the builder is refused, with its own reason",
+			);
+		}
 		// a house's front door: a turret in it, or just in front of it, is refused as the doorway; a barricade fills it
 		const town = W.generateTown(7331);
 		let door;
@@ -8216,7 +8250,7 @@ section(
 			`turret: ${PLC.placementBlocker(town, at, [], [], turret)}, barricade: ${PLC.placementBlocker(town, snapped, [], [], barricade)}`,
 		);
 		// every reason has its words, and they are in lang.ts
-		const reasons = ["edge", "solid", "doorway", "survivor", "zombie"].map(b => PLC.placeBlockText(b));
+		const reasons = ["edge", "solid", "doorway", "wall", "survivor", "zombie"].map(b => PLC.placeBlockText(b));
 		check(
 			reasons.every(t => LANG_TABLE.indexOf(t) >= 0) && reasons.every((t, i) => reasons.indexOf(t) === i),
 			"a refused click says why, in words of its own for each reason, every one in lang.ts (UI-03)",

@@ -341,6 +341,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"A build can go on any free spot: the ghost follows your steps closely instead of jumping in long strides, so the gap between two beds or the corner of a yard takes a craft desk. Nothing can be built in a building's doorway any more, except a barricade or a door, and clicking on a red ghost tells you why it cannot stand there.",
 					"Every item has its own picture in the Bag now: 67 items that shared their group's drawing (the golden weapons, the AK-40, the outfits, the pets, the generators, the night desks and more) got one of their own, so no two items look the same.",
 					"Crafting works like a workbench now: the backpack crafts what your hands can make (the stick, the stone axe, the craft desk, fires, the bandage and the wooden barricade), and pressing E at a craft desk, the Pro craft desk, a fire, the cooker or the furnace opens its own recipes. Repairing the desk or lighting the fire is a button in that window.",
+					"Building goes where you aim, with no grid: a piece aimed against a wall or beside a sofa slides into the nearest spot where it fits, so nearly every free spot takes it. Nothing can be built on the other side of a wall from you any more.",
 				],
 			},
 			{
