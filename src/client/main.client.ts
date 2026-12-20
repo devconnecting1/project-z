@@ -40,18 +40,7 @@ import {
 } from "./onboarding";
 import { craft, craftBlocker, stationNear } from "./systems/craftSystem";
 import { chooseWeapon } from "./systems/combat";
-import {
-	actStation,
-	hintedItem,
-	interactHint,
-	setStationOpener,
-	STATION_TITLE,
-	stationAction,
-} from "./systems/interaction";
-import { STATION_RANGE, stationWindowOf } from "shared/sim/craftRule";
-import { edgeDist } from "shared/sim/interactQuery";
-import type { Solid } from "shared/game/world";
-import { serverOwnsWorld } from "./net/authority";
+import { hintedItem, interactHint, stationFrame, wireStationWindow } from "./systems/interaction";
 import { BREAK_CARD_WAIT_S, NightTally } from "./systems/nightReport";
 import { pickupCount } from "./systems/pickups";
 import * as net from "./systems/saveClient";
@@ -592,31 +581,6 @@ function refreshDeskFlags(): void {
 	pack.nearbyCook = stationNear(refs, "cook") !== undefined;
 }
 
-// ITM-12: E at a craft station opens its window -- the Bag on its Craft tab, that station's list -- and what E did
-// there before (repair it, light the fire, switch the cooker) is the window's button
-let stationSolid: Solid | undefined;
-/** the window's button was pressed: the next frame sends it as an E at the station (see the run's frame) */
-let stationActPending = false;
-
-function openStation(s: Solid): void {
-	if (ctx.phase !== "playing" || pauseCleanup !== undefined || mapCleanup !== undefined) return;
-	const w = stationWindowOf(s);
-	if (w === undefined) return;
-	stationSolid = s;
-	refreshDeskFlags();
-	pack.openStation(w, STATION_TITLE[w]);
-}
-setStationOpener(openStation);
-
-/** the open Bag's check: the stations near the survivor again, and a station window shuts once its station is out of reach */
-function syncStation(): void {
-	refreshDeskFlags();
-	const s = stationSolid;
-	if (pack.station === undefined || s === undefined) return;
-	const p = loop.getRefs().player;
-	if (s.removed === true || edgeDist(s, p.x, p.y) > STATION_RANGE) pack.close();
-}
-
 function toggleBackpack(): void {
 	if (ctx.phase !== "playing" || pauseCleanup !== undefined) return;
 	if (pack.isOpen()) {
@@ -947,17 +911,8 @@ function mountRun(enterWorld = true): void {
 		const menuOpen =
 			pauseCleanup !== undefined || pack.isOpen() || dawnWait !== undefined || mapCleanup !== undefined;
 		input.setHeld(menuOpen || !alive);
-		// ITM-12: the station window's button. Online it is an E press on this frame's command -- the server picks the
-		// station at its own position, as it did for E, and repairs or lights it; the Bag holding the survivor drops
-		// every other press, so this one is set after the hold. Offline this client's own world does it
-		if (stationActPending) {
-			stationActPending = false;
-			const s = stationSolid;
-			if (alive && s !== undefined && pack.station !== undefined) {
-				if (serverOwnsWorld()) input.actionPressed = true;
-				else actStation(refs, s);
-			}
-		}
+		// ITM-12: the station window's button, an E at the station (client/systems/interaction.ts `stationFrame`)
+		stationFrame(input, alive);
 		if (alive) {
 			warnNoAmmo();
 			trackBefore();
@@ -1369,11 +1324,14 @@ pack.onCraft = id => {
 	if (!ownsWeapon(ctx.save, refs.player.weapon.pointer)) chooseWeapon(refs, 0);
 };
 
-pack.onSync = syncStation;
-pack.stationAction = () => (stationSolid !== undefined ? stationAction(loop.getRefs(), stationSolid) : undefined);
-pack.onStationAct = () => {
-	stationActPending = true;
-};
+// ITM-12: E at a craft station opens its window (the Bag on its Craft tab, that station's list); its button does what
+// E did there. The wiring lives with the interaction (this file is at Luau's 200-local limit)
+wireStationWindow({
+	pack,
+	refs: () => loop.getRefs(),
+	canOpen: () => ctx.phase === "playing" && pauseCleanup === undefined && mapCleanup === undefined,
+	refresh: refreshDeskFlags,
+});
 
 pack.craftCheck = id => {
 	const r = CRAFT_RECIPES[id];

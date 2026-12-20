@@ -52,7 +52,7 @@ import {
 	walkPickupTarget,
 } from "shared/sim/pickupRule";
 import { langGet } from "shared/data/lang";
-import { stationWindowOf, StationWindow } from "shared/sim/craftRule";
+import { STATION_RANGE, stationWindowOf, StationWindow } from "shared/sim/craftRule";
 import { flinch } from "../view/solidFlinch";
 import { serverOwnsWorld } from "../net/authority";
 import { itemName } from "./craftSystem";
@@ -415,6 +415,72 @@ let stationOpener: ((s: Solid) => void) | undefined;
 
 export function setStationOpener(open: ((s: Solid) => void) | undefined): void {
 	stationOpener = open;
+}
+
+/** the craft window as main.client wires it (client/ui/backpack.ts): only what the station window needs */
+export interface StationWindowHost {
+	pack: {
+		station: StationWindow | undefined;
+		openStation(w: StationWindow, title: string): void;
+		close(): void;
+		stationAction: (() => { text: string; enabled: boolean } | undefined) | undefined;
+		onStationAct: (() => void) | undefined;
+		onSync: (() => void) | undefined;
+	};
+	refs: () => GameRefs;
+	/** a run is on screen and no menu or map is over it */
+	canOpen: () => boolean;
+	/** measures the stations near the survivor again (the Bag's nearbyDesk / nearbyPro / ...) */
+	refresh: () => void;
+}
+
+/** the station whose window is open, and whether its button was pressed since the last frame */
+let windowSolid: Solid | undefined;
+let windowActPending = false;
+let windowHost: StationWindowHost | undefined;
+
+/**
+ * (ITM-12) Wires the station window: E at a station opens it, the open Bag's check closes it once the station is out of
+ * reach (STATION_RANGE) or gone, and its button is pressed through `stationFrame`.
+ */
+export function wireStationWindow(host: StationWindowHost): void {
+	windowHost = host;
+	const pack = host.pack;
+	stationOpener = (s: Solid): void => {
+		if (!host.canOpen()) return;
+		const w = stationWindowOf(s);
+		if (w === undefined) return;
+		windowSolid = s;
+		host.refresh();
+		pack.openStation(w, STATION_TITLE[w]);
+	};
+	pack.onSync = (): void => {
+		host.refresh();
+		const s = windowSolid;
+		if (pack.station === undefined || s === undefined) return;
+		const p = host.refs().player;
+		if (s.removed === true || edgeDist(s, p.x, p.y) > STATION_RANGE) pack.close();
+	};
+	pack.stationAction = () => (windowSolid !== undefined ? stationAction(host.refs(), windowSolid) : undefined);
+	pack.onStationAct = (): void => {
+		windowActPending = true;
+	};
+}
+
+/**
+ * Once a frame, right after the survivor is held or let go (main.client): the window's button, pressed since. Online it
+ * is an E press on this frame's command -- the server picks the station at its own position, as it did for E, and
+ * repairs or lights it; the open Bag holds the survivor and drops every other press, so this one is set after the
+ * hold. Offline this client's own world does it (`actStation`).
+ */
+export function stationFrame(input: InputState, alive: boolean): void {
+	if (!windowActPending) return;
+	windowActPending = false;
+	const s = windowSolid;
+	const host = windowHost;
+	if (!alive || s === undefined || host === undefined || host.pack.station === undefined) return;
+	if (serverOwnsWorld()) input.actionPressed = true;
+	else actStation(host.refs(), s);
 }
 
 /**
