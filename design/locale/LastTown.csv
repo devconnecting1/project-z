@@ -1070,8 +1070,12 @@ With others, a new life begins at day 1."
 ,,,pro craft desk
 ,,,craft desk
 ,,,lit fire
-,,,Near you
-,,,Nothing near you: hand recipes only.
+,,,Hand recipes. Press E at a craft desk for more
+,,,more recipes
+,,,Every desk recipe is here.
+,,,Cooking and smelting
+,,,Cooking
+,,,Smelting
 ,,,No desk needed
 ,,,Pro craft desk nearby
 ,,,Need a pro craft desk
@@ -1086,7 +1090,7 @@ With others, a new life begins at day 1."
 ,,,Need brazier
 ,,,You can craft this here.
 ,,,"Light a campfire or brazier and stand next to it, then open the backpack again."
-,,,"Stand next to the right desk, then open the backpack again."
+,,,Stand next to the right desk and press E on it.
 ,,,"Gather what is missing (in red), then craft."
 ,,,Need fire
 ,,,Need pro desk
@@ -1105,7 +1109,7 @@ With others, a new life begins at day 1."
 ,,,No skill points to spend. Level up to earn more.
 ,,,"Everything you carry, by kind. Pick an item to see what it is and what you can do with it.
 Build holds the turrets, barricades and other constructions you carry: Place puts one in front of you.
-Craft makes items from materials. Some recipes need a craft desk or a lit fire next to you.
+Craft makes items from materials. Here you craft by hand; press E at a craft desk, a fire or a furnace to open its own recipes.
 Level up to earn skill points, and spend them in Skills.
 The backpack and the menu never stop the world: open them somewhere safe."
 ,Records section: totals across every life ever played,,All time
@@ -1377,6 +1381,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"A shot now leaves the tip of your gun, not your body: the bullet's line, its flash, the arrow and the flamethrower's fire start where the barrel or the bow is, facing any way, and never on the far side of a wall you stand against. What a shot hits and how far it goes are unchanged."
 ,,,"A build can go on any free spot: the ghost follows your steps closely instead of jumping in long strides, so the gap between two beds or the corner of a yard takes a craft desk. Nothing can be built in a building's doorway any more, except a barricade or a door, and clicking on a red ghost tells you why it cannot stand there."
 ,,,"Every item has its own picture in the Bag now: 67 items that shared their group's drawing (the golden weapons, the AK-40, the outfits, the pets, the generators, the night desks and more) got one of their own, so no two items look the same."
+,,,"Crafting works like a workbench now: the backpack crafts what your hands can make (the stick, the stone axe, the craft desk, fires, the bandage and the wooden barricade), and pressing E at a craft desk, the Pro craft desk, a fire, the cooker or the furnace opens its own recipes. Repairing the desk or lighting the fire is a button in that window."
 ,,,Known limits and what comes next
 ,,,"Coming next: the Leaderboard and the Statistics open to everyone; new enemies that are not zombies, with a new boss; bosses that cannot walk through walls; more enemies as more survivors join a server."
 ,,,The world map shows the whole town at once. A map that fills in as you explore is an idea for later.

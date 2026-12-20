@@ -602,7 +602,7 @@ const WRITTEN_RECIPES: Array<CraftRecipe> = [
 		resultKind: 3,
 		resultIndex: 12,
 		resultCount: 1,
-		needsDesk: true,
+		needsDesk: false,
 		needsPro: false,
 	},
 	{
@@ -742,7 +742,7 @@ const WRITTEN_RECIPES: Array<CraftRecipe> = [
 		resultKind: 4,
 		resultIndex: 10,
 		resultCount: 1,
-		needsDesk: true,
+		needsDesk: false,
 		needsPro: false,
 	},
 	{

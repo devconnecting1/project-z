@@ -26,6 +26,7 @@ import {
 	InteractTarget,
 	interactTarget,
 	isFire,
+	isLight,
 	isPump,
 	isYardContainer,
 	nearestGroundItem,
@@ -51,6 +52,7 @@ import {
 	walkPickupTarget,
 } from "shared/sim/pickupRule";
 import { langGet } from "shared/data/lang";
+import { stationWindowOf, StationWindow } from "shared/sim/craftRule";
 import { flinch } from "../view/solidFlinch";
 import { serverOwnsWorld } from "../net/authority";
 import { itemName } from "./craftSystem";
@@ -398,8 +400,59 @@ function rideHint(refs: GameRefs, by: PlayerState): string {
 	return oil > 0 ? `E: Get off · ${itemName(4, OIL_INDEX)} ${oil}` : `E: Get off · No ${itemName(4, OIL_INDEX)}`;
 }
 
+/** (ITM-12) each craft station by name: the pill's "E: Open ..." and the title of the window it opens */
+export const STATION_TITLE: Record<StationWindow, string> = {
+	desk: "Craft desk",
+	pro: "Pro craft desk",
+	campfire: "Campfire",
+	brazier: "Brazier",
+	cooker: "Cooker",
+	furnace: "Electric furnace",
+};
+
+/** what E at a craft station opens (main.client: the Bag on its Craft tab, that station's list), set once per run */
+let stationOpener: ((s: Solid) => void) | undefined;
+
+export function setStationOpener(open: ((s: Solid) => void) | undefined): void {
+	stationOpener = open;
+}
+
+/**
+ * (ITM-12) What E USED to do at a craft station -- repair it, light or put out the fire, switch the cooker -- now the
+ * button of its window: the same words the pill said, without the "E: " ("Repair (Wood)", "Put out", "Turn on"), and
+ * whether it can be done (a "Repair: needs Wood" cannot). Undefined: nothing to do there now (an intact desk).
+ */
+export function stationAction(refs: GameRefs, s: Solid): { text: string; enabled: boolean } | undefined {
+	const h = hintOfSolid(refs, isLight(s) ? { kind: "light", solid: s } : { kind: "solid", solid: s });
+	if (h === undefined) return undefined;
+	return h.sub(1, 3) === "E: " ? { text: h.sub(4), enabled: true } : { text: h, enabled: false };
+}
+
+/**
+ * The window's button, offline (a client that owns its own world): what the press would have done. Online the
+ * press goes to the server as an ordinary E (main.client), which picks the same station at its own position.
+ */
+export function actStation(refs: GameRefs, s: Solid, by: PlayerState = refs.player): void {
+	if (isLight(s)) {
+		const why = toggleLight(refs, by, s);
+		if (why !== undefined) fxMessage(refs, why, by);
+		return;
+	}
+	if (canRepair(s)) tryRepair(refs, s);
+}
+
 /** the hint text for a target the survivor could use, or undefined when it does nothing */
 function hintFor(refs: GameRefs, target: InteractTarget): string | undefined {
+	// ITM-12: a craft station opens its window; what E did there (repair, light) is the window's button
+	if (target.kind === "light" || target.kind === "solid") {
+		const w = stationWindowOf(target.solid);
+		if (w !== undefined) return `E: Open ${STATION_TITLE[w].lower()}`;
+	}
+	return hintOfSolid(refs, target);
+}
+
+/** the hint, a craft station's old one included (its window's button: `stationAction`) */
+function hintOfSolid(refs: GameRefs, target: InteractTarget): string | undefined {
 	if (target.kind === "item") {
 		const it = target.item;
 		const lang = refs.save.settings.langType;
@@ -515,6 +568,17 @@ export class Interaction {
 			if (it !== undefined) {
 				fxMessage(refs, `${itemName(it.kind, it.itemId)} full (${itemCap(it.kind, it.itemId)})`, by);
 			}
+			return;
+		}
+		// ITM-12: E at a craft station opens its window, and the press stops here -- it never reaches the server, which
+		// would repair the desk or put the fire out (that is the window's button now)
+		if (
+			(target.kind === "light" || target.kind === "solid") &&
+			stationOpener !== undefined &&
+			stationWindowOf(target.solid) !== undefined
+		) {
+			refs.input.actionPressed = false;
+			stationOpener(target.solid);
 			return;
 		}
 		// a press at a bank's vault door keeps the work going, as E held does (EDI-24: a touch screen taps)

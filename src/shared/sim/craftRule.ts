@@ -39,6 +39,45 @@ export type CraftHeat = "cook" | "smelt" | undefined;
 export const SKILL_CHEF = 11;
 export const SKILL_DWARF = 12;
 
+/**
+ * (ITM-12) The craft WINDOW a survivor opens: the Bag alone (no station: what the hands make), or E at a station.
+ * Like a crafting table, each station opens its own list, and a better one opens more:
+ *   hand      stick, stone axe, the craft desk, the campfire, the brazier, the bandage, the wooden barricade
+ *   desk      the hand's, and the craft desk's (melee, bows, armour and clothes, doors and barricades, the trap,
+ *             the first guns, the bicycle, machine parts, the Pro desk)
+ *   pro       the desk's, and the Pro desk's (gun upgrades, ammunition, electronics, machines, turrets, the motorcycle)
+ *   campfire  cooking; brazier: cooking and smelting; cooker: cooking; furnace: smelting
+ * WHERE a recipe may be made is still `matchesStation` (the server's rule, unchanged): this only says which window
+ * lists it, so a Bag opened beside a desk shows the hand's list and E at the desk shows the desk's.
+ */
+export type StationWindow = "desk" | "pro" | "campfire" | "brazier" | "cooker" | "furnace";
+
+/** the window E opens at this solid (ITM-12), or undefined: it is no craft station */
+export function stationWindowOf(s: Solid): StationWindow | undefined {
+	const t = s.tags;
+	if (t === "craftdesk") return "desk";
+	if (t === "craftdesk_pro") return "pro";
+	if (t === "campfire" || t === "brazier" || t === "cooker" || t === "furnace") return t;
+	return undefined;
+}
+
+/** a recipe of the hands: no desk and no heat */
+export function isHandRecipe(r: CraftRecipe): boolean {
+	return !r.needsDesk && !r.needsPro && r.needsFire !== true && r.needsCook !== true;
+}
+
+/** does the window `w` (undefined: the Bag alone) list recipe `r`? */
+export function listedAt(r: CraftRecipe, w: StationWindow | undefined): boolean {
+	const cook = r.needsCook === true;
+	const smelt = r.needsFire === true;
+	if (w === undefined) return isHandRecipe(r);
+	if (w === "desk") return !cook && !smelt && !r.needsPro;
+	if (w === "pro") return !cook && !smelt;
+	if (w === "furnace") return smelt;
+	if (w === "brazier") return cook || smelt;
+	return cook;
+}
+
 /** a campfire or a brazier, burning (E lights it; it goes out when its wood is spent) */
 export function isLitFire(s: Solid): boolean {
 	return (s.tags === "campfire" || s.tags === "brazier") && s.powered === true;
