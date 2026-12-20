@@ -1132,6 +1132,11 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Launch drone
 ,,,Call back drone
 ,,,Drone charging
+,,,Something is in the way
+,,,Someone is standing there
+,,,A zombie is in the way
+,,,Keep the doorway clear
+,,,Too close to the edge of the town
 ,,,Pick up
 ,pickup prompt: you're already carrying the max of this item,,full
 ,"prompt by an empty tree, car or bin: it fills again later (no key)",,Nothing left
@@ -1370,6 +1375,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"The school's roof sign has a darker chalkboard, easy to tell from the lawn in front of it."
 ,,,"The Wardrobe's outfits no longer run past the bottom of the window: the grid scrolls, with a finger, the mouse wheel or a controller, so every outfit can be seen and bought. Your own look is the first tile now: Default outfit and No pet take you back to it in one tap."
 ,,,"A shot now leaves the tip of your gun, not your body: the bullet's line, its flash, the arrow and the flamethrower's fire start where the barrel or the bow is, facing any way, and never on the far side of a wall you stand against. What a shot hits and how far it goes are unchanged."
+,,,"A build can go on any free spot: the ghost follows your steps closely instead of jumping in long strides, so the gap between two beds or the corner of a yard takes a craft desk. Nothing can be built in a building's doorway any more, except a barricade or a door, and clicking on a red ghost tells you why it cannot stand there."
 ,,,Known limits and what comes next
 ,,,"Coming next: the Leaderboard and the Statistics open to everyone; new enemies that are not zombies, with a new boss; bosses that cannot walk through walls; more enemies as more survivors join a server."
 ,,,The world map shows the whole town at once. A map that fills in as you explore is an idea for later.

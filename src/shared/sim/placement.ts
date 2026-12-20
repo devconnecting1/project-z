@@ -113,8 +113,13 @@ export function kitRefusal(
 
 /** the ghost sits this far in front of the survivor (along the aim) ... */
 export const PLACE_DISTANCE = 96;
-/** ... with its top-left corner snapped to this grid */
-export const PLACE_GRID = 128;
+/**
+ * ... with its top-left corner snapped to this grid. It was 128 u (four survivors wide): the ghost jumped in long steps
+ * and most of them landed on something, so a build only went down in a few spots (the owner, 2026-12-19: "não permite
+ * colocar em qualquer lugar.. apenas em [pontos] específicos"). 32 u is eight texels of the town's art: fine enough to
+ * reach any free spot, coarse enough that a row of barricades still lines up (ITM-11).
+ */
+export const PLACE_GRID = 32;
 
 /** axis-aligned footprint of a construction (top-left corner + size) */
 export interface PlaceRect {
@@ -204,6 +209,9 @@ export function ghostRectSticky(
 	return { x: stickyAxis(cx - w / 2, prevX), y: stickyAxis(cy - h / 2, prevY), w, h };
 }
 
+/** how far from a building's doorway a construction that does not fortify it must stay (a survivor's width) */
+export const DOORWAY_CLEAR = PLAYER_RADIUS * 2;
+
 /** how close the ghost's centre must come to a doorway or a window to drop into it */
 export const OPENING_SNAP = 88;
 
@@ -265,6 +273,57 @@ export function openingAt(world: WorldData, x: number, y: number): PlaceRect | u
 	return undefined;
 }
 
+/**
+ * Why a construction cannot stand on `r` (ITM-11: the ghost says it when a click is refused), or undefined when it
+ * can: off the map, on a wall or anything else solid, in a building's doorway or right in front of it (only a barricade
+ * or a door may go there, EDI-13), on a survivor, on a live zombie.
+ */
+export type PlaceBlock = "edge" | "solid" | "doorway" | "survivor" | "zombie";
+
+export function placementBlocker(
+	world: WorldData,
+	r: PlaceRect,
+	players: ReadonlyArray<PlayerState>,
+	zombies: ReadonlyArray<ZombieState>,
+	def?: PlaceableDef,
+): PlaceBlock | undefined {
+	const gx = r.x;
+	const gy = r.y;
+	const w = r.w;
+	const h = r.h;
+	if (!(gx >= 0 && gy >= 0 && gx + w < world.width && gy + h < world.height)) return "edge";
+	for (const s of querySolids(world, gx, gy, gx + w, gy + h)) {
+		// a parked vehicle is walked through, not built over: a wall on top would hide it for good
+		if (s.passable === true && s.tags !== "vehicle") continue;
+		// a window's gap is where a barricade or a door goes (EDI-13): over the glass as over an open frame (EDI-18) --
+		// and only those: a pane of glass is a wall to anything else (the review of ef98768, L3)
+		if (s.kind === "window" && def !== undefined && fortifies(def)) continue;
+		if (gx < s.x + s.w && gx + w > s.x && gy < s.y + s.h && gy + h > s.y) return "solid";
+	}
+	// a doorway stays a way in (ITM-11): with the finer grid a turret, a desk or a fire could stand in the gap or just in
+	// front of it and shut it -- only what fortifies an opening goes there; a parked vehicle is walked through
+	if (def === undefined || (!fortifies(def) && def.passable !== true)) {
+		const m = DOORWAY_CLEAR;
+		for (const s of querySolids(world, gx - m, gy - m, gx + w + m, gy + h + m)) {
+			const openings = s.openings;
+			if (s.kind !== "building" || openings === undefined) continue;
+			for (const o of openings) {
+				if (o.kind !== "door") continue;
+				if (gx < o.x + o.w + m && gx + w > o.x - m && gy < o.y + o.h + m && gy + h > o.y - m) return "doorway";
+			}
+		}
+	}
+	for (const pl of players) {
+		if (rectCircleOverlap(gx, gy, w, h, pl.x, pl.y, PLAYER_RADIUS)) return "survivor";
+	}
+	for (const z of zombies) {
+		if (z.hp <= 0) continue;
+		const zr = ZOMBIE_RADIUS * (z.scale ?? 1);
+		if (rectCircleOverlap(gx, gy, w, h, z.x, z.y, zr)) return "zombie";
+	}
+	return undefined;
+}
+
 /** inside the world, on no (non-passable) solid, and on no survivor's or live zombie's body */
 export function placementValid(
 	world: WorldData,
@@ -273,28 +332,16 @@ export function placementValid(
 	zombies: ReadonlyArray<ZombieState>,
 	def?: PlaceableDef,
 ): boolean {
-	const gx = r.x;
-	const gy = r.y;
-	const w = r.w;
-	const h = r.h;
-	if (!(gx >= 0 && gy >= 0 && gx + w < world.width && gy + h < world.height)) return false;
-	for (const s of querySolids(world, gx, gy, gx + w, gy + h)) {
-		// a parked vehicle is walked through, not built over: a wall on top would hide it for good
-		if (s.passable === true && s.tags !== "vehicle") continue;
-		// a window's gap is where a barricade or a door goes (EDI-13): over the glass as over an open frame (EDI-18) --
-		// and only those: a pane of glass is a wall to anything else (the review of ef98768, L3)
-		if (s.kind === "window" && def !== undefined && fortifies(def)) continue;
-		if (gx < s.x + s.w && gx + w > s.x && gy < s.y + s.h && gy + h > s.y) return false;
-	}
-	for (const pl of players) {
-		if (rectCircleOverlap(gx, gy, w, h, pl.x, pl.y, PLAYER_RADIUS)) return false;
-	}
-	for (const z of zombies) {
-		if (z.hp <= 0) continue;
-		const zr = ZOMBIE_RADIUS * (z.scale ?? 1);
-		if (rectCircleOverlap(gx, gy, w, h, z.x, z.y, zr)) return false;
-	}
-	return true;
+	return placementBlocker(world, r, players, zombies, def) === undefined;
+}
+
+/** what the HUD says when a click on a red ghost is refused (lang.ts holds each) */
+export function placeBlockText(b: PlaceBlock): string {
+	if (b === "edge") return "Too close to the edge of the town";
+	if (b === "survivor") return "Someone is standing there";
+	if (b === "zombie") return "A zombie is in the way";
+	if (b === "doorway") return "Keep the doorway clear";
+	return "Something is in the way";
 }
 
 /** the solid a placed construction becomes (doors start closed; lamps off, fires lit) */

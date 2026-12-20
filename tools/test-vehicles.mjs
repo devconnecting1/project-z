@@ -433,9 +433,10 @@ section(
 				`${ETC_NAME[item]}: the attack edge places it, the server's, with its builder`,
 			);
 			check(placed !== undefined && V.isRideable(placed), "...and it can be ridden");
-			// round to it and get on, through the wire
+			// round to it and get on, through the wire -- from the side away from the desks: the build grid is fine now
+			// (ITM-11), so the kit can stand right under the Pro desk, and E from above would reach the desk first
 			sp.state.x = placed.x + placed.w / 2;
-			sp.state.y = placed.y - 30;
+			sp.state.y = placed.y + placed.h + 30;
 			d.ticks(40);
 			d.tick(0, 0, PRESS_E);
 			check(
