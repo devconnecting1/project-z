@@ -3,24 +3,24 @@
 	"recordedFrom": "the ART-13 icon art (2026-09-24) and the Build tab's glyph (ITM-09), drawn by the Frame drawer of 38c363a (unchanged)",
 	"digests": {
 		"pooled48": {
-			"steps": 225,
-			"sha1": "688c3c2fc7c92b8671012029e3285f3cde1abf31"
+			"steps": 359,
+			"sha1": "024d4101f5f08af03b6cabf3897920a09e7e8632"
 		},
 		"pooled44": {
-			"steps": 225,
-			"sha1": "5ab1c7e810ffa345affb1681886ed3c92db15594"
+			"steps": 359,
+			"sha1": "6ba57459fa937f31dbf010ba40a7615b4b45a5b0"
 		},
 		"pooled32": {
-			"steps": 225,
-			"sha1": "2d369d1170b15a6bc169af15dbb6d829d6347113"
+			"steps": 359,
+			"sha1": "52a4c18d29846aa9bf30a13e6d197017dbf8d3e3"
 		},
 		"pooled20": {
-			"steps": 225,
-			"sha1": "28b268711657e50f4f63f777aee5f978828bdf6d"
+			"steps": 359,
+			"sha1": "200524fe1c65213dd6d107d3bed85d093b0862cb"
 		},
 		"pooled0": {
-			"steps": 225,
-			"sha1": "5f4aa5d544a5ec7c2ef159786db6b7108fbd0e1e"
+			"steps": 359,
+			"sha1": "f296f6aa1cae50e2c9af09cf9e893752b8dfab98"
 		},
 		"reserved48": {
 			"steps": 3,
