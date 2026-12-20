@@ -1,5 +1,5 @@
 {
-	"uploadedAt": "2026-12-19",
+	"uploadedAt": "2026-12-20",
 	"source": "tools/gen-world-art.mjs + npm run cloud -- upload-art (Open Cloud Assets API)",
 	"owner": "user:8424325451",
 	"ids": {
@@ -113,7 +113,7 @@
 		"zombiesRim": "rbxassetid://102734568208488",
 		"dogs": "rbxassetid://73455816169773",
 		"birds": "rbxassetid://135003937063761",
-		"itemIcons": "rbxassetid://117267120259744",
+		"itemIcons": "rbxassetid://93423076193262",
 		"dispenser": "rbxassetid://89868700051678",
 		"signCollege": "rbxassetid://140491804182532",
 		"signLibrary": "rbxassetid://73041736328535",
@@ -349,7 +349,7 @@
 		"zombiesRim": "e6a1935339bddaf41d1c4ac79d012454a1beb5c8",
 		"dogs": "d98f37f7f447162ffa1ffe44c99f9ecd55dc2c51",
 		"birds": "fb5212c534ee5600d9ab9dee0bc2a7f2554f8ede",
-		"itemIcons": "b7bf2c2aae9f702e1ffd90a04d2ae89f47c9d777",
+		"itemIcons": "9cf5b25538de2c7aff641905e446d8bdbab5b1dd",
 		"dispenser": "6a0e2b0a505e7596c3514d22552ea8273eab45b9",
 		"signCollege": "48b8d1ad4daabf0649c43b7746049f90e0e73386",
 		"signLibrary": "fe351de920ec70d441b9e71ebc3cc057f7742379",
