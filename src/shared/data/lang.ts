@@ -1226,6 +1226,7 @@ export const LANG_TABLE: Array<string> = [
 	"Someone is standing there",
 	"A zombie is in the way",
 	"Keep the doorway clear",
+	"A wall is in the way",
 	"Too close to the edge of the town",
 	"Pick up",
 	"full",

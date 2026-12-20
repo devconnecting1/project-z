@@ -41,15 +41,7 @@
  */
 import { ItemKind } from "shared/data/kinds";
 import { countItem, removeItem } from "shared/sim/inventory";
-import {
-	ghostRectSticky,
-	PLACEABLES,
-	PlaceableDef,
-	PlaceRect,
-	placedSolid,
-	placementValid,
-	snapToOpening,
-} from "shared/sim/placement";
+import { PLACEABLES, PlaceableDef, PlaceRect, placedSolid, placementValid, placeGhost } from "shared/sim/placement";
 import { addSolid, isBlocking, removeSolid, Solid, WorldData } from "shared/game/world";
 import { PlayerSaveData } from "shared/game/save";
 import { PlayerState } from "shared/game/player";
@@ -108,7 +100,7 @@ interface Pending {
 	 */
 	kit: boolean;
 	rot: number;
-	/** last ghost position, for `ghostRectSticky`'s grid deadband */
+	/** last aimed ghost position, for the deadband of `placeGhost` (shared/sim/placement.ts) */
 	prevX: number | undefined;
 	prevY: number | undefined;
 	/** seconds until another placement is allowed (§8.1) */
@@ -227,11 +219,11 @@ export class ServerBuild {
 		if (p === undefined || p.placeable < 0) return undefined;
 		const def = PLACEABLES[p.placeable] as PlaceableDef | undefined;
 		if (def === undefined) return undefined;
-		const r = ghostRectSticky(def, state.x, state.y, state.angle, p.rot, p.prevX, p.prevY);
-		p.prevX = r.x;
-		p.prevY = r.y;
-		// a barricade or a door aimed at a doorway or a window fills it (EDI-13); the deadband stays on the grid
-		return snapToOpening(this.world, def, r);
+		// aimed with its deadband, filling a doorway or a window (EDI-13), else slid to fit (ITM-13): the client's ghost
+		const g = placeGhost(this.world, def, state.x, state.y, state.angle, p.rot, p.prevX, p.prevY);
+		p.prevX = g.aimed.x;
+		p.prevY = g.aimed.y;
+		return g.rect;
 	}
 
 	rotate(slot: number): PlaceOutcome {
@@ -277,12 +269,8 @@ export class ServerBuild {
 		if (this.countOf(slot) >= MAX_BUILDS_PER_PLAYER) return this.refuse(p, "capPlayer");
 		if (this.total >= MAX_BUILDS_PER_SERVER) return this.refuse(p, "capServer");
 		// a barricade or a door aimed at a doorway or a window fills it (EDI-13): the same snap as the client's ghost
-		const r = snapToOpening(
-			this.world,
-			def,
-			ghostRectSticky(def, state.x, state.y, state.angle, p.rot, p.prevX, p.prevY),
-		);
-		if (!placementValid(this.world, r, players, zombies, def)) return this.refuse(p, "invalid");
+		const r = placeGhost(this.world, def, state.x, state.y, state.angle, p.rot, p.prevX, p.prevY).rect;
+		if (!placementValid(this.world, r, players, zombies, def, state)) return this.refuse(p, "invalid");
 		const rot = p.rot;
 		const shape = placedSolid(def, r, rot);
 		// MP-24: never the piece that closes a ring around a living survivor. What cannot close a ring is what the

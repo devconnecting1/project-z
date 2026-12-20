@@ -4,13 +4,12 @@ import { Renderer } from "shared/engine/renderer";
 import { InputState } from "shared/engine/input";
 import { addSolid } from "shared/game/world";
 import {
-	ghostRectSticky,
+	placeGhost,
 	PLACEABLES,
 	PlaceBlock,
 	placeBlockText,
 	placedSolid,
 	placementBlocker,
-	snapToOpening,
 } from "shared/sim/placement";
 import { langGet } from "shared/data/lang";
 import { ItemKind } from "shared/data/kinds";
@@ -116,9 +115,10 @@ export class BuildSystem {
 			return;
 		}
 		const p = refs.player;
-		// sticky, not raw: the drawn position now carries the server's per-frame correction, and a plain grid
-		// snap on top of that makes the ghost flicker between two cells forever
-		const grid = ghostRectSticky(
+		// the server's own rule (shared/sim/placement.ts `placeGhost`): aimed with a deadband -- the drawn position
+		// carries the server's per-frame correction -- filling a doorway or a window (EDI-13), else slid to fit (ITM-13)
+		const placed = placeGhost(
+			refs.world,
 			def,
 			p.x,
 			p.y,
@@ -127,10 +127,9 @@ export class BuildSystem {
 			this.hasGhost ? this.gridX : undefined,
 			this.hasGhost ? this.gridY : undefined,
 		);
-		this.gridX = grid.x;
-		this.gridY = grid.y;
-		// a barricade or a door aimed at a doorway or a window fills it (EDI-13), exactly as the server places it
-		const g = snapToOpening(refs.world, def, grid);
+		this.gridX = placed.aimed.x;
+		this.gridY = placed.aimed.y;
+		const g = placed.rect;
 		this.ghostX = g.x;
 		this.ghostY = g.y;
 		this.ghostW = g.w;
@@ -138,7 +137,7 @@ export class BuildSystem {
 		this.ghostTag = def.tag;
 		this.ghostTurned = def.rotatable && g.w !== def.w;
 		this.hasGhost = true;
-		this.ghostBlock = placementBlocker(refs.world, g, refs.players, refs.zombies, def);
+		this.ghostBlock = placementBlocker(refs.world, g, refs.players, refs.zombies, def, p);
 		this.ghostValid = this.ghostBlock === undefined;
 	}
 
