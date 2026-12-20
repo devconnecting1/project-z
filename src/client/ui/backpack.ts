@@ -401,7 +401,9 @@ export class Backpack {
 		if (this.opened) {
 			this.rebuild();
 			this.focusSelection();
-		} else this.open();
+		} else {
+			this.open();
+		}
 	}
 
 	close(): void {
@@ -1194,8 +1196,9 @@ export class Backpack {
 		if (st === undefined) {
 			return `${this.tr("Hand recipes. Press E at a craft desk for more")} (+${this.moreAt("desk", undefined)})`;
 		}
-		if (st === "desk")
+		if (st === "desk") {
 			return `${this.tr("Pro craft desk")}: +${this.moreAt("pro", "desk")} ${this.tr("more recipes")}`;
+		}
 		if (st === "pro") return this.tr("Every desk recipe is here.");
 		if (st === "brazier") return this.tr("Cooking and smelting");
 		if (st === "furnace") return this.tr("Smelting");
