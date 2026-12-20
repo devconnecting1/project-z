@@ -22,12 +22,12 @@
  * one. Over 0.2 s of tracer life, in the middle of a horde, that is invisible — and it is the price of
  * no-spread cheats being impossible rather than merely detectable (§9.1).
  */
-import { DESIGN } from "shared/engine/constants";
-import { WeaponDef } from "shared/data/weapons";
+import { WEAPONS, WeaponDef } from "shared/data/weapons";
 import { WeaponKind } from "shared/data/kinds";
 import { blocksShots, raycast, rayCircle } from "shared/game/physics";
 import { bossHitRadius, BOSS1_SEGMENT_RADIUS, zombieRadius } from "shared/game/entities";
 import { FxShot, HitKind } from "shared/net/protocol";
+import { MuzzlePoint, muzzlePoint } from "shared/sim/muzzle";
 import { WeaponRuntime } from "shared/game/player";
 import { fxBlood, fxDebris, fxShake, fxTracer, GameRefs } from "../systems/types";
 
@@ -43,13 +43,31 @@ const SHAKE_TIME = 0.08;
 const MELEE_SHAKE = 2;
 const MELEE_SHAKE_TIME = 0.06;
 
-/** where a shot line starts: the muzzle, not the body centre */
-export function muzzleX(x: number, aim: number): number {
-	return x + math.cos(aim) * DESIGN.PLAYER_ARM;
-}
+/** the tip of the gun a shot line starts at (shared/sim/muzzle.ts, ART-21): module scratch, read at once */
+const MUZZLE: MuzzlePoint = { x: 0, y: 0, dist: 0 };
 
-export function muzzleY(y: number, aim: number): number {
-	return y + math.sin(aim) * DESIGN.PLAYER_ARM;
+/**
+ * Where the line of a shot that stops at (sx, sy) starts: the muzzle of a `kind` gun held at (x, y) aiming at `aim`,
+ * never past a wall (`muzzlePoint`) -- or the stop itself when the shot stops nearer than the tip (point blank: no
+ * line drawn backwards out of the target).
+ */
+export function tracerStart(
+	world: GameRefs["world"] | undefined,
+	x: number,
+	y: number,
+	aim: number,
+	kind: number,
+	sx: number,
+	sy: number,
+): MuzzlePoint {
+	muzzlePoint(world, x, y, aim, kind, MUZZLE);
+	const dx = sx - x;
+	const dy = sy - y;
+	if (dx * dx + dy * dy <= MUZZLE.dist * MUZZLE.dist) {
+		MUZZLE.x = sx;
+		MUZZLE.y = sy;
+	}
+	return MUZZLE;
 }
 
 /** the origin of somebody's shot: the local survivor's real position, or an ally's interpolated body */
@@ -89,17 +107,17 @@ export class WeaponFx {
 	 */
 	predictShot(refs: GameRefs, w: WeaponDef, aim: number, options: PredictShotOptions): void {
 		const p = refs.player;
-		const mx = muzzleX(p.x, aim);
-		const my = muzzleY(p.y, aim);
 		const pellets = math.max(1, w.pellets);
 		for (let i = 0; i < pellets; i++) {
 			const a = aim + this.spreadRoll() * options.spread * DEG;
 			// (`end` is a Luau keyword: never name a local that, rbxtsc refuses the whole module)
 			const stop = this.traceLocal(refs, p.x, p.y, a, w.range);
+			// the line leaves the tip of the gun (ART-21), the hit is still judged from the body
+			const m = tracerStart(refs.world, p.x, p.y, aim, w.kind, stop.x, stop.y);
 			fxTracer(
 				refs,
-				mx,
-				my,
+				m.x,
+				m.y,
 				stop.x,
 				stop.y,
 				w.id === 26 ? "electric" : "bullet",
@@ -131,10 +149,13 @@ export class WeaponFx {
 		}
 		const ox = origin.x;
 		const oy = origin.y;
+		const kind = WEAPONS[shot.weapon]?.kind ?? WeaponKind.Rifle;
 		for (const h of shot.hits) {
 			if (!mine) {
 				const arc = shot.weapon === 26;
-				fxTracer(refs, ox, oy, h.x, h.y, arc ? "electric" : "bullet", arc ? ARC_LIFE : TRACER_LIFE);
+				// from the tip of their gun too (ART-21), aimed where this pellet went
+				const m = tracerStart(refs.world, ox, oy, math.atan2(h.y - oy, h.x - ox), kind, h.x, h.y);
+				fxTracer(refs, m.x, m.y, h.x, h.y, arc ? "electric" : "bullet", arc ? ARC_LIFE : TRACER_LIFE);
 			}
 			const away = math.atan2(h.y - oy, h.x - ox);
 			if (h.hit === HitKind.Zombie || h.hit === HitKind.Boss) {

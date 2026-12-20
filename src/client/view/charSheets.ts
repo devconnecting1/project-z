@@ -17,6 +17,7 @@
  * No engine and no renderer here: the generator loads this file under Node.
  */
 import { WeaponKind } from "shared/data/kinds";
+import { gunLength as sharedGunLength } from "shared/sim/muzzle";
 
 /** headings per turn in every sheet: 11.25 degrees apart */
 export const CHAR_DIRS = 32;
@@ -181,11 +182,8 @@ export function weaponRow(id: number, kind: number, idle: boolean): number {
 
 /** how long a gun is drawn (world units), the lengths survivorView.ts has always used */
 export function gunLength(kind: number): number {
-	if (kind === WeaponKind.Pistol) return 22;
-	if (kind === WeaponKind.Shotgun) return 40;
-	if (kind === WeaponKind.MG) return 50;
-	if (kind === WeaponKind.Sniper) return 56;
-	return 42;
+	// one length for the drawing and the muzzle the shots start at (shared/sim/muzzle.ts, ART-21)
+	return sharedGunLength(kind);
 }
 
 /** a melee weapon in the swing: from 14 u out to its reach (MELEE_REACH: the reach IS the sprite) */
