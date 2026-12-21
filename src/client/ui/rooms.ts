@@ -191,6 +191,16 @@ export function roomsNote(lang: number): string {
  */
 export const LOBBY_MAX = 32;
 
+/**
+ * The lobby's seats as Roblox holds them: the place's Max Players (Creator Hub, Places, Server Size), which the client
+ * reads off Players; LOBBY_MAX only where that is not set (a test, a tool). Never a town's MAX_PLAYERS bodies: that is
+ * how the lobby once said "1 / 6" (the owner, 2026-12-21).
+ */
+export function lobbyCapacity(): number {
+	const cap = game.GetService("Players").MaxPlayers;
+	return typeIs(cap, "number") && cap > 0 ? cap : LOBBY_MAX;
+}
+
 // ---------------------------------------------------------------- layout (1120 x 630 design units)
 
 const WIN_W = 800;
@@ -927,7 +937,7 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 			return;
 		}
 		const here = game.GetService("Players").GetPlayers().size();
-		setText(lobbyCount, `${here} / ${LOBBY_MAX} ${tr("in the lobby")}`);
+		setText(lobbyCount, `${here} / ${lobbyCapacity()} ${tr("in the lobby")}`);
 		setText(playersSplit, "");
 	};
 

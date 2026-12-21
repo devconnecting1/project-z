@@ -77,3 +77,26 @@ export function sumPlayers(
 	add(math.clamp(math.floor(here.n), 0, ENTRY_N_MAX), here.p);
 	return out;
 }
+
+/**
+ * (MP-30, the owner 2026-12-21: the count beside the survivor's name, on every server) The key a public lobby writes
+ * its totals under, next to the servers' entries: '~' sorts after every JobId, and its value is not a `PlayerEntry`,
+ * so the lobbies' own sums skip it. A room's town or a private server reads this one key instead of every entry.
+ */
+export const TOTALS_KEY = "~totals";
+
+/** totals read back from the shared key, or undefined when they are not (another build's, a broken write, stale) */
+export function readSharedTotals(v: unknown, now: number, staleS: number): PlayerTotals | undefined {
+	if (!typeIs(v, "table")) return undefined;
+	const e = v as { total?: unknown; lobby?: unknown; public?: unknown; private?: unknown; t?: unknown };
+	const n = (x: unknown): number | undefined =>
+		typeIs(x, "number") && x === x && x >= 0 && x % 1 === 0 && x < 1e7 ? x : undefined;
+	const total = n(e.total);
+	const lobby = n(e.lobby);
+	const pub = n(e.public);
+	const priv = n(e.private);
+	if (!typeIs(e.t, "number") || now - e.t > staleS) return undefined;
+	if (total === undefined || lobby === undefined || pub === undefined || priv === undefined) return undefined;
+	if (lobby + pub + priv !== total) return undefined;
+	return { total, lobby, public: pub, private: priv };
+}

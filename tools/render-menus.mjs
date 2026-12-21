@@ -335,6 +335,31 @@ const SCREENS = [
 		},
 	},
 	{
+		// MP-30 on a hosted public lobby (the meeting point): the whole game's players over the name, the lobby's seats
+		// as the place's Max Players says (50 here), not a town's six bodies
+		name: "lobby-public",
+		open: () => {
+			const Workspace = service("Workspace");
+			Workspace.SetAttribute("pz_server_kind", "public");
+			for (const [name, n] of [
+				["pz_players_total", 46],
+				["pz_players_lobby", 12],
+				["pz_players_public", 26],
+				["pz_players_private", 8],
+			])
+				Workspace.SetAttribute(name, n);
+			service("Players").MaxPlayers = 50;
+			const lobby = showLobby(ctx, lobbyHandlers, { ...lobbyStatus, hosted: true }, "menu");
+			flush();
+			return () => {
+				lobby.close();
+				for (const name of ["pz_players_total", "pz_players_lobby", "pz_players_public", "pz_players_private"])
+					Workspace.SetAttribute(name, undefined);
+				Workspace.SetAttribute("pz_server_kind", undefined);
+			};
+		},
+	},
+	{
 		// the Updates window (UI-16): the lobby's Updates plate opens the patch notes, the newest entry chosen
 		name: "updates",
 		wrapText: true,
