@@ -44,6 +44,8 @@ import {
 } from "shared/data/power";
 import { querySolids, Solid, WorldData } from "shared/game/world";
 import { roofOf } from "shared/sim/placement";
+import { lockedDoorLook } from "./entrances";
+import { TOWN_DOOR_GRID, townDoorRuns } from "./townDoorArt";
 import { SLOT_NONE } from "shared/net/mpConfig";
 import { mirroredPower } from "../systems/powerMirror";
 import type { Tracer } from "../systems/types";
@@ -256,6 +258,8 @@ export class MachinesView {
 	/** each machine's box (the server's rule on this client's solids), recomputed when the solids change */
 	private readonly links = new Map<Solid, Solid | undefined>();
 	private linkedFor?: WorldData;
+	/** (EDI-35) each town door's look, read once from the doorway it fills */
+	private readonly doorLooks = new Map<Solid, { kind: string; look: number }>();
 	private linkedCount = -1;
 	/** the drones and the beacons of the world, for the air and the arrow (the solids list is walked on a change) */
 	private readonly drones = new Array<Solid>();
@@ -329,6 +333,7 @@ export class MachinesView {
 	private refreshLists(world: WorldData): void {
 		const n = world.solids.size();
 		if (this.linkedFor === world && this.linkedCount === n) return;
+		if (this.linkedFor !== world) this.doorLooks.clear();
 		this.linkedFor = world;
 		this.linkedCount = n;
 		this.links.clear();
@@ -413,6 +418,53 @@ export class MachinesView {
 		this.rect(r, cam, cx + so.x, cy + so.y, s.w, s.h, INK.k, Z.shadow, 0.3);
 		this.sprite(r, cam, key, cx, cy, 0, Z_BASE, 1);
 		this.drawState(r, cam, s, cx, cy, state, working, power?.pilot ?? SLOT_NONE);
+		this.drawHp(r, cam, s, cx);
+		return true;
+	}
+
+	/**
+	 * (EDI-35) a town's locked door, in its building's own door (./townDoorArt.ts): its look read once from the
+	 * doorway it fills, then the face's runs laid across the gap, on the roof's edge so the street sees it
+	 */
+	private drawTownDoor(r: Renderer, cam: Camera, s: Solid): boolean {
+		let look = this.doorLooks.get(s);
+		if (look === undefined) {
+			look = { kind: "wood", look: 0 };
+			const world = this.linkedFor;
+			if (world !== undefined) {
+				for (const b of querySolids(world, s.x - 2, s.y - 2, s.x + s.w + 2, s.y + s.h + 2)) {
+					if (b.kind !== "building" || b.id !== s.doorOf) continue;
+					const o = b.openings?.find(q => q.townDoor === s);
+					if (o !== undefined) look = lockedDoorLook(b.buildingType ?? 1, o);
+					break;
+				}
+			}
+			this.doorLooks.set(s, look);
+		}
+		let cx = s.x + s.w / 2;
+		let cy = s.y + s.h / 2;
+		const hit = s.hitShake ?? 0;
+		if (hit > 0 && !this.reduceMotion) {
+			const amp = 4 * math.min(1, hit / 0.25);
+			cx += math.sin(this.clock * 70) * amp;
+			cy += math.cos(this.clock * 55) * amp * 0.6;
+		}
+		const z = Z.roof + 3;
+		const along = s.w >= s.h;
+		const long = along ? s.w : s.h;
+		const thick = along ? s.h : s.w;
+		const so = this.shadow(cx, cy, 8);
+		this.rect(r, cam, cx + so.x, cy + so.y, s.w, s.h, INK.k, Z.shadow, 0.3);
+		const tl = long / TOWN_DOOR_GRID.cols;
+		const tt = thick / TOWN_DOOR_GRID.rows;
+		const x0 = cx - s.w / 2;
+		const y0 = cy - s.h / 2;
+		for (const q of townDoorRuns(look.kind, look.look)) {
+			const a = (q.col + q.len / 2) * tl;
+			const b = (q.row + 0.5) * tt;
+			if (along) this.rect(r, cam, x0 + a, y0 + b, q.len * tl, tt, q.color, z, 1);
+			else this.rect(r, cam, x0 + b, y0 + a, tt, q.len * tl, q.color, z, 1);
+		}
 		this.drawHp(r, cam, s, cx);
 		return true;
 	}
@@ -537,6 +589,7 @@ export class MachinesView {
 	 * (rot 1 or 3) is the same sprite turned; an open door is see-through, as before; a lit fire flickers over its coal.
 	 */
 	drawBuild(r: Renderer, cam: Camera, s: Solid): boolean {
+		if (s.tags === "townDoor") return this.drawTownDoor(r, cam, s);
 		const key = BUILD_SPRITE[s.tags];
 		if (key === undefined) return false;
 		const t = this.clock;
@@ -750,6 +803,7 @@ export class MachinesView {
 		this.links.clear();
 		this.drones.clear();
 		this.beacons.clear();
+		this.doorLooks.clear();
 		this.linkedFor = undefined;
 		this.linkedCount = -1;
 	}

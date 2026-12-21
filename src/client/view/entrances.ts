@@ -12,6 +12,8 @@
 import { COLORS } from "shared/engine/colors";
 import type { Opening } from "shared/game/interiors";
 import { hash01 } from "shared/game/world";
+import { DOOR_TORN_BELOW, DOOR_WEAR_SALT, DOOR_WORN_BELOW } from "shared/game/townDoors";
+import { ENTRANCE_LOOKS } from "./entranceAtlas";
 
 const WHITE = COLORS.white;
 const BLACK = COLORS.shadow;
@@ -301,8 +303,23 @@ export function doorPick(o: Opening, salt: number, n: number): number {
 
 /** a house door's wear (APO-01): 0 none, 1 torn off its hinges (one leaf lies outside), 2 boarded and broken through */
 export function doorWear(o: Opening): number {
-	const u = hash01(o.x, o.y, 83);
-	return u < 0.05 ? 1 : u < 0.1 ? 2 : 0;
+	const u = hash01(o.x, o.y, DOOR_WEAR_SALT);
+	return u < DOOR_TORN_BELOW ? 1 : u < DOOR_WORN_BELOW ? 2 : 0;
+}
+
+/**
+ * (EDI-35) what a LOCKED door in doorway `o` is made of: the building's own leaf, as its door is drawn (the owner,
+ * 2026-12-21: the locked door "na cor da casa"). `kind` is the leaf's kind (or "none" for an open bay); `look` its look
+ * -- for a house door its paint: 0-3 the front door's wood paints, 4-5 the back door's planks (the fallen door's own
+ * paint index, entranceArt `forced`).
+ */
+export function lockedDoorLook(bt: number, o: Opening): { kind: string; look: number } {
+	const style = entranceStyle(bt, o.main);
+	const leaf = style.leaves[0];
+	if (leaf === undefined) return { kind: "none", look: 0 };
+	const base = leaf.look ?? doorPick(o, 85, ENTRANCE_LOOKS[`leaf:${leaf.kind}`] ?? 1);
+	if (leaf.kind === "plank") return { kind: "plank", look: (ENTRANCE_LOOKS["leaf:wood"] ?? 0) + base };
+	return { kind: leaf.kind, look: base };
 }
 
 /** a shop door's shattered leaf (EDI-18's look): 0 none, 1 the leaf at jamb a, 2 at jamb b */

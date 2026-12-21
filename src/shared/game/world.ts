@@ -3092,6 +3092,9 @@ function planInteriors(g: Gen): void {
 			// EDI-35: most of the town's doors are still shut and locked; the rest were forced in the first days
 			for (const o of plan.openings) {
 				if (o.kind !== "door" || treeHash(o.x, o.y, TD.TOWN_DOOR_SALT) >= TD.TOWN_DOOR_LOCKED) continue;
+				// a house door already torn off or broken through (its look, APO-01) has no door left to lock
+				if ((p.def.type === 1 || p.def.type === 2) && hash01(o.x, o.y, TD.DOOR_WEAR_SALT) < TD.DOOR_WORN_BELOW)
+					continue;
 				o.townDoor = addSolid(w, {
 					kind: "door",
 					x: o.x,
