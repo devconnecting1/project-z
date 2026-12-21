@@ -174,7 +174,8 @@ const HELP_TEXT = [
 ].join("#");
 
 /** under the grid: what a purchase is (MON-04) and where coins come from */
-const CAPTION = "What you buy is yours for good, and everyone sees it. Coins are earned by playing.";
+// one sentence: on a phone the second (the coins, which the Shop says) ran to the window's edge (the owner, 2026-12-21)
+const CAPTION = "What you buy is yours for good, and everyone sees it.";
 /** under the titles: what a title is (MON-05) */
 const TITLE_CAPTION = "Titles are earned by playing, never sold. Everyone sees yours under your name.";
 

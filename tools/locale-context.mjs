@@ -218,7 +218,7 @@ export const CONTEXT = {
 	Delivered: "shop status: a pack's contents were added to your backpack",
 
 	// compass / GPS in hand
-	Camp: "compass/GPS label: your placed camp marker",
+	Base: "compass, GPS and map legend: the nearest fire or craft desk you built",
 	North: "compass label: the cardinal direction",
 	N: "compass dial: abbreviation for North",
 	Reload: "control legend: reload the equipped gun",

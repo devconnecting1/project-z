@@ -2152,7 +2152,7 @@ section(
 			const title = deep(nav.compass, "Target");
 			const dist = deep(nav.compass, "Distance");
 			check(
-				Math.abs(needle.Rotation) < 1e-6 && title.Text === "North" && dist.Text === "No camp yet",
+				Math.abs(needle.Rotation) < 1e-6 && title.Text === "North" && dist.Text === "No base yet",
 				"no camp in town: a plain compass, the needle on north",
 				`${needle.Rotation}° "${title.Text}" "${dist.Text}"`,
 			);
@@ -2160,7 +2160,7 @@ section(
 			station(world, "campfire", 4000 + 1100 - 40 - 48, 4000 + 1100 + 30 - 32);
 			tick(holding(COMPASS));
 			check(
-				Math.abs(needle.Rotation - 135) < 1 && title.Text === "Camp" && dist.Text === "28 m",
+				Math.abs(needle.Rotation - 135) < 1 && title.Text === "Base" && dist.Text === "28 m",
 				"a campfire standing south-east: the needle points at it, and says how far (1 m = 55 u)",
 				`${needle.Rotation.toFixed(1)}° "${title.Text}" "${dist.Text}"`,
 			);
