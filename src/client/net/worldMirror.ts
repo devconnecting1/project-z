@@ -60,6 +60,13 @@ interface MirrorIndex {
 }
 
 let index: MirrorIndex | undefined;
+/** (EDI-34) the houses survivors own, as the BuildingOwner events left them: the owners' name tags walk only these */
+const claimed = new Array<Solid>();
+
+/** the houses that are a survivor's right now (client/view/claimTags.ts) */
+export function claimedHouses(): ReadonlyArray<Solid> {
+	return claimed;
+}
 
 function indexOf(world: WorldData): MirrorIndex {
 	if (index !== undefined && index.world === world) return index;
@@ -194,6 +201,9 @@ export function applyMirrorEvent(world: WorldData, e: WorldEvent): void {
 		const b = ix.solids.get(e.id);
 		if (b === undefined || b.kind !== "building") return;
 		b.claimOwner = e.owner === SLOT_NONE ? undefined : e.owner;
+		const at = claimed.indexOf(b);
+		if (b.claimOwner === undefined && at >= 0) claimed.remove(at);
+		else if (b.claimOwner !== undefined && at < 0) claimed.push(b);
 		// its chairs and papers went with the furniture (they are drawn, not solids: no SolidRemove names them)
 		clearLooseDecor(b);
 	}
@@ -206,6 +216,7 @@ export function applyMirrorEvent(world: WorldData, e: WorldEvent): void {
  */
 export function resetMirror(world: WorldData): void {
 	const ix = indexOf(world);
+	claimed.clear();
 	const built = new Array<Solid>();
 	for (const s of world.solids) {
 		// (EDI-34) every house back to the town's: the WorldInit names the ones survivors own. Furniture a claim took
