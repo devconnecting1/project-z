@@ -110,16 +110,20 @@ function paintText(img, view, e) {
 	let g = Math.max(1, Math.round((e.px * 0.72) / 7));
 	const longest = Math.max(...lines.map(l => l.length));
 	while (g > 1 && longest * 6 * g - g > e.w + 1) g--;
+	// still too wide at one font pixel a glyph pixel (a phone, where the engine's 9 px floor is ~4,7 px a character and
+	// this font's is 6): the lines are drawn narrower, glyph columns squeezed, so a text that FITS in the game fits in the
+	// picture too instead of running out of its label -- the picture shows where the text is, not its letter shapes
+	const hs = Math.min(1, (e.w + 1) / Math.max(1, longest * 6 * g - g));
 	// a line is as tall as the label's text size, and the block of lines is aligned as one (a "\n" is a line break)
 	const lineH = Math.max(8 * g, Math.round(e.px * 1.1));
 	const blockH = (lines.length - 1) * lineH + 7 * g;
 	const by = e.y - view.y;
 	const top = e.alignY === "Top" ? by : e.alignY === "Bottom" ? by + e.h - blockH : by + (e.h - blockH) / 2;
-	lines.forEach((text, li) => paintLine(img, view, e, text, g, Math.round(top + li * lineH)));
+	lines.forEach((text, li) => paintLine(img, view, e, text, g, Math.round(top + li * lineH), hs));
 }
 
-function paintLine(img, view, e, text, g, Y) {
-	const tw = text.length * 6 * g - g;
+function paintLine(img, view, e, text, g, Y, hs = 1) {
+	const tw = (text.length * 6 * g - g) * hs;
 	const bx = e.x - view.x;
 	const x = e.alignX === "Left" ? bx : e.alignX === "Right" ? bx + e.w - tw : bx + (e.w - tw) / 2;
 	const X = Math.round(x);
@@ -128,9 +132,12 @@ function paintLine(img, view, e, text, g, Y) {
 		for (let r = 0; r < 7; r++) {
 			for (let q = 0; q < 5; q++) {
 				if (glyph[r][q] !== "1") continue;
+				// the glyph pixel's columns, squeezed by `hs` (1: as drawn); every lit pixel keeps at least one column
+				const x0 = Math.floor((c * 6 + q) * g * hs);
+				const x1 = Math.max(x0 + 1, Math.floor((c * 6 + q + 1) * g * hs));
 				for (let dy = 0; dy < g; dy++) {
-					for (let dx = 0; dx < g; dx++) {
-						const px = X + (c * 6 + q) * g + dx;
+					for (let dx = 0; dx < x1 - x0; dx++) {
+						const px = X + x0 + dx;
 						const py = Y + r * g + dy;
 						if (px < 0 || py < 0 || px >= img.w || py >= img.h) continue;
 						if (e.clip !== undefined) {
