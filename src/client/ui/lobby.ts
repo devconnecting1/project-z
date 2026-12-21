@@ -10,7 +10,12 @@ import { townNameOf } from "shared/data/townNames";
 import { MAX_PLAYERS } from "shared/net/mpConfig";
 import { SERVER_KIND_ATTRIBUTE, ServerKind, cityFrom, readServerKind, roomsFrom } from "shared/match/matchWire";
 import { roomsClient } from "../net/roomsClient";
-import { PLAYERS_TOTAL_ATTRIBUTE } from "shared/net/playerCount";
+import {
+	PLAYERS_LOBBY_ATTRIBUTE,
+	PLAYERS_PRIVATE_ATTRIBUTE,
+	PLAYERS_PUBLIC_ATTRIBUTE,
+	PLAYERS_TOTAL_ATTRIBUTE,
+} from "shared/net/playerCount";
 import { onWalletChanged } from "../systems/saveClient";
 import { SurvivorPreview } from "../view/cosmeticPreview";
 import { pinFlyover, TownFlyover } from "../view/townFlyover";
@@ -251,7 +256,7 @@ class MenuPage {
 	private titleHigh: boolean | undefined;
 	readonly coins: { refresh(): void };
 	/** MP-30 (the owner, 2026-12-21): the whole game's players, over the survivor's name */
-	private readonly online: { value: TextLabel; parts: TextLabel };
+	private readonly online: { pill: Frame; value: TextLabel; parts: TextLabel };
 
 	constructor(body: Frame, ctx: GameContext, handlers: LobbyHandlers, openSurvivor: () => void) {
 		this.ctx = ctx;
@@ -294,6 +299,7 @@ class MenuPage {
 			makeFrame(pill, "Dot", space(4), 52 / 2 - 5, 10, 10, GAME.success, { zIndex: z });
 			const tx = space(4) + 10 + space(3);
 			this.online = {
+				pill,
 				value: makeLabel(pill, "Value", "", tx, 4, ONLINE_W - tx - space(3), 22, TEXT.base, THEME.foreground, {
 					font: BOLD,
 					align: "left",
@@ -626,11 +632,9 @@ class MenuPage {
 	refreshOnline(): void {
 		const tr = this.tr;
 		const t = globalPlayers();
-		if (t === undefined) {
-			this.write(this.online.value, `… ${tr("playing now")}`);
-			this.write(this.online.parts, "");
-			return;
-		}
+		// no count yet, offline or in Studio: no pill, rather than "playing now" with no number (the owner, 2026-12-21)
+		setVisible(this.online.pill, t !== undefined);
+		if (t === undefined) return;
 		this.write(this.online.value, `${t.total} ${tr("playing now")}`);
 		this.write(
 			this.online.parts,
@@ -856,10 +860,20 @@ export function showLobby(
 		Workspace.GetAttributeChangedSignal(DAY_TIME_ATTR).Connect(onWorld),
 		Workspace.GetAttributeChangedSignal(IN_WORLD_ATTR).Connect(onWorld),
 		Workspace.GetAttributeChangedSignal(SERVER_KIND_ATTRIBUTE).Connect(onWorld),
-		Workspace.GetAttributeChangedSignal(PLAYERS_TOTAL_ATTRIBUTE).Connect(() => {
-			if (!closed) menu.refreshOnline();
-		}),
 	];
+	// MP-30: any of the four totals (the server writes them one by one, the total first)
+	for (const a of [
+		PLAYERS_TOTAL_ATTRIBUTE,
+		PLAYERS_LOBBY_ATTRIBUTE,
+		PLAYERS_PUBLIC_ATTRIBUTE,
+		PLAYERS_PRIVATE_ATTRIBUTE,
+	]) {
+		conns.push(
+			Workspace.GetAttributeChangedSignal(a).Connect(() => {
+				if (!closed) menu.refreshOnline();
+			}),
+		);
+	}
 	// the server says when the Rebirth became free (the daybreak came while they waited here): the price shown follows
 	const localPlayer = game.GetService("Players").LocalPlayer as Player | undefined;
 	if (localPlayer !== undefined) {
