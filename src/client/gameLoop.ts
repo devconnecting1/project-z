@@ -49,6 +49,7 @@ import {
 	netHosted,
 	netPlaced,
 	netReset,
+	netRoster,
 	netServerSeconds,
 	netSnaps,
 	netStats,
@@ -57,6 +58,7 @@ import {
 	remotePlayers,
 	fallenPlayers,
 	takeNetFx,
+	RosterView,
 	ZombieDeathEvent,
 } from "./net/netClient";
 import { EntryHold } from "./net/entryHold";
@@ -70,6 +72,7 @@ import { bloodArtLive, BloodView } from "./view/bloodView";
 import { PlayersView } from "./view/playersView";
 import { WakeClock, WakeEstimate, WakeTag, wakeText } from "./view/fallenView";
 import { BossPlates } from "./view/bossPlate";
+import { ClaimTags } from "./view/claimTags";
 import { ChatBubbles } from "./view/chatBubbles";
 import { createLook, createSwingTrail, drawSurvivor } from "./view/survivorView";
 import { drawVehicle } from "./view/vehicleView";
@@ -229,6 +232,10 @@ export class GameLoop {
 	private readonly playersView = new PlayersView();
 	/** the thin health bar over each boss in view (UI-24, client/view/bossPlate.ts) */
 	private readonly bossPlates = new BossPlates();
+	/** the owner's name over each claimed house in view (EDI-34, client/view/claimTags.ts) */
+	private readonly claimTags = new ClaimTags();
+	private readonly claimRoster = new Array<RosterView>();
+	private readonly claimNames = (): ReadonlyArray<RosterView> => netRoster(this.claimRoster);
 	/** what anyone within earshot just said, floating over their head; built on the first frame that can host it */
 	private chat?: ChatBubbles;
 	/** the "?" / "!" / dot over each zombie (client/view/zombieAwareness.ts), built on the first frame that can host it */
@@ -327,6 +334,7 @@ export class GameLoop {
 		// a new world has none of the old one's bodies, shot lines, blasts or server-flown projectiles
 		this.actors.reset();
 		this.bossPlates.destroy();
+		this.claimTags.destroy();
 		this.fxView.clear(this.refs);
 		this.machines.clear();
 		// a new town's streets are dry until its sky says otherwise (the first frame settles on the clock's weather); its
@@ -957,6 +965,7 @@ export class GameLoop {
 		this.drawNameplate(cam);
 		this.drawAllyPlates(cam, view, allies, fallen);
 		this.drawBossPlates(cam, view);
+		this.drawClaimTags(cam, view);
 		this.drawChatBubbles(cam, view, allies);
 	}
 
@@ -972,6 +981,7 @@ export class GameLoop {
 		this.chat?.hide();
 		this.playersView.hide();
 		this.bossPlates.hide();
+		this.claimTags.hide();
 		const ctx = getCtx();
 		this.nameplate?.update(0, 0, ctx.save.level, false, titleWireOf(ctx.save));
 		this.wakeTag?.hide();
@@ -1044,6 +1054,13 @@ export class GameLoop {
 		const root = getCtx().darkLayer.Parent;
 		if (root === undefined || !root.IsA("GuiObject")) return;
 		this.bossPlates.update(root, NAMEPLATE_Z, cam, v, this.refs.bosses, this.clock);
+	}
+
+	/** the owner's name over each claimed house in view (EDI-34), in the plates' layer; it fades with the roof */
+	private drawClaimTags(cam: Camera, v: ViewRect): void {
+		const root = getCtx().darkLayer.Parent;
+		if (root === undefined || !root.IsA("GuiObject")) return;
+		this.claimTags.update(root, NAMEPLATE_Z, cam, v, this.clock, this.claimNames);
 	}
 
 	/** level, name and title under the player's body (no background); world-anchored, so a menu dims it with the world */
@@ -1175,6 +1192,7 @@ export class GameLoop {
 		this.wakeTag?.hide();
 		this.playersView.hide();
 		this.bossPlates.hide();
+		this.claimTags.hide();
 		this.chat?.hide();
 		this.awareness?.hide();
 		ctx.darkLayer.BackgroundTransparency = 1;

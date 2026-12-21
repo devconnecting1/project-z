@@ -3940,6 +3940,79 @@ console.log("\n12) a barra do chefe (UI-24): o chefe mais perto, no topo, sem cr
 		plates.destroy();
 		layer.Destroy();
 	}
+	// (l) the owner's name over a house of one's own (EDI-34, client/view/claimTags.ts): the owner's ask, 2026-12-21
+	{
+		const CT = require(join(SRC, "client/view/claimTags.ts"));
+		const Mirror = require(join(SRC, "client/net/worldMirror.ts"));
+		const BS = require(join(SRC, "client/view/buildingSigns.ts"));
+		const Wd = require(join(SRC, "shared/game/world.ts"));
+		const Pr = require(join(SRC, "shared/net/protocol.ts"));
+		const { CLAIM_AWAY } = require(join(SRC, "shared/sim/claim.ts"));
+		const town = Wd.generateTown(7331);
+		Mirror.forgetMirrorIndex?.();
+		Mirror.resetMirror(town);
+		const house = town.solids.find(q => q.kind === "building" && q.tags === "house");
+		Mirror.applyMirrorEvent(town, { t: Pr.WorldEv.BuildingOwner, id: house.id, owner: 2 });
+		const layer = new Instance("Frame");
+		layer.Size = UDim2.fromScale(1, 1);
+		layer.Parent = ctx.hudLayer;
+		const cam = new Camera();
+		cam.setView?.(1365, 567);
+		cam.x = house.x + house.w / 2;
+		cam.y = house.y + house.h / 2;
+		const view = {
+			minX: house.x - 900,
+			minY: house.y - 900,
+			maxX: house.x + house.w + 900,
+			maxY: house.y + house.h + 900,
+		};
+		const roster = [{ slot: 2, displayName: "MatheusZ" }];
+		const names = () => roster;
+		const tags = new CT.ClaimTags();
+		const built = phase("nome do dono: o primeiro (constroi)", () => tags.update(layer, 85, cam, view, 1, names));
+		const label = () => layer.GetDescendants().find(d => d.Name === `Owner_${house.id}`);
+		check(
+			"sobre a casa conquistada, o nome do dono num rotulo do lado da bandeira, sem contorno (UI-04) e sem traduzir",
+			Mirror.claimedHouses().length === 1 &&
+				tags.count() === 1 &&
+				label()?.Text === "MatheusZ" &&
+				label().Visible === true &&
+				label().AutoLocalize === false &&
+				label().RichText === false &&
+				built.created > 0,
+			`${label()?.Text} / ${cost(built)}`,
+		);
+		const foot = BS.claimFlagFoot(house.mainWing ?? house, house.doorSide ?? "bottom", house.doorX, house.doorY);
+		const top = cam.worldToScreen(foot.x, foot.y - BS.CLAIM_FLAG_POLE_H);
+		check(
+			"ele fica logo acima do pano da bandeira",
+			label().Position.Y.Offset <= Math.round(top.y) + 1 && label().Position.Y.Offset > top.y - 40 * cam.zoom,
+			`${label().Position.Y.Offset} vs ${Math.round(top.y)}`,
+		);
+		const still = phase("nome do dono: 300 quadros parados", () => {
+			for (let i = 0; i < 300; i++) tags.update(layer, 85, cam, view, 2 + i / 60, names);
+		});
+		check("300 quadros parados: nada criado nem escrito", zero(still) && still.writes === 0, cost(still));
+		house.roofAlpha = 0.2;
+		tags.update(layer, 85, cam, view, 8, names);
+		check("entrando na casa (o telhado some) o nome some junto, a Instance fica", label()?.Visible === false);
+		house.roofAlpha = 1;
+		Mirror.applyMirrorEvent(town, { t: Pr.WorldEv.BuildingOwner, id: house.id, owner: CLAIM_AWAY });
+		roster.length = 0;
+		tags.update(layer, 85, cam, view, 9, names);
+		check(
+			"o dono saiu do mundo (a casa espera por ele): o nome que ja se viu continua",
+			label()?.Visible === true && label().Text === "MatheusZ",
+		);
+		Mirror.applyMirrorEvent(town, { t: Pr.WorldEv.BuildingOwner, id: house.id, owner: 255 });
+		tags.update(layer, 85, cam, view, 10, names);
+		check(
+			"a casa voltou para a cidade: o nome e destruido",
+			Mirror.claimedHouses().length === 0 && tags.count() === 0 && label() === undefined,
+		);
+		tags.destroy();
+		layer.Destroy();
+	}
 	flush();
 }
 
