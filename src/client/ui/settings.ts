@@ -53,6 +53,7 @@ import {
 	Switch,
 	SwitchHandle,
 	ValueKey,
+	FullScreenWindow,
 	Window,
 	radioGroupHeight,
 	sectionHeight,
@@ -252,11 +253,14 @@ export function showSettings(
 	overWorld = false,
 ): () => void {
 	const tr: Tr = (key: string): string => langGet(key, ctx.save.settings.langType);
-	const { root, body } = makeScreen(ctx.uiLayer, "Settings", {
+	// from the lobby a full-screen page (UI-07, the owner 2026-12-21); over a run a window, so the world (which never
+	// pauses, UI-06) and its zombies stay in sight around it
+	const screen = makeScreen(ctx.uiLayer, "Settings", {
 		transparency: overWorld ? TRANSPARENCY.overWorld : 1,
 		zIndex: 250,
-		content: centredRect(WIN_W, WIN_H),
+		content: overWorld ? centredRect(WIN_W, WIN_H) : undefined,
 	});
+	const { root, body } = screen;
 	/*
 	 * The settings of the save that is current NOW: the server's save replaces ctx.save when it arrives (applyLoad),
 	 * which can be while this window is open -- a control must write into the one the game and the next report read
@@ -412,14 +416,16 @@ export function showSettings(
 		fn();
 	};
 
-	const win = Window(body, "Window", {
-		...centredRect(WIN_W, WIN_H),
+	const winProps = {
 		title: tr("Settings"),
 		onClose: (): void => onBack(),
 		onHelp: (): void => {
 			popup(ctx, tr("Settings"), nl(tr(HELP_TEXT)), [{ text: tr("Close"), variant: "secondary" }]);
 		},
-	});
+	};
+	const win = overWorld
+		? Window(body, "Window", { ...centredRect(WIN_W, WIN_H), ...winProps })
+		: FullScreenWindow(screen, "Window", { w: WIN_W, h: WIN_H, ...winProps });
 	const panel = win.frame;
 	const tabsY = win.contentY + space(1);
 

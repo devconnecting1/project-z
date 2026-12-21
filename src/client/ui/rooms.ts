@@ -65,7 +65,6 @@ import {
 	Segmented,
 	TabsHandle,
 	autoFocus,
-	centredRect,
 	makeFrame,
 	makeLabel,
 	makeScreen,
@@ -271,14 +270,13 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 	const client: RoomsClient = roomsClient();
 	const lang = ctx.save.settings.langType;
 	const tr = (k: string): string => langGet(k, lang);
-	const rect = centredRect(WIN_W, WIN_H);
 	// below the popups (300) and the questions (310) it opens, over the lobby's menu, which stays open behind it
-	const { root, body } = makeScreen(ctx.uiLayer, "Rooms", {
+	const screen = makeScreen(ctx.uiLayer, "Rooms", {
 		color: THEME.background,
 		transparency: TRANSPARENCY.overlay,
 		zIndex: 295,
-		content: rect,
 	});
+	const { root, body } = screen;
 	let closed = false;
 	let unsubscribe: (() => void) | undefined;
 	let beat: RBXScriptConnection | undefined;
@@ -290,9 +288,8 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 		current = undefined;
 		root.Destroy();
 	};
-	const win = Kit.Window(body, "Window", {
-		x: rect.x,
-		y: rect.y,
+	// a full-screen page (UI-07, the owner 2026-12-21): its layout in a centred column, the page edge to edge
+	const win = Kit.FullScreenWindow(screen, "Window", {
 		w: WIN_W,
 		h: WIN_H,
 		title: tr("Rooms"),

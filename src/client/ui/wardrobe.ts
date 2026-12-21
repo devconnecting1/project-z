@@ -49,7 +49,6 @@ import {
 	Keycap,
 	Tabs,
 	autoFocus,
-	centredRect,
 	fmtInt,
 	linkGrid,
 	makeCoinPill,
@@ -135,8 +134,8 @@ export interface WardrobeHandlers {
 
 // ---------------------------------------------------------------- layout (1120 x 630 design units)
 
-const WIN_W = 960;
-const WIN_H = 600;
+const WIN_W = 1040;
+const WIN_H = 630;
 const PAD = space(6);
 const TAB_H = 34;
 const COIN_W = 180;
@@ -298,14 +297,16 @@ export { drawingBox };
 export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () => void {
 	const lang = ctx.save.settings.langType;
 	const tr = (k: string): string => langGet(k, lang);
-	// a menu screen: see-through, over the town flyover behind the menus (UI-10), its window centred on the screen
-	const { root, body } = makeScreen(ctx.uiLayer, "Wardrobe", { transparency: 1, content: centredRect(WIN_W, WIN_H) });
+	// a full-screen page (UI-07, the owner 2026-12-21): its layout in a centred column, the page edge to edge
+	const screen = makeScreen(ctx.uiLayer, "Wardrobe", { transparency: 1 });
+	const { root, body } = screen;
 	const RunService = game.GetService("RunService");
 	// the Shop funnel's first step, on the wardrobe's screen (docs/ANALYTICS.md): fired and forgotten, as in shop.ts
 	task.spawn(() => invokeShopAction({ kind: "viewShop", screen: 1 }));
 
-	const win = Kit.Window(body, "Window", {
-		...centredRect(WIN_W, WIN_H),
+	const win = Kit.FullScreenWindow(screen, "Window", {
+		w: WIN_W,
+		h: WIN_H,
 		title: tr("Wardrobe"),
 		onClose: (): void => handlers.onBack(),
 		onHelp: (): void => {

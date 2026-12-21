@@ -38,7 +38,7 @@ import { TITLES } from "shared/data/titles";
 import { langGet } from "shared/data/lang";
 import { TEXT, THEME, TRANSPARENCY } from "./theme";
 import { Table, TableCell, TABLE_GAP, TABLE_PAD } from "./table";
-import { autoFocus, cardHeaderHeight, centredRect, fmtInt, makeScreen } from "./widgets";
+import { autoFocus, cardHeaderHeight, fmtInt, makeScreen } from "./widgets";
 import * as Kit from "./window";
 
 export type RecordGroup = "allTime" | "thisLife";
@@ -93,24 +93,22 @@ export function showRecords(ctx: GameContext): () => void {
 	contentH += SECTION_GAP * (groups.size() - 1);
 	// where a UI-07 window's content starts (its header band, the big title): the kit's own number
 	const winH = cardHeaderHeight(TEXT.xl3) + contentH + PAD;
-	const rect = centredRect(WIN_W, winH);
 	// over the lobby's menu, which stays open behind it: the menus' own scrim dims that page (as the popup it replaced
 	// did); centred on the FULL screen like every UI-07 window (makeScreen's content rect, test:screens)
-	const { root, body } = makeScreen(ctx.uiLayer, "Records", {
+	const screen = makeScreen(ctx.uiLayer, "Records", {
 		color: THEME.background,
 		transparency: TRANSPARENCY.overlay,
 		zIndex: 300,
-		content: rect,
 	});
+	const { root, body } = screen;
 	let closed = false;
 	const close = (): void => {
 		if (closed) return;
 		closed = true;
 		root.Destroy();
 	};
-	const win = Kit.Window(body, "Window", {
-		x: rect.x,
-		y: rect.y,
+	// a full-screen page (UI-07, the owner 2026-12-21): its layout in a centred column, the page edge to edge
+	const win = Kit.FullScreenWindow(screen, "Window", {
 		w: WIN_W,
 		h: winH,
 		title: tr("Records"),

@@ -25,7 +25,6 @@ import {
 	Tabs,
 	autoFocus,
 	buttonForeground,
-	centredRect,
 	fmtInt,
 	makeCoinPill,
 	makeFrame,
@@ -142,10 +141,10 @@ export const SHOP_TAB_EARN = 1;
 
 // ---------------------------------------------------------------- layout (1120 x 630 design units)
 
-const WIN_W = 1060;
-const WIN_H = 620;
-export const SHOP_WINDOW = centredRect(WIN_W, WIN_H);
-const PAD = space(6);
+/** a full-screen page (the owner, 2026-12-21): the whole design space, its frame in the clipped bleed (window.ts) */
+const WIN_W = Kit.FULL_W;
+const WIN_H = Kit.FULL_H;
+const PAD = space(6) + Kit.FULL_BLEED;
 const INNER_W = WIN_W - PAD * 2;
 const TAB_H = 36;
 const COIN_W = 176;
@@ -153,7 +152,7 @@ const COIN_H = 40;
 const DOOR_W = 158;
 /** the pages start under the tab line */
 const BODY_GAP = space(3);
-const BOTTOM = space(4);
+const BOTTOM = space(4) + Kit.FULL_BLEED;
 
 /** the note line over the cards */
 const NOTE_H = 30;
@@ -305,14 +304,14 @@ export function showShop(ctx: GameContext, onBack: () => void, onWardrobe: () =>
 	const tr = (k: string): string => langGet(k, lang);
 	const save = ctx.save;
 	const touch = inputDevice() === "touch";
-	// a menu screen: see-through, over the town flyover behind the menus (UI-10), its window centred on the screen
-	const { root, body } = makeScreen(ctx.uiLayer, "Shop", { transparency: 1, content: SHOP_WINDOW });
+	// a full-screen page (UI-07): the screen is the window's body from edge to edge
+	const screen = makeScreen(ctx.uiLayer, "Shop", { transparency: 1 });
+	const { root, body } = screen;
 	// the Shop funnel's first step (docs/ANALYTICS.md): fired and forgotten, once per visit (this screen opening; a
 	// tab switch is not a visit) -- the answer carries nothing, the screen never waits on it, and the server decides
 	// what it is worth (server/analytics/events.ts `shopViewed`)
 	task.spawn(() => invokeShopAction({ kind: "viewShop", screen: 0 }));
-	const win = Kit.Window(body, "Window", {
-		...SHOP_WINDOW,
+	const win = Kit.FullScreenWindow(screen, "Window", {
 		title: tr("Shop"),
 		onClose: (): void => onBack(),
 		onHelp: (): void => {

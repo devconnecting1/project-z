@@ -69,8 +69,8 @@ import * as Kit from "./window";
 const RunService = game.GetService("RunService");
 const BOLD = fontOf("sans", Enum.FontWeight.Bold);
 
-export const WIN_W = 800;
-export const WIN_H = 560;
+export const WIN_W = 960;
+export const WIN_H = 630;
 const PAD = 24;
 const TAB_H = 40;
 const FOOT_H = 44;
@@ -421,13 +421,12 @@ export function showLeaderboard(ctx: GameContext): LeaderboardWindow {
 	const touch = inputDevice() === "touch";
 	const rowH = rowHeight(touch);
 	const myId = game.GetService("Players").LocalPlayer?.UserId ?? 0;
-	const rect = centredRect(WIN_W, WIN_H);
-	const { root, body } = makeScreen(ctx.uiLayer, "Leaderboard", {
+	const screen = makeScreen(ctx.uiLayer, "Leaderboard", {
 		color: THEME.background,
 		transparency: TRANSPARENCY.overlay,
 		zIndex: 300,
-		content: rect,
 	});
+	const { root, body } = screen;
 	let closed = false;
 	let current: BoardId = "bestDay";
 	let loading = false;
@@ -463,9 +462,8 @@ export function showLeaderboard(ctx: GameContext): LeaderboardWindow {
 		profile?.root.Destroy();
 		root.Destroy();
 	};
-	const win = Kit.Window(body, "Window", {
-		x: rect.x,
-		y: rect.y,
+	// a full-screen page (UI-07, the owner 2026-12-21): its layout in a centred column, the page edge to edge
+	const win = Kit.FullScreenWindow(screen, "Window", {
 		w: WIN_W,
 		h: WIN_H,
 		title: tr("Leaderboard"),

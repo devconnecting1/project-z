@@ -59,7 +59,6 @@ import { SURFACE, TEXT, THEME, TRANSPARENCY, roleFont, space } from "./theme";
 import {
 	Button,
 	autoFocus,
-	centredRect,
 	fmtInt,
 	makeLabel,
 	makeScreen,
@@ -93,8 +92,8 @@ export interface StatItem {
 	head: boolean;
 }
 
-export const WIN_W = 640;
-export const WIN_H = 560;
+export const WIN_W = 800;
+export const WIN_H = 630;
 const PAD = 24;
 const SEARCH_H = 40;
 const FOOT_H = 44;
@@ -275,22 +274,20 @@ export function showStatistics(ctx: GameContext): StatisticsWindow {
 	const tr = (k: string): string => langGet(k, lang);
 	const touch = inputDevice() === "touch";
 	const searchH = searchHeight(touch);
-	const rect = centredRect(WIN_W, WIN_H);
-	const { root, body } = makeScreen(ctx.uiLayer, "Statistics", {
+	const screen = makeScreen(ctx.uiLayer, "Statistics", {
 		color: THEME.background,
 		transparency: TRANSPARENCY.overlay,
 		zIndex: 300,
-		content: rect,
 	});
+	const { root, body } = screen;
 	let closed = false;
 	const close = (): void => {
 		if (closed) return;
 		closed = true;
 		root.Destroy();
 	};
-	const win = Kit.Window(body, "Window", {
-		x: rect.x,
-		y: rect.y,
+	// a full-screen page (UI-07, the owner 2026-12-21): its layout in a centred column, the page edge to edge
+	const win = Kit.FullScreenWindow(screen, "Window", {
 		w: WIN_W,
 		h: WIN_H,
 		title: tr("Statistics"),

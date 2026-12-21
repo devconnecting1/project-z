@@ -24,6 +24,7 @@
  * (npm run check:registers), and these pieces are compositions of it, not primitives.
  */
 import { registerBack } from "./backStack";
+import { setWorldTransparency, uiScale, viewportSize } from "./skin";
 import { SURFACE, TEXT, THEME, fontOf, space } from "./theme";
 import { PlateState, drawPadlock, paintPlate, paintSegment, paintTicks, reliefPx, tickCount } from "./plate";
 import {
@@ -33,7 +34,9 @@ import {
 	Card,
 	CardHeader,
 	CoinIcon,
+	FULL_SCREEN,
 	Keycap,
+	Screen,
 	ScrollList,
 	cardStripHeight,
 	designOf,
@@ -78,6 +81,73 @@ export interface WindowHandle {
 	contentY: number;
 	close?: TextButton;
 	help?: TextButton;
+}
+
+// ---------------------------------------------------------------- full-screen windows
+
+/**
+ * How far a full-screen window reaches past the design space on every side (design units): its thick frame lands
+ * there, outside the body, which clips it -- a full-screen page has no frame, only its header and body edge to edge.
+ */
+export const FULL_BLEED = 8;
+/** a full-screen window's own design space: the 1120 x 630 of the menus plus the bleed all round */
+export const FULL_W = 1120 + FULL_BLEED * 2;
+export const FULL_H = 630 + FULL_BLEED * 2;
+
+/**
+ * A screen that is a PAGE, not a window over the town (the owner, 2026-12-21: "a loja, leaderboard, etc sejam em
+ * telas cheias"; DESIGN_RULES UI-07): the Shop, the Wardrobe, the boards and the other lobby screens. The whole
+ * screen is the window's graphite body and its header band runs from edge to edge of the device, so on a phone wider
+ * than 16:9 nothing of the town shows at the sides. Inside, it is the kit's Window -- the same title, "?" and red X --
+ * laid over the whole design space; its frame falls in the bleed and is clipped away.
+ *
+ * The caller gives makeScreen no `content` (the design space itself is the content, FULL_SCREEN) and lays its page out
+ * in the returned window's FULL_W x FULL_H space, keeping FULL_BLEED clear on every side.
+ */
+export interface FullScreenProps extends Omit<WindowProps, "x" | "y" | "w" | "h"> {
+	/**
+	 * the page's own column (design units), centred under the header: a screen laid out for a narrower window keeps its
+	 * layout there and gets the full-screen page around it. Omitted: the whole FULL_W x FULL_H space.
+	 */
+	w?: number;
+	h?: number;
+}
+
+export function FullScreenWindow(screen: Screen, name: string, props: FullScreenProps): WindowHandle {
+	const { root, body } = screen;
+	root.BackgroundColor3 = SURFACE.window;
+	setWorldTransparency(root, 0);
+	body.ClipsDescendants = true;
+	screen.setContent(FULL_SCREEN);
+	const titleSize = props.titleSize ?? TEXT.xl3;
+	// the header band past the body's edges: from the top of the device to the strip's foot, the whole width
+	const band = new Instance("Frame");
+	band.Name = "HeaderBand";
+	band.BackgroundColor3 = SURFACE.header;
+	band.BorderSizePixel = 0;
+	band.ZIndex = 0;
+	band.Parent = root;
+	const stripFoot = CARD_STRIP_INSET + cardStripHeight(titleSize) - FULL_BLEED;
+	onLayoutChange(band, () => {
+		const v = viewportSize();
+		const top = body.Position.Y.Scale * v.Y;
+		const h = math.max(0, top + stripFoot * uiScale());
+		band.Position = new UDim2(0, 0, 0, 0);
+		band.Size = new UDim2(1, 0, 0, math.round(h));
+	});
+	const win = Window(body, name, { ...props, x: -FULL_BLEED, y: -FULL_BLEED, w: FULL_W, h: FULL_H });
+	if (props.w === undefined || props.w >= FULL_W) return win;
+	// the column: a transparent frame in the page, centred across it, from the top of the design space, as tall as asked
+	// (at most the design height); the header's foot is `contentY` in it as in the window it replaces, so the screen
+	// lays out as before
+	const colW = props.w;
+	const colH = math.min(props.h ?? 630, 630);
+	const column = makeFrame(win.frame, "Column", (FULL_W - colW) / 2, FULL_BLEED, colW, colH, SURFACE.window, {
+		transparency: 1,
+		zIndex: win.frame.ZIndex,
+	});
+	column.SetAttribute("Pad", win.frame.GetAttribute("Pad"));
+	return { ...win, frame: column, contentY: win.contentY - FULL_BLEED };
 }
 
 /** side of the header's square buttons ("?", "X") for a title of `titleSize` */
