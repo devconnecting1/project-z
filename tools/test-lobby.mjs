@@ -2570,6 +2570,34 @@ check(
 	"o servidor publica os atributos que o lobby le (dia, hora e quem esta na cidade)",
 	[WORLD_DAY_ATTR, DAY_TIME_ATTR, IN_WORLD_ATTR].every(a => host_.includes(`Workspace.SetAttribute("${a}"`)),
 );
+// MP-30 (the owner, 2026-12-21): with no count of the game's players (offline, Studio) the pill is hidden, never
+// "playing now" with no number; once a server writes the totals it shows them
+{
+	for (const a of ["pz_players_total", "pz_players_lobby", "pz_players_public", "pz_players_private"])
+		Workspace.SetAttribute(a, undefined);
+	const l = showLobby(ctx, handlers, status());
+	flush();
+	const pill = () => menuPage().FindFirstChild("Online");
+	const hidden = pill() !== undefined && pill().Visible === false;
+	for (const [a, n] of [
+		["pz_players_total", 46],
+		["pz_players_lobby", 12],
+		["pz_players_public", 26],
+		["pz_players_private", 8],
+	])
+		Workspace.SetAttribute(a, n);
+	flush();
+	const value = pill()?.FindFirstChild("Value")?.Text;
+	check(
+		"o contador online some sem numero (offline, Studio) e volta com o total quando o servidor escreve",
+		hidden && pill().Visible === true && value === "46 playing now",
+		`escondido ${hidden}, depois ${pill()?.Visible} "${value}"`,
+	);
+	l.close();
+	for (const a of ["pz_players_total", "pz_players_lobby", "pz_players_public", "pz_players_private"])
+		Workspace.SetAttribute(a, undefined);
+	flush();
+}
 const loopSrc = read("client/gameLoop.ts");
 check(
 	"a partida e o voo desenham a cidade pelo MESMO codigo (client/view/worldView.ts)",
