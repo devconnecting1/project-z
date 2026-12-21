@@ -78,6 +78,13 @@ export const KEEP_AFTER_LEAVE_S = 300;
 /** spots `placeKept` asks for before it takes one as it comes: half near where the body was, half anywhere */
 const KEPT_SPOT_TRIES = 8;
 /**
+ * MP-31: no zombie this close to where the survivor stands up from their body (world units). A shade over the §7.1
+ * relaxed distance (600): a walker covers it in ~6 s, more than the 3 s shield, so the revived survivor sees them come.
+ */
+export const REVIVE_CLEAR_ZOMBIE = 700;
+/** tries for a safe ring around the body before the usual safe spawn */
+const REVIVE_RING_TRIES = 60;
+/**
  * The owner's rule (23 Sep 2026): once the last living survivor falls, how long the world waits for somebody to
  * pay a Rebirth before it counts as lost (seconds).
  */
@@ -1062,6 +1069,38 @@ export class LifeKeeper {
 		this.died(sp);
 	}
 
+	/**
+	 * MP-31 (the owner, 2026-12-21: "quando o jogador ressuscitar após a morte, ele ressuscita no local que ele morreu, no
+	 * local do corpo dele"): the body's own spot, when it is safe to stand up there -- free ground a body can walk away
+	 * from (MP-24) with no zombie within REVIVE_CLEAR_ZOMBIE. Otherwise the nearest safe ring around the body (the
+	 * horde is camping it, or it fell in a doorway someone has since built over), and only then the usual safe spawn
+	 * (§7.1), so a revive is never a death sentence.
+	 */
+	private reviveSpot(sp: ServerPlayer): { x: number; y: number } {
+		const world = this.sim.world;
+		const zombies = this.sim.horde?.zombies ?? [];
+		const at = { x: sp.state.x, y: sp.state.y };
+		// the body's spot may be indoors (most survivors fall in a house): free of solids and a way out is enough there
+		if (
+			circleBlocked(world, at.x, at.y, PLAYER_RADIUS + 2) === undefined &&
+			canEscape(world, at.x, at.y) &&
+			noZombieNear(zombies, at.x, at.y, REVIVE_CLEAR_ZOMBIE)
+		) {
+			return at;
+		}
+		for (let i = 0; i < KEPT_SPOT_TRIES; i++) {
+			const spot = findSpawnPoint(world, {
+				allies: [at],
+				zombies,
+				minZombieDist: REVIVE_CLEAR_ZOMBIE,
+				relaxedZombieDist: REVIVE_CLEAR_ZOMBIE,
+				attempts: REVIVE_RING_TRIES,
+			});
+			if (!spot.relaxed && canEscape(world, spot.x, spot.y)) return spot;
+		}
+		return findSpawnPoint(world, this.spawnQuery(sp.slot));
+	}
+
 	/** §7.1: a ring around a standing ally, away from the horde (MP-04) */
 	private spawnQuery(except: number): SpawnQuery {
 		const allies = new Array<{ x: number; y: number }>();
@@ -1124,7 +1163,8 @@ export class LifeKeeper {
 		const owns = serverOwnsLife();
 		// the rounds the fallen body still had go back to the reserve: the new body pays for its own
 		if (owns) unloadMagazine(sp.state, sp.save);
-		const spawn = findSpawnPoint(sim.world, this.spawnQuery(sp.slot));
+		// MP-31: a daybreak or a Rebirth stands the survivor up where they fell; a new town has no such spot
+		const spawn = why === "newWorld" ? findSpawnPoint(sim.world, this.spawnQuery(sp.slot)) : this.reviveSpot(sp);
 		sp.state = freshBody(sp.save, spawn.x, spawn.y, true);
 		sp.spawnShieldUntil = sim.tick + math.floor(SPAWN_SHIELD_S * sim.simHz);
 		rec.dead = false;
@@ -1266,4 +1306,21 @@ export class LifeKeeper {
 		this.lostByLeaving = false;
 		this.onWorldWiped?.({ day: this.sim.clock.day, reason, dead });
 	}
+}
+
+/** MP-31: no living zombie within `dist` of (x, y) */
+function noZombieNear(
+	zombies: ReadonlyArray<{ x: number; y: number; dead?: boolean }>,
+	x: number,
+	y: number,
+	dist: number,
+): boolean {
+	const d2 = dist * dist;
+	for (const z of zombies) {
+		if (z.dead === true) continue;
+		const dx = z.x - x;
+		const dy = z.y - y;
+		if (dx * dx + dy * dy < d2) return false;
+	}
+	return true;
 }
