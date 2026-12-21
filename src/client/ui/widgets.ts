@@ -751,6 +751,12 @@ export interface ButtonProps {
 	variant?: ButtonVariant;
 	size?: ButtonSize;
 	onClick?: () => void;
+	/**
+	 * Down and up of a finger or the mouse on the button: a button that is HELD (the touch USE button: E held at a bank's
+	 * vault, a house to claim, a locked door; the owner 2026-12-21, "o pressionar não funciona"). `onClick` still fires
+	 * on the release (Activated); a held button usually leaves it out and acts on the down.
+	 */
+	onHold?: (down: boolean) => void;
 	disabled?: boolean;
 	/** design text size (default: the size's) */
 	textSize?: number;
@@ -824,6 +830,25 @@ function buildButton(
 		if (isDisabled(b) || onClick === undefined) return;
 		onClick();
 	});
+	const onHold = props.onHold;
+	if (onHold !== undefined) {
+		const pointer = (io: InputObject): boolean =>
+			io.UserInputType === Enum.UserInputType.Touch || io.UserInputType === Enum.UserInputType.MouseButton1;
+		let down = false;
+		const set = (d: boolean): void => {
+			if (d === down || (d && isDisabled(b))) return;
+			down = d;
+			onHold(d);
+		};
+		b.InputBegan.Connect(io => {
+			if (pointer(io)) set(true);
+		});
+		b.InputEnded.Connect(io => {
+			if (pointer(io)) set(false);
+		});
+		// a finger that slides off the button lets go of it, as a released one does
+		b.MouseLeave.Connect(() => set(false));
+	}
 	refreshButton(b);
 	sizing?.(b);
 	b.Parent = parent;

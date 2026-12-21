@@ -778,6 +778,12 @@ export class Replicator {
 			const evs = new Array<WorldEvent>();
 			for (const e of claims.initAll(evs)) this.queueFor(sp.slot, e);
 		}
+		// (EDI-35) the town's locked doors that were forced or broken down since the town was generated
+		const doors = this.sim.interaction?.townDoors;
+		if (doors !== undefined) {
+			const evs = new Array<WorldEvent>();
+			for (const e of doors.initAll(evs)) this.queueFor(sp.slot, e);
+		}
 		const items = this.sim.items;
 		if (items === undefined) return;
 		this.initItems.clear();

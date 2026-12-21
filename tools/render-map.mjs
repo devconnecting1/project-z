@@ -1330,8 +1330,8 @@ function drawScene(world, scene, opts) {
 	const view = new WorldView(shadow);
 	view.clock = 0;
 	// the constructions drawn as the match draws them (client/view/machinesView.ts: ART-20), when the scene holds any
-	// (--place); a checkout before the builds had their art draws them as it did
-	if (MACHINES !== undefined && world.solids.some(s => s.placeable !== undefined)) {
+	// (--place) or the town's locked doors (EDI-35); a checkout before the builds had their art draws them as it did
+	if (MACHINES !== undefined && world.solids.some(s => s.placeable !== undefined || s.tags === "townDoor")) {
 		MACHINES.learn(world, [], 0, 0, 1 / 60);
 		view.machines = MACHINES;
 	}
@@ -1585,6 +1585,26 @@ if (args.place !== undefined) {
 			continue;
 		}
 		addSolid(world, { ...PLC.placedSolid(def, r, rot ?? 0), placeable: Number(idText), owner: 0 });
+	}
+}
+// --forced "<x>,<y>;...": the town's locked door nearest each point (within 120 u) forced open (EDI-35): it falls on the
+// step and the doorway stays open, as the server's SolidRemove leaves it; a checkout without locked doors ignores it
+if (args.forced !== undefined) {
+	const { removeSolid } = require(join(SRC, "shared/game/world.ts"));
+	for (const spec of String(args.forced).split(";")) {
+		const [x, y] = spec.split(",").map(Number);
+		let best;
+		let bestD = 120 * 120;
+		for (const s of world.solids) {
+			if (s.tags !== "townDoor" || s.removed === true) continue;
+			const d = (s.x + s.w / 2 - x) ** 2 + (s.y + s.h / 2 - y) ** 2;
+			if (d < bestD) {
+				bestD = d;
+				best = s;
+			}
+		}
+		if (best !== undefined) removeSolid(world, best);
+		else console.log(`  --forced ${spec}: no locked door there`);
 	}
 }
 const artOn = useLocalArt(!args.flags.has("no-art"));

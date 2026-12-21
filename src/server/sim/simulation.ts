@@ -635,7 +635,11 @@ export class ServerSimulation {
 				// the horde is built below; the closure defers the lookup so a wall dirties the flow field
 				// (§3.3) whether or not there is a horde walking it yet
 				onSolidChanged: (x, y, w, h) => this.horde?.refs.onSolidChanged?.(x, y, w, h),
-				onSolid: (s, added) => power.note(s, added),
+				// the grid keeps its machines by it; a town door that gave way is gone for everybody (EDI-35)
+				onSolid: (s, added) => {
+					power.note(s, added);
+					if (!added) this.interaction?.townDoors.noteRemoved(s);
+				},
 				// MP-24: the caps and the rot of abandoned constructions go by the account, read live off the roster
 				userOf: slot => this.bySlot.get(slot)?.userId,
 				present: userId => this.roster.some(sp => sp.userId === userId),

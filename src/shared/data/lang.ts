@@ -1259,6 +1259,11 @@ export const LANG_TABLE: Array<string> = [
 	// a house of one's own (DESIGN_RULES EDI-34, client/systems/interaction.ts claimHint, shared/sim/claim.ts): what E
 	// does in a searched house (the text after "E: "), its pill while E is held ("E: Claiming house 40%"), why it cannot be
 	// claimed, the word once it is yours, and the red ghost in somebody else's house (placeBlockText)
+	// the town's locked doors (DESIGN_RULES EDI-35, client/systems/interaction.ts townDoorHint): what E does there
+	// with bare hands and with a crowbar (the text after "E: "), and the pill while it is held ("E: Forcing door 40%")
+	"Kick the door in (hold)",
+	"Pry the door open (hold)",
+	"Forcing door",
 	"Claim this house (hold)",
 	"Claiming house",
 	"This house is someone else's",

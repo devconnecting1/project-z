@@ -50,6 +50,8 @@ import { claimHouseAt, ClaimRefusal } from "shared/sim/claim";
 import { ServerItems } from "./items";
 import type { MachineOutcome } from "./power";
 import { ServerClaims } from "./claims";
+import { ServerTownDoors } from "./townDoors";
+import { isTownDoor } from "shared/game/townDoors";
 import { ServerVaults } from "./vault";
 import { ServerWindows, WINDOW_REACH_SLACK } from "./windows";
 import { WorldOut } from "./worldOut";
@@ -108,6 +110,8 @@ export type InteractOutcome =
 	| { kind: "claim"; house: Solid; progress: number }
 	/** (EDI-34) the house cannot be claimed now, and why */
 	| { kind: "claimRefused"; house: Solid; why: ClaimRefusal }
+	/** (EDI-35) a locked town door is being forced (server/sim/townDoors.ts): `progress` of `needs` seconds */
+	| { kind: "force"; solid: Solid; progress: number; needs: number }
 	| { kind: "refused"; why: "range" | "blocked" | "material" | "empty" | "cooldown" | "taken" | "full" | "rate" };
 
 /** what E does on an electric build (server/sim/power.ts `ServerPower.act`); undefined = the ordinary E */
@@ -201,6 +205,8 @@ export class ServerInteraction {
 	readonly vaults: ServerVaults;
 	/** a house of one's own: the claims in progress, the owners, the houses given back (EDI-34) */
 	readonly claims: ServerClaims;
+	/** the town's locked doors: the work at one, the ones gone (EDI-35) */
+	readonly townDoors: ServerTownDoors;
 
 	constructor(options: ServerInteractionOptions) {
 		this.world = options.world;
@@ -221,6 +227,13 @@ export class ServerInteraction {
 			reach: (body, door) => this.inReach(body, door, DOOR_REACH),
 			onCracked: options.onVaultCracked,
 		});
+		this.townDoors = new ServerTownDoors({
+			world: options.world,
+			out: options.out,
+			fx: options.fx,
+			noise: options.noise,
+			reach: (body, door) => this.inReach(body, door, DOOR_REACH),
+		});
 		this.claims = new ServerClaims({
 			world: options.world,
 			out: options.out,
@@ -239,6 +252,7 @@ export class ServerInteraction {
 	hold(slot: number, body: PlayerState, save: PlayerSaveData, held: boolean): void {
 		this.vaults.hold(slot, body, save, held);
 		this.claims.hold(slot, body, held);
+		this.townDoors.hold(slot, body, save, held);
 	}
 
 	/** §9.3: the run of the survivor in `slot` still earns achievements */
@@ -351,6 +365,11 @@ export class ServerInteraction {
 		if (!this.inReach(ctx.state, s, DOOR_REACH)) return { kind: "refused", why: "range" };
 		// the bank's vault door does not swing on a press: it is cracked, with a crowbar and time (EDI-24)
 		if (isVaultDoor(s)) return this.vault(ctx, s);
+		// a locked door of the town is not opened: it is forced, kicked in or pried with a crowbar (EDI-35)
+		if (isTownDoor(s)) {
+			const got = this.townDoors.press(ctx.slot, ctx.save, s);
+			return { kind: "force", solid: s, progress: got.progress, needs: got.needs };
+		}
 		if (this.toggling(s)) return { kind: "refused", why: "cooldown" };
 		const willOpen = !(s.open ?? false);
 		// §8.1: closing a door on a body is refused — otherwise a door is a weapon, and a griefing tool
@@ -501,6 +520,7 @@ export class ServerInteraction {
 		decay(this.toggleCd, dt);
 		this.vaults.step(dt);
 		this.claims.step(dt);
+		this.townDoors.step(dt);
 		this.publishLootFlags(players, slots);
 		this.fireTick += dt;
 		if (this.fireTick < FIRE_STEP_S) return;
@@ -594,6 +614,7 @@ export class ServerInteraction {
 		this.pressCd.delete(slot);
 		this.vaults.remove(slot);
 		this.claims.remove(slot);
+		this.townDoors.remove(slot);
 	}
 
 	// ---------------------------------------------------------------- internals

@@ -236,8 +236,10 @@ function placeAt(f: Frame, at: PlacedAt, x: number, y: number): void {
 export class Hud {
 	onPause: (() => void) | undefined;
 	onBackpack: (() => void) | undefined;
-	/** tapping the on-screen action button (mobile) */
+	/** tapping the on-screen action button (mobile): the moment the finger comes down on it */
 	onAction: (() => void) | undefined;
+	/** the on-screen action button held or let go (mobile): E held, for the vault, a house, a locked door */
+	onActionHold: ((down: boolean) => void) | undefined;
 	/** where the scoreboard reads who is in town (default: the server's roster, or your save offline; tests set it) */
 	scoreSource: ScoreSource | undefined;
 
@@ -749,7 +751,13 @@ export class Hud {
 
 		// ---- contextual buttons
 		// each button says what it is, in a word (the owner, 2026-12-10: "remove the icons, put text"): BAG, MENU, RELOAD, USE
-		this.actionBtn = this.touchButton(layer, "UseBtn", L.use, this.tr("USE"), "default", () => this.onAction?.());
+		// USE acts the moment the finger comes down (not on the release), and stays down while it is held: the press and
+		// the held E of a keyboard, so holding it works the bank's vault, claims a house, forces a door (the owner,
+		// 2026-12-21: "porquê não tem como pressionar ao abrir o cofre? Eu teria que apertar várias vezes")
+		this.actionBtn = this.touchButton(layer, "UseBtn", L.use, this.tr("USE"), "default", undefined, down => {
+			if (down) this.onAction?.();
+			this.onActionHold?.(down);
+		});
 		this.actionBtn.Visible = false;
 		// (no RELOAD button on touch: the weapon reloads by itself -- an empty magazine at once, a half-empty one after a
 		// second of rest, a shotgun's tube always -- so the thumb has nothing to press, and one button fewer is room)
@@ -776,7 +784,8 @@ export class Hud {
 		at: TouchButton,
 		text: string,
 		variant: "default" | "secondary",
-		onClick: () => void,
+		onClick: (() => void) | undefined,
+		onHold?: (down: boolean) => void,
 	): TextButton {
 		const size = math.max(at.r * 2, MIN_TOUCH_PX);
 		return Button(layer, name, text, {
@@ -789,6 +798,7 @@ export class Hud {
 			radius: RADIUS.full,
 			zIndex: 20,
 			onClick,
+			onHold,
 		});
 	}
 

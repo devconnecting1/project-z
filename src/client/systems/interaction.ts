@@ -61,6 +61,7 @@ import { gained, pressed, survivorAt, took } from "./pickups";
 import { fxMessage, GameRefs } from "./types";
 import { shatterWindow } from "./zombieAI";
 import { selfSlot } from "../net/selfSlot";
+import * as TD from "shared/game/townDoors";
 import { CLAIM_HOLD_S, claimHouseAt, claimRefusal, claimRefusalText, houseOf } from "shared/sim/claim";
 
 /*
@@ -302,6 +303,47 @@ function stepVaultWork(refs: GameRefs, dt: number): void {
 		vaultWork = 0;
 	}
 	vaultWork += dt;
+}
+
+// --- the town's locked doors (EDI-35, shared/game/townDoors.ts) ---------------------------------------------
+
+/** this client's own view of forcing a door: the door, the seconds so far, the seconds since E was last down */
+let forceAt: Solid | undefined;
+let forceWork = 0;
+let forceSince = math.huge;
+
+/** the pill at a locked door: what E does (with the crowbar or without), and how far the work has gone */
+function townDoorHint(refs: GameRefs, s: Solid): string {
+	const lang = refs.save.settings.langType;
+	const tool = countItem(refs.save, TD.FORCE_TOOL_KIND, TD.FORCE_TOOL_INDEX) > 0;
+	if (forceAt === s && forceSince <= TD.FORCE_GRACE_S) {
+		const needs = tool ? TD.FORCE_TOOL_S : TD.FORCE_HAND_S;
+		const pct = math.floor(math.min(1, forceWork / needs) * 100);
+		return `E: ${langGet("Forcing door", lang)} ${pct}%`;
+	}
+	return tool ? "E: Pry the door open (hold)" : "E: Kick the door in (hold)";
+}
+
+/** the work at a locked door, as this client sees it: E held at the door it reaches */
+function stepForceWork(refs: GameRefs, dt: number): void {
+	const input = refs.input as InputState | undefined;
+	if (input !== undefined && input.keyE) forceSince = 0;
+	else forceSince += dt;
+	const p = refs.player as PlayerState | undefined;
+	const s =
+		forceSince <= TD.FORCE_GRACE_S && p !== undefined && !p.dead
+			? nearestUsableSolid(refs.world, p.x, p.y)
+			: undefined;
+	if (s === undefined || !TD.isTownDoor(s) || s.removed === true) {
+		forceAt = undefined;
+		forceWork = 0;
+		return;
+	}
+	if (forceAt !== s) {
+		forceAt = s;
+		forceWork = 0;
+	}
+	forceWork += dt;
 }
 
 // --- a house of one's own (EDI-34, shared/sim/claim.ts) -------------------------------------------------------
@@ -595,6 +637,7 @@ function hintOfSolid(refs: GameRefs, target: InteractTarget): string | undefined
 	if (target.kind === "door") {
 		const s = target.solid;
 		if (isVaultDoor(s)) return vaultHint(refs, s);
+		if (TD.isTownDoor(s)) return townDoorHint(refs, s);
 		if (s.open === true) {
 			return bodiesOverlapRect(s, refs.players, refs.zombies) ? undefined : "E: Close door";
 		}
@@ -723,6 +766,8 @@ export class Interaction {
 		}
 		// a press at a bank's vault door keeps the work going, as E held does (EDI-24: a touch screen taps)
 		if (target.kind === "door" && isVaultDoor(target.solid)) vaultSince = 0;
+		// ...and so does a press at a locked door of the town (EDI-35)
+		if (target.kind === "door" && TD.isTownDoor(target.solid)) forceSince = 0;
 		// an empty tree, car or bin (ITM-10): the press is the server's to refuse; the survivor is told at once
 		if (target.kind === "mapItem" && mapItemSpent(target.solid, refs.world.townSeed ?? 0)) {
 			fxMessage(refs, langGet("Nothing left", refs.save.settings.langType), by);
@@ -747,6 +792,8 @@ export class Interaction {
 			const s = target.solid;
 			// the vault is the server's (EDI-24, server/sim/vault.ts): offline it stays shut
 			if (isVaultDoor(s)) return;
+			// a locked door of the town is forced on the server (EDI-35): offline it stays shut
+			if (TD.isTownDoor(s)) return;
 			const willOpen = !(s.open ?? false);
 			if (!willOpen && bodiesOverlapRect(s, refs.players, refs.zombies)) return;
 			s.open = willOpen;
@@ -806,6 +853,8 @@ export class Interaction {
 		stepVaultWork(refs, dt);
 		// the claim of a house, for the pill (EDI-34)
 		stepClaimWork(refs, dt);
+		// the work at a locked door, for the pill (EDI-35)
+		stepForceWork(refs, dt);
 		// F3: the fires burn on the server (LightSet), and the loot is rolled there (LootFlag); the walk-over too
 		if (serverOwnsWorld()) return;
 		this.walkOver(refs, dt);
