@@ -375,7 +375,7 @@ export function Meter(parent: Instance, name: string, props: MeterProps): MeterH
 	let face = props.face;
 	paintPlate(fill, face, "idle", METER_FILL_UNIT);
 	// the fill in blocks (the owner, 2026-12-21: pixel-art bars): slits of the groove's colour over it
-	paintTicks(inner, tickCount(props.w, props.h), SURFACE.groove, z + 2);
+	paintTicks(inner, tickCount(props.w, props.h), SURFACE.groove, z + 2, true);
 	const label = makeLabel(
 		groove,
 		"Value",

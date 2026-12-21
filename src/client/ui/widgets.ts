@@ -1377,7 +1377,7 @@ export function Progress(parent: Instance, name: string, props: ProgressProps): 
 	fill.Parent = inner;
 	let face = props.color ?? THEME.primary;
 	paintPlate(fill, face, "idle", PROGRESS_UNIT);
-	paintTicks(inner, tickCount(w, h), SURFACE.well, zIndex + 3);
+	paintTicks(inner, tickCount(w, h), SURFACE.well, zIndex + 3, props.label === true);
 	let label: TextLabel | undefined;
 	if (props.label === true) {
 		label = makeLabel(
@@ -1938,16 +1938,20 @@ export function Slider(parent: Instance, name: string, props: SliderProps): Slid
 		inner.Size = new UDim2(1, -2 * u, 1, -2 * u);
 	});
 	inner.Parent = track;
+	// the chosen amount: a blue plate in relief, cut into blocks like every bar of the kit (the owner, 2026-12-21)
 	const range = new Instance("Frame");
 	range.Name = "Range";
+	range.BackgroundTransparency = 1;
 	range.BackgroundColor3 = THEME.tabActive;
 	range.BorderSizePixel = 0;
 	range.Size = UDim2.fromScale(1, 1);
 	range.ZIndex = z + 3;
 	range.Parent = inner;
+	paintPlate(range, THEME.tabActive, "idle", 1);
+	paintTicks(inner, tickCount(trackW, TRACK_H), SURFACE.well, z + 4);
 	const thumb = makeFrame(track, "Thumb", 0, (TRACK_H - THUMB_H) / 2, THUMB_W, THUMB_H, THEME.background, {
 		transparency: 1,
-		zIndex: z + 4,
+		zIndex: z + 5,
 	});
 	thumb.AnchorPoint = new Vector2(0.5, 0.5);
 	addAspect(thumb, THUMB_W / THUMB_H);
@@ -1955,6 +1959,7 @@ export function Slider(parent: Instance, name: string, props: SliderProps): Slid
 	const refresh = (): void => {
 		const v = math.clamp(props.get(), 0, 1);
 		range.Size = UDim2.fromScale(v, 1);
+		range.Visible = v > 0.001;
 		thumb.Position = UDim2.fromScale(v, 0.5);
 		// focused (gamepad / keyboard): the handle lights up like a hovered plate, in the ring colour
 		const ring = isFocused(hit);

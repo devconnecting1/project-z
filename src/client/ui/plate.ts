@@ -217,22 +217,38 @@ export function tickCount(w: number, h: number): number {
 }
 
 /**
- * Cuts a bar into `count` blocks (the pixel games' HP bar): `count - 1` vertical slits, two relief units wide (one screen pixel on a phone), in
- * `color` (the groove's own token, so they read as gaps in the fill and vanish on the empty groove). Built once,
- * laid out in whole screen pixels; the fill moves under them and nothing is created when it does.
+ * Cuts a bar into `count` blocks (the pixel games' HP bar): `count - 1` vertical slits, two relief units wide (one
+ * screen pixel on a phone), in `color` (the groove's own token, so they read as gaps in the fill and vanish on the empty
+ * groove). A bar that carries its number (HP 60 / 100) is cut only at its EDGES -- a notch down from the top and one up
+ * from the bottom, `EDGE_SHARE` of the height each -- so no slit crosses the text in the middle. Built once, laid out
+ * in whole screen pixels; the fill moves under them and nothing is created when it does.
  */
-export function paintTicks(host: GuiObject, count: number, color: Color3, zIndex: number): void {
+export function paintTicks(host: GuiObject, count: number, color: Color3, zIndex: number, edges = false): void {
 	const ticks: Array<Frame> = [];
 	for (let i = 1; i < count; i++) {
-		const f = part(host, `Tick${i}`, zIndex);
-		wash(f, true, color, 0);
-		ticks.push(f);
+		const top = part(host, `Tick${i}`, zIndex);
+		wash(top, true, color, 0);
+		ticks.push(top);
+		if (edges) {
+			const low = part(host, `Tick${i}B`, zIndex);
+			wash(low, true, color, 0);
+			ticks.push(low);
+		}
 	}
+	const per = edges ? 2 : 1;
 	onLayoutChange(host, () => {
 		const u = reliefPx(2);
-		for (let i = 0; i < ticks.size(); i++) put(ticks[i], (i + 1) / count, -math.floor(u / 2), 0, 0, 0, u, 1, 0);
+		for (let i = 0; i < ticks.size(); i++) {
+			const x = (math.floor(i / per) + 1) / count;
+			if (!edges) put(ticks[i], x, -math.floor(u / 2), 0, 0, 0, u, 1, 0);
+			else if (i % 2 === 0) put(ticks[i], x, -math.floor(u / 2), 0, 0, 0, u, EDGE_SHARE, 0);
+			else put(ticks[i], x, -math.floor(u / 2), 1 - EDGE_SHARE, 0, 0, u, EDGE_SHARE, 0);
+		}
 	});
 }
+
+/** how far an edge notch reaches into a labelled bar, top and bottom (the text keeps the middle) */
+const EDGE_SHARE = 0.25;
 
 // ---------------------------------------------------------------- segments (two-tone rows)
 

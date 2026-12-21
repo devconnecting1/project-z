@@ -1068,8 +1068,9 @@ export class HudConsole {
 		fill.ZIndex = z + 1;
 		fill.Parent = inner;
 		paintPlate(fill, face, "idle", FILL_UNIT);
-		// the fill in blocks, as every bar of the kit (window.ts Meter): slits of the groove's colour over it
-		paintTicks(inner, tickCount(w, L.barH), SURFACE.groove, z + 2);
+		// the fill in blocks, as every bar of the kit (window.ts Meter): notches of the groove's colour at its edges, so the
+		// number in the middle stays whole
+		paintTicks(inner, tickCount(w, L.barH), SURFACE.groove, z + 2, true);
 		const label = this.text(groove, "Value", "", 0, 0, labelW, L.barH, TEXT.sm, THEME.foreground, {
 			font: BOLD,
 			zIndex: z + 3,
