@@ -543,7 +543,7 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	/** sprite: the steel barricade: a ribbed steel plate, riveted */
 	buildBarricadeSteel: { id: "rbxassetid://128120414162011", w: 32, h: 8 },
 	/** sprite: iron bars across a window: a frame and the bars, the gaps between them open (ITM-14) */
-	buildBarsSteel: { id: "", w: 32, h: 8 },
+	buildBarsSteel: { id: "rbxassetid://127698928427925", w: 32, h: 8 },
 	/** sprite: the wooden door, seen from above: its planks and the handle */
 	buildDoorWood: { id: "rbxassetid://75909939365403", w: 24, h: 6 },
 	/** sprite: the steel door, seen from above: the plate, the groove and the handle */
@@ -691,7 +691,7 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	/** sheet: Christmas (TEM-03): the walkers', giant's (stride, lunge), hedgehog's and centipede's caps x 32 headings (two bands of 16), and the rafflesia's bow */
 	xmasCaps: { id: "rbxassetid://128902039228548", w: 640, h: 480 },
 	/** atlas: item icons: 167 icons, their dimmed copies and 12 glyphs (client/ui/itemIcon.ts) */
-	itemIcons: { id: "", w: 288, h: 388 },
+	itemIcons: { id: "rbxassetid://83913754025509", w: 288, h: 388 },
 	/** atlas: interiors: 1911 cells of furniture, decoration and frames (client/view/interiorArt.ts) */
 	furniture: { id: "rbxassetid://94438034803078", w: 1024, h: 995 },
 	/** atlas: combat blood: 44 cells of drops, splats and smears, matte and wet (client/view/bloodView.ts) */
