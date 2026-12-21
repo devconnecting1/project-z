@@ -1073,6 +1073,18 @@ const WRITTEN_RECIPES: Array<CraftRecipe> = [
 		needsPro: false,
 		needsFire: true,
 	},
+	// ITM-14: iron bars for a window (the owner, 2026-12-20: "grade de ferro ... nas janelas") -- less steel than the
+	// steel barricade (8): it stops the horde, not the bullets or the eyes
+	{
+		id: 80,
+		craftKind: 1,
+		ingredients: [{ kind: 4, index: 26, count: 6 }],
+		resultKind: 4,
+		resultIndex: 49,
+		resultCount: 1,
+		needsDesk: true,
+		needsPro: false,
+	},
 ];
 
 export const CRAFT_RECIPES: Array<CraftRecipe> = [...WRITTEN_RECIPES, ...cookingRecipes(WRITTEN_RECIPES.size())];

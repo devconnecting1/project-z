@@ -230,6 +230,7 @@ const BUILD_SPRITE: Record<string, string> = {
 	craftdesk_pro: "workbenchPro",
 	barricade: "barricadeWood",
 	iron_barricade: "barricadeSteel",
+	window_bars: "barsSteel",
 	door: "doorWood",
 	iron_door: "doorSteel",
 	campfire: "campfire",
@@ -532,7 +533,10 @@ export class MachinesView {
 			cx += math.sin(t * 70) * amp;
 			cy += math.cos(t * 55) * amp * 0.6;
 		}
-		const turned = (s.rot ?? 0) % 2 === 1;
+		// a piece that fills an opening (EDI-13, ITM-14) takes the gap's size and lies along it, whatever way it was held
+		const fills =
+			s.kind === "barricade" || s.kind === "iron_barricade" || s.kind === "door" || s.kind === "iron_door";
+		const turned = fills ? s.h > s.w : (s.rot ?? 0) % 2 === 1;
 		const flat = s.tags === "trap";
 		const open = (s.kind === "door" || s.kind === "iron_door") && s.open === true;
 		if (!flat) {
@@ -540,8 +544,22 @@ export class MachinesView {
 			this.rect(r, cam, cx + so.x, cy + so.y, s.w, s.h, INK.k, Z.shadow, open ? 0.12 : 0.3);
 		}
 		// a trap lies flat on the floor (zombies walk over it): under the bodies, as before
-		const z = flat ? Z.item : Z_BASE;
-		this.sprite(r, cam, key, cx, cy, turned ? math.pi / 2 : 0, z, open ? 0.35 : 1);
+		// ...and a piece in an opening stands over the window's frame and glass it fills (interiorArt's Z.structure + 2)
+		const z = flat ? Z.item : fills ? Z_BASE + 3 : Z_BASE;
+		const long = math.max(s.w, s.h);
+		const thick = math.min(s.w, s.h);
+		this.sprite(
+			r,
+			cam,
+			key,
+			cx,
+			cy,
+			turned ? math.pi / 2 : 0,
+			z,
+			open ? 0.35 : 1,
+			fills ? long : undefined,
+			fills ? thick : undefined,
+		);
 		if ((s.tags === "campfire" || s.tags === "brazier") && s.powered === true) {
 			// the fire: it breathes a little, never with Reduce Motion (BEM-08)
 			const k = this.reduceMotion ? 0 : math.sin(t * 9 + s.id) * 0.5 + math.sin(t * 23 + s.id * 2) * 0.5;
@@ -802,11 +820,16 @@ export class MachinesView {
 		rot: number,
 		z: number,
 		alpha: number,
+		fitW?: number,
+		fitH?: number,
 	): void {
 		const sprite: MachineSprite | undefined = MACHINE_SPRITES[key];
 		if (sprite === undefined) return;
 		const cols = (sprite.rows[0] ?? "").size();
 		const rows = sprite.rows.size();
+		// (ITM-14) stretched to a rect of its own frame's size: a barricade, a door or bars filling an opening's gap
+		const kx = fitW !== undefined ? fitW / (cols * MACHINE_TEXEL) : 1;
+		const ky = fitH !== undefined ? fitH / (rows * MACHINE_TEXEL) : 1;
 		const px = sprite.pivot !== undefined ? sprite.pivot[0] + 0.5 : cols / 2;
 		const py = sprite.pivot !== undefined ? sprite.pivot[1] + 0.5 : rows / 2;
 		const tex = MACHINE_TEXEL;
@@ -816,22 +839,22 @@ export class MachinesView {
 		const id = WORLD_ART[name] !== undefined ? artId(name) : undefined;
 		if (id !== undefined) {
 			// the image's centre sits where the grid's centre is, turned about the pivot
-			const ox = (cols / 2 - px) * tex;
-			const oy = (rows / 2 - py) * tex;
+			const ox = (cols / 2 - px) * tex * kx;
+			const oy = (rows / 2 - py) * tex * ky;
 			const o = this.fresh(z, alpha);
-			o.w = cols * tex;
-			o.h = rows * tex;
+			o.w = cols * tex * kx;
+			o.h = rows * tex * ky;
 			o.image = id;
 			o.rotation = rot;
 			r.drawRect(cam, x + ox * c - oy * s, y + ox * s + oy * c, o);
 			return;
 		}
 		for (const q of runsOf(key)) {
-			const ox = (q.x + q.w / 2 - px) * tex;
-			const oy = (q.y + q.h / 2 - py) * tex;
+			const ox = (q.x + q.w / 2 - px) * tex * kx;
+			const oy = (q.y + q.h / 2 - py) * tex * ky;
 			const o = this.fresh(z + q.z, alpha);
-			o.w = q.w * tex;
-			o.h = q.h * tex;
+			o.w = q.w * tex * kx;
+			o.h = q.h * tex * ky;
 			o.color = q.color;
 			o.rotation = rot !== 0 ? rot : undefined;
 			r.drawRect(cam, x + ox * c - oy * s, y + ox * s + oy * c, o);

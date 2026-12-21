@@ -219,6 +219,32 @@ function rideOnServer(id, oil = 20, seconds = 2) {
 	return { mounted, ran: sp.state.x - x0, oilLeft: save.oil, def: vdef, stillRiding: sim.vehicles.riding(0) };
 }
 const placedSolidOf = (def, r, rot) => require(join(SRC, "shared/sim/placement.ts")).placedSolid(def, r, rot);
+/**
+ * ITM-14: a door hangs only in a doorway and iron bars only in a window. A test that places one in an empty world gives
+ * it that opening, in a building's wall right where the ghost of a survivor at (x, y) facing +x stands (96 u ahead).
+ */
+const openingFor = (world, id, x, y) => {
+	const def = PLACEABLES[id];
+	const door = def.kind === "door" || def.kind === "iron_door";
+	if (!door && def.tag !== "window_bars") return;
+	const cx = x + 96;
+	const o = { kind: door ? "door" : "window", side: "left", main: false, x: cx - 10, y: y - 48, w: 20, h: 96 };
+	W.addSolid(world, {
+		kind: "building",
+		x: cx - 10,
+		y: y - 200,
+		w: 400,
+		h: 400,
+		hp: 1,
+		hpMax: 1,
+		destructible: false,
+		tags: "house",
+		buildingType: 1,
+		// a building's record is walked into (its walls are the solids), as the town's are
+		passable: true,
+		openings: [o],
+	});
+};
 const nameOf = (kind, id) => (kind === 1 ? WEAPONS : kind === 2 ? EQUIPS : kind === 3 ? USABLES : ETC_ITEMS)[id]?.name;
 /** the string is registered in lang.ts (UI-03: every string the player reads may be translated) */
 const LANG_KEYS = new Set(LANG_TABLE);
@@ -3295,6 +3321,7 @@ section("D5. every build recipe, placed through the SERVER world (server/sim/bui
 			sp.state.y = 3000;
 			const s = stationOf(r);
 			if (s !== undefined) station(world, s, 3000, 2800);
+			openingFor(world, r.resultIndex, 3000, 3000);
 			let seq = 0;
 			const send = edges =>
 				PL.ingestInput(
@@ -3777,6 +3804,7 @@ section(
 				sim.add(sp);
 				sp.state.x = 3000;
 				sp.state.y = 3000;
+				openingFor(world, k.id, 3000, 3000);
 				let seq = 0;
 				let nonce = 0;
 				const tick = edges => {
@@ -3816,6 +3844,7 @@ section(
 				const world = W.createWorld(8000, 8000);
 				const player = Ply.createPlayer(save, 3000, 3000);
 				player.angle = 0;
+				openingFor(world, k.id, 3000, 3000);
 				const refs = { save, player, world, players: [player], zombies: [], pendingPlace: -1, fx: [] };
 				const build = new BuildSystem();
 				const press = what => {
@@ -8477,6 +8506,94 @@ section(
 		zombies = [];
 	},
 );
+
+section("G16. each build where it makes sense, and the red ghost says why (ITM-14, the owner 2026-12-21)", () => {
+	const PLC = require(join(SRC, "shared/sim/placement.ts"));
+	const town = W.generateTown(7331);
+	const house = town.solids.find(
+		s =>
+			s.kind === "building" &&
+			s.buildingType === BuildingType.House &&
+			(s.openings ?? []).some(o => o.kind === "window") &&
+			(s.openings ?? []).some(o => o.kind === "door"),
+	);
+	const door = house.openings.find(o => o.kind === "door");
+	const win = house.openings.find(o => o.kind === "window");
+	const at = (def, o) =>
+		PLC.snapToOpening(town, def, {
+			x: o.x + o.w / 2 - def.w / 2,
+			y: o.y + o.h / 2 - def.h / 2,
+			w: def.w,
+			h: def.h,
+		});
+	const [wood, steelDoor, bars, barricade] = [PLACEABLES[11], PLACEABLES[13], PLACEABLES[49], PLACEABLES[10]];
+	const inDoor = at(wood, door);
+	check(
+		inDoor.x === door.x &&
+			PLC.fitBlocker(town, wood, inDoor) === undefined &&
+			PLC.fitBlocker(town, steelDoor, at(steelDoor, door)) === undefined,
+		"a door fills a doorway",
+	);
+	check(at(wood, win).x !== win.x, "a door is never pulled into a window");
+	const inWin = at(bars, win);
+	check(
+		inWin.x === win.x && inWin.w === win.w && PLC.fitBlocker(town, bars, inWin) === undefined,
+		"bars fill a window",
+	);
+	check(at(bars, door).x !== door.x, "bars never go in a doorway");
+	// open ground far from anything: a door to nowhere, bars on nothing -- refused; a barricade is a wall of its own
+	const field = W.createWorld(3000, 3000);
+	const r = (def, x, y) => ({ x, y, w: def.w, h: def.h });
+	checkEq(PLC.fitBlocker(field, wood, r(wood, 1000, 1000)), "fitDoor", "a door alone in a field: refused");
+	checkEq(PLC.fitBlocker(field, bars, r(bars, 1000, 1000)), "fitWindow", "bars on nothing: refused");
+	checkEq(PLC.fitBlocker(field, barricade, r(barricade, 1000, 1000)), undefined, "a barricade outdoors: free");
+	// a gate: a door bridging the gap between two barricades
+	for (const x of [880, 1112])
+		W.addSolid(field, {
+			kind: "barricade",
+			x,
+			y: 1000,
+			w: 120,
+			h: 24,
+			hp: 1,
+			hpMax: 1,
+			destructible: true,
+			tags: "barricade",
+		});
+	checkEq(
+		PLC.fitBlocker(field, wood, { x: 1004, y: 1000, w: 96, h: 24 }),
+		undefined,
+		"outdoors, a door between two pieces is a gate",
+	);
+	// indoors: a desk in the middle of a room, against a wall; a campfire; a trap in the doorway
+	const desk = PLACEABLES[0];
+	const mid = { x: house.x + house.w / 2 - desk.w / 2, y: house.y + house.h / 2 - desk.h / 2, w: desk.w, h: desk.h };
+	const fire = PLACEABLES[14];
+	const inside = W.buildingAt(town, mid.x + mid.w / 2, mid.y + mid.h / 2) === house;
+	check(
+		!inside || PLC.fitBlocker(town, PLACEABLES[14], { ...mid, w: fire.w, h: fire.h }) === "fitOutdoors",
+		"a campfire under a roof: refused, only outdoors",
+	);
+	const settled = PLC.placeGhost(town, desk, mid.x + desk.w / 2 - 96, mid.y + desk.h / 2, 0, 0).rect;
+	const why = PLC.fitBlocker(town, desk, settled);
+	check(
+		why === undefined || why === "fitWall",
+		"a desk indoors stands against a wall, or is refused with that reason",
+		why,
+	);
+	const trap = PLACEABLES[17];
+	const onStep = { x: door.x + door.w / 2 - trap.w / 2, y: door.y + door.h / 2 - trap.h / 2, w: trap.w, h: trap.h };
+	check(
+		PLC.placementBlocker(town, onStep, [], [], trap) !== "doorway",
+		"a trap may lie in the doorway, where the horde walks",
+	);
+	const reasons = ["fitDoor", "fitWindow", "fitOpening", "fitWall", "fitOutdoors"].map(b => PLC.placeBlockText(b));
+	check(
+		reasons.every(t => LANG_TABLE.indexOf(t) >= 0) && reasons.every((t, i) => reasons.indexOf(t) === i),
+		"every reason has its own words, in lang.ts",
+		reasons.join(" | "),
+	);
+});
 
 // ---------------------------------------------------------------- verdict
 

@@ -223,6 +223,14 @@ if (args.season !== undefined) {
 	if (theme.setTownSeason !== undefined) theme.setTownSeason(args.season);
 }
 const { WorldView, SHELTER_SEE_THROUGH } = require(join(SRC, "client/view/worldView.ts"));
+const MACHINES = (() => {
+	try {
+		const { MachinesView } = require(join(SRC, "client/view/machinesView.ts"));
+		return new MachinesView(() => ({ x: 0, y: 0 }));
+	} catch {
+		return undefined;
+	}
+})();
 const HV = require(join(SRC, "client/view/humanoidView.ts"));
 const SV = require(join(SRC, "client/view/survivorView.ts"));
 // the bosses (DESIGN_RULES ART-14), when the checkout draws them: a scene's `actors.bosses` (tools/render-bossbar.mjs)
@@ -1321,6 +1329,12 @@ function drawScene(world, scene, opts) {
 	const shadow = makeShadow(state);
 	const view = new WorldView(shadow);
 	view.clock = 0;
+	// the constructions drawn as the match draws them (client/view/machinesView.ts: ART-20), when the scene holds any
+	// (--place); a checkout before the builds had their art draws them as it did
+	if (MACHINES !== undefined && world.solids.some(s => s.placeable !== undefined)) {
+		MACHINES.learn(world, [], 0, 0, 1 / 60);
+		view.machines = MACHINES;
+	}
 	// canopies over a body turn see-through, as GameLoop.updateCanopy eases them (VEG-04): tree crowns, and a gas
 	// station's canopy and price pylon (EDI-16, rects: the pylon's drawn one, client/view/buildingSigns.ts)
 	const fades = s => s.kind === "tree" || s.kind === "canopy" || s.tags === "gas_sign";
@@ -1549,6 +1563,28 @@ if (args.claim !== undefined && existsSync(join(SRC, "shared/sim/claim.ts"))) {
 		if (CL.clearLooseDecor !== undefined) CL.clearLooseDecor(house);
 		house.claimOwner = who === "theirs" ? 1 : 0;
 		require(join(SRC, "client/net/selfSlot.ts")).setSelfSlot(0);
+	}
+}
+// --place "<id>@<x>,<y>[,<rot>];...": constructions placed where a survivor aiming at (x, y) would put them, by the
+// game's own rules (shared/sim/placement.ts: a door or a barricade snaps into the opening there, ITM-14), each only
+// where it is valid; the ones refused are listed with their reason
+if (args.place !== undefined) {
+	const PLC = require(join(SRC, "shared/sim/placement.ts"));
+	const { addSolid } = require(join(SRC, "shared/game/world.ts"));
+	for (const spec of String(args.place).split(";")) {
+		const [idText, at] = spec.split("@");
+		const [x, y, rot] = at.split(",").map(Number);
+		const def = PLC.PLACEABLES[Number(idText)];
+		const turned = def.rotatable && (rot === 1 || rot === 3);
+		const w = turned ? def.h : def.w;
+		const h = turned ? def.w : def.h;
+		const r = PLC.snapToOpening(world, def, { x: x - w / 2, y: y - h / 2, w, h });
+		const why = PLC.placementBlocker(world, r, [], [], def, undefined, 0);
+		if (why !== undefined) {
+			console.log(`  --place ${spec}: refused (${why})`);
+			continue;
+		}
+		addSolid(world, { ...PLC.placedSolid(def, r, rot ?? 0), placeable: Number(idText), owner: 0 });
 	}
 }
 const artOn = useLocalArt(!args.flags.has("no-art"));

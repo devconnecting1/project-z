@@ -430,6 +430,20 @@ export const MACHINE_SPRITES: Record<string, MachineSprite> = {
 			"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
 		],
 	},
+	barsSteel: {
+		texture: "buildBarsSteel",
+		shows: "iron bars across a window: a frame and the bars, the gaps between them open (ITM-14)",
+		rows: [
+			"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+			"kswwwwwwwwwwwwwwwwwwwwwwwwwwwsdk",
+			"kgknkgknkgknkgknkgknkgknkgknkgkk",
+			"kgknkgknkgknkgknkgknkgknkgknkgkk",
+			"kgknkgknkgknkgknkgknkgknkgknkgkk",
+			"kgknkgknkgknkgknkgknkgknkgknkgkk",
+			"kddddddddddddddddddddddddddddddk",
+			"kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+		],
+	},
 	doorWood: {
 		texture: "buildDoorWood",
 		shows: "the wooden door, seen from above: its planks and the handle",

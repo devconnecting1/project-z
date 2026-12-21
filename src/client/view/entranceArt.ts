@@ -125,11 +125,25 @@ function hits(x: number, y: number, w: number, h: number, s: { x: number; y: num
 }
 
 const SCRATCH: Array<Solid> = [];
+
+/**
+ * A door's leaf of the town (pinned open or swung), as opposed to the frame, the stoop or a torn-off door. NOT DRAWN
+ * since 2026-12-21: seen from above a leaf is a thin bar against the wall or across a corner, and the owner could not
+ * tell what it was ("Esse negócio fino aparece em algumas construções mas nem sei o que é isso"); it also looked solid
+ * and was walked through (the one COL-01 exception it needed). The plan still works out where each would rest (the
+ * tests of ART-17 keep it honest, should a clearer leaf come back); the frame, the step, a torn-off door on the ground
+ * and the boards stay. The doorway reads as what it is: an open gap where a built door can go (ITM-14).
+ */
+function isLeaf(p: Piece): boolean {
+	return p.key.sub(1, 5) === "leaf:";
+}
 const SPANS: Array<number> = [];
 
 export class EntranceArt {
 	private world?: WorldData;
 	private readonly plans = new Map<Opening, DoorPlan | false>();
+	/** (EDI-34) whether the doorway's house was a survivor's when its plan was made: a claim empties the rooms */
+	private readonly claimedAt = new Map<Opening, boolean>();
 
 	/** the world the next draws are in: every plan of another world is forgotten */
 	useWorld(world: WorldData): void {
@@ -153,7 +167,7 @@ export class EntranceArt {
 		const plan = this.planOf(b, o);
 		if (plan === undefined) return false;
 		if (!overlaps(plan.x0, plan.y0, plan.x1 - plan.x0, plan.y1 - plan.y0, v)) return true;
-		for (const p of plan.outside) this.draw(r, cam, id, p, Z_GROUND, undefined);
+		for (const p of plan.outside) if (!isLeaf(p)) this.draw(r, cam, id, p, Z_GROUND, undefined);
 		return true;
 	}
 
@@ -163,7 +177,7 @@ export class EntranceArt {
 		if (id === undefined) return false;
 		const plan = this.planOf(b, o);
 		if (plan === undefined) return false;
-		for (const p of plan.inside) this.draw(r, cam, id, p, Z_FRAME, undefined);
+		for (const p of plan.inside) if (!isLeaf(p)) this.draw(r, cam, id, p, Z_FRAME, undefined);
 		return true;
 	}
 
@@ -192,6 +206,12 @@ export class EntranceArt {
 
 	/** doorway `o`'s plan, built the first time it is asked for; undefined when the atlas has no cells for it */
 	planOf(b: Solid, o: Opening): DoorPlan | undefined {
+		// a house made a survivor's lost its furniture (EDI-34): its leaves may rest flat where a cupboard stood
+		const claimed = b.claimOwner !== undefined;
+		if (this.claimedAt.get(o) !== claimed) {
+			this.claimedAt.set(o, claimed);
+			this.plans.delete(o);
+		}
 		let plan = this.plans.get(o);
 		if (plan === undefined) {
 			plan = this.build(b, o) ?? false;
