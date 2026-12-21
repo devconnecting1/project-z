@@ -4246,14 +4246,30 @@ section("33) the first frame of a run is drawn where the server put the survivor
 		s.enter(v);
 		const body0 = s.body(v);
 		const PL = require(join(SRC, "server/sim/players.ts"));
-		const at = PL.findSpawnPoint(s.host.world, {});
+		const { canEscape } = require(join(SRC, "server/sim/enclosure.ts"));
+		const { circleBlocked, PLAYER_RADIUS } = require(join(SRC, "shared/game/physics.ts"));
+		// a spot a body can stand up on (the rule's own test: free ground with a way out), wherever the town put things
+		let at = PL.findSpawnPoint(s.host.world, {});
+		for (let i = 0; i < 50; i++) {
+			if (
+				circleBlocked(s.host.world, at.x, at.y, PLAYER_RADIUS + 2) === undefined &&
+				canEscape(s.host.world, at.x, at.y)
+			) {
+				break;
+			}
+			at = PL.findSpawnPoint(s.host.world, {});
+		}
 		body0.state.x = at.x;
 		body0.state.y = at.y;
 		s.sim.horde.zombies.length = 0;
 		s.nightLeft(3);
 		s.kill(v);
 		const fell = { x: s.body(v).state.x, y: s.body(v).state.y };
-		for (let i = 0; i < 6 * 60 && s.body(v)?.state.dead !== false; i++) s.run(1 / 60);
+		// the night's spawns are kept off: the rule under test is the quiet body's own spot
+		for (let i = 0; i < 6 * 60 && s.body(v)?.state.dead !== false; i++) {
+			s.sim.horde.zombies.length = 0;
+			s.run(1 / 60);
+		}
 		const up = s.body(v);
 		const moved = Math.hypot(up.state.x - fell.x, up.state.y - fell.y);
 		check(

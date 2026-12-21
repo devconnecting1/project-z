@@ -1467,7 +1467,7 @@ const CELL = 32;
 
 /**
  * rasterised (cheap in Luau): each solid (+32) and reserved zone blocks the cells it overlaps, and each of `extra`
- * (a building not placed yet, `civicLeavesYard`)
+ * (a building not placed yet, `civicYard`)
  */
 function yardGrid(g: Gen, lot: Lot, extra?: Array<Rect>): YardGrid {
 	const y = lot.yard;
@@ -1777,56 +1777,77 @@ function placeGas(g: Gen, lot: Lot, e1: LotEdge, e2: LotEdge, atA: boolean): boo
 /** School / hospital on its own lot, with a school yard or a parking lot beside it. */
 function placeCivic(g: Gen, lot: Lot, def: BuildingDef, edges: Array<LotEdge>): boolean {
 	// a face that leaves room for the school yard (or the hospital's parking lot or bay) first, then any face (EDI-02:
-	// seed 767563920's school took the first face and left a strip 4 u too shallow for its yard)
-	for (const needYard of [true, false]) {
-		const placed = placeCivicOn(g, lot, def, edges, needYard);
+	// seed 767563920's school took the first face and left a strip 4 u too shallow for its yard). A school first asks
+	// for a roomy yard (416 x 320 free: the yard inside it 384 x 288); on a block too small for that beside the full
+	// school, a compact school with a roomy yard, before the full one with the smallest yard (#111: a
+	// big school on a tight block had a yard a fifth of the usual; the owner, 2026-12-21: "pátio maior nas escolas
+	// grandes"). Each pass draws the town's stream only where an earlier one refused every face, so a town whose school
+	// already had room is the same town
+	if (def === SCHOOL_DEF) {
+		// the compact schools: a bay of classrooms shorter, and, tighter still, a little shallower too (still past the
+		// 700,000 u² of a civic building, EDI-02). Built here, not as module constants: world.ts is at Luau's local limit
+		for (const d of [SCHOOL_DEF, { ...SCHOOL_DEF, w: 920 }, { ...SCHOOL_DEF, w: 960, h: 740 }]) {
+			const roomy = placeCivicOn(g, lot, d, edges, 416);
+			if (roomy !== undefined) return roomy;
+		}
+	}
+	for (const yard of [288, 0]) {
+		const placed = placeCivicOn(g, lot, def, edges, yard);
 		if (placed !== undefined) return placed;
 	}
 	return false;
 }
 
-/** `placeCivic` over the faces, keeping to those that leave room for a yard when `needYard`; undefined: none took it */
-function placeCivicOn(
-	g: Gen,
-	lot: Lot,
-	def: BuildingDef,
-	edges: Array<LotEdge>,
-	needYard: boolean,
-): boolean | undefined {
+/**
+ * `placeCivic` over the faces, keeping to those that leave a free stretch for a yard `yard` wide along the street (416
+ * or 288, the depth 96 or 64 less; 0: any face); undefined: none took it
+ */
+function placeCivicOn(g: Gen, lot: Lot, def: BuildingDef, edges: Array<LotEdge>, yard: number): boolean | undefined {
 	for (const e of edges) {
 		const span = yardSpan(lot, e);
 		const len = span.b - span.a;
 		if (def.w > len - TOWN.SIDE_YARD * 2) continue;
 		// off-centre towards one corner, leaving the widest free strip on the other side
 		const u = snap8(g.rng.chance(0.5) ? span.a + TOWN.SIDE_YARD : span.b - TOWN.SIDE_YARD - def.w);
-		if (needYard && !civicLeavesYard(g, lot, e, def, u)) continue;
+		if (yard > 0 && civicYard(g, lot, e, def, u, yard, yard > 288 ? yard - 96 : yard - 64) === undefined) continue;
 		if (tryFront(g, lot, e, def, u, TOWN.SETBACK + 16, true, 0) === undefined) continue;
-		// hospital: a parking lot if one fits; otherwise (and for schools) a paved yard
-		const grid = yardGrid(g, lot);
-		const park = def === HOSPITAL_DEF ? bestFrontRect(lot, grid, 360, 424) : undefined;
-		if (park !== undefined && addParking(g, lot, park.e, park.r)) return true;
-		const best = bestFrontRect(lot, grid, 288, 224);
-		if (best !== undefined) {
-			const f = best.r;
-			const r = { u0: f.u0, u1: f.u1, v0: f.v0, v1: math.min(f.v1, f.v0 + 576) };
-			// school yard, or the hospital's ambulance bay
-			const kind: GroundKind = def === HOSPITAL_DEF ? "apron" : "playground";
-			lot.ground.push({ ...edgeRect(best.e, r.u0 + 16, r.u1 - 16, r.v0 + 16, r.v1 - 16), kind });
-			g.placer.reserve(edgeRect(best.e, r.u0, r.u1, r.v0, r.v1));
-			const mid = (r.u0 + r.u1) / 2;
-			cutsOf(g, best.e).push({ a: mid - 52, b: mid + 52, kind: "walk" });
-		}
+		layCivicYard(g, lot, def);
 		return true;
 	}
 	return undefined;
 }
 
+/** a civic building just placed on `lot`: the hospital's parking lot if one fits; otherwise (and for schools) a yard */
+function layCivicYard(g: Gen, lot: Lot, def: BuildingDef): void {
+	const grid = yardGrid(g, lot);
+	const park = def === HOSPITAL_DEF ? bestFrontRect(lot, grid, 360, 424) : undefined;
+	if (park !== undefined && addParking(g, lot, park.e, park.r)) return;
+	const best = bestFrontRect(lot, grid, 288, 224);
+	if (best === undefined) return;
+	const f = best.r;
+	const r = { u0: f.u0, u1: f.u1, v0: f.v0, v1: math.min(f.v1, f.v0 + 576) };
+	// school yard, or the hospital's ambulance bay
+	const kind: GroundKind = def === HOSPITAL_DEF ? "apron" : "playground";
+	lot.ground.push({ ...edgeRect(best.e, r.u0 + 16, r.u1 - 16, r.v0 + 16, r.v1 - 16), kind });
+	g.placer.reserve(edgeRect(best.e, r.u0, r.u1, r.v0, r.v1));
+	const mid = (r.u0 + r.u1) / 2;
+	cutsOf(g, best.e).push({ a: mid - 52, b: mid + 52, kind: "walk" });
+}
+
 /**
- * Would civic building `def` on edge `e` at `u` -- the way round `tryFront` would take it, the first that fits --
- * leave the free stretch `placeCivicOn` lays its yard on (288 × 224 at least, opening onto a street)? Read off the
- * lot's yard grid as it would be with the building's box and its door's approach in it. Draws nothing.
+ * The free stretch civic building `def` on edge `e` at `u` would leave for its yard -- the way round `tryFront` would
+ * take it, the first that fits -- at least minAlong x minDepth, opening onto a street; undefined: none. Read off the lot's yard grid as it would be with the building's
+ * box and its door's approach in it. Draws nothing.
  */
-function civicLeavesYard(g: Gen, lot: Lot, e: LotEdge, def: BuildingDef, u: number): boolean {
+function civicYard(
+	g: Gen,
+	lot: Lot,
+	e: LotEdge,
+	def: BuildingDef,
+	u: number,
+	minAlong: number,
+	minDepth: number,
+): FrontRect | undefined {
 	const span = yardSpan(lot, e);
 	const depthMax = yardDepth(lot, e);
 	const setback = TOWN.SETBACK + 16;
@@ -1848,9 +1869,9 @@ function civicLeavesYard(g: Gen, lot: Lot, e: LotEdge, def: BuildingDef, u: numb
 			{ x: r.x - P, y: r.y - P, w: r.w + P * 2, h: r.h + P * 2 },
 			edgeRect(e, doorU - half, doorU + half, 0, front + 110),
 		]);
-		return bestFrontRect(lot, grid, 288, 224) !== undefined;
+		return bestFrontRect(lot, grid, minAlong, minDepth)?.r;
 	}
-	return false;
+	return undefined;
 }
 
 // ---- trees (VEG-06, shared/data/trees.ts): what each one is, drawn from where it stands and never from the town's

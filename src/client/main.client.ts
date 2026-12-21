@@ -371,11 +371,6 @@ function toggleMap(): void {
 			mapCleanup = undefined;
 		},
 		player: () => [refs.player.x, refs.player.y],
-		allies: () => {
-			const out = new Array<[number, number]>();
-			if (netActive()) for (const a of remotePlayers()) out.push([a.x, a.y]);
-			return out;
-		},
 		// the camp is a gadget's knowledge (hudNav.ts): a compass or a GPS in hand names it
 		camp: () => {
 			if (navGadgetOf(ctx.save) === undefined) return undefined;

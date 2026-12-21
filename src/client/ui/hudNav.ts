@@ -38,7 +38,7 @@ import { buildingLift, isCivicType } from "shared/game/mapModel";
 import { TOWN } from "shared/engine/constants";
 import type { PlayerSaveData } from "shared/game/save";
 import { querySolids, Solid, WorldData } from "shared/game/world";
-import { netActive, remotePlayers } from "../net/netClient";
+import { allyMarks, netActive } from "../net/netClient";
 import { GAME, SURFACE, TEXT, THEME } from "./theme";
 import * as W from "./widgets";
 
@@ -305,7 +305,12 @@ export class HudNav {
 		for (let i = 0; i < MAX_BLOCKS; i++) this.blocks.push(this.poolFrame("Block", MAP.house, mz + 7));
 		// the marks stand on the well itself, not the canvas: they are placed every frame where they are now
 		this.campMark = this.poolFrame("Camp", MAP.camp, mz + 8, well);
-		for (let i = 0; i < MAX_ALLIES; i++) this.allies.push(this.poolFrame("Ally", MAP.ally, mz + 9, well));
+		// a friend is a pink square with a dark rim (MP-32): it reads on the snow at Christmas, a lawn and a road alike
+		for (let i = 0; i < MAX_ALLIES; i++) {
+			const f = W.makeFrame(well, "Ally", 0, 0, 1, 1, MAP.ally, { zIndex: mz + 9, stroke: THEME.background });
+			f.Visible = false;
+			this.allies.push(f);
+		}
 		this.selfMark = W.makeFrame(well, "You", (MAP_SIDE - MARK) / 2, (MAP_SIDE - MARK) / 2, MARK, MARK, MAP.you, {
 			zIndex: mz + 10,
 			stroke: THEME.foreground,
@@ -507,26 +512,38 @@ export class HudNav {
 		} else if (this.campMark.Visible) {
 			this.campMark.Visible = false;
 		}
-		// the allies the server sends (~1,650 u) are on the minimap always, online: a co-op map without your friends on it was
-		// the owner's complaint (2026-12-15); only the camp stays the gadgets'
-		const allies = netActive() ? remotePlayers() : undefined;
+		// every friend is on the minimap always, online: a co-op map without your friends on it was the owner's complaint
+		// (2026-12-15), and so was a friend far away missing from it (2026-12-21, MP-32). One past the minimap's edge
+		// waits on the edge, on the line toward them; only the camp stays the gadgets'
+		const allies = netActive() ? allyMarks() : undefined;
 		for (let i = 0; i < MAX_ALLIES; i++) {
 			const a = allies?.[i];
-			if (a !== undefined) this.placeMark(this.allies[i], x0, y0, a.x, a.y, MARK - 1);
+			if (a !== undefined) this.placeMark(this.allies[i], x0, y0, a.x, a.y, MARK, true);
 			else if (this.allies[i].Visible) this.allies[i].Visible = false;
 		}
 	}
 
-	/** a marker (camp, ally) centred on a world point, or hidden when it is off the map */
-	private placeMark(f: Frame, x0: number, y0: number, wx: number, wy: number, size: number): void {
+	/**
+	 * A marker (camp, ally) centred on a world point. Off the map it is hidden, or, with `edge` (an ally, MP-32), kept
+	 * on the map's edge where the line from the middle toward them leaves it.
+	 */
+	private placeMark(f: Frame, x0: number, y0: number, wx: number, wy: number, size: number, edge = false): void {
 		const span = MAP_RANGE * 2;
-		const u = (wx - x0) / span;
-		const v = (wy - y0) / span;
-		if (u < 0 || u > 1 || v < 0 || v > 1) {
-			if (f.Visible) f.Visible = false;
-			return;
-		}
 		const s = size / MAP_SIDE;
+		let u = (wx - x0) / span;
+		let v = (wy - y0) / span;
+		if (u < 0 || u > 1 || v < 0 || v > 1) {
+			if (!edge) {
+				if (f.Visible) f.Visible = false;
+				return;
+			}
+			// along the line from the middle, to the edge less half the mark
+			const du = u - 0.5;
+			const dv = v - 0.5;
+			const k = (0.5 - s / 2) / math.max(math.abs(du), math.abs(dv));
+			u = 0.5 + du * k;
+			v = 0.5 + dv * k;
+		}
 		f.Position = UDim2.fromScale(u - s / 2, v - s / 2);
 		f.Size = UDim2.fromScale(s, s);
 		if (!f.Visible) f.Visible = true;
