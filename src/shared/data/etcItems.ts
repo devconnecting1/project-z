@@ -53,4 +53,5 @@ export const ETC_ITEMS: Array<EtcItemDef> = [
 	{ id: 46, name: "Machinegun ammo" },
 	{ id: 47, name: "Arrow" },
 	{ id: 48, name: "Oil" },
+	{ id: 49, name: "Window bars" },
 ];

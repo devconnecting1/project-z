@@ -1142,6 +1142,24 @@ export const ITEM_ICONS: Record<string, Array<string>> = {
 		"..11......11....",
 		"................",
 	],
+	window_bars: [
+		"................",
+		".11111111111111.",
+		".1wwwwwwwwwwwS1.",
+		".1sS1sS1sS1sS11.",
+		".1sS1sS1sS1sS11.",
+		".1sS1sS1sS1sS11.",
+		".1sS1sS1sS1sS11.",
+		".1wwwwwwwwwwwS1.",
+		".1sS1sS1sS1sS11.",
+		".1sS1sS1sS1sS11.",
+		".1sS1sS1sS1sS11.",
+		".1sS1sS1sS1sS11.",
+		".1sS1sS1sS1sS11.",
+		".1SSSSSSSSSSSS1.",
+		".11111111111111.",
+		"................",
+	],
 	cat_door: [
 		"...1111111111...",
 		"..1wSwSwSwSws1..",
@@ -3228,6 +3246,7 @@ const ETC_ICONS = [
 	"cat_belt", // Machinegun ammo
 	"cat_arrow", // Arrow
 	"cat_fuel", // Oil
+	"window_bars", // Window bars
 ];
 
 /** SKILLS by id */

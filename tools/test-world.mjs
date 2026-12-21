@@ -1732,9 +1732,12 @@ section("t) fortificar: barricada ou porta mirada numa janela ou num vao de pred
 			"e o fantasma do cliente fica na mesma celula da grade que o do servidor",
 			cgi ? `${cgi.w}x${cgi.h}` : "nada",
 		);
+		// ITM-14: a narrow doorway between two rooms is filled like a door's (a wide open-plan side never is)
+		const narrow = Math.max(inner.w, inner.h) <= require(join(SRC, "shared/sim/placement.ts")).INNER_FIT_MAX;
+		const filled = gi !== undefined && gi.x === inner.x && gi.y === inner.y && gi.w === inner.w && gi.h === inner.h;
 		check(
-			gi !== undefined && !(gi.x === inner.x && gi.y === inner.y && gi.w === inner.w && gi.h === inner.h),
-			"uma barricada mirada num vao interno fica na grade (so portas e janelas se preenchem)",
+			filled === narrow,
+			"uma barricada mirada num vao interno o preenche se ele e estreito (porta entre comodos, ITM-14), nunca um lado aberto largo",
 			gi ? `${gi.x},${gi.y} ${gi.w}x${gi.h} vs vao ${inner.w}x${inner.h}` : "-",
 		);
 	}
@@ -3532,8 +3535,8 @@ section(
 				!PLC.placementValid(box, over, [], [], lamp) &&
 					!PLC.placementValid(box, over, [], []) &&
 					PLC.placementValid(box, over, [], [], bar) &&
-					PLC.placementValid(box, over, [], [], door),
-				"sobre um vidro so entra barricada ou porta: um lampiao (ou um pedido sem tipo) encontra uma parede",
+					!PLC.placementValid(box, over, [], [], door),
+				"sobre um vidro so entra barricada (a porta vai num vao de porta, ITM-14): um lampiao (ou um pedido sem tipo) encontra uma parede",
 			);
 			WIN.breakWindow(box, g);
 			check(

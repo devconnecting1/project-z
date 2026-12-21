@@ -9,7 +9,7 @@ import type { Opening } from "shared/game/interiors";
 import { blocksShots, PLAYER_RADIUS, raycast, ZOMBIE_RADIUS } from "shared/game/physics";
 import type { PlayerState } from "shared/game/player";
 import type { PlayerSaveData } from "shared/game/save";
-import { querySolids, Solid, SolidKind, WorldData } from "shared/game/world";
+import { buildingAt, querySolids, Solid, SolidKind, WorldData } from "shared/game/world";
 import { claimBlocks } from "./claim";
 import { countItem } from "./inventory";
 
@@ -72,6 +72,9 @@ export const PLACEABLES: Record<number, PlaceableDef> = {
 	22: p("vehicle", "structure", 88, 32, 120, true, true, undefined, true),
 	39: p("craftdesk", "structure", 96, 72, 240),
 	40: p("craftdesk_pro", "structure", 112, 80, 480),
+	// ITM-14: iron bars, only in a window's frame (they take its size there): steel the horde breaks, a construction
+	// a bullet passes (physics.ts `blocksShots`), and see-through (perception.ts `blocksSight`)
+	49: p("window_bars", "iron_barricade", 128, 24, 1200, true, true),
 };
 
 /**
@@ -209,9 +212,30 @@ export const DOORWAY_CLEAR = PLAYER_RADIUS * 2;
 /** how close the ghost's centre must come to a doorway or a window to drop into it */
 export const OPENING_SNAP = 88;
 
-/** the openings a barricade or a door can fill: a building's doorways and windows, never an interior opening */
+/**
+ * The widest interior gap a door or a barricade fills (ITM-14): a partition's own doorway (interiors.ts INNER_DOOR_W,
+ * 96 u). An open-plan side can be 300 u wide, and one piece must not seal a whole room off (review of ea5cf71).
+ */
+export const INNER_FIT_MAX = 112;
+
+/** an interior doorway between two rooms, narrow enough to hang a door in */
+function innerDoorway(o: Opening): boolean {
+	return o.kind === "inner" && math.max(o.w, o.h) <= INNER_FIT_MAX;
+}
+
+/** the openings any piece can fill: a building's doorways, its windows, and its rooms' narrow doorways */
 function fortifiable(o: Opening): boolean {
-	return o.kind === "door" || o.kind === "window";
+	return o.kind === "door" || o.kind === "window" || innerDoorway(o);
+}
+
+/**
+ * Which openings this piece fills (ITM-14, the owner 2026-12-21): a door only a doorway (the way in, or between two
+ * rooms), iron bars only a window, a barricade either.
+ */
+export function fillsOpening(def: PlaceableDef, o: Opening): boolean {
+	if (def.tag === "window_bars") return o.kind === "window";
+	if (def.kind === "door" || def.kind === "iron_door") return o.kind === "door" || innerDoorway(o);
+	return fortifiable(o);
 }
 
 /** a barricade or a door: the pieces that fortify an opening (EDI-13) */
@@ -239,7 +263,7 @@ export function snapToOpening(world: WorldData, def: PlaceableDef, r: PlaceRect)
 		const openings = s.openings;
 		if (s.kind !== "building" || openings === undefined) continue;
 		for (const o of openings) {
-			if (!fortifiable(o)) continue;
+			if (!fillsOpening(def, o)) continue;
 			const d = math.max(math.abs(o.x + o.w / 2 - cx), math.abs(o.y + o.h / 2 - cy));
 			if (d < bestD) {
 				bestD = d;
@@ -272,7 +296,113 @@ export function openingAt(world: WorldData, x: number, y: number): PlaceRect | u
  * can: off the map, on a wall or anything else solid, in a building's doorway or right in front of it (only a barricade
  * or a door may go there, EDI-13), on a survivor, on a live zombie.
  */
-export type PlaceBlock = "edge" | "solid" | "doorway" | "wall" | "owned" | "survivor" | "zombie";
+export type PlaceBlock =
+	| "edge"
+	| "solid"
+	| "doorway"
+	| "wall"
+	| "owned"
+	| "survivor"
+	| "zombie"
+	/** ITM-14: a door anywhere but a doorway (or, outdoors, a gap between two solid things) */
+	| "fitDoor"
+	/** ITM-14: bars anywhere but a window */
+	| "fitWindow"
+	/** ITM-14: a barricade inside a building, anywhere but a doorway or a window */
+	| "fitOpening"
+	/** ITM-14: a desk, a cooker or a furnace inside a building, not against a wall */
+	| "fitWall"
+	/** ITM-14: a fire, a generator, the signal generator or a vehicle under a roof */
+	| "fitOutdoors";
+
+/** ITM-14: what stands against a wall when it is indoors (a bench, a stove: the way a room is furnished) */
+const AGAINST_WALL: Partial<Record<string, true>> = {
+	craftdesk: true,
+	craftdesk_pro: true,
+	cooker: true,
+	furnace: true,
+};
+/** ITM-14: what is only built in the open: smoke and fumes (a campfire, the oil generator), the sky (the signal
+ * generator), a vehicle (it could never come out of a house) */
+const OUTDOORS_ONLY: Partial<Record<string, true>> = { campfire: true, oil_generator: true, gps: true, vehicle: true };
+/** how close to a wall counts as against it */
+const WALL_TOUCH = 6;
+/** outdoors, how close each end of a door must come to something solid for it to bridge the gap between them */
+const GATE_SLACK = 20;
+
+/**
+ * Outdoors a door is a gate: it bridges a gap between two solid things (two barricades of a fort, a wall and a car),
+ * each end within GATE_SLACK of one, along its length. Standing alone in a field it would be a door to nowhere.
+ */
+function bridgesGap(world: WorldData, r: PlaceRect): boolean {
+	const along = r.w >= r.h;
+	const m = GATE_SLACK;
+	let a = false;
+	let b = false;
+	for (const s of querySolids(world, r.x - m, r.y - m, r.x + r.w + m, r.y + r.h + m)) {
+		if (s.passable === true || s.kind === "building") continue;
+		// across the door's thickness it must overlap the solid, so the gap it bridges is the one it stands in
+		if (along ? s.y >= r.y + r.h || s.y + s.h <= r.y : s.x >= r.x + r.w || s.x + s.w <= r.x) continue;
+		if (along) {
+			if (s.x + s.w <= r.x + 1 && s.x + s.w >= r.x - m) a = true;
+			if (s.x >= r.x + r.w - 1 && s.x <= r.x + r.w + m) b = true;
+		} else {
+			if (s.y + s.h <= r.y + 1 && s.y + s.h >= r.y - m) a = true;
+			if (s.y >= r.y + r.h - 1 && s.y <= r.y + r.h + m) b = true;
+		}
+	}
+	return a && b;
+}
+
+/** the opening at (x, y) this piece fills there, if any (the snapped rect starts at its gap) */
+function filledOpening(world: WorldData, def: PlaceableDef, x: number, y: number): Opening | undefined {
+	for (const s of querySolids(world, x - 1, y - 1, x + 1, y + 1)) {
+		const openings = s.openings;
+		if (s.kind !== "building" || openings === undefined) continue;
+		for (const o of openings) {
+			if (math.abs(o.x - x) < 0.5 && math.abs(o.y - y) < 0.5 && fillsOpening(def, o)) return o;
+		}
+	}
+	return undefined;
+}
+
+/** does `r` touch a wall (or a window in one) of building `b`? */
+function againstWall(world: WorldData, b: Solid, r: PlaceRect): boolean {
+	const m = WALL_TOUCH;
+	for (const s of querySolids(world, r.x - m, r.y - m, r.x + r.w + m, r.y + r.h + m)) {
+		if (s.parentId !== b.id) continue;
+		if (s.kind !== "wall_h" && s.kind !== "wall_v" && s.kind !== "window") continue;
+		if (r.x - m < s.x + s.w && r.x + r.w + m > s.x && r.y - m < s.y + s.h && r.y + r.h + m > s.y) return true;
+	}
+	return false;
+}
+
+/**
+ * ITM-14 (the owner, 2026-12-20: "ao colocar uma porta, permitindo colocar apenas na porta da casa, o table em
+ * locais específicos"): why piece `def` does not belong on `r`, or undefined. A door only fills a doorway, iron bars
+ * only a window; indoors a barricade only fills a doorway or a window (outdoors it is a wall of its own, free), a desk,
+ * a cooker or a furnace stands against a wall, and fire, fumes, the sky's signal and vehicles stay outdoors. Everything
+ * else goes anywhere. Pure: the ghost and the server ask it on the same world, and `settleGhost` slides a desk to the
+ * nearest wall by asking it.
+ */
+export function fitBlocker(world: WorldData, def: PlaceableDef, r: PlaceRect): PlaceBlock | undefined {
+	const kind = def.kind;
+	if (kind === "door" || kind === "iron_door") {
+		if (filledOpening(world, def, r.x, r.y) !== undefined) return undefined;
+		// outdoors, the gate of a fort between two pieces; indoors, only a doorway
+		const indoors = buildingAt(world, r.x + r.w / 2, r.y + r.h / 2) !== undefined;
+		return !indoors && bridgesGap(world, r) ? undefined : "fitDoor";
+	}
+	if (def.tag === "window_bars") return filledOpening(world, def, r.x, r.y) !== undefined ? undefined : "fitWindow";
+	const inside = buildingAt(world, r.x + r.w / 2, r.y + r.h / 2);
+	if (inside === undefined) return undefined;
+	if (kind === "barricade" || kind === "iron_barricade") {
+		return filledOpening(world, def, r.x, r.y) !== undefined ? undefined : "fitOpening";
+	}
+	if (AGAINST_WALL[def.tag] === true && !againstWall(world, inside, r)) return "fitWall";
+	if (OUTDOORS_ONLY[def.tag] === true) return "fitOutdoors";
+	return undefined;
+}
 
 export function placementBlocker(
 	world: WorldData,
@@ -290,6 +420,11 @@ export function placementBlocker(
 	if (!(gx >= 0 && gy >= 0 && gx + w < world.width && gy + h < world.height)) return "edge";
 	// EDI-34: somebody else's house is theirs to build in -- the first thing said, whatever else is in the way there
 	if (claimBlocks(world, r, slot)) return "owned";
+	// ITM-14: each piece where it makes sense -- a door in a doorway, bars in a window, a desk against a wall
+	if (def !== undefined) {
+		const fit = fitBlocker(world, def, r);
+		if (fit !== undefined) return fit;
+	}
 	for (const s of querySolids(world, gx, gy, gx + w, gy + h)) {
 		// a parked vehicle is walked through, not built over: a wall on top would hide it for good
 		if (s.passable === true && s.tags !== "vehicle") continue;
@@ -300,13 +435,14 @@ export function placementBlocker(
 	}
 	// a doorway stays a way in (ITM-11): with the finer grid a turret, a desk or a fire could stand in the gap or just in
 	// front of it and shut it -- only what fortifies an opening goes there; a parked vehicle is walked through
-	if (def === undefined || (!fortifies(def) && def.passable !== true)) {
+	// ITM-14: a trap goes where the horde walks, in the doorway too
+	if (def === undefined || (!fortifies(def) && def.passable !== true && def.tag !== "trap")) {
 		const m = DOORWAY_CLEAR;
 		for (const s of querySolids(world, gx - m, gy - m, gx + w + m, gy + h + m)) {
 			const openings = s.openings;
 			if (s.kind !== "building" || openings === undefined) continue;
 			for (const o of openings) {
-				if (o.kind !== "door") continue;
+				if (o.kind !== "door" && !innerDoorway(o)) continue;
 				if (gx < o.x + o.w + m && gx + w > o.x - m && gy < o.y + o.h + m && gy + h > o.y - m) return "doorway";
 			}
 		}
@@ -471,6 +607,11 @@ export function placeBlockText(b: PlaceBlock): string {
 	if (b === "doorway") return "Keep the doorway clear";
 	if (b === "wall") return "A wall is in the way";
 	if (b === "owned") return "This house is someone else's";
+	if (b === "fitDoor") return "Doors go in a doorway or between two walls";
+	if (b === "fitWindow") return "Bars go in a window";
+	if (b === "fitOpening") return "Indoors, barricades go in a doorway or a window";
+	if (b === "fitWall") return "Put it against a wall";
+	if (b === "fitOutdoors") return "Only outdoors";
 	return "Something is in the way";
 }
 

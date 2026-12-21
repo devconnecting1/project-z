@@ -194,7 +194,16 @@ export function noticeTime(dist: number, sight: number): number {
  * (EDI-16, 2026-09-24: the island's wall kind hid a survivor crouching behind it).
  */
 export function blocksSight(s: Solid): boolean {
-	if (!isBlocking(s) || s.tags === "window" || s.tags === "pump" || s.tags === "gas_sign") return false;
+	// iron bars in a window (ITM-14) are seen through like the window itself
+	if (
+		!isBlocking(s) ||
+		s.tags === "window" ||
+		s.tags === "window_bars" ||
+		s.tags === "pump" ||
+		s.tags === "gas_sign"
+	) {
+		return false;
+	}
 	const k = s.kind;
 	return (
 		k === "wall_h" ||

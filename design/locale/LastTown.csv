@@ -127,6 +127,7 @@ watch the tutorial?"
 ,,,Wooden door
 ,,,Steel barricade
 ,,,Steel door
+,,,Window bars
 ,,,Campfire
 ,,,Brazier
 ,,,Electric turret
@@ -1042,8 +1043,8 @@ With others, a new life begins at day 1."
 ,,,You can't place that now
 ,,,Get off the vehicle first
 ,item type label: a bicycle or motorcycle you ride,,Vehicle
-,,,Stand next to it to craft the desk recipes.
-,,,"Stand next to it to craft every desk recipe, the pro ones too."
+,,,Stand next to it to craft the desk recipes. Indoors it stands against a wall.
+,,,"Stand next to it to craft every desk recipe, the pro ones too. Indoors it stands against a wall."
 ,,,Shoots zombies near it. Needs a battery box nearby.
 ,,,Launches a drone that escorts you and shoots. A battery box nearby charges it.
 ,,,Switch it on to light the night. Needs a battery box nearby.
@@ -1051,16 +1052,16 @@ With others, a new life begins at day 1."
 ,,,Stores power for the machines around it. Generators charge it.
 ,,,Charges the nearest battery box by day.
 ,,,"Charges the nearest battery box, day and night."
-,,,Burns its own oil to charge the nearest battery box. Oil from your backpack refuels it.
-,,,Holds the horde back until it breaks. Aim at a doorway or a window to fill it.
-,,,Opens and closes. Aim at a doorway or a window to fill it.
-,,,"Cook next to it while it burns; it lights the night. Burnt out, Wood lights it again."
+,,,Burns its own oil to charge the nearest battery box. Oil from your backpack refuels it. Outdoors only.
+,,,Holds the horde back until it breaks. Outdoors it stands anywhere; indoors it fills a doorway or a window.
+,,,Opens and closes. It hangs in a doorway: aim at one to fill it.
+,,,"Cook next to it while it burns; it lights the night. Burnt out, Wood lights it again. Outdoors only."
 ,,,"Hot enough to smelt metal, and it cooks too. Burnt out, Wood lights it again."
 ,,,Shocks the nearest zombies and holds them still. Needs a battery box nearby.
 ,,,Zombies that walk over it are stunned.
-,,,"Switched on and powered, it shows everyone far away the way to it."
-,,,"Switched on and powered, you can cook next to it."
-,,,Smelt metal next to it.
+,,,"Switched on and powered, it shows everyone far away the way to it. Outdoors only."
+,,,"Switched on and powered, you can cook next to it. Indoors it stands against a wall."
+,,,Smelt metal next to it. Indoors it stands against a wall.
 ,,,"Ride it: quiet, and it needs no fuel."
 ,,,"Ride it: fast and loud, and it burns Oil from your backpack."
 ,"item-card note prefix, followed by weapon names: ""Ammo for Pistol, Revolver.""",,Ammo for
@@ -1141,6 +1142,12 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,A zombie is in the way
 ,,,Keep the doorway clear
 ,,,A wall is in the way
+,,,Doors go in a doorway or between two walls
+,,,Bars go in a window
+,,,"Bars a window: zombies cannot climb in, but you can see and shoot through it. Aim at a window to fill it."
+,,,"Indoors, barricades go in a doorway or a window"
+,,,Put it against a wall
+,,,Only outdoors
 ,,,Too close to the edge of the town
 ,,,Pick up
 ,pickup prompt: you're already carrying the max of this item,,full
@@ -1391,6 +1398,9 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"Crafting works like a workbench now: the backpack crafts what your hands can make (the stick, the stone axe, the craft desk, fires, the bandage and the wooden barricade), and pressing E at a craft desk, the Pro craft desk, a fire, the cooker or the furnace opens its own recipes. Repairing the desk or lighting the fire is a button in that window."
 ,,,"Building goes where you aim, with no grid: a piece aimed against a wall or beside a sofa slides into the nearest spot where it fits, so nearly every free spot takes it. Nothing can be built on the other side of a wall from you any more."
 ,,,"Make a house your own: search it, clear the zombies out, then hold E inside for 5 seconds. Its furniture turns into wood, only you can build inside, and a flag on the roof shows whose house it is. One house each; the horde still gets in."
+,,,"Each build goes where it makes sense: a door in a doorway (or between two walls outside), a barricade in a doorway or a window when indoors, a desk, a cooker or a furnace against a wall, and fires, the oil generator, the signal generator and vehicles outdoors. A red ghost says why."
+,,,"New: window bars, made at the desk with 6 Steel. They stop the horde at a window, but you can still see and shoot through them."
+,,,"The thin bars beside many doorways are gone: they were the buildings' old doors drawn open against the wall, and they looked like something you could not walk through."
 ,,,Known limits and what comes next
 ,,,"Coming next: the Leaderboard and the Statistics open to everyone; new enemies that are not zombies, with a new boss; bosses that cannot walk through walls; more enemies as more survivors join a server."
 ,,,The world map shows the whole town at once. A map that fills in as you explore is an idea for later.
