@@ -8721,6 +8721,93 @@ section(
 	},
 );
 
+section(
+	"G18. solar panels on the roof of one's own house: 4 at most, 75 % of the sun, nowhere else indoors (EDI-34)",
+	() => {
+		const PLC = require(join(SRC, "shared/sim/placement.ts"));
+		const CL = require(join(SRC, "shared/sim/claim.ts"));
+		const { isBlocking } = require(join(SRC, "shared/game/solidGrid.ts"));
+		const town = W.generateTown(7331);
+		const house = town.solids.find(s => CL.isClaimableKind(s) && s.w >= 500 && s.h >= 500);
+		const solar = 7; // PLACEABLES[7]: the solar generator
+		const def = PLACEABLES[solar];
+		// four spots over the house, in its rooms, wherever the furniture is (the roof does not care)
+		const spots = [];
+		for (let y = house.y + 40; y + def.h < house.y + house.h - 40 && spots.length < 6; y += def.h + 24) {
+			for (let x = house.x + 40; x + def.w < house.x + house.w - 40 && spots.length < 6; x += def.w + 24) {
+				const r = { x, y, w: def.w, h: def.h };
+				if (PLC.roofOf(town, { tags: "solar", ...r }) === house) spots.push(r);
+			}
+		}
+		check(
+			house !== undefined && spots.length >= 5,
+			"a house with room on its roof for five panels",
+			`${spots.length}`,
+		);
+		checkEq(
+			PLC.placementBlocker(town, spots[0], [], [], def, undefined, 0),
+			"fitRoof",
+			"indoors in a house that is nobody's: no sky, refused",
+		);
+		house.claimOwner = 0;
+		checkEq(
+			PLC.placementBlocker(town, spots[0], [], [], def, undefined, 1),
+			"owned",
+			"on somebody else's roof: theirs",
+		);
+		const ids = [];
+		for (let i = 0; i < 4; i++) {
+			const why = PLC.placementBlocker(town, spots[i], [], [], def, undefined, 0);
+			if (why !== undefined) {
+				check(false, `panel ${i + 1} on our own roof`, why);
+				break;
+			}
+			ids.push(W.addSolid(town, { ...PLC.placedSolid(def, spots[i], 0, town), placeable: solar, owner: 0 }));
+		}
+		check(
+			ids.length === 4 &&
+				ids.every(s => s.passable === true && !isBlocking(s)) &&
+				PLC.roofPanels(town, house) === 4,
+			"four panels on our own roof, over the rooms: passable, they stop no body, no shot, no zombie",
+		);
+		checkEq(
+			PLC.placementBlocker(town, spots[4], [], [], def, undefined, 0),
+			"roofFull",
+			"a fifth: the roof holds four",
+		);
+		checkEq(
+			PLC.placementBlocker(town, spots[0], [], [], def, undefined, 0),
+			"roofFull",
+			"(and over one already there, the same)",
+		);
+		const half = { x: house.x - def.w / 2, y: spots[0].y, w: def.w, h: def.h };
+		W.removeSolid(town, ids[3]);
+		checkEq(
+			PLC.placementBlocker(town, { ...spots[0] }, [], [], def, undefined, 0),
+			"solid",
+			"with room again, not on top of another panel",
+		);
+		check(
+			PLC.placementBlocker(town, half, [], [], def, undefined, 0) !== undefined,
+			"half over the eaves: not a roof spot",
+		);
+		const out = { x: house.x + house.w / 2 - def.w / 2, y: house.y + house.h + 140, w: def.w, h: def.h };
+		check(
+			PLC.roofOf(town, { tags: "solar", ...out }) === undefined && !PLC.placedSolid(def, out, 0, town).passable,
+			"in the yard a panel is the solid one it always was",
+		);
+		check(
+			PLC.settleGhost(town, def, spots[3]) === spots[3] || PLC.settleGhost(town, def, spots[3]).x === spots[3].x,
+			"a panel aimed over the house stays where it is aimed (never slid off the roof)",
+		);
+		check(
+			["fitRoof", "roofFull"].every(b => LANG_TABLE.indexOf(PLC.placeBlockText(b)) >= 0),
+			"the two reasons have their words in lang.ts",
+		);
+		house.claimOwner = undefined;
+	},
+);
+
 // ---------------------------------------------------------------- verdict
 
 console.log("");

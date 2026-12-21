@@ -43,6 +43,7 @@ import {
 	TURRET_MUZZLE,
 } from "shared/data/power";
 import { querySolids, Solid, WorldData } from "shared/game/world";
+import { roofOf } from "shared/sim/placement";
 import { SLOT_NONE } from "shared/net/mpConfig";
 import { mirroredPower } from "../systems/powerMirror";
 import type { Tracer } from "../systems/types";
@@ -395,6 +396,18 @@ export class MachinesView {
 		if (s.tags === "oil_generator" && working && !this.reduceMotion) {
 			cx += math.sin(t * 41) * 0.6;
 			cy += math.cos(t * 37) * 0.4;
+		}
+		// EDI-34: a solar panel on a house's roof lies over the roof (its shadow on the shingles), and fades with the roof
+		// when somebody walks in, so it never covers the rooms
+		const world = this.linkedFor;
+		const home = s.passable === true && world !== undefined ? roofOf(world, s) : undefined;
+		if (home !== undefined) {
+			const a = home.roofAlpha ?? 1;
+			if (a <= 0.05) return true;
+			const ro = this.shadow(cx, cy, 3);
+			this.rect(r, cam, cx + ro.x, cy + ro.y, s.w, s.h, INK.k, Z.roof + 1, 0.25 * a);
+			this.sprite(r, cam, key, cx, cy, 0, Z.roof + 2, a);
+			return true;
 		}
 		const so = this.shadow(cx, cy, s.tags === "turret_drone" || s.tags === "lamp_drone" ? 4 : 8);
 		this.rect(r, cam, cx + so.x, cy + so.y, s.w, s.h, INK.k, Z.shadow, 0.3);

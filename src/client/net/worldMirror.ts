@@ -107,7 +107,7 @@ export function applyMirrorEvent(world: WorldData, e: WorldEvent): void {
 			const def = PLACEABLES[e.placeable] as PlaceableDef | undefined;
 			if (def === undefined) return;
 			s = addSolid(world, {
-				...placedSolid(def, standRect(world, def, e.x, e.y, e.rot), e.rot),
+				...placedSolid(def, standRect(world, def, e.x, e.y, e.rot), e.rot, world),
 				placeable: e.placeable,
 				owner: e.owner,
 			});
