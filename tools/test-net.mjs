@@ -1389,6 +1389,9 @@ function randWorldEvent(kind = rint(1, 19)) {
 			};
 		case P.WorldEv.PlayerLeft:
 			return { t: kind, slot: rint(0, 5) };
+		case P.WorldEv.PlayerPin:
+			// MP-32: where a survivor stands, for the maps past the interest ring
+			return { t: kind, slot: rint(0, 5), x: rx(), y: ry() };
 		case P.WorldEv.PlayerTally:
 			// MP-23: the scoreboard's numbers -- this life's day (u16) and the zombies put down (u32, the save's ceiling)
 			return { t: kind, slot: rint(0, 5), lifeDay: rint(1, P.TALLY_DAY_MAX), kills: rint(0, P.TALLY_KILLS_MAX) };
@@ -1508,6 +1511,11 @@ function compareWorldEvent(a, b) {
 			break;
 		case P.WorldEv.PlayerLeft:
 			eq("slot", b.slot, a.slot);
+			break;
+		case P.WorldEv.PlayerPin:
+			eq("pin slot", b.slot, a.slot);
+			near("pin x", b.x, a.x, POS_TOL);
+			near("pin y", b.y, a.y, POS_TOL);
 			break;
 		case P.WorldEv.PlayerTally:
 			eq("tally slot", b.slot, a.slot);
@@ -1770,6 +1778,23 @@ test("World: the roster carries the title under the name, and nothing but a real
 		P.encodeWorld({ tick: 1, events: [{ t: P.WorldEv.Announce, msg: 5, arg: 900 }] }).packets[0],
 	);
 	eq("other Announce kinds are untouched", boss?.events[0].arg, 900);
+});
+
+test("World: PlayerPin carries where a survivor stands, 6 B, and refuses a slot no server has (MP-32)", () => {
+	for (let i = 0; i < 200; i++) {
+		const a = randWorldEvent(P.WorldEv.PlayerPin);
+		const d = P.decodeWorld(P.encodeWorld({ tick: 3, events: [a] }).packets[0]);
+		ok(d !== undefined && d.events.length === 1, "a pin did not decode");
+		if (d !== undefined) compareWorldEvent(a, d.events[0]);
+	}
+	const pkt = P.encodeWorld({ tick: 3, events: [{ t: P.WorldEv.PlayerPin, slot: 2, x: 15000, y: 9000.5 }] })
+		.packets[0];
+	eq("PlayerPin size", buffer.len(pkt), 5 + 6);
+	sizes.push(["World PlayerPin", `${buffer.len(pkt) - 5} B`, "slot, x, y: a friend on the maps (MP-32)"]);
+	const raw = bytesOf(pkt);
+	const badSlot = raw.slice();
+	badSlot[6] = 6;
+	eq("a pin for slot 6 is refused", P.decodeWorld(bufOf(badSlot)), undefined);
 });
 
 test("World: PlayerTally carries the scoreboard's two numbers, and refuses what cannot be (MP-23)", () => {

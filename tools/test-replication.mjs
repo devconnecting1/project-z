@@ -371,9 +371,15 @@ const P = require(join(SRC, "shared/net/protocol.ts"));
 const { seqDiff, unwrapTick } = require(join(SRC, "shared/net/codec.ts"));
 const PL = require(join(SRC, "server/sim/players.ts"));
 const { ServerSimulation } = require(join(SRC, "server/sim/simulation.ts"));
-const { Replicator, mapHashOf, wirePosition, PROFILE_EVERY_TICKS, TALLY_EVERY_TICKS, TALLY_AFTER_JOIN_TICKS } = require(
-	join(SRC, "server/net/replication.ts"),
-);
+const {
+	Replicator,
+	mapHashOf,
+	wirePosition,
+	PROFILE_EVERY_TICKS,
+	TALLY_EVERY_TICKS,
+	TALLY_AFTER_JOIN_TICKS,
+	PIN_EVERY_TICKS,
+} = require(join(SRC, "server/net/replication.ts"));
 
 const TICK_DT = 1 / CFG.SIM_HZ;
 
@@ -572,6 +578,8 @@ function addSurvivor(server, slot, x, y, save = defaultSave()) {
 		/** PlayerTally deltas received (MP-23), and those for a slot this client did not know yet (dropped) */
 		tallies: [],
 		tallyDrops: 0,
+		/** (MP-32) PlayerPin events received: where each survivor stood, for the maps */
+		pins: [],
 		/** (ELE-01..08) SolidAdd and PowerSet deltas received, in order */
 		machines: [],
 		/** (EDI-18) DoorSet deltas received: a door of the map, or a window whose glass broke */
@@ -608,6 +616,8 @@ function applyRoster(client, e) {
 		}
 		entry.lifeDay = e.lifeDay;
 		entry.kills = e.kills;
+	} else if (e.t === P.WorldEv.PlayerPin) {
+		client.pins.push(e);
 	} else if (e.t === P.WorldEv.PlayerLeft) {
 		client.roster.delete(e.slot);
 	}
@@ -749,7 +759,8 @@ function tickServer(server, opts = {}) {
 				e.t === P.WorldEv.PlayerJoined ||
 				e.t === P.WorldEv.PlayerProfile ||
 				e.t === P.WorldEv.PlayerLeft ||
-				e.t === P.WorldEv.PlayerTally
+				e.t === P.WorldEv.PlayerTally ||
+				e.t === P.WorldEv.PlayerPin
 			) {
 				if (slot === undefined) for (const [, c] of server.clients) applyRoster(c, e);
 				else if (server.clients.has(slot)) applyRoster(server.clients.get(slot), e);
@@ -2701,6 +2712,37 @@ section(
 		JSON.stringify(lampSet),
 	);
 	check(lamp.powered === true, "and on the server it lights (fed by the box 130 u away)");
+}
+
+// ================================================================ (i2) friends on the maps, near or far (MP-32)
+
+section("(i2) every living survivor is pinned for the others' maps once a second, far past the interest ring (MP-32)");
+{
+	const server = newWorldServer();
+	const cx = world.width / 2;
+	const cy = world.height / 2;
+	addSurvivor(server, 0, cx, cy);
+	const far = addSurvivor(server, 1, cx + 6000, cy + 3000);
+	const ca = server.clients.get(0);
+	for (let i = 0; i < PIN_EVERY_TICKS * 2 + CFG.WORLD_FLUSH_EVERY_TICKS; i++) tickServer(server);
+	const pinsOf1 = ca.pins.filter(e => e.slot === 1);
+	check(
+		pinsOf1.length >= 1 && pinsOf1.length <= 3,
+		`the friend 6,700 u away is pinned about once a second (${pinsOf1.length} in 2 s)`,
+	);
+	const last = pinsOf1[pinsOf1.length - 1];
+	check(
+		last !== undefined && Math.abs(last.x - far.state.x) <= 1 && Math.abs(last.y - far.state.y) <= 1,
+		"at where the server has them",
+	);
+	far.state.dead = true;
+	const from = ca.pins.length;
+	for (let i = 0; i < PIN_EVERY_TICKS * 2; i++) tickServer(server);
+	checkEq(
+		ca.pins.slice(from).filter(e => e.slot === 1).length,
+		0,
+		"a dead survivor is not pinned (the body is MP-29's)",
+	);
 }
 
 // ================================================================ the zombies' awareness (IA-03 / IA-05)

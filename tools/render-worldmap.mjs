@@ -36,6 +36,8 @@ if (OUT === undefined) {
 }
 mkdirSync(OUT, { recursive: true });
 const SEED = Number(arg("--seed") ?? 7331);
+/** --theme christmas|normal: the season the maps are drawn in (default: the game's own, MAP_THEME) */
+const THEME_ARG = arg("--theme");
 
 const ui = installUiShims({ seed: 1, viewport: [1120, 630] });
 withUIScale(true);
@@ -67,6 +69,7 @@ const resolve = id => {
 	return img;
 };
 
+if (THEME_ARG !== undefined) require(join(SRC, "shared/data/theme.ts")).setMapTheme(THEME_ARG);
 const ctx = boot.getCtx();
 ctx.phase = "playing";
 const world = generateTown(SEED);
@@ -76,12 +79,29 @@ const vx = av.find(r => r.vertical);
 const hy = av.find(r => !r.vertical);
 const px = vx.x + vx.w / 2;
 const py = hy.y + hy.h / 2;
+// three friends: one close by, one at the minimap's corner (past the interest ring, ~1,650 u) and one across town
+const ALLIES = [
+	[px + 600, py - 420],
+	[px + 1300, py + 1100],
+	[px - 5200, py + 3300],
+];
+let feedAllies = ALLIES;
+// the minimap reads its friends off the net client: the bodies a snapshot carries (inside the interest ring) and, on a
+// checkout that has them (MP-32), the pins of every friend
+{
+	const net = require(join(SRC, "client/net/netClient.ts"));
+	const { INTEREST_EXIT } = require(join(SRC, "shared/net/mpConfig.ts"));
+	const view = ([x, y], slot) => ({ userId: slot, slot, displayName: "Ally", x, y });
+	const near = ALLIES.filter(([x, y]) => Math.hypot(x - px, y - py) <= INTEREST_EXIT);
+	net.netActive = () => true;
+	net.remotePlayers = () => near.map((a, i) => view(a, i + 1));
+	// before MP-32 the maps had only the bodies inside the ring
+	feedAllies = typeof net.allyMarks === "function" ? ALLIES : near;
+	net.allyMarks = () => ALLIES.map(([x, y], i) => ({ slot: i + 1, x, y, near: near.includes(ALLIES[i]) }));
+}
 const feed = {
 	player: () => [px, py],
-	allies: () => [
-		[px + 1900, py - 800],
-		[px - 5200, py + 3300],
-	],
+	allies: () => feedAllies,
 	camp: () => [px + 700, py + 500],
 };
 

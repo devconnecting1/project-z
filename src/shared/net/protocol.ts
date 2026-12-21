@@ -231,6 +231,11 @@
  *     every client's build ghost asks whose house it stands in. The furniture a claim takes apart goes out as the
  *     SolidRemove of each piece -- static ids, which the mirror already resolves -- and a newcomer's WorldInit carries
  *     those SolidRemoves first, then one BuildingOwner per claimed house (server/sim/claims.ts `initAll`).
+ * 30. (MP-32, allies on the map) One more world event, `PlayerPin{slot u8, x pos, y pos}`, 6 B with the tag: where a
+ *     survivor stands, broadcast for every survivor once a second (server/net/replication.ts PIN_EVERY_TICKS), so a
+ *     friend past the interest ring (§4.3, ~1,650 u) is still a mark on the minimap's edge and on the world map. Only
+ *     the position: the body, its look and its shots stay inside the ring. Not a world state: a newcomer waits a
+ *     second for the next round.
  */
 import {
 	NetReader,
@@ -1539,6 +1544,8 @@ export const WorldEv = {
 	PowerSet: 19,
 	/** (EDI-34) a house became a survivor's, or went back to the town */
 	BuildingOwner: 20,
+	/** (MP-32) where a survivor stands, once a second, for the maps (past the interest ring) */
+	PlayerPin: 21,
 } as const;
 
 /** SolidAdd.state / DoorSet.state */
@@ -1706,6 +1713,17 @@ export interface WPowerSet {
  */
 /** (EDI-34) the owner byte of a house whose survivor is out of the world (shared/sim/claim.ts CLAIM_AWAY) */
 export const CLAIM_AWAY_WIRE = 254;
+
+/**
+ * (MP-32) Where a survivor stands, for the minimap and the world map: broadcast for everyone once a second, so a
+ * friend far beyond the interest ring is still on the maps. 6 B.
+ */
+export interface WPlayerPin {
+	t: typeof WorldEv.PlayerPin;
+	slot: number;
+	x: number;
+	y: number;
+}
 
 export interface WBuildingOwner {
 	t: typeof WorldEv.BuildingOwner;
@@ -1890,7 +1908,8 @@ export type WorldEvent =
 	| WWorldReset
 	| WPlayerTally
 	| WPowerSet
-	| WBuildingOwner;
+	| WBuildingOwner
+	| WPlayerPin;
 
 export interface WorldBatch {
 	tick: number;
@@ -1938,6 +1957,11 @@ function writeWorldEvent(w: NetWriter, e: WorldEvent): void {
 			w.u8(powerFlying(state) ? slotOrNone(e.pilot) : SLOT_NONE);
 			break;
 		}
+		case WorldEv.PlayerPin:
+			w.u8(clampInt(e.slot, 0, MAX_PLAYERS - 1));
+			w.pos(e.x);
+			w.pos(e.y);
+			break;
 		case WorldEv.BuildingOwner:
 			w.u32(e.id);
 			w.u8(e.owner === CLAIM_AWAY_WIRE ? CLAIM_AWAY_WIRE : slotOrNone(e.owner));
@@ -2075,6 +2099,12 @@ function readWorldEvent(r: NetReader): WorldEvent | undefined {
 		if (id < DYNAMIC_ID_BASE || state > POWER_STATE_MASK || !validSlotOrNone(pilot)) return undefined;
 		if (powerFlying(state) !== (pilot !== SLOT_NONE)) return undefined;
 		return { t: WorldEv.PowerSet, id, state, pilot };
+	} else if (t === WorldEv.PlayerPin) {
+		const slot = r.u8();
+		const x = r.pos();
+		const y = r.pos();
+		if (!validSlot(slot)) return undefined;
+		return { t: WorldEv.PlayerPin, slot, x, y };
 	} else if (t === WorldEv.BuildingOwner) {
 		const id = r.u32();
 		const owner = r.u8();
