@@ -426,7 +426,7 @@ export function showLeaderboard(ctx: GameContext): LeaderboardWindow {
 		transparency: TRANSPARENCY.overlay,
 		zIndex: 300,
 	});
-	const { root, body } = screen;
+	const { root } = screen;
 	let closed = false;
 	let current: BoardId = "bestDay";
 	let loading = false;

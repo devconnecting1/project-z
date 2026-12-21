@@ -100,7 +100,7 @@ export function showRecords(ctx: GameContext): () => void {
 		transparency: TRANSPARENCY.overlay,
 		zIndex: 300,
 	});
-	const { root, body } = screen;
+	const { root } = screen;
 	let closed = false;
 	const close = (): void => {
 		if (closed) return;

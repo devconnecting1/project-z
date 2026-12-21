@@ -82,7 +82,7 @@ export function showServers(ctx: GameContext): ServersWindow {
 		transparency: TRANSPARENCY.overlay,
 		zIndex: 300,
 	});
-	const { root, body } = screen;
+	const { root } = screen;
 	let closed = false;
 	let loading = false;
 	let joining = false;

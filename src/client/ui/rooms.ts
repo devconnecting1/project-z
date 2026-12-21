@@ -276,7 +276,7 @@ export function showRooms(ctx: GameContext): RoomsWindow {
 		transparency: TRANSPARENCY.overlay,
 		zIndex: 295,
 	});
-	const { root, body } = screen;
+	const { root } = screen;
 	let closed = false;
 	let unsubscribe: (() => void) | undefined;
 	let beat: RBXScriptConnection | undefined;

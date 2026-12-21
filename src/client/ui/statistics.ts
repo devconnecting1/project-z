@@ -279,7 +279,7 @@ export function showStatistics(ctx: GameContext): StatisticsWindow {
 		transparency: TRANSPARENCY.overlay,
 		zIndex: 300,
 	});
-	const { root, body } = screen;
+	const { root } = screen;
 	let closed = false;
 	const close = (): void => {
 		if (closed) return;

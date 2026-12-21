@@ -169,7 +169,7 @@ export function showAchievements(ctx: GameContext): () => void {
 		transparency: TRANSPARENCY.overlay,
 		zIndex: 290,
 	});
-	const { root, body } = screen;
+	const { root } = screen;
 	let closed = false;
 	const close = (): void => {
 		if (closed) return;

@@ -299,7 +299,7 @@ export function showWardrobe(ctx: GameContext, handlers: WardrobeHandlers): () =
 	const tr = (k: string): string => langGet(k, lang);
 	// a full-screen page (UI-07, the owner 2026-12-21): its layout in a centred column, the page edge to edge
 	const screen = makeScreen(ctx.uiLayer, "Wardrobe", { transparency: 1 });
-	const { root, body } = screen;
+	const { root } = screen;
 	const RunService = game.GetService("RunService");
 	// the Shop funnel's first step, on the wardrobe's screen (docs/ANALYTICS.md): fired and forgotten, as in shop.ts
 	task.spawn(() => invokeShopAction({ kind: "viewShop", screen: 1 }));

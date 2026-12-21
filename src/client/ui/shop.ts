@@ -306,7 +306,7 @@ export function showShop(ctx: GameContext, onBack: () => void, onWardrobe: () =>
 	const touch = inputDevice() === "touch";
 	// a full-screen page (UI-07): the screen is the window's body from edge to edge
 	const screen = makeScreen(ctx.uiLayer, "Shop", { transparency: 1 });
-	const { root, body } = screen;
+	const { root } = screen;
 	// the Shop funnel's first step (docs/ANALYTICS.md): fired and forgotten, once per visit (this screen opening; a
 	// tab switch is not a visit) -- the answer carries nothing, the screen never waits on it, and the server decides
 	// what it is worth (server/analytics/events.ts `shopViewed`)
