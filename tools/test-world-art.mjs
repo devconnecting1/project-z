@@ -4921,6 +4921,19 @@ section("15) the entrances (ART-17): each doorway its own, the gap left open, ev
 						stat.roofOff.push(`${l.key} of #${b.id}`);
 					const frame = plan.inside[0];
 					if (!frame.key.startsWith("frame:") || !hitsRect(bodyOf(frame), o)) stat.frameOff.push(frame.key);
+					// (EDI-35) a locked house door falls, once forced, in the paint it stood in; a shop's never falls
+					if (o.townDoor !== undefined) {
+						const lk = EN.lockedDoorLook(b.buildingType, o);
+						const fell = plan.forced;
+						const painted = lk.kind === "wood" || lk.kind === "plank";
+						const paintOf = fell === undefined ? -1 : Math.floor(Number(fell.key.split(":")[3]) / 2);
+						if (painted ? fell !== undefined && paintOf !== lk.look : fell !== undefined) {
+							stat.doorPaint = stat.doorPaint ?? [];
+							if (stat.doorPaint.length < 5)
+								stat.doorPaint.push(`#${b.id} ${lk.kind}:${lk.look} vs ${fell?.key}`);
+						}
+						if (house && EN.doorWear(o) !== 0) (stat.lockedWorn ??= []).push(`#${b.id}`);
+					}
 					let leaves = 0;
 					for (const list of [plan.outside, plan.inside]) {
 						for (const p of list) {
@@ -5026,6 +5039,16 @@ section("15) the entrances (ART-17): each doorway its own, the gap left open, ev
 			stat.torn > 0 && stat.boarded > 0 && stat.torn + stat.boarded <= stat.houseDoors * 0.15,
 			"a few house doors are torn off or were boarded up and broken through (APO-01), never many",
 			`${stat.torn} torn, ${stat.boarded} boarded of ${stat.houseDoors} house doors; ${stat.shattered} shop leaves shattered`,
+		);
+		check(
+			(stat.doorPaint ?? []).length === 0,
+			"(EDI-35) a locked house door falls, once forced, in the paint it stood in; a shop's glass or a school's steel never lies on the step",
+			(stat.doorPaint ?? []).join(", "),
+		);
+		check(
+			(stat.lockedWorn ?? []).length === 0,
+			"(EDI-35) a house door already torn off or broken through is never locked: there is no door left",
+			(stat.lockedWorn ?? []).join(", "),
 		);
 		check(
 			stat.worst.out <= 4 && stat.worst.inside <= 3,

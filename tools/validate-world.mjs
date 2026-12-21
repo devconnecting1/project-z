@@ -140,6 +140,9 @@ const { DESIGN, TOWN } = require(join(SRC, "shared/engine/constants.ts"));
 /** the everyday town's layout module (EDI-19..EDI-23), on a checkout that has it */
 const TL_FILE = join(SRC, "shared/game/townLots.ts");
 const TL = existsSync(TL_FILE) ? require(TL_FILE) : undefined;
+/** the town's locked doors (EDI-35), on a checkout that has them */
+const TD_FILE = join(SRC, "shared/game/townDoors.ts");
+const TD = existsSync(TD_FILE) ? require(TD_FILE) : undefined;
 const physics = require(join(SRC, "shared/game/physics.ts"));
 const SPAWNS = require(join(SRC, "shared/data/spawns.ts"));
 const { BUILDING_SPAWNS, PUMP_LOOT } = SPAWNS;
@@ -1994,12 +1997,18 @@ function validate(seed) {
 	const fail = (rule, msg, x, y) => fails.push({ rule, msg, x: Math.round(x), y: Math.round(y), seed });
 	// EDI-35: locked town doors are a breakable gameplay layer over the doorway. Every geometry rule below speaks of
 	// the doorway itself, so the doors are checked here (each one fills exactly one exterior door opening, about 70%
-	// of doorways carry one) and then set aside.
+	// of the doorways that still have a door carry one) and then set aside.
 	{
 		const doors = w.solids.filter(s => s.tags === "townDoor");
+		// a house doorway whose door is already torn off or broken through (its look) has no door to lock
+		const worn = (b, o) =>
+			TD?.DOOR_WORN_BELOW !== undefined &&
+			(b.buildingType === 1 || b.buildingType === 2) &&
+			W.hash01(o.x, o.y, TD.DOOR_WEAR_SALT) < TD.DOOR_WORN_BELOW;
 		let openings = 0;
 		for (const b of w.solids)
-			if (b.kind === "building") for (const o of b.openings ?? []) if (o.kind === "door") openings++;
+			if (b.kind === "building")
+				for (const o of b.openings ?? []) if (o.kind === "door" && !worn(b, o)) openings++;
 		for (const d of doors) {
 			const b = w.solids.find(s => s.id === d.doorOf);
 			const o = b?.openings?.find(o => o.townDoor === d);

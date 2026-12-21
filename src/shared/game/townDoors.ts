@@ -36,6 +36,15 @@ export const FORCE_TOOL_PERIOD = 1;
 /** how far the door falling is heard */
 export const FORCE_OPEN_NOISE = 650;
 
+/**
+ * A house door already torn off its hinges or boarded and broken through (the look APO-01 gives it, client/view/
+ * entrances.ts `doorWear`: hash01 of the doorway with DOOR_WEAR_SALT, torn below DOOR_TORN_BELOW, broken through below
+ * DOOR_WORN_BELOW) has no door left to lock: the doorway is open, as it is drawn (the owner 2026-12-21, "faz sentido")
+ */
+export const DOOR_WEAR_SALT = 83;
+export const DOOR_TORN_BELOW = 0.05;
+export const DOOR_WORN_BELOW = 0.1;
+
 /** the crowbar (the bank vault's tool, shared/sim/vault.ts VAULT_TOOL_*): kind and index in the backpack */
 export const FORCE_TOOL_KIND = 1;
 export const FORCE_TOOL_INDEX = 3;
