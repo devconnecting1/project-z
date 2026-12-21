@@ -900,9 +900,10 @@ check(
 	start?.FindFirstChild("Title")?.Text,
 );
 check(
-	"...e e maior que as outras chapas",
-	start.Size.Y.Scale > nav[0].Size.Y.Scale * 1.8,
-	`${(start.Size.Y.Scale / nav[0].Size.Y.Scale).toFixed(2)}x`,
+	"...e e maior que as outras chapas (a coluna inteira de largura, mais alto que um ladrilho: o dobro da area, ao menos)",
+	start.Size.Y.Scale > nav[0].Size.Y.Scale &&
+		start.Size.X.Scale * start.Size.Y.Scale > nav[0].Size.X.Scale * nav[0].Size.Y.Scale * 1.8,
+	`${((start.Size.X.Scale * start.Size.Y.Scale) / (nav[0].Size.X.Scale * nav[0].Size.Y.Scale)).toFixed(2)}x`,
 );
 check(
 	"depois dele, em coluna e nesta ordem: Shop, Wardrobe, Achievements, Records, Statistics, Leaderboard, How to play, Updates, Settings, Credits",
@@ -912,9 +913,16 @@ check(
 	nav.map(b => b?.FindFirstChild("Title")?.Text).join(", "),
 );
 check(
-	"nenhuma placa Rooms no menu: as dez ficam uma sob a outra",
+	"nenhuma placa Rooms no menu: os dez ladrilhos na ordem de leitura (o seguinte a direita na mesma fileira, ou na fileira de baixo)",
 	menuPage().FindFirstChild("Nav10") === undefined &&
-		nav.every((b, i) => shown(b) && (i === 0 || b.Position.Y.Scale > nav[i - 1].Position.Y.Scale)),
+		nav.every(
+			(b, i) =>
+				shown(b) &&
+				(i === 0 ||
+					b.Position.Y.Scale > nav[i - 1].Position.Y.Scale + 1e-6 ||
+					(Math.abs(b.Position.Y.Scale - nav[i - 1].Position.Y.Scale) < 1e-6 &&
+						b.Position.X.Scale > nav[i - 1].Position.X.Scale)),
+		),
 );
 check(
 	"todas em ferro (secondary)",
@@ -927,16 +935,24 @@ check(
 	menuPage().FindFirstChild("Release")?.Text,
 );
 check(
-	"sem icones: cada placa e so a palavra (e o subtitulo, onde diz algo)",
-	[start, ...nav].every(b => b.FindFirstChild("Icon") === undefined),
+	"ladrilhos (o redesign de 2026-12-21): duas colunas de cinco, cada um com o seu icone de pixel ao lado do nome; o START sem icone",
+	start.FindFirstChild("Icon") === undefined &&
+		nav.every(b => b.FindFirstChild("Icon") !== undefined && b.FindFirstChild("Title") !== undefined) &&
+		nav.map(b => b.Position.X.Scale.toFixed(4)).filter((x, i, a) => a.indexOf(x) === i).length === 2,
+	nav.map(b => b.Position.X.Scale.toFixed(3)).join(" "),
 );
+const dotOn = b => {
+	const d = b?.FindFirstChild("Notice");
+	return d !== undefined && shown(d);
+};
 const subOf = b =>
 	shown(b?.FindFirstChild("Sub") ?? { IsA: () => false, Parent: undefined })
 		? b.FindFirstChild("Sub")?.Text
 		: undefined;
 check(
-	"subtitulo so onde diz algo: Packs & costumes, a colecao, as conquistas, o recorde (Statistics e Leaderboard, abertos ao desenvolvedor, nenhum)",
-	subOf(nav[0]) === "Packs & costumes" &&
+	"subtitulo so onde diz algo: os pacotes esperando (nenhum aqui), a colecao, as conquistas, o recorde (Statistics e Leaderboard, abertos ao desenvolvedor, nenhum)",
+	(subOf(nav[0]) ?? "") === "" &&
+		!dotOn(nav[0]) &&
 		/^\d+ \/ \d+$/.test(subOf(nav[1]) ?? "") &&
 		/^\d+ \/ \d+$/.test(subOf(nav[2]) ?? "") &&
 		subOf(nav[3]) === `Best day ${save.bestDay}` &&

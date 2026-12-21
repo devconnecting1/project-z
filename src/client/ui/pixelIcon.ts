@@ -34,7 +34,10 @@ export type PixelIconKind =
 	| "close"
 	| "eye"
 	| "prev"
-	| "next";
+	| "next"
+	| "chart"
+	| "podium"
+	| "news";
 
 /** bitmap side (pixels) */
 const N = 9;
@@ -280,6 +283,42 @@ const BITMAPS: Record<PixelIconKind, Array<string>> = {
 		"..####...",
 		"..###....",
 		"..##.....",
+	],
+	// a line climbing over two axes: the numbers of a life (Statistics)
+	chart: [
+		"#........",
+		"#......##",
+		"#.....#..",
+		"#....#...",
+		"#.##.#...",
+		"##..#....",
+		"#........",
+		"#........",
+		"#########",
+	],
+	// a podium, first place in the middle: the boards (Leaderboard)
+	podium: [
+		"...###...",
+		"...###...",
+		"##.###...",
+		"##.###...",
+		"##.###.##",
+		"##.###.##",
+		"##.###.##",
+		"##.###.##",
+		"#########",
+	],
+	// a page with its corner folded and lines of text: the notes of an update (Updates)
+	news: [
+		"######...",
+		"#....##..",
+		"#.##.#.#.",
+		"#....####",
+		"#.#####.#",
+		"#.......#",
+		"#.#####.#",
+		"#.......#",
+		"#########",
 	],
 };
 
