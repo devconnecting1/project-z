@@ -35,7 +35,7 @@ import { furnishSquares } from "./townSquares";
 import { growFlora } from "./flora";
 import { gridInsert, gridOf, gridRemove, newGrid, pointInSolid, querySolids, rectOverlap } from "./solidGrid";
 import { GLASS_HITS } from "./windows";
-import { TOWN_DOOR_HP, TOWN_DOOR_LOCKED, TOWN_DOOR_SALT, TOWN_DOOR_TAG } from "./townDoors";
+import * as TD from "./townDoors";
 
 // the spatial grid and its queries live in ./solidGrid (compiled natively, unlike the generator below); every caller
 // keeps importing them from here
@@ -3091,17 +3091,17 @@ function planInteriors(g: Gen): void {
 			if (p.def.type === BANK_TYPE) bankVault(w, rec, plan);
 			// EDI-35: most of the town's doors are still shut and locked; the rest were forced in the first days
 			for (const o of plan.openings) {
-				if (o.kind !== "door" || treeHash(o.x, o.y, TOWN_DOOR_SALT) >= TOWN_DOOR_LOCKED) continue;
+				if (o.kind !== "door" || treeHash(o.x, o.y, TD.TOWN_DOOR_SALT) >= TD.TOWN_DOOR_LOCKED) continue;
 				o.townDoor = addSolid(w, {
 					kind: "door",
 					x: o.x,
 					y: o.y,
 					w: o.w,
 					h: o.h,
-					hp: TOWN_DOOR_HP,
-					hpMax: TOWN_DOOR_HP,
+					hp: TD.TOWN_DOOR_HP,
+					hpMax: TD.TOWN_DOOR_HP,
 					destructible: true,
-					tags: TOWN_DOOR_TAG,
+					tags: TD.TOWN_DOOR_TAG,
 					open: false,
 					doorOf: id,
 				});
