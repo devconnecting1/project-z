@@ -105,7 +105,8 @@ import { PlayerState } from "shared/game/player";
 import { PlayerSaveData } from "shared/game/save";
 import { WorldData } from "shared/game/world";
 import { HitchMeter, ZOMBIE_MOVING_UPS } from "./hitchMeter";
-import { applyMirrorEvent, forgetMirrorIndex, isMirrorEvent, resetMirror } from "./worldMirror";
+// one local for the mirror's four calls (the Luau chunk is near its 200 locals: check:registers)
+import * as Mirror from "./worldMirror";
 import { info } from "shared/log";
 
 const Players = game.GetService("Players");
@@ -658,7 +659,7 @@ function applyWorldEvent(e: WorldEvent, batchTick: number): void {
 	}
 	// F3: constructions, doors, lights, items and loot flags, laid over the loop's town in `netUpdate` -- and the grid's
 	// machine states (ELE-01..08), which name constructions and so go in the same queue, after the SolidAdd they follow
-	if (MIRRORS_WORLD && mirrorArmed && (isMirrorEvent(e) || e.t === WorldEv.PowerSet)) {
+	if (MIRRORS_WORLD && mirrorArmed && (Mirror.isMirrorEvent(e) || e.t === WorldEv.PowerSet)) {
 		if (mirrorQueue.size() >= MAX_MIRROR_QUEUE) mirrorQueue.remove(0);
 		mirrorQueue.push(e);
 	}
@@ -668,14 +669,14 @@ function applyWorldEvent(e: WorldEvent, batchTick: number): void {
 function drainMirror(world: WorldData): void {
 	if (mirrorReset) {
 		mirrorReset = false;
-		resetMirror(world);
+		Mirror.resetMirror(world);
 		// the grid's states belong to the constructions just wiped (ids restart with a new town, MP-22)
 		resetPowerMirror();
 	}
 	if (mirrorQueue.size() === 0) return;
 	for (const e of mirrorQueue) {
 		if (e.t === WorldEv.PowerSet) applyPowerSet(world, e);
-		else applyMirrorEvent(world, e);
+		else Mirror.applyMirrorEvent(world, e);
 	}
 	mirrorQueue.clear();
 }
@@ -1161,7 +1162,7 @@ export function netReset(): void {
 	boundRefs = undefined;
 	mirrorQueue.clear();
 	mirrorReset = false;
-	forgetMirrorIndex();
+	Mirror.forgetMirrorIndex();
 	mapHash = 0;
 	// a guard armed in the lobby would unwrap against a tick minutes later (see `townResetTick`)
 	townResetTick = undefined;
