@@ -168,7 +168,7 @@ export class BuildSystem {
 			return;
 		}
 		const r = { x: this.ghostX, y: this.ghostY, w: this.ghostW, h: this.ghostH };
-		addSolid(refs.world, placedSolid(def, r, this.rot));
+		addSolid(refs.world, placedSolid(def, r, this.rot, refs.world));
 		if (kit) removeItem(refs.save, ItemKind.Etc, refs.pendingPlace, 1);
 		this.clearCursor(refs);
 	}

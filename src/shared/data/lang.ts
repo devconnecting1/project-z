@@ -1235,6 +1235,8 @@ export const LANG_TABLE: Array<string> = [
 	"Indoors, barricades go in a doorway or a window",
 	"Put it against a wall",
 	"Only outdoors",
+	"Only outdoors, or on your own roof",
+	"Your roof holds 4 solar panels",
 	"Too close to the edge of the town",
 	"Pick up",
 	"full",

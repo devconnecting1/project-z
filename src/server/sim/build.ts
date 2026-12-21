@@ -272,7 +272,7 @@ export class ServerBuild {
 		const r = placeGhost(this.world, def, state.x, state.y, state.angle, p.rot, p.prevX, p.prevY).rect;
 		if (!placementValid(this.world, r, players, zombies, def, state, slot)) return this.refuse(p, "invalid");
 		const rot = p.rot;
-		const shape = placedSolid(def, r, rot);
+		const shape = placedSolid(def, r, rot, this.world);
 		// MP-24: never the piece that closes a ring around a living survivor. What cannot close a ring is what the
 		// bodies walk through (world.ts isBlocking: a trap, anything passable) and a door, which is a way out. The check
 		// walks the ground around them, so a refused one waits the placement rate like a placed one (a click every tick
@@ -334,7 +334,7 @@ export class ServerBuild {
 		if (this.total >= MAX_BUILDS_PER_SERVER) return { kind: "refused", why: "capServer" };
 		const r: PlaceRect = { x: x - def.w / 2, y: y - def.h / 2, w: def.w, h: def.h };
 		if (!placementValid(this.world, r, players, zombies, def)) return { kind: "refused", why: "invalid" };
-		const shape = placedSolid(def, r, 0);
+		const shape = placedSolid(def, r, 0, this.world);
 		// MP-24 for an admin too: never the piece that pens a living survivor in (an admin's request is rate limited,
 		// so it is not held to SEALED_CHECKS_PER_TICK)
 		const blocks = isBlocking(shape as Solid) && def.kind !== "door" && def.kind !== "iron_door";

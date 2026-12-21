@@ -313,7 +313,11 @@ export type PlaceBlock =
 	/** ITM-14: a desk, a cooker or a furnace inside a building, not against a wall */
 	| "fitWall"
 	/** ITM-14: a fire, a generator, the signal generator or a vehicle under a roof */
-	| "fitOutdoors";
+	| "fitOutdoors"
+	/** EDI-34: a solar panel indoors anywhere but on the roof of the builder's own house (its footprint, whole) */
+	| "fitRoof"
+	/** EDI-34: the own house's roof already holds ROOF_SOLAR_MAX panels */
+	| "roofFull";
 
 /** ITM-14: what stands against a wall when it is indoors (a bench, a stove: the way a room is furnished) */
 const AGAINST_WALL: Partial<Record<string, true>> = {
@@ -325,6 +329,57 @@ const AGAINST_WALL: Partial<Record<string, true>> = {
 /** ITM-14: what is only built in the open: smoke and fumes (a campfire, the oil generator), the sky (the signal
  * generator), a vehicle (it could never come out of a house) */
 const OUTDOORS_ONLY: Partial<Record<string, true>> = { campfire: true, oil_generator: true, gps: true, vehicle: true };
+/**
+ * EDI-34 (the owner, 2026-12-20: "permitir colocar painel solar encima do telhado"): a solar panel aimed inside the
+ * builder's own house goes on its ROOF -- up to ROOF_SOLAR_MAX of them, each giving ROOF_SOLAR_FACTOR of a panel in the
+ * open (tilted to a roof's slope, shaded by the chimney and the eaves: the owner chose 75 %). On the roof it stands over
+ * the rooms, never in them: nothing indoors stops it, and it stops nothing (bodies, shots, the horde pass under it).
+ * Anywhere else indoors a panel has no sky and is refused.
+ */
+export const ROOF_SOLAR_MAX = 4;
+export const ROOF_SOLAR_FACTOR = 0.75;
+
+/** the house whose roof this solar panel stands on (its rect wholly over one building), or undefined */
+export function roofOf(
+	world: WorldData,
+	s: { tags: string; x: number; y: number; w: number; h: number },
+): Solid | undefined {
+	if (s.tags !== "solar") return undefined;
+	const b = buildingAt(world, s.x + s.w / 2, s.y + s.h / 2);
+	if (b === undefined) return undefined;
+	const m = 1;
+	for (const [x, y] of [
+		[s.x + m, s.y + m],
+		[s.x + s.w - m, s.y + m],
+		[s.x + m, s.y + s.h - m],
+		[s.x + s.w - m, s.y + s.h - m],
+	]) {
+		if (buildingAt(world, x, y) !== b) return undefined;
+	}
+	return b;
+}
+
+/** the solar panels standing on building `b`'s roof */
+export function roofPanels(world: WorldData, b: Solid): number {
+	let n = 0;
+	for (const s of querySolids(world, b.x, b.y, b.x + b.w, b.y + b.h)) {
+		if (s.tags === "solar" && s.removed !== true && s.passable === true && roofOf(world, s) === b) n++;
+	}
+	return n;
+}
+
+/** why a solar panel aimed indoors at `r` cannot go on the roof there, or undefined: it goes up */
+function roofBlocker(world: WorldData, r: PlaceRect, inside: Solid, slot: number | undefined): PlaceBlock | undefined {
+	if (slot === undefined || inside.claimOwner !== slot) return "fitRoof";
+	if (roofOf(world, { tags: "solar", x: r.x, y: r.y, w: r.w, h: r.h }) !== inside) return "fitRoof";
+	if (roofPanels(world, inside) >= ROOF_SOLAR_MAX) return "roofFull";
+	for (const s of querySolids(world, r.x, r.y, r.x + r.w, r.y + r.h)) {
+		if (s.tags !== "solar" || s.passable !== true || s.removed === true) continue;
+		if (r.x < s.x + s.w && r.x + r.w > s.x && r.y < s.y + s.h && r.y + r.h > s.y) return "solid";
+	}
+	return undefined;
+}
+
 /** how close to a wall counts as against it */
 const WALL_TOUCH = 6;
 /** outdoors, how close each end of a door must come to something solid for it to bridge the gap between them */
@@ -420,6 +475,11 @@ export function placementBlocker(
 	if (!(gx >= 0 && gy >= 0 && gx + w < world.width && gy + h < world.height)) return "edge";
 	// EDI-34: somebody else's house is theirs to build in -- the first thing said, whatever else is in the way there
 	if (claimBlocks(world, r, slot)) return "owned";
+	// EDI-34: a solar panel indoors goes on the roof of one's own house, or nowhere: the rooms below do not matter
+	if (def !== undefined && def.tag === "solar") {
+		const inside = buildingAt(world, r.x + r.w / 2, r.y + r.h / 2);
+		if (inside !== undefined) return roofBlocker(world, r, inside, slot);
+	}
 	// ITM-14: each piece where it makes sense -- a door in a doorway, bars in a window, a desk against a wall
 	if (def !== undefined) {
 		const fit = fitBlocker(world, def, r);
@@ -525,6 +585,9 @@ export function settleGhost(
 	r: PlaceRect,
 	from?: { x: number; y: number },
 ): PlaceRect {
+	// EDI-34: a solar panel aimed over a house goes up on the roof where it is aimed (or is refused there): it never
+	// slides off the roof into the yard, and whose roof it is the builder's slot says, which the slide does not know
+	if (def.tag === "solar" && buildingAt(world, r.x + r.w / 2, r.y + r.h / 2) !== undefined) return r;
 	const fits = (x: number, y: number): boolean =>
 		placementBlocker(world, { x, y, w: r.w, h: r.h }, NO_BODIES, NO_BODIES, def, from) === undefined;
 	if (fits(r.x, r.y)) return r;
@@ -612,11 +675,20 @@ export function placeBlockText(b: PlaceBlock): string {
 	if (b === "fitOpening") return "Indoors, barricades go in a doorway or a window";
 	if (b === "fitWall") return "Put it against a wall";
 	if (b === "fitOutdoors") return "Only outdoors";
+	if (b === "fitRoof") return "Only outdoors, or on your own roof";
+	if (b === "roofFull") return "Your roof holds 4 solar panels";
 	return "Something is in the way";
 }
 
-/** the solid a placed construction becomes (doors start closed; lamps off, fires lit) */
-export function placedSolid(def: PlaceableDef, r: PlaceRect, rot: number): Omit<Solid, "id"> {
+/**
+ * the solid a placed construction becomes (doors start closed; lamps off, fires lit); with the `world`, a solar panel
+ * over a house stands on its roof (EDI-34): passable, so the rooms under it stay as they were
+ */
+export function placedSolid(def: PlaceableDef, r: PlaceRect, rot: number, world?: WorldData): Omit<Solid, "id"> {
+	const roof =
+		world !== undefined &&
+		def.tag === "solar" &&
+		roofOf(world, { tags: def.tag, x: r.x, y: r.y, w: r.w, h: r.h }) !== undefined;
 	return {
 		kind: def.kind,
 		x: r.x,
@@ -630,7 +702,7 @@ export function placedSolid(def: PlaceableDef, r: PlaceRect, rot: number): Omit<
 		rot,
 		open: def.kind === "door" || def.kind === "iron_door" ? false : undefined,
 		powered: def.powered,
-		passable: def.passable,
+		passable: roof ? true : def.passable,
 	};
 }
 

@@ -1584,7 +1584,7 @@ if (args.place !== undefined) {
 			console.log(`  --place ${spec}: refused (${why})`);
 			continue;
 		}
-		addSolid(world, { ...PLC.placedSolid(def, r, rot ?? 0), placeable: Number(idText), owner: 0 });
+		addSolid(world, { ...PLC.placedSolid(def, r, rot ?? 0, world), placeable: Number(idText), owner: 0 });
 	}
 }
 // --forced "<x>,<y>;...": the town's locked door nearest each point (within 120 u) forced open (EDI-35): it falls on the

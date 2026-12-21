@@ -281,6 +281,21 @@ section("A3. generators: the sun by day (half in the rain), the reactor always, 
 	);
 	checkNear(measure(ID.solar, { dayTime: 23 }), 0, 0.001, "at 23:00: nothing");
 	checkNear(measure(ID.solar, { dayTime: 12, rain: true }), 3, 0.01, "at noon in the rain: half (3/s)");
+	{
+		// EDI-34: a panel on the roof of one's own house (placement.ts placedSolid lays it passable, over the rooms)
+		const g = gridFixture({ dayTime: 12 });
+		const box = g.place(ID.battery, 1000, 1000);
+		const roofPanel = g.place(ID.solar, 1100, 1000);
+		roofPanel.passable = true;
+		g.st(box).store = 0;
+		g.run(10);
+		checkNear(
+			g.st(box).store / 10,
+			4.5,
+			0.01,
+			"a solar panel on a house's roof at noon: 75 % of one in the open (4.5/s)",
+		);
+	}
 	checkNear(measure(ID.reactor, { dayTime: 23 }), 6, 0.01, "the nuclear reactor at 23:00: 6/s, always");
 	checkNear(
 		measure(ID.reactor, { dayTime: 12 }, { [POW.SKILL_ENGINEERING]: 1 }),

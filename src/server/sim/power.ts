@@ -64,6 +64,7 @@ import { isNightAt } from "shared/sim/clock";
 import { ownsWeapon, PlayerSaveData, SAVE_LIMITS } from "shared/game/save";
 import { PlayerState } from "shared/game/player";
 import { querySolids, Solid, WorldData } from "shared/game/world";
+import { ROOF_SOLAR_FACTOR } from "shared/sim/placement";
 import { SIM_HZ, SLOT_NONE } from "shared/net/mpConfig";
 import { WorldEv, WPowerSet } from "shared/net/protocol";
 
@@ -364,6 +365,8 @@ export class ServerPower {
 			if (g.def.source === "solar") {
 				// the sun shines by day (06:00-19:00, the hours `isNightAt` calls day); rain halves it
 				if (!isNightAt(this.clock.dayTime)) factor = this.clock.isRaining ? SOLAR_RAIN_FACTOR : 1;
+				// EDI-34: a panel on a house's roof gives ROOF_SOLAR_FACTOR of one in the open (the owner's 75 %)
+				if (g.solid.passable === true) factor *= ROOF_SOLAR_FACTOR;
 			} else if (g.def.source === "reactor") {
 				factor = 1;
 			} else {
