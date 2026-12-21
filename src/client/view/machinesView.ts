@@ -446,8 +446,9 @@ export class MachinesView {
 		const hit = s.hitShake ?? 0;
 		if (hit > 0 && !this.reduceMotion) {
 			const amp = 4 * math.min(1, hit / 0.25);
-			cx += math.sin(this.clock * 70) * amp;
-			cy += math.cos(this.clock * 55) * amp * 0.6;
+			const t = this.clock;
+			cx += math.sin(t * 70) * amp;
+			cy += math.cos(t * 55) * amp * 0.6;
 		}
 		const z = Z.roof + 3;
 		const along = s.w >= s.h;
