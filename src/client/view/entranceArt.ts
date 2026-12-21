@@ -287,8 +287,10 @@ export class EntranceArt {
 				this.restOf(world, plan, b, o, leaf.kind, leaf.inward, outsideOnly, hand === "a" ? ONLY_A : ONLY_B, k);
 			}
 		}
-		// (EDI-35) a locked door, once forced: it falls on the step like a torn-off one (where none lies there already)
-		if (o.townDoor !== undefined && torn === undefined) {
+		// (EDI-35) a locked house door, once forced: it falls on the step like a torn-off one, in its own paint (the one
+		// it stood in, machinesView `drawTownDoor`). A shop's glass, a school's steel: forced, the doorway is just open
+		const leafKind = style.leaves[0]?.kind;
+		if (o.townDoor !== undefined && torn === undefined && (leafKind === "wood" || leafKind === "plank")) {
 			const hand = doorPick(o, 93, 2) === 0 ? "a" : "b";
 			const p = this.piece(o, `fallen:${hand}:${side}:${paint * 2 + doorPick(o, 95, 2)}`);
 			if (p !== undefined && this.clear(world, b, p, false)) plan.forced = p;
