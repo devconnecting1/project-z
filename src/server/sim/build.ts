@@ -270,7 +270,7 @@ export class ServerBuild {
 		if (this.total >= MAX_BUILDS_PER_SERVER) return this.refuse(p, "capServer");
 		// a barricade or a door aimed at a doorway or a window fills it (EDI-13): the same snap as the client's ghost
 		const r = placeGhost(this.world, def, state.x, state.y, state.angle, p.rot, p.prevX, p.prevY).rect;
-		if (!placementValid(this.world, r, players, zombies, def, state)) return this.refuse(p, "invalid");
+		if (!placementValid(this.world, r, players, zombies, def, state, slot)) return this.refuse(p, "invalid");
 		const rot = p.rot;
 		const shape = placedSolid(def, r, rot);
 		// MP-24: never the piece that closes a ring around a living survivor. What cannot close a ring is what the

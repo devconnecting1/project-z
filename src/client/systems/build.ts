@@ -1,3 +1,4 @@
+import { selfSlot } from "../net/selfSlot";
 import { COLORS, Z } from "shared/engine/colors";
 import { Camera } from "shared/engine/camera";
 import { Renderer } from "shared/engine/renderer";
@@ -137,7 +138,9 @@ export class BuildSystem {
 		this.ghostTag = def.tag;
 		this.ghostTurned = def.rotatable && g.w !== def.w;
 		this.hasGhost = true;
-		this.ghostBlock = placementBlocker(refs.world, g, refs.players, refs.zombies, def, p);
+		// EDI-34: someone else's house is theirs to build in (the slot the server gave us; -1 offline: no houses)
+		const me = selfSlot();
+		this.ghostBlock = placementBlocker(refs.world, g, refs.players, refs.zombies, def, p, me >= 0 ? me : undefined);
 		this.ghostValid = this.ghostBlock === undefined;
 	}
 

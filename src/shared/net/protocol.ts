@@ -225,6 +225,12 @@
  *     every fixture the server has TOUCHED (server/net/replication.ts `welcomeWorld`), empty or filled again, and nothing for
  *     the rest. The stock itself (how many pieces are left) never leaves the server. C→S nothing: a blow or an E on an
  *     empty one is refused ("empty"), and the HUD already said "Nothing left".
+ * 29. (EDI-34, a house of one's own) One more world event, `BuildingOwner{id u32, owner u8}`, 6 B with the tag: a
+ *     house of the generated map (id < DYNAMIC_ID_BASE) is a survivor's (their slot), held for them while they are out
+ *     of the world (CLAIM_AWAY_WIRE, 254), or the town's again (SLOT_NONE). GLOBAL and idempotent, like a DoorSet:
+ *     every client's build ghost asks whose house it stands in. The furniture a claim takes apart goes out as the
+ *     SolidRemove of each piece -- static ids, which the mirror already resolves -- and a newcomer's WorldInit carries
+ *     those SolidRemoves first, then one BuildingOwner per claimed house (server/sim/claims.ts `initAll`).
  */
 import {
 	NetReader,
@@ -1314,7 +1320,7 @@ function writeFxEvent(w: NetWriter, e: FxEvent): void {
 		case FxType.ProjSpawn:
 			w.u16(e.projId);
 			w.u8(clampInt(e.kind, 1, PROJ_KIND_MAX));
-			w.u8(slotOrNone(e.owner));
+			w.u8(e.owner === CLAIM_AWAY_WIRE ? CLAIM_AWAY_WIRE : slotOrNone(e.owner));
 			w.pos(e.x);
 			w.pos(e.y);
 			w.angle16(e.angle);
@@ -1531,6 +1537,8 @@ export const WorldEv = {
 	PlayerTally: 18,
 	/** (ELE-01..08) an electric build's state: working, the level of its store, a drone in the air and its survivor */
 	PowerSet: 19,
+	/** (EDI-34) a house became a survivor's, or went back to the town */
+	BuildingOwner: 20,
 } as const;
 
 /** SolidAdd.state / DoorSet.state */
@@ -1689,6 +1697,21 @@ export interface WPowerSet {
 	state: number;
 	/** the slot a drone in the air escorts; SLOT_NONE for everything else (and required iff the Flying bit is set) */
 	pilot: number;
+}
+
+/**
+ * (EDI-34) A house of the generated map is a survivor's (`owner` their slot) or nobody's (SLOT_NONE). GLOBAL like a
+ * DoorSet, and idempotent: a newcomer's WorldInit carries one per claimed house, after the SolidRemoves of the
+ * furniture the claim took apart (shared/sim/claim.ts, server/sim/claims.ts). 6 B.
+ */
+/** (EDI-34) the owner byte of a house whose survivor is out of the world (shared/sim/claim.ts CLAIM_AWAY) */
+export const CLAIM_AWAY_WIRE = 254;
+
+export interface WBuildingOwner {
+	t: typeof WorldEv.BuildingOwner;
+	/** the building record's id (static: the generated map's) */
+	id: number;
+	owner: number;
 }
 
 export interface WItemAdd {
@@ -1866,7 +1889,8 @@ export type WorldEvent =
 	| WPlayerProfile
 	| WWorldReset
 	| WPlayerTally
-	| WPowerSet;
+	| WPowerSet
+	| WBuildingOwner;
 
 export interface WorldBatch {
 	tick: number;
@@ -1884,7 +1908,7 @@ function writeWorldEvent(w: NetWriter, e: WorldEvent): void {
 			w.u8(clampInt(e.rot, 0, ROT_MAX));
 			w.frac8(e.hp);
 			w.u8(clampInt(e.state, 0, 255) & SOLID_STATE_MASK);
-			w.u8(slotOrNone(e.owner));
+			w.u8(e.owner === CLAIM_AWAY_WIRE ? CLAIM_AWAY_WIRE : slotOrNone(e.owner));
 			break;
 		case WorldEv.SolidRemove:
 			w.u32(e.id);
@@ -1914,6 +1938,10 @@ function writeWorldEvent(w: NetWriter, e: WorldEvent): void {
 			w.u8(powerFlying(state) ? slotOrNone(e.pilot) : SLOT_NONE);
 			break;
 		}
+		case WorldEv.BuildingOwner:
+			w.u32(e.id);
+			w.u8(e.owner === CLAIM_AWAY_WIRE ? CLAIM_AWAY_WIRE : slotOrNone(e.owner));
+			break;
 		case WorldEv.ItemAdd:
 			w.u32(e.id);
 			w.u8(clampInt(e.kind, 1, ITEM_KIND_MAX));
@@ -2047,6 +2075,12 @@ function readWorldEvent(r: NetReader): WorldEvent | undefined {
 		if (id < DYNAMIC_ID_BASE || state > POWER_STATE_MASK || !validSlotOrNone(pilot)) return undefined;
 		if (powerFlying(state) !== (pilot !== SLOT_NONE)) return undefined;
 		return { t: WorldEv.PowerSet, id, state, pilot };
+	} else if (t === WorldEv.BuildingOwner) {
+		const id = r.u32();
+		const owner = r.u8();
+		// a building of the generated map (never a construction), and a real slot or nobody
+		if (id < 1 || id >= DYNAMIC_ID_BASE || !(validSlotOrNone(owner) || owner === CLAIM_AWAY_WIRE)) return undefined;
+		return { t: WorldEv.BuildingOwner, id, owner };
 	} else if (t === WorldEv.ItemAdd) {
 		const id = r.u32();
 		const kind = r.u8();

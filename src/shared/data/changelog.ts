@@ -342,6 +342,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Every item has its own picture in the Bag now: 67 items that shared their group's drawing (the golden weapons, the AK-40, the outfits, the pets, the generators, the night desks and more) got one of their own, so no two items look the same.",
 					"Crafting works like a workbench now: the backpack crafts what your hands can make (the stick, the stone axe, the craft desk, fires, the bandage and the wooden barricade), and pressing E at a craft desk, the Pro craft desk, a fire, the cooker or the furnace opens its own recipes. Repairing the desk or lighting the fire is a button in that window.",
 					"Building goes where you aim, with no grid: a piece aimed against a wall or beside a sofa slides into the nearest spot where it fits, so nearly every free spot takes it. Nothing can be built on the other side of a wall from you any more.",
+					"Make a house your own: search it, clear the zombies out, then hold E inside for 5 seconds. Its furniture turns into wood, only you can build inside, and a flag on the roof shows whose house it is. One house each; the horde still gets in.",
 				],
 			},
 			{

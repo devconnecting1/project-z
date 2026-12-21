@@ -451,7 +451,8 @@ function worldStateEvent(e: WorldEvent): boolean {
 		t === WorldEv.DoorSet ||
 		t === WorldEv.SolidHp ||
 		t === WorldEv.LightSet ||
-		t === WorldEv.PowerSet
+		t === WorldEv.PowerSet ||
+		t === WorldEv.BuildingOwner
 	);
 }
 
@@ -770,6 +771,12 @@ export class Replicator {
 			}
 			if (isDoor(solid) ? solid.open !== true : !(windowBroken(solid) && hadGlass(solid))) continue;
 			this.queueFor(sp.slot, { t: WorldEv.DoorSet, id: solid.id, state: SolidState.Open });
+		}
+		// (EDI-34) the furniture claims took apart (the mirror generated it), then who owns which house
+		const claims = this.sim.interaction?.claims;
+		if (claims !== undefined) {
+			const evs = new Array<WorldEvent>();
+			for (const e of claims.initAll(evs)) this.queueFor(sp.slot, e);
 		}
 		const items = this.sim.items;
 		if (items === undefined) return;

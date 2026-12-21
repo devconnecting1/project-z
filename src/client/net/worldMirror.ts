@@ -23,7 +23,7 @@
  *
  * Pure module: no Instances, no services. tools/test-items.mjs drives it with the server's own deltas.
  */
-import { DYNAMIC_ID_BASE } from "shared/net/mpConfig";
+import { DYNAMIC_ID_BASE, SLOT_NONE } from "shared/net/mpConfig";
 import { SolidState, WorldEv, WorldEvent } from "shared/net/protocol";
 import {
 	addSolid,
@@ -38,12 +38,13 @@ import {
 import { fortifies, openingAt, PLACEABLES, PlaceableDef, placedSolid, PlaceRect } from "shared/sim/placement";
 import { isDoor, isMapItem, isYardContainer } from "shared/sim/interactQuery";
 import { isPortico } from "shared/sim/vault";
+import { clearLooseDecor } from "shared/sim/claim";
 import { hadGlass, isWindow, setWindowGlass } from "shared/game/windows";
 import { itemGone, lootGone } from "../systems/pickups";
 
 /** is this one of the interactive-world deltas the mirror applies? */
 export function isMirrorEvent(e: WorldEvent): boolean {
-	return e.t >= WorldEv.SolidAdd && e.t <= WorldEv.LootFlag;
+	return (e.t >= WorldEv.SolidAdd && e.t <= WorldEv.LootFlag) || e.t === WorldEv.BuildingOwner;
 }
 
 /** what a building flagged by LootFlag holds on this client: something, never what (§4.3) */
@@ -186,6 +187,15 @@ export function applyMirrorEvent(world: WorldData, e: WorldEvent): void {
 		const had = (b.lootItems?.size() ?? 0) > 0;
 		b.lootItems = e.hasLoot ? lootPlaceholder() : [];
 		if (had && !e.hasLoot) lootGone();
+		return;
+	}
+	if (e.t === WorldEv.BuildingOwner) {
+		// (EDI-34) a house became a survivor's or went back to the town; its furniture went in SolidRemoves before it
+		const b = ix.solids.get(e.id);
+		if (b === undefined || b.kind !== "building") return;
+		b.claimOwner = e.owner === SLOT_NONE ? undefined : e.owner;
+		// its chairs and papers went with the furniture (they are drawn, not solids: no SolidRemove names them)
+		clearLooseDecor(b);
 	}
 }
 
@@ -198,6 +208,9 @@ export function resetMirror(world: WorldData): void {
 	const ix = indexOf(world);
 	const built = new Array<Solid>();
 	for (const s of world.solids) {
+		// (EDI-34) every house back to the town's: the WorldInit names the ones survivors own. Furniture a claim took
+		// apart stays gone -- the server never puts it back -- and the WorldInit's SolidRemoves for it change nothing.
+		if (s.kind === "building") s.claimOwner = undefined;
 		if (s.id >= DYNAMIC_ID_BASE || s.placeable !== undefined) built.push(s);
 		else if (isDoor(s)) s.open = false;
 		// a bank's alarm bell (EDI-24): silent until the WorldInit says it rings

@@ -8345,6 +8345,139 @@ section("G14. E at a craft station opens its window, and what E did there is the
 	);
 });
 
+section(
+	"G15. a house of one's own: hold E in a searched house, its furniture becomes wood, only you build in it (EDI-34)",
+	() => {
+		const CL = require(join(SRC, "shared/sim/claim.ts"));
+		const { ServerClaims } = require(join(SRC, "server/sim/claims.ts"));
+		const { WorldOut } = require(join(SRC, "server/sim/worldOut.ts"));
+		const Mirror = require(join(SRC, "client/net/worldMirror.ts"));
+		const PLC = require(join(SRC, "shared/sim/placement.ts"));
+		const town = W.generateTown(7331);
+		const houses = town.solids.filter(s => CL.isClaimableKind(s));
+		const pieces = [];
+		const house = houses.find(h => CL.furnitureOf(town, h, pieces).length >= 4);
+		check(houses.length > 50 && house !== undefined, "the town has houses to claim, with furniture in them");
+		const nFurn = CL.furnitureOf(town, house, []).length;
+		// a point inside the house, clear of its furniture
+		let at;
+		for (let y = house.y + 40; y < house.y + house.h - 40 && at === undefined; y += 8) {
+			for (let x = house.x + 40; x < house.x + house.w - 40; x += 8) {
+				if (W.buildingAt(town, x, y) !== house) continue;
+				if (W.querySolids(town, x - 1, y - 1, x + 1, y + 1).some(q => q.kind !== "building")) continue;
+				at = { x, y };
+				break;
+			}
+		}
+		check(at !== undefined, "a spot to stand in the house");
+		// not searched yet: E there is the search, never a claim
+		house.lootItems = [{ kind: 4, id: 23, count: 3 }];
+		check(
+			CL.claimHouseAt(town, at.x, at.y, 0) === undefined,
+			"a house with loot left is searched first, not claimed",
+		);
+		house.lootItems = [];
+		check(
+			CL.claimHouseAt(town, at.x, at.y, 0) === house,
+			"a searched house, with nothing else at hand, is the claim",
+		);
+		const out = new WorldOut();
+		let zombies = [];
+		const claims = new ServerClaims({ world: town, out, zombies: () => zombies });
+		const save = bareSave();
+		const body = Ply.createPlayer(save, at.x, at.y);
+		// the client cannot tell "searched" from "not rolled yet"; the server can
+		house.lootTimer = 0;
+		checkEq(claims.press(0, save, house, []).why, "loot", "a house the town never rolled is not searched");
+		house.lootTimer = 12;
+		const z = createZombie(1, at.x + 4, at.y, 1);
+		checkEq(claims.press(0, save, house, [z]).why, "zombies", "a zombie inside: clear it out first");
+		checkEq(claims.press(0, save, house, []).kind, "claiming", "searched and empty: E starts the claim");
+		// let go too early: it stops
+		for (let t = 0; t < 1; t += 0.05) {
+			claims.hold(0, body, false);
+			claims.step(0.05);
+		}
+		check(!claims.claiming(0) && house.claimOwner === undefined, "E let go stops the claim");
+		claims.press(0, save, house, []);
+		for (let t = 0; t < CL.CLAIM_HOLD_S + 0.2; t += 0.05) {
+			claims.hold(0, body, true);
+			claims.step(0.05);
+		}
+		const sent = out.take([]).map(p => p.ev);
+		const removes = sent.filter(e => e.t === P.WorldEv.SolidRemove);
+		const owner = sent.find(e => e.t === P.WorldEv.BuildingOwner);
+		check(
+			house.claimOwner === 0 &&
+				CL.furnitureOf(town, house, []).length === 0 &&
+				removes.length === nFurn &&
+				owner !== undefined &&
+				owner.owner === 0 &&
+				INV.countItem(save, ItemKind.Etc, CL.CLAIM_WOOD_INDEX) === nFurn * CL.CLAIM_WOOD_PER_PIECE,
+			`held ${CL.CLAIM_HOLD_S} s: the house is ours, its ${nFurn} pieces of furniture gone and turned into wood`,
+			`owner ${house.claimOwner}, ${removes.length} removes, wood ${INV.countItem(save, ItemKind.Etc, CL.CLAIM_WOOD_INDEX)}`,
+		);
+		check(house.lootTimer === Infinity || house.lootTimer > 1e9, "the town's loot no longer grows back in it");
+		// one each
+		const other = houses.find(h => h !== house);
+		other.lootItems = [];
+		other.lootTimer = 12;
+		checkEq(claims.press(0, save, other, []).why, "already", "one house per survivor");
+		checkEq(claims.press(1, save, house, []).why, "taken", "somebody else's house is not claimed again");
+		// only the owner builds inside
+		const turret = PLACEABLES[2];
+		const r = { x: at.x - turret.w / 2, y: at.y - turret.h / 2, w: turret.w, h: turret.h };
+		check(
+			PLC.placementBlocker(town, r, [], [], turret, undefined, 1) === "owned" &&
+				PLC.placementBlocker(town, r, [], [], turret, undefined, 0) !== "owned" &&
+				LANG_TABLE.indexOf(PLC.placeBlockText("owned")) >= 0,
+			"another survivor's ghost in the house is red, with its reason; the owner's is not refused for it",
+		);
+		// the wire: BuildingOwner round-trips, and a newcomer's mirror is told everything
+		const enc = P.encodeWorld({
+			tick: 1,
+			events: [owner, { t: P.WorldEv.BuildingOwner, id: house.id, owner: CL.CLAIM_AWAY }],
+		});
+		const dec = P.decodeWorld(enc.packets[0]);
+		check(
+			dec !== undefined && dec.events[0].owner === 0 && dec.events[1].owner === CL.CLAIM_AWAY,
+			"BuildingOwner travels: a slot, and away",
+		);
+		const mirror = W.generateTown(7331);
+		const mHouse = mirror.solids.find(q => q.id === house.id);
+		for (const e of claims.initAll([])) Mirror.applyMirrorEvent(mirror, e);
+		check(
+			mHouse.claimOwner === 0 && CL.furnitureOf(mirror, mHouse, []).length === 0,
+			"a newcomer's town: the furniture gone, the house its owner's",
+		);
+		Mirror.resetMirror(mirror);
+		check(mHouse.claimOwner === undefined, "a new WorldInit starts every house as the town's");
+		// the owner leaves: away, then the town's again after the grace
+		const users = { 0: 100 };
+		const claims2 = new ServerClaims({ world: mirror, out: new WorldOut(), userOf: s => users[s] });
+		mHouse.lootItems = [];
+		mHouse.lootTimer = 12;
+		claims2.press(0, save, mHouse, []);
+		for (let t = 0; t < CL.CLAIM_HOLD_S + 0.2; t += 0.05) {
+			claims2.hold(0, body, true);
+			claims2.step(0.05);
+		}
+		delete users[0];
+		claims2.step(1.01);
+		checkEq(mHouse.claimOwner, CL.CLAIM_AWAY, "the owner left: the house waits for them, nobody else's");
+		users[3] = 100;
+		claims2.step(1.01);
+		checkEq(mHouse.claimOwner, 3, "back in another slot: still theirs");
+		delete users[3];
+		for (let t = 0; t < CFG.BUILD_ABANDON_GRACE_S + 3; t += 1) claims2.step(1);
+		check(
+			mHouse.claimOwner === undefined && claims2.houseOfSlot(3) === undefined,
+			"away past the grace: the town's again",
+		);
+		zombies = [];
+	},
+);
+
 // ---------------------------------------------------------------- verdict
 
 console.log("");

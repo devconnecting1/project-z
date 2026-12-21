@@ -60,6 +60,8 @@ import { machineHint } from "./machineHints";
 import { gained, pressed, survivorAt, took } from "./pickups";
 import { fxMessage, GameRefs } from "./types";
 import { shatterWindow } from "./zombieAI";
+import { selfSlot } from "../net/selfSlot";
+import { CLAIM_HOLD_S, claimHouseAt, claimRefusal, claimRefusalText, houseOf } from "shared/sim/claim";
 
 /*
  * Using the world with E: pick up, open/close, light, shake a tree, search a car/bin, drain a gas pump, repair, loot a
@@ -300,6 +302,69 @@ function stepVaultWork(refs: GameRefs, dt: number): void {
 		vaultWork = 0;
 	}
 	vaultWork += dt;
+}
+
+// --- a house of one's own (EDI-34, shared/sim/claim.ts) -------------------------------------------------------
+
+/** seconds without E before this client's count of a claim stops (the server's CLAIM_GRACE_S) */
+const CLAIM_GRACE_S = 0.4;
+/**
+ * This client's own view of a claim: the house, the seconds of E held so far, the seconds since E was last down. The
+ * SERVER counts the real claim (server/sim/claims.ts) by the same rules; this only fills the pill's percentage.
+ */
+let claimAt: Solid | undefined;
+let claimWork = 0;
+let claimSince = math.huge;
+/** the house this survivor owned at the last frame (the pill says once when it becomes theirs) */
+let ownedLast: Solid | undefined;
+
+/** the house E would claim from where `by` stands, online only (the claim is the server's) */
+function claimHouse(refs: GameRefs, by: PlayerState): Solid | undefined {
+	const me = selfSlot();
+	if (!serverOwnsWorld() || me < 0 || by.dead) return undefined;
+	return claimHouseAt(refs.world, by.x, by.y, me);
+}
+
+/** the pill inside a house that could be claimed: why not, how far the claim has gone, or what E does */
+function claimHint(refs: GameRefs, b: Solid): string | undefined {
+	const lang = refs.save.settings.langType;
+	const me = selfSlot();
+	const why = claimRefusal(b, me, houseOf(refs.world, me), refs.zombies);
+	if (why !== undefined) {
+		const t = claimRefusalText(why);
+		return t !== undefined ? langGet(t, lang) : undefined;
+	}
+	if (claimAt === b && claimSince <= CLAIM_GRACE_S) {
+		const pct = math.floor(math.min(1, claimWork / CLAIM_HOLD_S) * 100);
+		return `E: ${langGet("Claiming house", lang)} ${pct}%`;
+	}
+	return "E: Claim this house (hold)";
+}
+
+/** the claim, as this client sees it: E held inside the house; and the word once the server says it is ours */
+function stepClaimWork(refs: GameRefs, dt: number): void {
+	const input = refs.input as InputState | undefined;
+	const p = refs.player as PlayerState | undefined;
+	if (p !== undefined && serverOwnsWorld()) {
+		const mine = houseOf(refs.world, selfSlot());
+		if (mine !== undefined && mine !== ownedLast) {
+			fxMessage(refs, langGet("This house is yours now", refs.save.settings.langType), p);
+		}
+		ownedLast = mine;
+	}
+	if (input !== undefined && input.keyE) claimSince = 0;
+	else claimSince += dt;
+	const b = claimSince <= CLAIM_GRACE_S && p !== undefined ? claimHouse(refs, p) : undefined;
+	if (b === undefined || claimRefusal(b, selfSlot(), houseOf(refs.world, selfSlot()), refs.zombies) !== undefined) {
+		claimAt = undefined;
+		claimWork = 0;
+		return;
+	}
+	if (claimAt !== b) {
+		claimAt = b;
+		claimWork = 0;
+	}
+	claimWork += dt;
 }
 
 /**
@@ -592,6 +657,10 @@ export function interactHint(refs: GameRefs, by: PlayerState = refs.player): str
 	// the server's query, full stacks passed over (ITM-07): a full stack never hides the door or the search behind it
 	const target = interactTarget(refs.world, by.x, by.y, noRoomIn(refs.save), spentSolidTest(refs.world));
 	if (target !== undefined) return hintFor(refs, target);
+	// EDI-34: standing in a searched house with nothing else at hand -- E held makes it yours (before the glass: a press
+	// in a house you are claiming must never smash its window)
+	const house = claimHouse(refs, by);
+	if (house !== undefined) return claimHint(refs, house);
 	// EDI-18, LEG-01: nothing else to do here, and a pane at hand -- the pill says what the press does, and that it is
 	// loud (the crash the street hears); only a press made under it breaks glass (`tryInteract`)
 	if (glassAtHand(refs, by) !== undefined) return WINDOW_HINT;
@@ -620,6 +689,11 @@ export class Interaction {
 		// what the hint named and what the server will pick: full stacks passed over (ITM-07)
 		const target = interactTarget(refs.world, by.x, by.y, noRoomIn(refs.save), spentSolidTest(refs.world));
 		if (target === undefined) {
+			// EDI-34: a press inside a house to claim is the claim (the server's, through the command's action edge)
+			if (claimHouse(refs, by) !== undefined) {
+				claimSince = 0;
+				return;
+			}
 			// EDI-18: nothing else to do here and a pane at hand (the pill said "E: Break window"): this press is for the
 			// glass. Online it says so on its command (HeldBit.Glass, carried with the edge: client/net/commands.ts) and the
 			// server breaks it; offline this client's own world does
@@ -730,6 +804,8 @@ export class Interaction {
 		survivorAt(refs.player.x, refs.player.y);
 		// the work at a bank's vault door, for the pill (EDI-24)
 		stepVaultWork(refs, dt);
+		// the claim of a house, for the pill (EDI-34)
+		stepClaimWork(refs, dt);
 		// F3: the fires burn on the server (LightSet), and the loot is rolled there (LootFlag); the walk-over too
 		if (serverOwnsWorld()) return;
 		this.walkOver(refs, dt);

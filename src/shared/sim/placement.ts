@@ -10,6 +10,7 @@ import { blocksShots, PLAYER_RADIUS, raycast, ZOMBIE_RADIUS } from "shared/game/
 import type { PlayerState } from "shared/game/player";
 import type { PlayerSaveData } from "shared/game/save";
 import { querySolids, Solid, SolidKind, WorldData } from "shared/game/world";
+import { claimBlocks } from "./claim";
 import { countItem } from "./inventory";
 
 export interface PlaceableDef {
@@ -271,7 +272,7 @@ export function openingAt(world: WorldData, x: number, y: number): PlaceRect | u
  * can: off the map, on a wall or anything else solid, in a building's doorway or right in front of it (only a barricade
  * or a door may go there, EDI-13), on a survivor, on a live zombie.
  */
-export type PlaceBlock = "edge" | "solid" | "doorway" | "wall" | "survivor" | "zombie";
+export type PlaceBlock = "edge" | "solid" | "doorway" | "wall" | "owned" | "survivor" | "zombie";
 
 export function placementBlocker(
 	world: WorldData,
@@ -280,12 +281,15 @@ export function placementBlocker(
 	zombies: ReadonlyArray<ZombieState>,
 	def?: PlaceableDef,
 	from?: { x: number; y: number },
+	slot?: number,
 ): PlaceBlock | undefined {
 	const gx = r.x;
 	const gy = r.y;
 	const w = r.w;
 	const h = r.h;
 	if (!(gx >= 0 && gy >= 0 && gx + w < world.width && gy + h < world.height)) return "edge";
+	// EDI-34: somebody else's house is theirs to build in -- the first thing said, whatever else is in the way there
+	if (claimBlocks(world, r, slot)) return "owned";
 	for (const s of querySolids(world, gx, gy, gx + w, gy + h)) {
 		// a parked vehicle is walked through, not built over: a wall on top would hide it for good
 		if (s.passable === true && s.tags !== "vehicle") continue;
@@ -337,8 +341,9 @@ export function placementValid(
 	zombies: ReadonlyArray<ZombieState>,
 	def?: PlaceableDef,
 	from?: { x: number; y: number },
+	slot?: number,
 ): boolean {
-	return placementBlocker(world, r, players, zombies, def, from) === undefined;
+	return placementBlocker(world, r, players, zombies, def, from, slot) === undefined;
 }
 
 /**
@@ -465,6 +470,7 @@ export function placeBlockText(b: PlaceBlock): string {
 	if (b === "zombie") return "A zombie is in the way";
 	if (b === "doorway") return "Keep the doorway clear";
 	if (b === "wall") return "A wall is in the way";
+	if (b === "owned") return "This house is someone else's";
 	return "Something is in the way";
 }
 

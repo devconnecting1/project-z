@@ -97,6 +97,11 @@ export interface Solid {
 	style?: number;
 	lootItems?: Array<{ kind: number; id: number; count: number }>;
 	lootTimer?: number;
+	/**
+	 * building only (EDI-34): the slot of the survivor whose house this is, or undefined -- the server's word, laid here
+	 * by the mirror from a `BuildingOwner` (shared/sim/claim.ts)
+	 */
+	claimOwner?: number;
 	powered?: boolean;
 	rot?: number;
 	destructible: boolean;

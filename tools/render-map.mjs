@@ -1537,6 +1537,20 @@ function renderOne(world, scene, outFile, opts) {
 }
 
 const world = generateTown(SEED);
+// --claim <x>,<y>[,theirs]: the house at (x, y) made a survivor's (EDI-34) -- its furniture taken apart, its flag on the
+// roof, green as the viewer's own or amber (`theirs`) as somebody else's; a checkout without houses of one's own ignores it
+if (args.claim !== undefined && existsSync(join(SRC, "shared/sim/claim.ts"))) {
+	const [cx, cy, who] = String(args.claim).split(",");
+	const CL = require(join(SRC, "shared/sim/claim.ts"));
+	const { removeSolid } = require(join(SRC, "shared/game/world.ts"));
+	const house = buildingAt(world, Number(cx), Number(cy));
+	if (house !== undefined) {
+		for (const f of CL.furnitureOf(world, house, [])) removeSolid(world, f);
+		if (CL.clearLooseDecor !== undefined) CL.clearLooseDecor(house);
+		house.claimOwner = who === "theirs" ? 1 : 0;
+		require(join(SRC, "client/net/selfSlot.ts")).setSelfSlot(0);
+	}
+}
 const artOn = useLocalArt(!args.flags.has("no-art"));
 const opts = {
 	actors: !args.flags.has("no-actors"),
