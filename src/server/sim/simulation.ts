@@ -665,6 +665,11 @@ export class ServerSimulation {
 				// MON-05 "Safecracker": the survivor whose work made a vault give way (EDI-24), in a run that pays
 				onVaultCracked: (_door, slot) => this.creditVaultCracked(slot),
 				windows,
+				// EDI-34: a house is the ACCOUNT's (MP-24, like a construction); a claim's last look at the zombies, and the
+				// clock its loot comes back on once given back, read when they run
+				userOf: slot => this.bySlot.get(slot)?.userId,
+				zombies: () => this.horde?.zombies ?? EMPTY_ZOMBIES,
+				hours: () => gameHours(this.clock.day, this.clock.dayTime),
 				// IA-02: a door turning is heard by the next zombie over; EDI-24: the bank vault's work, its door giving
 				// way and its alarm
 				noise: (x, y, radius, shot) => {

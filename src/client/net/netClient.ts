@@ -45,6 +45,7 @@
  *   6. send        one Input packet per command of step 4 (it + the 2 before it), with the view time of step 5
  *   7. present     bleed the visual offset off and write the drawn position onto the survivor
  */
+import { setSelfSlot } from "./selfSlot";
 import { GameRefs } from "../systems/types";
 import { applyPowerSet, resetPowerMirror } from "../systems/powerMirror";
 import { RemotePlayerView } from "./netTypes";
@@ -548,7 +549,10 @@ function applyWorldEvent(e: WorldEvent, batchTick: number): void {
 			life: 0,
 		});
 		// this is how a client learns its own slot (§4.4: the newcomer's roster includes itself)
-		if (e.userId === Players.LocalPlayer.UserId) mySlot = e.slot;
+		if (e.userId === Players.LocalPlayer.UserId) {
+			mySlot = e.slot;
+			setSelfSlot(mySlot);
+		}
 		return;
 	}
 	if (e.t === WorldEv.PlayerProfile) {
@@ -574,7 +578,10 @@ function applyWorldEvent(e: WorldEvent, batchTick: number): void {
 	if (e.t === WorldEv.PlayerLeft) {
 		roster.delete(e.slot);
 		snapshots.forget(e.slot);
-		if (e.slot === mySlot) mySlot = -1;
+		if (e.slot === mySlot) {
+			mySlot = -1;
+			setSelfSlot(mySlot);
+		}
 		return;
 	}
 	if (e.t === WorldEv.PlayerLife) {
@@ -1291,6 +1298,7 @@ export function netDisconnect(): void {
 	mirrorArmed = false;
 	serverMapHash = undefined;
 	mySlot = -1;
+	setSelfSlot(mySlot);
 	startedAt = 0;
 	warnedSlow = false;
 	roster.clear();

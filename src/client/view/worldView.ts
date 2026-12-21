@@ -49,8 +49,9 @@ import {
 	Solid,
 	WorldData,
 } from "shared/game/world";
-import { drawBuildingSign, drawPriceSign } from "./buildingSigns";
+import { drawBuildingSign, drawClaimFlag, drawPriceSign } from "./buildingSigns";
 import { drawParkedVehicle } from "./vehicleView";
+import { selfSlot } from "../net/selfSlot";
 import {
 	drawBankRoof,
 	drawPortico,
@@ -1104,6 +1105,22 @@ export class WorldView {
 		);
 		// the bank's stone parapet and the laylight over its hall (EDI-24, ./townView.ts)
 		if (s.buildingType === 22) drawBankRoof(r, cam, v, s, a);
+		// a house of one's own flies its flag (EDI-34): green over ours, amber over somebody else's
+		const owner = s.claimOwner;
+		if (owner !== undefined) {
+			drawClaimFlag(
+				r,
+				cam,
+				v,
+				s.mainWing ?? s,
+				s.doorSide ?? "bottom",
+				s.doorX ?? s.x + s.w / 2,
+				s.doorY ?? s.y + s.h,
+				owner === selfSlot(),
+				a,
+				this.shadow,
+			);
+		}
 	}
 
 	private drawWall(r: Renderer, cam: Camera, s: Solid): void {

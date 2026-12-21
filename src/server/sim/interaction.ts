@@ -46,8 +46,10 @@ import { isMachine } from "shared/data/power";
 import { WINDOW_REACH } from "shared/game/windows";
 import * as Noise from "shared/sim/ai/noise";
 import { inVault, isVaultBox, isVaultDoor } from "shared/sim/vault";
+import { claimHouseAt, ClaimRefusal } from "shared/sim/claim";
 import { ServerItems } from "./items";
 import type { MachineOutcome } from "./power";
+import { ServerClaims } from "./claims";
 import { ServerVaults } from "./vault";
 import { ServerWindows, WINDOW_REACH_SLACK } from "./windows";
 import { WorldOut } from "./worldOut";
@@ -102,6 +104,10 @@ export type InteractOutcome =
 	| { kind: "vault"; solid: Solid; progress: number }
 	/** a window's glass broken on purpose (EDI-18): the crash, the open frame (server/sim/windows.ts) */
 	| { kind: "window"; solid: Solid }
+	/** (EDI-34) E held inside a searched house: `progress` seconds of CLAIM_HOLD_S so far (server/sim/claims.ts) */
+	| { kind: "claim"; house: Solid; progress: number }
+	/** (EDI-34) the house cannot be claimed now, and why */
+	| { kind: "claimRefused"; house: Solid; why: ClaimRefusal }
 	| { kind: "refused"; why: "range" | "blocked" | "material" | "empty" | "cooldown" | "taken" | "full" | "rate" };
 
 /** what E does on an electric build (server/sim/power.ts `ServerPower.act`); undefined = the ordinary E */
@@ -138,6 +144,12 @@ export interface ServerInteractionOptions {
 	noise?: (x: number, y: number, radius: number, shot?: boolean) => void;
 	/** a bank vault gave way, cracked by the survivor in `slot` (EDI-24) */
 	onVaultCracked?: (door: Solid, slot: number) => void;
+	/** (EDI-34, MP-24) the account in `slot`: a house is owned by the account, not the slot */
+	userOf?: (slot: number) => number | undefined;
+	/** (EDI-34) the live zombies, for a claim's last look; undefined (no horde, a test): none */
+	zombies?: () => ReadonlyArray<ZombieState>;
+	/** (EDI-34) the world clock in game hours: a house given back refills on the town's timer */
+	hours?: () => number;
 }
 
 /** the world as the resolver needs to see it for one press */
@@ -187,6 +199,8 @@ export class ServerInteraction {
 	private readonly vaultBoxes = new Map<number, Solid>();
 	/** the bank's vault: the work at its door, the door giving way, the alarm (EDI-24) */
 	readonly vaults: ServerVaults;
+	/** a house of one's own: the claims in progress, the owners, the houses given back (EDI-34) */
+	readonly claims: ServerClaims;
 
 	constructor(options: ServerInteractionOptions) {
 		this.world = options.world;
@@ -207,6 +221,15 @@ export class ServerInteraction {
 			reach: (body, door) => this.inReach(body, door, DOOR_REACH),
 			onCracked: options.onVaultCracked,
 		});
+		this.claims = new ServerClaims({
+			world: options.world,
+			out: options.out,
+			fx: options.fx,
+			onSolidChanged: options.onSolidChanged,
+			userOf: options.userOf,
+			zombies: options.zombies,
+			hours: options.hours,
+		});
 	}
 
 	/**
@@ -215,6 +238,7 @@ export class ServerInteraction {
 	 */
 	hold(slot: number, body: PlayerState, save: PlayerSaveData, held: boolean): void {
 		this.vaults.hold(slot, body, save, held);
+		this.claims.hold(slot, body, held);
 	}
 
 	/** §9.3: the run of the survivor in `slot` still earns achievements */
@@ -239,6 +263,14 @@ export class ServerInteraction {
 		// or the repair behind it (review of 1186a83, M1); the client's hint passes the same check
 		const target = interactTarget(this.world, p.x, p.y, noRoomIn(ctx.save), spentSolidTest(this.world));
 		if (target === undefined) {
+			// (EDI-34) standing in a searched house with nothing else at hand: E held makes it yours
+			const house = claimHouseAt(this.world, p.x, p.y, ctx.slot);
+			if (house !== undefined) {
+				this.pressCd.set(ctx.slot, PRESS_COOLDOWN_S);
+				const got = this.claims.press(ctx.slot, ctx.save, house, ctx.zombies);
+				if (got.kind === "refused") return { kind: "claimRefused", house, why: got.why };
+				return { kind: "claim", house, progress: got.progress };
+			}
 			// nothing else in reach: say why the item did not come (spends no cooldown, changes nothing)
 			const full = nearestGroundItem(this.world, p.x, p.y);
 			return full !== undefined ? { kind: "refused", why: "full" } : { kind: "none" };
@@ -468,6 +500,7 @@ export class ServerInteraction {
 		decay(this.pressCd, dt);
 		decay(this.toggleCd, dt);
 		this.vaults.step(dt);
+		this.claims.step(dt);
 		this.publishLootFlags(players, slots);
 		this.fireTick += dt;
 		if (this.fireTick < FIRE_STEP_S) return;
@@ -560,6 +593,7 @@ export class ServerInteraction {
 		this.lootSeen.delete(slot);
 		this.pressCd.delete(slot);
 		this.vaults.remove(slot);
+		this.claims.remove(slot);
 	}
 
 	// ---------------------------------------------------------------- internals

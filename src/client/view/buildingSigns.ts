@@ -429,6 +429,69 @@ export function drawBuildingSign(
 	drawWear(r, cam, q.x, q.y, colsOf(sign), rowsOf(sign), roof, alpha);
 }
 
+// ------------------------------------------------------------------ a house of one's own (EDI-34)
+
+/** the flag's cloth: green over the viewer's own house, amber over somebody else's (read at a glance, never red) */
+const FLAG_MINE = Color3.fromRGB(86, 176, 92);
+const FLAG_THEIRS = Color3.fromRGB(214, 160, 64);
+const FLAG_POLE = Color3.fromRGB(58, 52, 46);
+/** the pole's height (as its shadow sees it) and the cloth's size, in world units */
+const FLAG_POLE_H = 44;
+const FLAG_W = 36;
+const FLAG_H = 22;
+/** how far in from the facade the pole stands, and how far beside the main door */
+const FLAG_INSET = 14;
+const FLAG_BESIDE = 72;
+
+/**
+ * A claimed house (shared/sim/claim.ts) flies a small flag from its roof, at the corner beside the main door's wall:
+ * the street reads whose house is whose without a label hiding a zombie (LEG-03). Under the roof's own opacity, so it
+ * fades with the roof when the survivor walks in, like a sign. A handful of sprites, nothing allocated.
+ */
+export function drawClaimFlag(
+	r: Renderer,
+	cam: Camera,
+	v: ViewRect,
+	roof: Rect,
+	side: DoorSide,
+	doorX: number,
+	doorY: number,
+	mine: boolean,
+	alpha: number,
+	shadow: (x: number, y: number, len: number) => { x: number; y: number },
+): void {
+	if (alpha <= 0.01) return;
+	// on the roof's edge over the main door, a little beside it (the street looks at that wall), kept on the roof
+	const vertical = side === "left" || side === "right";
+	let px = vertical ? (side === "left" ? roof.x + FLAG_INSET : roof.x + roof.w - FLAG_INSET) : doorX + FLAG_BESIDE;
+	let py = vertical
+		? doorY + FLAG_BESIDE
+		: side === "top"
+			? roof.y + FLAG_INSET + FLAG_POLE_H
+			: roof.y + roof.h - FLAG_INSET;
+	px = math.clamp(px, roof.x + FLAG_INSET, roof.x + roof.w - FLAG_INSET - FLAG_W);
+	py = math.clamp(py, roof.y + FLAG_INSET + FLAG_POLE_H, roof.y + roof.h - FLAG_INSET);
+	if (px + FLAG_W + 40 < v.minX || px - 40 > v.maxX || py + 40 < v.minY || py - FLAG_POLE_H - 40 > v.maxY) return;
+	// the pole's shadow on the roof, then the pole and the cloth standing up from its foot (drawn upright on screen)
+	const so = shadow(px, py, FLAG_POLE_H);
+	r.drawRect(cam, px + so.x / 2, py + so.y / 2, fresh(4, 4 + math.abs(so.y), Z_SHADOW, BLACK, 0.3 * alpha));
+	r.drawRect(cam, px, py - FLAG_POLE_H / 2, fresh(4, FLAG_POLE_H, Z_BOARD, FLAG_POLE, alpha));
+	const cloth = mine ? FLAG_MINE : FLAG_THEIRS;
+	r.drawRect(
+		cam,
+		px + 1.5 + FLAG_W / 2,
+		py - FLAG_POLE_H + FLAG_H / 2,
+		fresh(FLAG_W, FLAG_H, Z_BOARD + 1, cloth, alpha),
+	);
+	// a darker stripe along the cloth's free edge, so it reads as fabric and not a box
+	r.drawRect(
+		cam,
+		px + 1.5 + FLAG_W - 2,
+		py - FLAG_POLE_H + FLAG_H / 2,
+		fresh(4, FLAG_H, Z_BOARD + 2, BLACK, 0.25 * alpha),
+	);
+}
+
 // ------------------------------------------------------------------ a gas station's price sign (EDI-16)
 
 let priceRuns: Array<SignRun> | undefined;

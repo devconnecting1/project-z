@@ -1248,6 +1248,15 @@ export const LANG_TABLE: Array<string> = [
 	// Crowbar"): the words here, the number and the item's name added by client/systems/interaction.ts vaultHint
 	"Cracking vault",
 	"Vault: needs",
+	// a house of one's own (DESIGN_RULES EDI-34, client/systems/interaction.ts claimHint, shared/sim/claim.ts): what E
+	// does in a searched house (the text after "E: "), its pill while E is held ("E: Claiming house 40%"), why it cannot be
+	// claimed, the word once it is yours, and the red ghost in somebody else's house (placeBlockText)
+	"Claim this house (hold)",
+	"Claiming house",
+	"This house is someone else's",
+	"You already have a house",
+	"Clear the zombies out to claim it",
+	"This house is yours now",
 	// the maps (DESIGN_RULES UI-15): the world map window (client/ui/worldMap.ts), the districts of a town (shared/game/mapModel.ts;
 	// proper nouns, which read the same in every language) and the minimap's switch
 	"Map",
