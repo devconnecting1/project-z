@@ -4197,6 +4197,12 @@ section("33) the first frame of a run is drawn where the server put the survivor
 		s.body(w).state.y = far.y;
 		drive(s, [cw, cwOld], 1.0);
 		const corpse = { x: s.body(w).state.x, y: s.body(w).state.y };
+		// MP-31: a survivor stands up at their own body when it is safe there; a zombie held on the body makes it
+		// unsafe there and all around, so the stand-up goes to the usual safe spot, next to the ally across the town
+		const { createZombie } = require(join(SRC, "shared/game/entities.ts"));
+		const guard = createZombie(990001, corpse.x + 30, corpse.y, 1);
+		guard.stunned = 1e9;
+		s.sim.horde.zombies.push(guard);
 		// from here on: the stand-up alone
 		cw.drawn.length = 0;
 		cwOld.drawn.length = 0;
@@ -4230,6 +4236,32 @@ section("33) the first frame of a run is drawn where the server put the survivor
 			"(d) the camera is cut from the corpse to the new spot, never drawn panning across the town in between",
 			`${f1(between(cw))} u off both spots at worst`,
 		);
+		const gi = s.sim.horde.zombies.indexOf(guard);
+		if (gi >= 0) s.sim.horde.zombies.splice(gi, 1);
+	}
+
+	// MP-31 (the owner, 2026-12-21): a daybreak stands the survivor up where they fell, when it is safe there
+	{
+		const v = s.join(newUser(), "here");
+		s.enter(v);
+		const body0 = s.body(v);
+		const PL = require(join(SRC, "server/sim/players.ts"));
+		const at = PL.findSpawnPoint(s.host.world, {});
+		body0.state.x = at.x;
+		body0.state.y = at.y;
+		s.sim.horde.zombies.length = 0;
+		s.nightLeft(3);
+		s.kill(v);
+		const fell = { x: s.body(v).state.x, y: s.body(v).state.y };
+		for (let i = 0; i < 6 * 60 && s.body(v)?.state.dead !== false; i++) s.run(1 / 60);
+		const up = s.body(v);
+		const moved = Math.hypot(up.state.x - fell.x, up.state.y - fell.y);
+		check(
+			up.state.dead === false && moved < 1,
+			"(MP-31) daybreak: the survivor stands up at their own body, with no zombie near it",
+			`dead ${up.state.dead}, ${f1(moved)} u from the body`,
+		);
+		s.exit(v);
 	}
 
 	// the review of 577c729, L5 and L6, on the hold itself (client/net/entryHold.ts)
