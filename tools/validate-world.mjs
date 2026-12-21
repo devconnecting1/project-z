@@ -2402,7 +2402,10 @@ function validate(seed) {
 			const yardish = (lot?.ground ?? []).filter(
 				g => g.kind === "playground" || g.kind === "parking" || g.kind === "apron",
 			);
-			if (!yardish.some(g => g.w * g.h >= 60000)) {
+			// the smallest yard world.ts lays is its own minimum: a free stretch of 288 x 224 (placeCivicOn's
+			// bestFrontRect, the one civicLeavesYard keeps a face for) less 16 u of border on each side -- 256 x 192.
+			// (#111: four towns of the 2026-12-20 sweep laid exactly that yard and were counted as having none)
+			if (!yardish.some(g => g.w * g.h >= 256 * 192)) {
 				fail("EDI-02", `${b.tags} #${b.id}: no school yard / parking lot on its lot`, cx(b), cy(b));
 			}
 		}
