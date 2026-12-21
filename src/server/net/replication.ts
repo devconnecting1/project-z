@@ -125,6 +125,13 @@ export const PROFILE_EVERY_TICKS = 6;
  * a second late is still right -- so a survivor costs the others at most one 8-byte `PlayerTally` a second.
  */
 export const TALLY_EVERY_TICKS = 60;
+/**
+ * (MP-32) Ticks between two rounds of `PlayerPin`, where every living survivor stands: once a second, half a second
+ * apart from the tallies. The minimap and the world map draw a friend past the interest ring from it (a second late
+ * is a few steps on a map 3,200 u across); 6 B per survivor per second, to everyone.
+ */
+export const PIN_EVERY_TICKS = 60;
+const PIN_PHASE = 30;
 /** (MP-23) ticks after a join when every tally is sent again: after the newcomer's PlayerJoined has been flushed */
 export const TALLY_AFTER_JOIN_TICKS = 2;
 /** spitter head recoil is 0..10 on the wire's raw u8: 25 steps per unit keeps the wind-up smooth */
@@ -1078,6 +1085,7 @@ export class Replicator {
 		} else if (this.tallyRound === undefined && tick % TALLY_EVERY_TICKS === 0) {
 			this.collectTallies(false);
 		}
+		if (tick % PIN_EVERY_TICKS === PIN_PHASE) this.collectPins();
 		prof?.end();
 		prof?.begin("PZ.repl.flush");
 		// on the snapshot's cadence (audit M3), or at once for what cannot wait (`urgentEvent`) -- and the effects go
@@ -1179,6 +1187,16 @@ export class Replicator {
 	 * -- their own client included, which is how the scoreboard shows the server's numbers for everyone alike. `all`
 	 * (the round after a join) sends every survivor's, moved or not.
 	 */
+	/** (MP-32) where every living survivor stands, for the others' maps: only when there is somebody to tell */
+	private collectPins(): void {
+		const all = this.sim.survivors();
+		if (all.size() < 2) return;
+		for (const sp of all) {
+			if (sp.state.dead) continue;
+			this.queue({ t: WorldEv.PlayerPin, slot: sp.slot, x: sp.state.x, y: sp.state.y });
+		}
+	}
+
 	private collectTallies(all: boolean): void {
 		for (const sp of this.sim.survivors()) {
 			if (refreshTally(sp) || all) this.queue(tallyEvent(sp));

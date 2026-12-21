@@ -297,7 +297,7 @@ export class MapStage {
 		const camp = mark("Camp", clampPx(8 * s, 11, 20), MAP.camp, 1, THEME.background, false);
 		const allies = new Array<Frame>();
 		for (let i = 0; i < MAX_ALLIES; i++) {
-			allies.push(mark("Ally", clampPx(6 * s, 9, 16), MAP.ally, 2, THEME.background, true));
+			allies.push(mark("Ally", clampPx(8 * s, 11, 18), MAP.ally, 2, THEME.background, true));
 		}
 		// a diamond: it points nowhere, the camera never turns
 		const you = mark("You", clampPx(10 * s, 14, 24), MAP.you, 3, THEME.foreground, false);

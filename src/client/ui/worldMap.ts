@@ -39,6 +39,7 @@ import { MapControls, buildMapControls } from "./mapControls";
 import { CHIPS, drawTown, mapHeightFor } from "./mapDraw";
 import { MapGestureSink, MapGestures, attachMapGestures } from "./mapGestures";
 import { MapStage } from "./mapStage";
+import { allyMarks, netActive } from "../net/netClient";
 import { makeScreen, onLayoutChange, uiScale, viewportSize } from "./widgets";
 
 export { CHIPS, drawTown, mapHeightFor };
@@ -46,7 +47,8 @@ export { CHIPS, drawTown, mapHeightFor };
 /** where the player, the allies and the camp are, read every frame (the map never holds the world's own lists) */
 export interface MapFeed {
 	player: () => [number, number];
-	allies: () => Array<[number, number]>;
+	/** the friends to draw; left out, every living friend on the server (MP-32: near, or past the interest ring) */
+	allies?: () => Array<[number, number]>;
 	camp: () => [number, number] | undefined;
 	/** the screen closed itself (its X, B / Back): the owner must forget it, or it holds the survivor still for good */
 	closed?: () => void;
@@ -98,7 +100,7 @@ export function showWorldMap(ctx: GameContext, world: WorldData, feed: MapFeed):
 	const stage = new MapStage(view, world, model, tr, detail, v.X, v.Y, MAP_LEVEL);
 	const [px, py] = feed.player();
 	stage.focus(px, py);
-	stage.updateMarkers([px, py], feed.allies(), feed.camp());
+	stage.updateMarkers([px, py], alliesOf(feed), feed.camp());
 	// the screen is up at once and the town (thousands of Frames) is drawn the frame after: a tap on the minimap answers on
 	// the spot instead of stalling a phone (owner, 2026-12-10: "demora pra abrir"). Everything it draws carries its own
 	// ZIndex, so the later frame lands in the right order
@@ -175,7 +177,15 @@ export function showWorldMap(ctx: GameContext, world: WorldData, feed: MapFeed):
 	// invés de andarem pulando"); updateMarkers writes only what moved
 	conn = game.GetService("RunService").RenderStepped.Connect((dt: number): void => {
 		gestures?.step(dt);
-		stage.updateMarkers(feed.player(), feed.allies(), feed.camp());
+		stage.updateMarkers(feed.player(), alliesOf(feed), feed.camp());
 	});
 	return close;
+}
+
+/** (MP-32) the friends of the feed, or every living friend the server pins: across town as well as close by */
+function alliesOf(feed: { allies?: () => Array<[number, number]> }): Array<[number, number]> {
+	if (feed.allies !== undefined) return feed.allies();
+	const out = new Array<[number, number]>();
+	if (netActive()) for (const a of allyMarks()) out.push([a.x, a.y]);
+	return out;
 }

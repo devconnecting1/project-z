@@ -49,7 +49,8 @@ export const MAP = {
 	chipCollege: Color3.fromRGB(116, 80, 164),
 	chipGas: Color3.fromRGB(64, 68, 76),
 	you: Color3.fromRGB(70, 150, 255),
-	ally: Color3.fromRGB(240, 240, 240),
+	/** a friend (MP-32): bright pink with a dark rim (white vanished in the snow; green is the trees) */
+	ally: Color3.fromRGB(240, 72, 170),
 	camp: Color3.fromRGB(240, 170, 40),
 } as const;
 

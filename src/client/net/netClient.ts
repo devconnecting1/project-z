@@ -165,6 +165,9 @@ interface RosterEntry {
 	 * what they are good at: the continuous, self-correcting ones (walking, swinging, reloading, fired).
 	 */
 	life: number;
+	/** (MP-32) where the last `PlayerPin` put them (the maps, past the interest ring); undefined until the first */
+	pinX?: number;
+	pinY?: number;
 }
 
 interface Remotes {
@@ -266,6 +269,8 @@ const snapshots = new SnapshotBuffer();
 const roster = new Map<number, RosterEntry>();
 const queue = new Array<SnapshotPart>();
 const views = new Array<RemotePlayerView>();
+/** (MP-32) the friends on the maps this frame (rebuilt with `views`) */
+const allies = new Array<AllyMark>();
 /** MP-29: the survivors lying dead, drawn fallen where they died; never in `views`, whose readers all mean the living */
 const fallen = new Array<RemotePlayerView>();
 /**
@@ -564,6 +569,14 @@ function applyWorldEvent(e: WorldEvent, batchTick: number): void {
 		entry.outfit = e.outfit;
 		entry.pet = e.pet;
 		entry.title = e.title;
+		return;
+	}
+	if (e.t === WorldEv.PlayerPin) {
+		// MP-32: where a friend stands, for the maps when they are past the interest ring (a slot not known yet is dropped)
+		const entry = roster.get(e.slot);
+		if (entry === undefined) return;
+		entry.pinX = e.x;
+		entry.pinY = e.y;
 		return;
 	}
 	if (e.t === WorldEv.PlayerTally) {
@@ -929,6 +942,22 @@ export function remotePlayers(): ReadonlyArray<RemotePlayerView> {
 	return views;
 }
 
+/** (MP-32) a friend on the maps: where they stand, and whether the body is drawn (inside the interest ring) or pinned */
+export interface AllyMark {
+	slot: number;
+	x: number;
+	y: number;
+	near: boolean;
+}
+
+/**
+ * (MP-32) Every living friend this frame, near or far: the minimap and the world map draw these, so a friend across
+ * town is still a mark (rebuilt with `remotePlayers`; do not keep it).
+ */
+export function allyMarks(): ReadonlyArray<AllyMark> {
+	return allies;
+}
+
 /** MP-29: the other survivors lying dead this frame, where they fell (rebuilt with `remotePlayers`; do not keep it) */
 export function fallenPlayers(): ReadonlyArray<RemotePlayerView> {
 	return fallen;
@@ -1107,6 +1136,12 @@ export function netReset(): void {
 	queue.clear();
 	views.clear();
 	fallen.clear();
+	allies.clear();
+	// MP-32: a friend's pin was a place in the old town
+	for (const [, entry] of roster) {
+		entry.pinX = undefined;
+		entry.pinY = undefined;
+	}
 	fxTimeline.clear();
 	pendingDeaths.clear();
 	deaths.clear();
@@ -1327,6 +1362,7 @@ function bind(refs: GameRefs): boolean {
 	queue.clear();
 	views.clear();
 	fallen.clear();
+	allies.clear();
 	fxTimeline.clear();
 	pendingDeaths.clear();
 	deaths.clear();
@@ -1458,6 +1494,16 @@ function rebuildViews(): void {
 			continue;
 		}
 		views.push(viewOf(state, entry));
+	}
+	// MP-32: every living friend on the maps -- where the snapshot draws them, or, past the interest ring, where their
+	// last pin put them
+	allies.clear();
+	for (const v of views) allies.push({ slot: v.slot, x: v.x, y: v.y, near: true });
+	for (const [slot, entry] of roster) {
+		if (slot === mySlot || entry.life === LifeState.Dead) continue;
+		if (entry.pinX === undefined || entry.pinY === undefined) continue;
+		if (views.some(v => v.slot === slot)) continue;
+		allies.push({ slot, x: entry.pinX, y: entry.pinY, near: false });
 	}
 }
 
