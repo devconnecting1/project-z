@@ -548,9 +548,9 @@ which wakes at first light. Level, skills, coins and packs are kept."
 ,,,Getting started
 ,,,Got it
 ,,,Life day
-,compass/GPS label: your placed camp marker,,Camp
+,"compass, GPS and map legend: the nearest fire or craft desk you built",,Base
 ,compass label: the cardinal direction,,North
-,,,No camp yet
+,,,No base yet
 ,compass dial: abbreviation for North,,N
 ,,,Nice.
 ,,,Night came first
@@ -577,7 +577,7 @@ If nobody is left standing, a new town begins at day 1."
 ,,,survivor still standing.
 ,,,survivors still standing.
 ,,,You wake at first light.
-,,,Your new life starts at day 1.
+,,,New life at day 1.
 ,"followed by a countdown, e.g. ""You wake at daybreak in 3:17""",,You wake at daybreak in
 ,,,Wakes at daybreak in
 ,,,Wakes in
@@ -694,7 +694,7 @@ The horde comes all night, worst after 01:00. Be somewhere you chose."
 ,,,Your Robux purchase is on its way. It shows here as soon as Roblox confirms it.
 ,,,Your Robux purchase is safe with Roblox. Rejoin to receive it.
 ,,,"The price changed, try again"
-,,,"What you buy is yours for good, and everyone sees it. Coins are earned by playing."
+,,,"What you buy is yours for good, and everyone sees it."
 ,,,"Outfits change how your survivor looks, and a pet follows you. You can wear one of each.
 Everyone sees them, and they change nothing else: no defence, no speed, no loot.
 Locked items show their price in coins. Coins are earned by playing: days survived, record days and bosses.
@@ -1280,7 +1280,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"Everybody on a server sees the same town, exactly as before."
 ,,,The world map and the minimap
 ,,,"Press M (or tap the minimap) to open the world map: the whole town from above, drawn like an atlas. Every building keeps its real footprint and roof colour with a short shadow, the forest of the border, the streets with their planted medians, the trees, the parking lots and school yards, and every block tinted by what it is."
-,,,"Eight landmarks have a lettered chip: H hospital, S school, B bank, T town hall, F fire station, P police, C college and G gas station. You are a blue diamond, and no district names are written over the town, so nothing gets in the way of the streets. Your allies show as pink squares wherever they are in town, on the minimap too, where one far away waits on the edge on their side, and your camp shows as an orange square when you hold a Compass or a GPS."
+,,,"Eight landmarks have a lettered chip: H hospital, S school, B bank, T town hall, F fire station, P police, C college and G gas station. You are a blue diamond, and no district names are written over the town, so nothing gets in the way of the streets. Your allies show as pink squares wherever they are in town, on the minimap too, where one far away waits on the edge on their side, and your base (the nearest fire or craft desk you built) shows as an orange square when you hold a Compass or a GPS."
 ,,,"The map fills the whole screen, like a big-city map, at one fixed zoom that shows the streets around you: drag to look at other parts of the town, and the Center button brings you back. There is no zoom in or out. A Legend button opens and closes the legend."
 ,,,"The map shows only what a survivor already knows: never zombies, never what is inside a building. The town keeps running behind it. M, the X, Esc or B close it."
 ,,,"A minimap sits in the top-left corner of the HUD, with the streets and buildings and no trees, so it stays easy to read. It glides smoothly as you move, and your allies' dots move every frame too. Tap it to open the world map. A Minimap switch in Settings and in the world map brings it back after hiding it, and with the minimap hidden a small MAP plate in its corner opens the world map."

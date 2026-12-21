@@ -1538,7 +1538,7 @@ console.log(
 			'vida nova esperando (MP-21): "New life at first light", sem um segundo New game',
 			text("Title") === "New life at first light" &&
 				inDeath("NewGame") === undefined &&
-				/Your new life starts at day 1\./.test(text("Caption")),
+				/New life at day 1\./.test(text("Caption")),
 			`${text("Title")} / ${text("Caption")}`,
 		);
 		s.close();

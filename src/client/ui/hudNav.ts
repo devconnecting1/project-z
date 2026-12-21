@@ -425,8 +425,8 @@ export class HudNav {
 				this.angle = angle;
 				this.needle.Rotation = angle;
 			}
-			this.setText(this.compassTitle, this.tr(camp !== undefined ? "Camp" : "North"));
-			this.setText(this.compassValue, camp !== undefined ? away : this.tr("No camp yet"));
+			this.setText(this.compassTitle, this.tr(camp !== undefined ? "Base" : "North"));
+			this.setText(this.compassValue, camp !== undefined ? away : this.tr("No base yet"));
 		}
 		if (!mapShown) return;
 		// across the map's foot: the camp and its distance, with the GPS only. No place names on the minimap (owner,
@@ -436,7 +436,7 @@ export class HudNav {
 			this.campStrip.Visible = gps;
 		}
 		if (gps) {
-			this.setText(this.caption, camp !== undefined ? `${this.tr("Camp")} · ${away}` : this.tr("No camp yet"));
+			this.setText(this.caption, camp !== undefined ? `${this.tr("Base")} · ${away}` : this.tr("No base yet"));
 		}
 		// the atlas again once the survivor nears the canvas's edge (or for what changed in town); slid every frame
 		if (now >= this.nextMap || math.max(math.abs(x - this.atX), math.abs(y - this.atY)) > MAP_REDRAW_DRIFT) {

@@ -827,8 +827,11 @@ function buildDeathScreen(
 					`${fmtInt(others)} ${tr(others === 1 ? "survivor still standing." : "survivors still standing.")}`,
 				);
 			}
-			if (newLife) lines.push(tr("Your new life starts at day 1."));
-			if (night) lines.push(tr("You wake at first light."));
+			// short: with the count it stays on one line inside the sky on a phone
+			if (newLife) lines.push(tr("New life at day 1."));
+			// a new life's window is titled "New life at first light" already: the caption does not say it twice, and stays
+			// on its lines inside the sky on a phone (the owner, 2026-12-21)
+			if (night && !newLife) lines.push(tr("You wake at first light."));
 			// the moon on the night's arc: the share of a night gone by, in the real seconds the wait is counted in (a
 			// death in daylight waits one whole night, so it starts at nightfall's end of the arc)
 			const f = seconds < 0 ? 0 : math.clamp(1 - seconds / NIGHT_REAL_SECONDS, 0, 1);

@@ -148,7 +148,8 @@ function buildLegend(
 	const keys: Array<[Color3, string]> = [
 		[MAP.you, "You"],
 		[MAP.ally, "Allies"],
-		[MAP.camp, "Camp"],
+		// the fire or desk a survivor built and leans on: "Base", not "Camp" -- the camp templates were dropped (the owner, 2026-12-21)
+		[MAP.camp, "Base"],
 	];
 	const keyW = (w - pad * 2) / 3;
 	for (let i = 0; i < keys.size(); i++) {
