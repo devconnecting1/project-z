@@ -41,13 +41,20 @@ function fakeMap(now) {
 	const map = {
 		units: 0,
 		items,
+		sets: new Map(),
 		set(key, value, ttl) {
 			map.units += 1;
+			map.sets.set(key, (map.sets.get(key) ?? 0) + 1);
 			items.set(key, { value: JSON.parse(JSON.stringify(value)), until: now() + ttl });
 		},
 		remove(key) {
 			map.units += 1;
 			items.delete(key);
+		},
+		get(key) {
+			map.units += 1;
+			const it = items.get(key);
+			return it !== undefined && it.until > now() ? JSON.parse(JSON.stringify(it.value)) : undefined;
 		},
 		page(count, after) {
 			const keys = [...items.keys()].filter(k => items.get(k).until > now()).sort();
@@ -96,33 +103,55 @@ console.log("\n[player count] MP-30: every live server publishes; a public lobby
 	);
 	check("...shown on the attributes (the `show` port) once", lobby.shown.length === 1);
 	check(
-		"a room's, a private and a solo server never add anything up themselves",
-		room.shown.length === 0 && vip.shown.length === 0,
+		"a room's town and a private server, before any lobby shared its totals, show their own players",
+		room.shown[0]?.total === 4 &&
+			room.shown[0]?.public === 4 &&
+			vip.shown[0]?.total === 3 &&
+			vip.shown[0]?.private === 3,
+		JSON.stringify([room.shown[0], vip.shown[0]]),
+	);
+	check("...and the lobby shares its totals under one key", map.items.get(SH.TOTALS_KEY)?.value?.total === 20);
+	clock.t += PC.READ_EVERY_S;
+	const units00 = map.units;
+	room.count.tick();
+	check(
+		`on the next beat (${PC.READ_EVERY_S} s) the room's town shows the whole game's 20, for one read`,
+		room.shown[room.shown.length - 1]?.total === 20 && room.shown[room.shown.length - 1]?.lobby === 12,
+		JSON.stringify(room.shown[room.shown.length - 1]),
+	);
+	check(
+		"...a lobby's sum never counts the shared totals as a server",
+		SH.readPlayerEntry({ total: 20, t: 1 }) === undefined,
 	);
 	check("Studio writes nothing", !map.items.has(""));
 
 	// the count changes: written at most every PUBLISH_MIN_GAP_S, and at least every PUBLISH_EVERY_S
-	const units0 = map.units;
+	const writes = () => map.sets.get("job-room") ?? 0;
+	clock.t += PC.PUBLISH_EVERY_S;
+	room.count.tick();
+	const units0 = writes();
 	room.players = 3;
 	clock.t += 5;
 	room.count.tick();
-	const early = map.units === units0;
+	const early = writes() === units0;
 	clock.t += PC.PUBLISH_MIN_GAP_S;
 	room.count.tick();
 	const changed = map.items.get("job-room").value.n === 3;
-	const units1 = map.units;
+	const units1 = writes();
 	clock.t += PC.PUBLISH_EVERY_S - 1;
 	room.count.tick();
-	const quiet = map.units === units1;
+	const quiet = writes() === units1;
 	clock.t += 2;
 	room.count.tick();
 	check(
 		`a change waits ${PC.PUBLISH_MIN_GAP_S} s; an unchanged entry is written again every ${PC.PUBLISH_EVERY_S} s (its TTL renewed)`,
-		early && changed && quiet && map.units === units1 + 1,
+		early && changed && quiet && writes() === units1 + 1,
 		JSON.stringify({ early, changed, quiet }),
 	);
 
-	// the lobby reads once a minute, not every tick
+	// the lobby reads once a beat, not every tick
+	clock.t += PC.READ_EVERY_S;
+	lobby.count.tick();
 	const reads0 = lobby.shown.length;
 	clock.t += 5;
 	lobby.count.tick();
@@ -166,6 +195,7 @@ console.log("\n[player count] MP-30: every live server publishes; a public lobby
 	check(
 		"an empty lobby reads nothing (and its entry goes)",
 		lobby.shown.length === reads0 + 2 && !map.items.has("job-lobby") && map.units === units2 + 1,
+		JSON.stringify({ shown: lobby.shown.length - reads0, units: map.units - units2 }),
 	);
 }
 
@@ -220,7 +250,9 @@ console.log("\n[player count] the quota\n");
 	// S servers at the worst rate (a write every PUBLISH_MIN_GAP_S), L lobbies reading every READ_EVERY_S
 	const S = 300;
 	const L = 20;
-	const perMinute = S * (60 / PC.PUBLISH_MIN_GAP_S) + L * S * (60 / PC.READ_EVERY_S);
+	// each lobby: a page per live server and the shared totals written, each beat; every other server: the one key read
+	const beats = 60 / PC.READ_EVERY_S;
+	const perMinute = S * (60 / PC.PUBLISH_MIN_GAP_S) + L * (S + 1) * beats + (S - L) * beats;
 	const budget = 1000 + 120 * S;
 	check(
 		`${S} servers (at least ${S} players) and ${L} lobbies: ${perMinute} units a minute, inside the ${budget} they bring`,

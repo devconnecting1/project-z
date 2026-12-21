@@ -10,6 +10,7 @@ import { townNameOf } from "shared/data/townNames";
 import { MAX_PLAYERS } from "shared/net/mpConfig";
 import { SERVER_KIND_ATTRIBUTE, ServerKind, cityFrom, readServerKind, roomsFrom } from "shared/match/matchWire";
 import { roomsClient } from "../net/roomsClient";
+import { PLAYERS_TOTAL_ATTRIBUTE } from "shared/net/playerCount";
 import { onWalletChanged } from "../systems/saveClient";
 import { SurvivorPreview } from "../view/cosmeticPreview";
 import { pinFlyover, TownFlyover } from "../view/townFlyover";
@@ -20,10 +21,10 @@ import { PixelIcon, PixelIconKind } from "./pixelIcon";
 import { showLeaderboard } from "./leaderboard";
 import { showRecords } from "./records";
 import { showStatistics } from "./statistics";
-import { armRooms, showRooms } from "./rooms";
+import { armRooms, globalPlayers, lobbyCapacity, showRooms } from "./rooms";
 import { showServers } from "./servers";
 import { RunState, SURVIVOR_WINDOW, SurvivorScreen } from "./survivor";
-import { SURFACE, TEXT, THEME, fontOf, space } from "./theme";
+import { GAME, SURFACE, TEXT, THEME, fontOf, space } from "./theme";
 import { onUpdatesRead, showUpdates } from "./updates";
 import { drawingBox } from "./wardrobe";
 import {
@@ -35,6 +36,7 @@ import {
 	makeFrame,
 	makeLabel,
 	makeScreen,
+	makeSurface,
 	setVisible,
 } from "./widgets";
 import * as Kit from "./window";
@@ -196,6 +198,9 @@ const SERVERS_W = 120;
 const SERVERS_X = RIGHT_W - space(5) - SERVERS_W;
 const TOWN_TITLE_W = SERVERS_X - space(3) - space(5);
 /** the loading / offline note under the coins: a small panel plate of its own, so the red reads on a fixed colour */
+/** MP-30: the online count's pill, on the coins' row between the wordmark (to x 500) and the coins (from x 850) */
+const ONLINE_X = 520;
+const ONLINE_W = 310;
 const NOTE_X = 760;
 const NOTE_Y = 86;
 const NOTE_W = 320;
@@ -245,6 +250,8 @@ class MenuPage {
 	/** START's title sits high (a subtitle under it) or centred */
 	private titleHigh: boolean | undefined;
 	readonly coins: { refresh(): void };
+	/** MP-30 (the owner, 2026-12-21): the whole game's players, over the survivor's name */
+	private readonly online: { value: TextLabel; parts: TextLabel };
 
 	constructor(body: Frame, ctx: GameContext, handlers: LobbyHandlers, openSurvivor: () => void) {
 		this.ctx = ctx;
@@ -279,6 +286,36 @@ class MenuPage {
 			},
 		);
 		this.coins = makeCoinPill(frame, "Coins", 850, 28, 230, 52, () => ctx.save.money, handlers.onShop);
+		// MP-30: how many play the whole game right now, on the coins' row over the survivor's name (the owner,
+		// 2026-12-21: "do lado do username do jogador ou encima"): a green dot, the total, and where they are
+		{
+			const pill = makeSurface(frame, "Online", ONLINE_X, 28, ONLINE_W, 52, "well", { clips: true });
+			const z = pill.ZIndex + 1;
+			makeFrame(pill, "Dot", space(4), 52 / 2 - 5, 10, 10, GAME.success, { zIndex: z });
+			const tx = space(4) + 10 + space(3);
+			this.online = {
+				value: makeLabel(pill, "Value", "", tx, 4, ONLINE_W - tx - space(3), 22, TEXT.base, THEME.foreground, {
+					font: BOLD,
+					align: "left",
+					zIndex: z,
+				}),
+				parts: makeLabel(
+					pill,
+					"Parts",
+					"",
+					tx,
+					28,
+					ONLINE_W - tx - space(3),
+					18,
+					TEXT.xs,
+					THEME.mutedForeground,
+					{
+						align: "left",
+						zIndex: z,
+					},
+				),
+			};
+		}
 		this.statusPlate = makeFrame(frame, "StatusPlate", NOTE_X, NOTE_Y, NOTE_W, NOTE_H, SURFACE.panel, {});
 		this.status = makeLabel(
 			this.statusPlate,
@@ -585,9 +622,27 @@ class MenuPage {
 		this.refreshTown(status);
 	}
 
+	/** MP-30: the whole game's players, as this server last heard them (server/match/playerCount.ts) */
+	refreshOnline(): void {
+		const tr = this.tr;
+		const t = globalPlayers();
+		if (t === undefined) {
+			this.write(this.online.value, `… ${tr("playing now")}`);
+			this.write(this.online.parts, "");
+			return;
+		}
+		this.write(this.online.value, `${t.total} ${tr("playing now")}`);
+		this.write(
+			this.online.parts,
+			// short enough for a phone's bigger minimum text; the three-way split is the Rooms window's
+			`${tr("Lobbies")} ${t.lobby} · ${tr("Rooms")} ${t.public + t.private}`,
+		);
+	}
+
 	/** the town's cells, from the server's live numbers (hosted) or this life's own town (offline) */
 	refreshTown(status: LobbyStatus): void {
 		const tr = this.tr;
+		this.refreshOnline();
 		// the public server is only a meeting point (docs/ROOMS.md §8 decision 3): no town to name, nobody "in town"
 		const meeting = status.hosted && !cityFrom(serverKind());
 		// MP-26: the town's name (a proper noun, never auto-translated), "Town" until the server's seed is heard
@@ -641,7 +696,8 @@ class MenuPage {
 		this.write(dayCell.value, `${tr("Day")} ${this.ctx.save.day}`);
 		this.write(dayCell.caption, tr("This life"));
 		const here = game.GetService("Players").GetPlayers().size();
-		this.write(peopleCell.value, `${here} / ${MAX_PLAYERS}`);
+		// the lobby's own seats (the place's Max Players, set in the Creator Hub), not a town's MAX_PLAYERS bodies
+		this.write(peopleCell.value, `${here} / ${lobbyCapacity()}`);
 		this.write(peopleCell.caption, tr("in the lobby"));
 		this.layoutCells(2);
 	}
@@ -800,6 +856,9 @@ export function showLobby(
 		Workspace.GetAttributeChangedSignal(DAY_TIME_ATTR).Connect(onWorld),
 		Workspace.GetAttributeChangedSignal(IN_WORLD_ATTR).Connect(onWorld),
 		Workspace.GetAttributeChangedSignal(SERVER_KIND_ATTRIBUTE).Connect(onWorld),
+		Workspace.GetAttributeChangedSignal(PLAYERS_TOTAL_ATTRIBUTE).Connect(() => {
+			if (!closed) menu.refreshOnline();
+		}),
 	];
 	// the server says when the Rebirth became free (the daybreak came while they waited here): the price shown follows
 	const localPlayer = game.GetService("Players").LocalPlayer as Player | undefined;

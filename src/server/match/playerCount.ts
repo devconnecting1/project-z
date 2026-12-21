@@ -8,23 +8,28 @@
  *            MemoryStore sorted map, keyed by its JobId, with a TTL of ENTRY_TTL_S: a server that stops drops out on
  *            its own. Written when the count changed (at most every PUBLISH_MIN_GAP_S) and at least every
  *            PUBLISH_EVERY_S; removed when the server empties and at shutdown.
- *   read     only a public lobby adds the entries up, every READ_EVERY_S while somebody is on it, READ_PAGE entries at
- *            a time up to READ_PAGES pages, and writes the totals to Workspace attributes every client of it reads
- *            (client/ui/rooms.ts). Its own count is the live one, not its entry.
+ *   read     a public lobby adds the entries up, every READ_EVERY_S while somebody is on it, READ_PAGE entries at
+ *            a time up to READ_PAGES pages, writes the totals to Workspace attributes every client of it reads
+ *            (client/ui/rooms.ts, client/ui/lobby.ts) and shares them under TOTALS_KEY. Its own count is the live one,
+ *            not its entry. Every other live server (a room's town, a private one) reads that one key on the same
+ *            beat and shows it, so the count beside the survivor's name is the whole game's on every server (the
+ *            owner, 2026-12-21); with no lobby's totals to read (Studio, none fresh) it shows its own players.
  *
  * THE QUOTA (1000 + 120 × concurrent users request units a minute for the whole experience): a write is one unit, so a
  * server spends at most 60 / PUBLISH_MIN_GAP_S = 4 a minute; a read costs a unit per entry returned, so a lobby spends
- * one unit per live server each READ_EVERY_S (60 s). With S servers and L lobbies that is 4S + L·S a minute, against
- * the 120 each player adds: S servers hold at least S players, so it stays inside until L reaches ~116 lobbies.
+ * one unit per live server each READ_EVERY_S (30 s) and one more to share its totals; any other server one unit to
+ * read them. With S servers and L lobbies that is 4S + 2·L·(S + 1) + 2S a minute, against the 120 each player adds:
+ * S servers hold at least S players, so it stays inside until L reaches ~57 lobbies (a lobby holds dozens).
  */
 import {
 	PLAYERS_LOBBY_ATTRIBUTE,
 	PLAYERS_PRIVATE_ATTRIBUTE,
 	PLAYERS_PUBLIC_ATTRIBUTE,
 	PLAYERS_TOTAL_ATTRIBUTE,
-	PlayerEntry,
 	PlayerPlace,
 	PlayerTotals,
+	TOTALS_KEY,
+	readSharedTotals,
 	sumPlayers,
 } from "shared/net/playerCount";
 
@@ -37,14 +42,16 @@ export const PUBLISH_EVERY_S = 30;
 export const ENTRY_TTL_S = 90;
 /** an entry written longer ago than this is left out of the totals (s) */
 export const ENTRY_STALE_S = 90;
-export const READ_EVERY_S = 60;
+export const READ_EVERY_S = 30;
 /** GetRangeAsync's own ceiling is 200 */
 export const READ_PAGE = 200;
 export const READ_PAGES = 5;
 
 /** the map's three calls, as plain functions (roblox-ts: the wiring fills them with arrow functions) */
 export interface CountStore {
-	set: (key: string, value: PlayerEntry, ttl: number) => void;
+	set: (key: string, value: unknown, ttl: number) => void;
+	/** one key's value (undefined: none) */
+	get: (key: string) => unknown;
 	remove: (key: string) => void;
 	/** one page of entries after `after` (undefined: from the start), in key order */
 	page: (count: number, after: string | undefined) => ReadonlyArray<{ key: string; value: unknown }>;
@@ -86,12 +93,12 @@ export class PlayerCount {
 		const h = this.host;
 		if (this.withdrawn) return;
 		this.publish();
-		if (!h.lobby()) return;
 		const clock = h.clock();
 		const here = h.players();
 		if (here <= 0 || clock - this.readAt < READ_EVERY_S) return;
 		this.readAt = clock;
-		this.read(here);
+		if (h.lobby()) this.read(here);
+		else this.readShared(here);
 	}
 
 	/** the shutdown: the entry goes, and nothing is written after it */
@@ -149,6 +156,26 @@ export class PlayerCount {
 		const totals = sumPlayers(entries, h.now(), ENTRY_STALE_S, h.jobId, { n: here, p: "lobby" });
 		this.totals = totals;
 		h.show(totals);
+		// shared for every server that is not a lobby (one key, one unit to write)
+		if (h.live && store !== undefined) {
+			const [ok, err] = pcall(() => store.set(TOTALS_KEY, { ...totals, t: h.now() }, ENTRY_TTL_S));
+			if (!ok) h.warn("the player count could not share the totals", tostring(err));
+		}
+	}
+
+	/** a town or a private server: the lobbies' totals, or, with none fresh, its own players */
+	private readShared(here: number): void {
+		const h = this.host;
+		const store = h.store;
+		let shared: PlayerTotals | undefined;
+		if (store !== undefined) {
+			const [ok, got] = pcall(() => store.get(TOTALS_KEY));
+			if (!ok) h.warn("the player count could not read the totals", tostring(got));
+			else shared = readSharedTotals(got, h.now(), ENTRY_STALE_S);
+		}
+		const totals = shared ?? sumPlayers([], h.now(), ENTRY_STALE_S, h.jobId, { n: here, p: h.place() });
+		this.totals = totals;
+		h.show(totals);
 	}
 }
 
@@ -157,6 +184,7 @@ export class PlayerCount {
 interface RangeMap {
 	SetAsync(key: string, value: unknown, ttl: number): unknown;
 	RemoveAsync(key: string): void;
+	GetAsync(key: string): unknown;
 	GetRangeAsync(direction: Enum.SortDirection, count: number, exclusiveLowerBound?: unknown): unknown;
 }
 
@@ -176,6 +204,7 @@ export function startPlayerCount(
 					m.SetAsync(key, value, ttl);
 				},
 				remove: key => m.RemoveAsync(key),
+				get: key => m.GetAsync(key),
 				page: (count, after) => {
 					const got = m.GetRangeAsync(
 						Enum.SortDirection.Ascending,
