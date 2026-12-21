@@ -443,6 +443,28 @@ const FLAG_H = 22;
 const FLAG_INSET = 14;
 const FLAG_BESIDE = 72;
 
+/** the flag's cloth, in world units: the owner's name tag (./claimTags.ts) stands over its top edge */
+export const CLAIM_FLAG_POLE_H = FLAG_POLE_H;
+export const CLAIM_FLAG_W = FLAG_W;
+
+/**
+ * Where a claimed house's flag pole stands (its foot, on the roof): on the roof's edge over the main door, a little
+ * beside it (the street looks at that wall), kept on the roof. Shared by the flag and the owner's name tag.
+ */
+export function claimFlagFoot(roof: Rect, side: DoorSide, doorX: number, doorY: number): { x: number; y: number } {
+	const vertical = side === "left" || side === "right";
+	const px = vertical ? (side === "left" ? roof.x + FLAG_INSET : roof.x + roof.w - FLAG_INSET) : doorX + FLAG_BESIDE;
+	const py = vertical
+		? doorY + FLAG_BESIDE
+		: side === "top"
+			? roof.y + FLAG_INSET + FLAG_POLE_H
+			: roof.y + roof.h - FLAG_INSET;
+	return {
+		x: math.clamp(px, roof.x + FLAG_INSET, roof.x + roof.w - FLAG_INSET - FLAG_W),
+		y: math.clamp(py, roof.y + FLAG_INSET + FLAG_POLE_H, roof.y + roof.h - FLAG_INSET),
+	};
+}
+
 /**
  * A claimed house (shared/sim/claim.ts) flies a small flag from its roof, at the corner beside the main door's wall:
  * the street reads whose house is whose without a label hiding a zombie (LEG-03). Under the roof's own opacity, so it
@@ -461,16 +483,9 @@ export function drawClaimFlag(
 	shadow: (x: number, y: number, len: number) => { x: number; y: number },
 ): void {
 	if (alpha <= 0.01) return;
-	// on the roof's edge over the main door, a little beside it (the street looks at that wall), kept on the roof
-	const vertical = side === "left" || side === "right";
-	let px = vertical ? (side === "left" ? roof.x + FLAG_INSET : roof.x + roof.w - FLAG_INSET) : doorX + FLAG_BESIDE;
-	let py = vertical
-		? doorY + FLAG_BESIDE
-		: side === "top"
-			? roof.y + FLAG_INSET + FLAG_POLE_H
-			: roof.y + roof.h - FLAG_INSET;
-	px = math.clamp(px, roof.x + FLAG_INSET, roof.x + roof.w - FLAG_INSET - FLAG_W);
-	py = math.clamp(py, roof.y + FLAG_INSET + FLAG_POLE_H, roof.y + roof.h - FLAG_INSET);
+	const foot = claimFlagFoot(roof, side, doorX, doorY);
+	const px = foot.x;
+	const py = foot.y;
 	if (px + FLAG_W + 40 < v.minX || px - 40 > v.maxX || py + 40 < v.minY || py - FLAG_POLE_H - 40 > v.maxY) return;
 	// the pole's shadow on the roof, then the pole and the cloth standing up from its foot (drawn upright on screen)
 	const so = shadow(px, py, FLAG_POLE_H);
