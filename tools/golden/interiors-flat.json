@@ -81,15 +81,15 @@
 			"building": 212,
 			"x": 6608,
 			"y": 12648,
-			"count": 1749,
-			"sha1": "2e1f5c37e732dc0a5f5025f79ef5cb9ceab4fba6",
+			"count": 1735,
+			"sha1": "c4e1dd1a63843a5eaeec58be5ad810c1d91e3ce6",
 			"noTrees": {
-				"count": 1509,
-				"sha1": "21857e232e8e0118114278016d30323e17c87450"
+				"count": 1495,
+				"sha1": "7e861d63e6876cbab2ff9f127b4294929522b257"
 			},
 			"noSquares": {
-				"count": 1749,
-				"sha1": "2e1f5c37e732dc0a5f5025f79ef5cb9ceab4fba6"
+				"count": 1735,
+				"sha1": "c4e1dd1a63843a5eaeec58be5ad810c1d91e3ce6"
 			}
 		},
 		"type7": {
