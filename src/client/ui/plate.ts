@@ -30,9 +30,11 @@ import { THEME } from "./theme";
 /**
  * flat: no bands; idle / hot: raised (hot = hover or focus, a brighter light); press: pushed in;
  * outline: the band, ears and lip become one opaque ring around the face (a disabled plate: a dark slot with a
- * line around it, drawn by the SAME frames, so disabling a button creates nothing)
+ * line around it, drawn by the SAME frames, so disabling a button creates nothing);
+ * sunk: the bevel turned over -- shadow on top, light under -- a plate pressed into the panel and left there (a
+ * disabled button: the same notched shape as the live ones, grey and lying low, the owner 2026-12-21)
  */
-export type PlateState = "flat" | "idle" | "hot" | "press" | "outline";
+export type PlateState = "flat" | "idle" | "hot" | "press" | "outline" | "sunk";
 
 /** Roblox transparency (1 - alpha) of the relief washes */
 const WASH = {
@@ -44,6 +46,8 @@ const WASH = {
 	shade: 0.55,
 	/** pressed: the band becomes an inner shadow, `background` at 35% */
 	pressShade: 0.65,
+	/** a sunk plate's lower edge: `foreground` at 15%, dimmer than a raised plate's light (nothing to press) */
+	sunkLight: 0.85,
 };
 
 /** under every child a screen adds (kit content starts at ZIndex 1), above the hidden skin layers (-10..-8) */
@@ -177,6 +181,16 @@ export function paintPlate(
 		for (const f of [p.band, p.earL, p.earR, p.earLD, p.earRD, p.lip]) wash(f, true, edge, 0);
 		return;
 	}
+	if (state === "sunk") {
+		// the light from above falls INTO the plate: its upper edge in shadow, its lower edge catching the light
+		wash(p.band, true, THEME.background, WASH.shade);
+		wash(p.earL, true, THEME.background, WASH.shade);
+		wash(p.earR, true, THEME.background, WASH.shade);
+		wash(p.earLD, true, THEME.foreground, WASH.sunkLight);
+		wash(p.earRD, true, THEME.foreground, WASH.sunkLight);
+		wash(p.lip, true, THEME.foreground, WASH.sunkLight);
+		return;
+	}
 	const raised = state === "idle" || state === "hot";
 	const light = state === "hot" ? WASH.lightHot : WASH.light;
 	if (state === "press") wash(p.band, true, THEME.background, WASH.pressShade);
@@ -193,6 +207,31 @@ export function clearPlate(host: GuiObject): void {
 	const p = plates.get(host);
 	if (p === undefined) return;
 	for (const f of [p.faceV, p.faceH, p.band, p.earL, p.earR, p.earLD, p.earRD, p.lip]) f.Visible = false;
+}
+
+// ---------------------------------------------------------------- ticks (segmented bars)
+
+/** how many blocks a bar `w` x `h` design units is cut into: about one block per 1,5 bar heights, 4 to 20 */
+export function tickCount(w: number, h: number): number {
+	return math.clamp(math.round(w / math.max(h * 1.5, 12)), 4, 20);
+}
+
+/**
+ * Cuts a bar into `count` blocks (the pixel games' HP bar): `count - 1` vertical slits, two relief units wide (one screen pixel on a phone), in
+ * `color` (the groove's own token, so they read as gaps in the fill and vanish on the empty groove). Built once,
+ * laid out in whole screen pixels; the fill moves under them and nothing is created when it does.
+ */
+export function paintTicks(host: GuiObject, count: number, color: Color3, zIndex: number): void {
+	const ticks: Array<Frame> = [];
+	for (let i = 1; i < count; i++) {
+		const f = part(host, `Tick${i}`, zIndex);
+		wash(f, true, color, 0);
+		ticks.push(f);
+	}
+	onLayoutChange(host, () => {
+		const u = reliefPx(2);
+		for (let i = 0; i < ticks.size(); i++) put(ticks[i], (i + 1) / count, -math.floor(u / 2), 0, 0, 0, u, 1, 0);
+	});
 }
 
 // ---------------------------------------------------------------- segments (two-tone rows)

@@ -25,7 +25,7 @@
  */
 import { registerBack } from "./backStack";
 import { SURFACE, TEXT, THEME, fontOf, space } from "./theme";
-import { PlateState, drawPadlock, paintPlate, paintSegment, reliefPx } from "./plate";
+import { PlateState, drawPadlock, paintPlate, paintSegment, paintTicks, reliefPx, tickCount } from "./plate";
 import {
 	Button,
 	ButtonVariant,
@@ -351,7 +351,8 @@ const METER_FILL_UNIT = 2;
  * The HUD console's bar as a kit piece (DESIGN_RULES UI-09, UI-14): the dark notched groove, the fill a PLATE in relief
  * inside it (its light band and lip), and the light Bold label centred over both -- "17 / 500" reads on the fill and
  * on the empty groove alike (test:contrast measures both). Not the thin web progress line: a sliver of progress keeps
- * its notched shape (the narrowest fill is its own relief), and nothing is drawn for zero.
+ * its notched shape (the narrowest fill is its own relief), nothing is drawn for zero, and the fill is cut into
+ * blocks by slits of the groove's colour (plate.ts paintTicks).
  */
 export function Meter(parent: Instance, name: string, props: MeterProps): MeterHandle {
 	const groove = Groove(parent, name, props.x, props.y, props.w, props.h);
@@ -373,6 +374,8 @@ export function Meter(parent: Instance, name: string, props: MeterProps): MeterH
 	fill.Parent = inner;
 	let face = props.face;
 	paintPlate(fill, face, "idle", METER_FILL_UNIT);
+	// the fill in blocks (the owner, 2026-12-21: pixel-art bars): slits of the groove's colour over it
+	paintTicks(inner, tickCount(props.w, props.h), SURFACE.groove, z + 2);
 	const label = makeLabel(
 		groove,
 		"Value",
