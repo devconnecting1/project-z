@@ -1675,6 +1675,8 @@ section("t) fortificar: barricada ou porta mirada numa janela ou num vao de pred
 		`${entrances.length} entradas`,
 	);
 	const back = entrances[1];
+	// EDI-35: a locked door of the town stands in that gap until it is forced; this one was forced already
+	if (back.townDoor !== undefined && back.townDoor.removed !== true) W.removeSolid(world, back.townDoor);
 	const b = fortify(back, 1, 11);
 	checkEq(b.out.kind, "placed", "uma porta construida no vao dos fundos entra");
 	const d = b.out.solid;

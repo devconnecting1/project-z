@@ -346,6 +346,8 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Each build goes where it makes sense: a door in a doorway (or between two walls outside), a barricade in a doorway or a window when indoors, a desk, a cooker or a furnace against a wall, and fires, the oil generator, the signal generator and vehicles outdoors. A red ghost says why.",
 					"New: window bars, made at the desk with 6 Steel. They stop the horde at a window, but you can still see and shoot through them.",
 					"The thin bars beside many doorways are gone: they were the buildings' old doors drawn open against the wall, and they looked like something you could not walk through.",
+					"Most doors in town are locked now, in houses, shops and every other building: hold E to kick one in (4 seconds, and the noise draws the horde) or pry it open with a crowbar (2 seconds, quietly). Zombies can bash them down too. A broken door stays open; build a door there to close it again. Windows are still a way in.",
+					"On phones, the USE button now works when held, so cracking the bank vault, claiming a house and forcing a door no longer need many taps.",
 				],
 			},
 			{

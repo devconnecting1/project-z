@@ -866,6 +866,9 @@ function mountRun(enterWorld = true): void {
 	hud.onAction = () => {
 		ctx.input.actionPressed = true;
 	};
+	hud.onActionHold = down => {
+		ctx.input.keyE = down;
+	};
 	hud.mount();
 	// ITM-08: a new body carries no use cooldown and no pending heal of the last one
 	Bag.quickUse.reset();

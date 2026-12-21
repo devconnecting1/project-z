@@ -1691,7 +1691,17 @@ section("10) items and structures through the server world: announced to the cli
 	});
 	verify("an item far from every survivor is refused", !res.ok && /too far/.test(res.error), res.error);
 
-	const spot = freeNear(t.s, t.spA, 260, 90);
+	// a spot clear of walls and of every survivor's body (EDI-35: with the town's doors locked, where the survivors
+	// stand moved, and the first free spot could be under one of them)
+	const PLC = require(join(SRC, "shared/sim/placement.ts"));
+	const bodies = [...t.s.sim.players()].map(p => p.state);
+	let spot;
+	for (let off = 260; off < 1400 && spot === undefined; off += 80) {
+		const p = freeNear(t.s, t.spA, off, 90);
+		const d = PLC.PLACEABLES[10];
+		const r = { x: p.x - d.w / 2, y: p.y - d.h / 2, w: d.w, h: d.h };
+		if (PLC.placementBlocker(t.s.sim.world, r, bodies, t.s.sim.horde?.zombies ?? [], d) === undefined) spot = p;
+	}
 	const solids = t.s.sim.world.solids.length;
 	World.sent.length = 0;
 	res = t.tool(t.admin, { op: "spawnStructure", structure: "barricade", x: spot.x, y: spot.y });

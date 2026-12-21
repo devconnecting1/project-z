@@ -233,6 +233,8 @@ const BUILD_SPRITE: Record<string, string> = {
 	window_bars: "barsSteel",
 	door: "doorWood",
 	iron_door: "doorSteel",
+	// (EDI-35) the town's locked doors: a wooden door shut in the gap
+	townDoor: "doorWood",
 	campfire: "campfire",
 	brazier: "brazier",
 	trap: "trap",
@@ -545,7 +547,8 @@ export class MachinesView {
 		}
 		// a trap lies flat on the floor (zombies walk over it): under the bodies, as before
 		// ...and a piece in an opening stands over the window's frame and glass it fills (interiorArt's Z.structure + 2)
-		const z = flat ? Z.item : fills ? Z_BASE + 3 : Z_BASE;
+		// (EDI-35) a town door stands on the roof's edge, so the street sees which doors are still locked
+		const z = flat ? Z.item : s.tags === "townDoor" ? Z.roof + 3 : fills ? Z_BASE + 3 : Z_BASE;
 		const long = math.max(s.w, s.h);
 		const thick = math.min(s.w, s.h);
 		this.sprite(

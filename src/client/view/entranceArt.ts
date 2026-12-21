@@ -76,6 +76,11 @@ export interface DoorPlan {
 	/** with the roof off: the frame across the wall, and the leaves pinned inside */
 	inside: Array<Piece>;
 	lintel?: Piece;
+	/**
+	 * (EDI-35) the door that falls on the step once a locked one is forced or broken down, where none lies already
+	 * (also listed in `outside`, which draws it once the door is gone)
+	 */
+	forced?: Piece;
 	/** the flat bounds of all of it, for culling */
 	x0: number;
 	y0: number;
@@ -137,6 +142,11 @@ const SCRATCH: Array<Solid> = [];
 function isLeaf(p: Piece): boolean {
 	return p.key.sub(1, 5) === "leaf:";
 }
+
+/** a door lying on the step (torn off, or forced: EDI-35) */
+function isFallen(p: Piece): boolean {
+	return p.key.sub(1, 7) === "fallen:";
+}
 const SPANS: Array<number> = [];
 
 export class EntranceArt {
@@ -167,7 +177,13 @@ export class EntranceArt {
 		const plan = this.planOf(b, o);
 		if (plan === undefined) return false;
 		if (!overlaps(plan.x0, plan.y0, plan.x1 - plan.x0, plan.y1 - plan.y0, v)) return true;
-		for (const p of plan.outside) if (!isLeaf(p)) this.draw(r, cam, id, p, Z_GROUND, undefined);
+		// (EDI-35) a locked door still stands in the gap: nothing of it lies on the step yet
+		const door = o.townDoor;
+		const locked = door !== undefined && door.removed !== true;
+		for (const p of plan.outside) {
+			if (isLeaf(p) || (locked && isFallen(p))) continue;
+			this.draw(r, cam, id, p, Z_GROUND, undefined);
+		}
 		return true;
 	}
 
@@ -271,6 +287,12 @@ export class EntranceArt {
 				this.restOf(world, plan, b, o, leaf.kind, leaf.inward, outsideOnly, hand === "a" ? ONLY_A : ONLY_B, k);
 			}
 		}
+		// (EDI-35) a locked door, once forced: it falls on the step like a torn-off one (where none lies there already)
+		if (o.townDoor !== undefined && torn === undefined) {
+			const hand = doorPick(o, 93, 2) === 0 ? "a" : "b";
+			const p = this.piece(o, `fallen:${hand}:${side}:${paint * 2 + doorPick(o, 95, 2)}`);
+			if (p !== undefined && this.clear(world, b, p, false)) plan.forced = p;
+		}
 		if (torn !== undefined) {
 			const p = this.piece(o, `fallen:${torn}:${side}:${paint * 2 + doorPick(o, 95, 2)}`);
 			if (p !== undefined && this.clear(world, b, p, false)) plan.outside.push(p);
@@ -282,6 +304,7 @@ export class EntranceArt {
 		let y0 = math.huge;
 		let x1 = -math.huge;
 		let y1 = -math.huge;
+		if (plan.forced !== undefined) plan.outside.push(plan.forced);
 		for (const list of [plan.outside, plan.inside]) {
 			for (const p of list) {
 				x0 = math.min(x0, p.x);

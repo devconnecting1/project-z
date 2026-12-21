@@ -1992,6 +1992,30 @@ function validate(seed) {
 	const genMs = performance.now() - t0;
 	const fails = [];
 	const fail = (rule, msg, x, y) => fails.push({ rule, msg, x: Math.round(x), y: Math.round(y), seed });
+	// EDI-35: locked town doors are a breakable gameplay layer over the doorway. Every geometry rule below speaks of
+	// the doorway itself, so the doors are checked here (each one fills exactly one exterior door opening, about 70%
+	// of doorways carry one) and then set aside.
+	{
+		const doors = w.solids.filter(s => s.tags === "townDoor");
+		let openings = 0;
+		for (const b of w.solids)
+			if (b.kind === "building") for (const o of b.openings ?? []) if (o.kind === "door") openings++;
+		for (const d of doors) {
+			const b = w.solids.find(s => s.id === d.doorOf);
+			const o = b?.openings?.find(o => o.townDoor === d);
+			if (!o || o.x !== d.x || o.y !== d.y || o.w !== d.w || o.h !== d.h)
+				fail("EDI-35", `town door #${d.id} does not fill a door opening of its building`, d.x, d.y);
+		}
+		const share = openings > 0 ? doors.length / openings : 0;
+		if (openings > 40 && (share < 0.6 || share > 0.8))
+			fail(
+				"EDI-35",
+				`${doors.length} of ${openings} doorways locked (${Math.round(share * 100)}%), expected about 70%`,
+				0,
+				0,
+			);
+		for (const d of doors) W.removeSolid(w, d);
+	}
 	const S = w.solids;
 	const buildings = S.filter(s => s.kind === "building");
 	const trees = S.filter(s => s.kind === "tree");

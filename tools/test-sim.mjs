@@ -352,6 +352,8 @@ function buildWorld(seed) {
 	const horizontal = n.x === 0;
 	const dw = horizontal ? TOWN.DOOR_W : TOWN.WALL_T;
 	const dh = horizontal ? TOWN.WALL_T : TOWN.DOOR_W;
+	// (EDI-35) the town's locked door in that doorway was forced: the built door below takes its place
+	for (const o of building.openings ?? []) if (o.townDoor !== undefined) W.removeSolid(world, o.townDoor);
 	const door = W.addSolid(world, {
 		kind: "door",
 		x: building.doorX - dw / 2,

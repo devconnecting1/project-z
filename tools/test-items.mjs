@@ -8261,7 +8261,8 @@ section(
 		let door;
 		for (const s of town.solids) {
 			if (s.kind !== "building" || s.openings === undefined) continue;
-			door = s.openings.find(o => o.kind === "door");
+			// EDI-35: a doorway whose town door was forced in the first days (a locked one is a door already)
+			door = s.openings.find(o => o.kind === "door" && o.townDoor === undefined);
 			if (door !== undefined) break;
 		}
 		const at = {
@@ -8594,6 +8595,131 @@ section("G16. each build where it makes sense, and the red ghost says why (ITM-1
 		reasons.join(" | "),
 	);
 });
+
+section(
+	"G17. most town doors are locked: hold E to force one, 4 s kicking or 2 s with a crowbar; the horde bashes them (EDI-35)",
+	() => {
+		const TD = require(join(SRC, "shared/game/townDoors.ts"));
+		const { ServerTownDoors } = require(join(SRC, "server/sim/townDoors.ts"));
+		const { WorldOut } = require(join(SRC, "server/sim/worldOut.ts"));
+		const Mirror = require(join(SRC, "client/net/worldMirror.ts"));
+		const PHY = require(join(SRC, "shared/game/physics.ts"));
+		const { isBlocking } = require(join(SRC, "shared/game/solidGrid.ts"));
+		const town = W.generateTown(7331);
+		const doors = town.solids.filter(s => TD.isTownDoor(s));
+		let openings = 0;
+		for (const b of town.solids)
+			if (b.kind === "building") for (const o of b.openings ?? []) if (o.kind === "door") openings++;
+		const share = doors.length / openings;
+		check(
+			share > 0.6 && share < 0.8,
+			`about 7 doorways in 10 start locked (${doors.length} of ${openings}, ${Math.round(share * 100)}%)`,
+		);
+		const kinds = [];
+		for (const d of doors) {
+			const b = town.solids.find(s => s.id === d.doorOf);
+			if (b !== undefined && kinds.indexOf(b.tags) < 0) kinds.push(b.tags);
+		}
+		check(
+			kinds.indexOf("house") >= 0 && kinds.length >= 8,
+			`houses, shops and buildings all have them (${kinds.length} kinds)`,
+		);
+		const again = W.generateTown(7331).solids.filter(s => TD.isTownDoor(s));
+		check(
+			again.length === doors.length && again.every((d, i) => d.id === doors[i].id && d.x === doors[i].x),
+			"the same doors on every side: the server's town and a client's mirror agree",
+		);
+		const door = doors[0];
+		check(
+			isBlocking(door) && PHY.isPlayerBuilt(door) && door.destructible === true,
+			"a locked door blocks the doorway, and is a door the horde can bash (as a built one)",
+		);
+		const out = new WorldOut();
+		const noises = [];
+		let near = true;
+		const td = new ServerTownDoors({
+			world: town,
+			out,
+			noise: (x, y, r) => noises.push(r),
+			reach: () => near,
+		});
+		town.onSolidRemove = (w, s) => td.noteRemoved(s);
+		const save = bareSave();
+		const body = Ply.createPlayer(save, door.x, door.y + 30);
+		// bare hands: the press, then let go early
+		const p = td.press(0, save, door);
+		check(p.needs === TD.FORCE_HAND_S && !p.tool, "bare hands: 4 s of kicking");
+		for (let t = 0; t < 2; t += 0.05) {
+			td.hold(0, body, save, true);
+			td.step(0.05);
+		}
+		check(td.progressOf(door) > 1.9 && door.removed !== true, "2 s in: still standing");
+		for (let t = 0; t < 1; t += 0.05) {
+			td.hold(0, body, save, false);
+			td.step(0.05);
+		}
+		check(!td.forcing(0) && td.progressOf(door) === 0, "E let go: the work stops and starts over");
+		check(noises.length >= 2 && noises[0] === TD.FORCE_HAND_NOISE, "each kick is heard far (loud)");
+		// walking away stops it too
+		td.press(0, save, door);
+		near = false;
+		td.hold(0, body, save, true);
+		check(!td.forcing(0), "out of reach: the work stops");
+		near = true;
+		// held through: it gives way
+		td.press(0, save, door);
+		let held = 0;
+		while (door.removed !== true && held < 10) {
+			td.hold(0, body, save, true);
+			td.step(0.05);
+			held += 0.05;
+		}
+		check(
+			door.removed === true && held >= TD.FORCE_HAND_S - 0.1 && held < TD.FORCE_HAND_S + 0.2,
+			`held ${TD.FORCE_HAND_S} s: the door gives way`,
+			`after ${held.toFixed(2)} s`,
+		);
+		const sent = out.take([]).map(q => q.ev);
+		check(
+			sent.some(e => e.t === P.WorldEv.SolidRemove && e.id === door.id),
+			"everybody is told the doorway is open (SolidRemove)",
+		);
+		// the crowbar: half the time, quieter
+		const door2 = doors[1];
+		INV.addItem(save, TD.FORCE_TOOL_KIND, TD.FORCE_TOOL_INDEX, 1);
+		noises.length = 0;
+		const p2 = td.press(0, save, door2);
+		check(p2.needs === TD.FORCE_TOOL_S && p2.tool, "with a crowbar: 2 s of prying");
+		held = 0;
+		while (door2.removed !== true && held < 10) {
+			td.hold(0, body, save, true);
+			td.step(0.05);
+			held += 0.05;
+		}
+		check(
+			door2.removed === true && held < TD.FORCE_TOOL_S + 0.2 && noises[0] === TD.FORCE_TOOL_NOISE,
+			"the crowbar opens it in 2 s, and quietly",
+		);
+		// the horde: a bashed-down door is gone the same way
+		const door3 = doors[2];
+		W.removeSolid(town, door3);
+		const sent2 = out.take([]).map(q => q.ev);
+		check(
+			sent2.some(e => e.t === P.WorldEv.SolidRemove && e.id === door3.id),
+			"a door the horde bashed down is open for everybody too",
+		);
+		// a newcomer is told every door that is gone
+		const mirror = W.generateTown(7331);
+		for (const e of td.initAll([])) Mirror.applyMirrorEvent(mirror, e);
+		const gone = [door.id, door2.id, door3.id];
+		check(
+			mirror.solids.filter(s => TD.isTownDoor(s) && gone.indexOf(s.id) >= 0 && s.removed !== true).length === 0 &&
+				mirror.solids.filter(s => TD.isTownDoor(s) && s.removed !== true).length === doors.length - 3,
+			"a newcomer's town: the three forced doors are open, the rest still locked",
+		);
+		town.onSolidRemove = undefined;
+	},
+);
 
 // ---------------------------------------------------------------- verdict
 

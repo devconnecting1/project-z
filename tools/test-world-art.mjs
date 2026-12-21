@@ -4924,7 +4924,8 @@ section("15) the entrances (ART-17): each doorway its own, the gap left open, ev
 					let leaves = 0;
 					for (const list of [plan.outside, plan.inside]) {
 						for (const p of list) {
-							if (p.key.startsWith("fallen:")) stat.torn++;
+							// (EDI-35) the door a locked one becomes once forced is not one torn off in the first days
+							if (p.key.startsWith("fallen:") && p !== plan.forced) stat.torn++;
 							if (p.key.startsWith("boards:")) stat.boarded++;
 							if (!p.key.startsWith("leaf:")) continue;
 							leaves++;

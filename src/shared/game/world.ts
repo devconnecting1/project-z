@@ -35,6 +35,7 @@ import { furnishSquares } from "./townSquares";
 import { growFlora } from "./flora";
 import { gridInsert, gridOf, gridRemove, newGrid, pointInSolid, querySolids, rectOverlap } from "./solidGrid";
 import { GLASS_HITS } from "./windows";
+import * as TD from "./townDoors";
 
 // the spatial grid and its queries live in ./solidGrid (compiled natively, unlike the generator below); every caller
 // keeps importing them from here
@@ -142,6 +143,11 @@ export interface Solid {
 	 * of the bank's record. Not `parentId`: E reaches the door and the boxes, and they are drawn with the town.
 	 */
 	bankId?: number;
+	/**
+	 * (EDI-35) a town door's building: the id of the building whose doorway it shuts. Not `parentId`: E reaches it, and
+	 * it is drawn with the town, over the roof's edge, so the street sees which doors are still locked.
+	 */
+	doorOf?: number;
 	/**
 	 * building only (shared/game/interiors.ts): the footprint as non-overlapping rects (the record's own rect is
 	 * their bounding box: a porch or a loading notch lies inside the box and outside every part), the rooms' floors,
@@ -3083,6 +3089,23 @@ function planInteriors(g: Gen): void {
 			const mark = rec.special === "prepper" ? "shelf" : "xmastree";
 			if (rec.special !== undefined && !plan.furniture.some(f => f.kind === mark)) rec.special = undefined;
 			if (p.def.type === BANK_TYPE) bankVault(w, rec, plan);
+			// EDI-35: most of the town's doors are still shut and locked; the rest were forced in the first days
+			for (const o of plan.openings) {
+				if (o.kind !== "door" || treeHash(o.x, o.y, TD.TOWN_DOOR_SALT) >= TD.TOWN_DOOR_LOCKED) continue;
+				o.townDoor = addSolid(w, {
+					kind: "door",
+					x: o.x,
+					y: o.y,
+					w: o.w,
+					h: o.h,
+					hp: TD.TOWN_DOOR_HP,
+					hpMax: TD.TOWN_DOOR_HP,
+					destructible: true,
+					tags: TD.TOWN_DOOR_TAG,
+					open: false,
+					doorOf: id,
+				});
+			}
 			// the notches of the footprint: a house's porch in front, a patio / loading bay / courtyard elsewhere
 			const house = p.def.type === 1 || p.def.type === 2;
 			for (const y of plan.yards) {

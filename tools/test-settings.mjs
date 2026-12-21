@@ -1046,10 +1046,22 @@ const PROBES = {
 			release(t);
 			return !early && held && !input.attackHeld;
 		}),
+	// held, not tapped (the owner 2026-12-21: the vault, a house, a locked door take a held E): the press acts and holds E,
+	// the lift lets it go
 	USE: () =>
 		withTouchHud((h, calls) => {
-			hudButton("UseBtn").Activated.Fire();
-			return calls.action === 1;
+			const held = [];
+			h.onActionHold = d => held.push(d);
+			const finger = {
+				UserInputType: Enum.UserInputType.Touch,
+				KeyCode: Enum.KeyCode.Unknown,
+				Position: new Vector3(),
+			};
+			const b = hudButton("UseBtn");
+			b.InputBegan.Fire(finger);
+			const down = calls.action === 1 && held.length === 1 && held[0] === true;
+			b.InputEnded.Fire(finger);
+			return down && held.length === 2 && held[1] === false && calls.action === 1;
 		}),
 	"Tap a weapon": () =>
 		withTouchHud(() => {

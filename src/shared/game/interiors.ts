@@ -180,6 +180,11 @@ export interface Opening extends Rect {
 	 * and the drawing reads it through this without looking the solid up
 	 */
 	glass?: Solid;
+	/**
+	 * (EDI-35) a doorway's locked door, laid by the town (world.ts): until it is forced open or broken down (its solid
+	 * `removed`), the gap is shut. The entrances' drawing reads it here (client/view/entranceArt.ts).
+	 */
+	townDoor?: Solid;
 }
 
 export interface Piece extends Rect {
