@@ -468,6 +468,39 @@ const SCREENS = [
 			};
 		},
 	},
+	{
+		// the Wardrobe on its Titles tab (MON-05): the ladder of rows from common up, every one earned by playing
+		name: "wardrobe-titles",
+		wrapText: true,
+		wrapRoot: "Wardrobe",
+		open: () => {
+			const close = showWardrobe(ctx, { onBack: () => {}, onEquip: () => {}, onUnequip: () => {} });
+			flush();
+			buttonWithText(ctx.uiLayer.FindFirstChild("Wardrobe"), "Titles")?.Activated.Fire();
+			flush();
+			return () => {
+				if (typeof close === "function") close();
+				ctx.uiLayer.FindFirstChild("Wardrobe")?.Destroy();
+			};
+		},
+	},
+	{
+		// the same list scrolled to its end: the legendary titles, reachable by a finger
+		name: "wardrobe-titles-end",
+		scrollEnd: true,
+		wrapText: true,
+		wrapRoot: "Wardrobe",
+		open: () => {
+			const close = showWardrobe(ctx, { onBack: () => {}, onEquip: () => {}, onUnequip: () => {} });
+			flush();
+			buttonWithText(ctx.uiLayer.FindFirstChild("Wardrobe"), "Titles")?.Activated.Fire();
+			flush();
+			return () => {
+				if (typeof close === "function") close();
+				ctx.uiLayer.FindFirstChild("Wardrobe")?.Destroy();
+			};
+		},
+	},
 ];
 
 // ---------------------------------------------------------------- the Rooms window (UI-18), over a fake server

@@ -16,7 +16,16 @@
  *                       Safety in Numbers, Ghost, Close Call.
  *   creditBuilt         a construction the server placed for this survivor: Builder.
  *   creditCrafted       items the server crafted for this survivor: Tinkerer.
- *   creditVault         a bank vault this survivor's work cracked (EDI-24): Safecracker.
+ *   creditVault         a bank vault this survivor's work cracked (EDI-24): Safecracker, Bank Job.
+ *   creditClaimed       a house became this survivor's (EDI-34): Homeowner.
+ *   creditRoofSolar     a solar panel went up on the roof of this survivor's own house, `n` there now: Off the Grid.
+ *   creditDoorForced    a locked town door this survivor worked gave way: Locksmith.
+ *   creditSearched      a building this survivor searched gave them something: Treasure Hunter.
+ *
+ * The kill credit also says HOW (Brawler, Silent Hunter, Firestarter, Road Rage), the boss credit WHICH boss (one title
+ * each, and Boss Slayer at their count), a life's nights Iron Will, and a whole night Last Stand, Sleepless, Lone Wolf,
+ * Six Strong, Snowbound and Best Friend: the titles of 2026-12-22. A count that already stood before a title existed
+ * (the kills, the nights, the builds) grants it at that count's next event, as the first kill titles came.
  *   equipTitle          the wardrobe's Equip / Unequip, through the ShopAction RemoteFunction (server/main.server.ts
  *                       `handleAction`). The request is an id and nothing else: -1 takes the title off, any other
  *                       whole id must be a title this save EARNED, or the answer is "invalid" and nothing moves.
@@ -34,21 +43,40 @@
  * tools/test-body.mjs through the real ShopAction remote of a booted server.
  */
 import {
+	ARCHITECT_BUILDS,
+	BANK_JOB_VAULTS,
+	BEST_FRIEND_NIGHTS,
 	BLADE_DANCER_KILLS,
 	BOSS_KIND_COUNT,
+	BOSS_SLAYER_BOSSES,
+	BOSS_TITLE_OF_TYPE,
+	BRAWLER_KILLS,
 	BUILDER_BUILDS,
 	CENTURION_NIGHTS,
 	CLOSE_CALL_SHARE,
 	EXTERMINATOR_KILLS,
+	FIRESTARTER_KILLS,
+	FORTRESS_KILLS,
 	GHOST_FROM_DAY,
 	HORDE_BREAKER_KILLS,
+	IRON_WILL_NIGHTS,
+	LAST_STAND_KILLS,
+	LOCKSMITH_DOORS,
+	LONE_WOLF_FROM_DAY,
+	MASTER_CRAFTER_CRAFTS,
 	NIGHTWATCH_NIGHTS,
 	OLD_GUARD_NIGHTS,
+	PLAGUES_END_KILLS,
+	ROAD_RAGE_KILLS,
 	SAFETY_IN_NUMBERS_SURVIVORS,
 	SEASONED_NIGHTS,
 	SENTRY_KILLS,
 	SHARPSHOOTER_KILLS,
+	SILENT_HUNTER_KILLS,
+	SIX_STRONG_SURVIVORS,
+	SLEEPLESS_NIGHTS,
 	TINKERER_CRAFTS,
+	TREASURE_HUNTER_SEARCHES,
 	TITLES,
 	TitleId,
 	TitleStat,
@@ -58,9 +86,11 @@ import {
 	ZOMBIE_BANE_KILLS,
 	ZOMBIE_KIND_COUNT,
 	bitCount,
+	hasBit,
 	withBit,
 } from "shared/data/titles";
 import { WeaponKind } from "shared/data/kinds";
+import { ROOF_SOLAR_MAX } from "shared/sim/placement";
 import { PlayerSaveData, SAVE_LIMITS, ownsTitle } from "shared/game/save";
 import { ShopActionReason } from "shared/net/net";
 import { Weather } from "shared/sim/weather";
@@ -111,18 +141,25 @@ function isFirearm(weaponKind: number): boolean {
 	);
 }
 
+/** the flamethrower's WEAPONS id: Firestarter's (its kind, Special, is the stun gun's too) */
+export const FLAMETHROWER_WEAPON = 25;
+/** the weapon id of a kill by a vehicle's ram (server/sim/simulation.ts `ram`): nobody's weapon, Road Rage's */
+export const RAM_WEAPON = -2;
+
 /**
  * One zombie this survivor put down, as the server's kill credit decided it (the killing blow). `zombieType` is its
  * kind (1..5, -1 unknown), `weaponKind` the WeaponKind the server says did it (-1 unknown: a vehicle's ram, a caller
- * that does not know) -- only the counters that care about them look. Horde Breaker, Exterminator and Zombie Bane at
- * their counts, Tracker once every kind is in, Sharpshooter at SHARPSHOOTER_KILLS firearm kills.
+ * that does not know), `weaponId` the WEAPONS id when the server knows it (RAM_WEAPON for a vehicle, -1 unknown) --
+ * only the counters that care about them look. Horde Breaker, Exterminator, Zombie Bane and Plague's End at their
+ * counts, Tracker once every kind is in, Sharpshooter, Brawler, Silent Hunter, Firestarter and Road Rage at theirs.
  */
-export function creditZombieKill(save: PlayerSaveData, zombieType = -1, weaponKind = -1): Unlocks {
+export function creditZombieKill(save: PlayerSaveData, zombieType = -1, weaponKind = -1, weaponId = -1): Unlocks {
 	save.zombieKills = math.min(SAVE_LIMITS.COUNTER_MAX, math.max(0, save.zombieKills) + 1);
 	let out = NONE;
 	if (save.zombieKills >= HORDE_BREAKER_KILLS) out = grantInto(save, TitleId.HordeBreaker, out);
 	if (save.zombieKills >= EXTERMINATOR_KILLS) out = grantInto(save, TitleId.Exterminator, out);
 	if (save.zombieKills >= ZOMBIE_BANE_KILLS) out = grantInto(save, TitleId.ZombieBane, out);
+	if (save.zombieKills >= PLAGUES_END_KILLS) out = grantInto(save, TitleId.PlaguesEnd, out);
 	if (typeIs(zombieType, "number") && zombieType % 1 === 0 && zombieType >= 1 && zombieType <= ZOMBIE_KIND_COUNT) {
 		const kinds = withBit(save.titleStats[TitleStat.ZombieKinds] ?? 0, zombieType - 1);
 		save.titleStats[TitleStat.ZombieKinds] = kinds;
@@ -131,13 +168,28 @@ export function creditZombieKill(save: PlayerSaveData, zombieType = -1, weaponKi
 	if (isFirearm(weaponKind) && addStat(save, TitleStat.GunKills, 1) >= SHARPSHOOTER_KILLS) {
 		out = grantInto(save, TitleId.Sharpshooter, out);
 	}
+	if (weaponKind === WeaponKind.Melee && addStat(save, TitleStat.MeleeKills, 1) >= BRAWLER_KILLS) {
+		out = grantInto(save, TitleId.Brawler, out);
+	}
+	if (weaponKind === WeaponKind.Bow && addStat(save, TitleStat.BowKills, 1) >= SILENT_HUNTER_KILLS) {
+		out = grantInto(save, TitleId.SilentHunter, out);
+	}
+	if (weaponId === FLAMETHROWER_WEAPON && addStat(save, TitleStat.FlameKills, 1) >= FIRESTARTER_KILLS) {
+		out = grantInto(save, TitleId.Firestarter, out);
+	}
+	if (weaponId === RAM_WEAPON && addStat(save, TitleStat.RamKills, 1) >= ROAD_RAGE_KILLS) {
+		out = grantInto(save, TitleId.RoadRage, out);
+	}
 	return out;
 }
 
 /** a zombie a machine this survivor built (a turret, an electric turret) or a turret drone they fly brought down */
 export function creditMachineTitles(save: PlayerSaveData): Unlocks {
-	if (addStat(save, TitleStat.MachineKills, 1) >= SENTRY_KILLS) return grantInto(save, TitleId.Sentry, NONE);
-	return NONE;
+	const n = addStat(save, TitleStat.MachineKills, 1);
+	let out = NONE;
+	if (n >= SENTRY_KILLS) out = grantInto(save, TitleId.Sentry, out);
+	if (n >= FORTRESS_KILLS) out = grantInto(save, TitleId.Fortress, out);
+	return out;
 }
 
 /** a boss this survivor took part in bringing down (MP-15's participation), by its type 1..4 */
@@ -147,6 +199,14 @@ export function creditBossTitles(save: PlayerSaveData, bossType: number): Unlock
 	save.titleStats[TitleStat.BossKinds] = kinds;
 	let out = grantInto(save, TitleId.BossHunter, NONE);
 	if (bitCount(kinds, BOSS_KIND_COUNT) >= BOSS_KIND_COUNT) out = grantInto(save, TitleId.ApexHunter, out);
+	// one title per boss: every kind this survivor ever helped bring down (a kind from before the title existed too)
+	for (let t = 1; t <= BOSS_KIND_COUNT; t++) {
+		if (hasBit(kinds, t - 1)) out = grantInto(save, BOSS_TITLE_OF_TYPE[t], out);
+	}
+	// the count began on 2026-12-22: it starts no lower than the kinds already known
+	const known = bitCount(kinds, BOSS_KIND_COUNT);
+	if ((save.titleStats[TitleStat.BossKills] ?? 0) < known - 1) save.titleStats[TitleStat.BossKills] = known - 1;
+	if (addStat(save, TitleStat.BossKills, 1) >= BOSS_SLAYER_BOSSES) out = grantInto(save, TitleId.BossSlayer, out);
 	return out;
 }
 
@@ -167,6 +227,7 @@ export function creditLifeNight(save: PlayerSaveData): Unlocks {
 	if (n >= OLD_GUARD_NIGHTS) out = grantInto(save, TitleId.OldGuard, out);
 	if (n >= CENTURION_NIGHTS) out = grantInto(save, TitleId.Centurion, out);
 	if (save.lifeDeaths <= 0 && n >= UNBROKEN_NIGHTS) out = grantInto(save, TitleId.Unbroken, out);
+	if (save.lifeDeaths <= 0 && n >= IRON_WILL_NIGHTS) out = grantInto(save, TitleId.IronWill, out);
 	return out;
 }
 
@@ -192,6 +253,12 @@ export interface NightLived {
 	worldDay: number;
 	/** survivors who lived this same whole night, this one included */
 	livedTogether: number;
+	/** survivors in the town at 06:00, alive or not, this one included (Lone Wolf: nobody else at all) */
+	inTown: number;
+	/** the town wears its Christmas look (shared/data/theme.ts, TEM-05): Snowbound */
+	christmas: boolean;
+	/** this survivor had a pet at their side at 06:00 (`equipPet`, an EQUIPS row the server let them equip) */
+	withPet: boolean;
 }
 
 /**
@@ -202,6 +269,14 @@ export function creditNightLived(save: PlayerSaveData, night: NightLived): Unloc
 	const nights = addStat(save, TitleStat.NightsSurvived, 1);
 	let out = grantInto(save, TitleId.Survivor, NONE);
 	if (nights >= NIGHTWATCH_NIGHTS) out = grantInto(save, TitleId.Nightwatch, out);
+	if (nights >= SLEEPLESS_NIGHTS) out = grantInto(save, TitleId.Sleepless, out);
+	if (night.kills >= LAST_STAND_KILLS) out = grantInto(save, TitleId.LastStand, out);
+	if (night.inTown === 1 && night.worldDay >= LONE_WOLF_FROM_DAY) out = grantInto(save, TitleId.LoneWolf, out);
+	if (night.livedTogether >= SIX_STRONG_SURVIVORS) out = grantInto(save, TitleId.SixStrong, out);
+	if (night.christmas) out = grantInto(save, TitleId.Snowbound, out);
+	if (night.withPet && addStat(save, TitleStat.PetNights, 1) >= BEST_FRIEND_NIGHTS) {
+		out = grantInto(save, TitleId.BestFriend, out);
+	}
 	if (!night.hurt && night.kills >= UNTOUCHED_KILLS) out = grantInto(save, TitleId.Untouched, out);
 	if (night.kills >= BLADE_DANCER_KILLS && night.otherKills <= 0) out = grantInto(save, TitleId.BladeDancer, out);
 	// the town's own sky: an admin who sets a storm has not thrown one at anyone (and an eased one is §9.3's anyway)
@@ -218,22 +293,57 @@ export function creditNightLived(save: PlayerSaveData, night: NightLived): Unloc
 
 /** a construction the server placed for this survivor (server/sim/build.ts `place`) */
 export function creditBuilt(save: PlayerSaveData): Unlocks {
-	if (addStat(save, TitleStat.Builds, 1) >= BUILDER_BUILDS) return grantInto(save, TitleId.Builder, NONE);
-	return NONE;
+	const n = addStat(save, TitleStat.Builds, 1);
+	let out = NONE;
+	if (n >= BUILDER_BUILDS) out = grantInto(save, TitleId.Builder, out);
+	if (n >= ARCHITECT_BUILDS) out = grantInto(save, TitleId.Architect, out);
+	return out;
 }
 
 /** `count` items the server crafted for this survivor (server/sim/craft.ts: a Chef's double counts as two) */
 export function creditCrafted(save: PlayerSaveData, count: number): Unlocks {
 	if (!typeIs(count, "number") || count !== count || count < 1) return NONE;
-	if (addStat(save, TitleStat.Crafts, math.floor(count)) >= TINKERER_CRAFTS) {
-		return grantInto(save, TitleId.Tinkerer, NONE);
-	}
-	return NONE;
+	const n = addStat(save, TitleStat.Crafts, math.floor(count));
+	let out = NONE;
+	if (n >= TINKERER_CRAFTS) out = grantInto(save, TitleId.Tinkerer, out);
+	if (n >= MASTER_CRAFTER_CRAFTS) out = grantInto(save, TitleId.MasterCrafter, out);
+	return out;
 }
 
 /** this survivor's work cracked a bank vault (server/sim/vault.ts `onCracked`, EDI-24) */
 export function creditVault(save: PlayerSaveData): Unlocks {
-	return grantInto(save, TitleId.Safecracker, NONE);
+	// the count began on 2026-12-22: a Safecracker had cracked one before it
+	if (ownsTitle(save, TitleId.Safecracker) && (save.titleStats[TitleStat.Vaults] ?? 0) < 1) {
+		save.titleStats[TitleStat.Vaults] = 1;
+	}
+	let out = grantInto(save, TitleId.Safecracker, NONE);
+	if (addStat(save, TitleStat.Vaults, 1) >= BANK_JOB_VAULTS) out = grantInto(save, TitleId.BankJob, out);
+	return out;
+}
+
+/** a house became this survivor's (server/sim/claims.ts `claim`, EDI-34) */
+export function creditClaimed(save: PlayerSaveData): Unlocks {
+	return grantInto(save, TitleId.Homeowner, NONE);
+}
+
+/** a solar panel went up on the roof of this survivor's own house, which now holds `panels` of them (EDI-34) */
+export function creditRoofSolar(save: PlayerSaveData, panels: number): Unlocks {
+	if (!typeIs(panels, "number") || panels < ROOF_SOLAR_MAX) return NONE;
+	return grantInto(save, TitleId.OffTheGrid, NONE);
+}
+
+/** a locked town door this survivor worked gave way (server/sim/townDoors.ts `giveWay`) */
+export function creditDoorForced(save: PlayerSaveData): Unlocks {
+	if (addStat(save, TitleStat.DoorsForced, 1) >= LOCKSMITH_DOORS) return grantInto(save, TitleId.Locksmith, NONE);
+	return NONE;
+}
+
+/** a building this survivor searched gave them something (server/sim/interaction.ts `search`) */
+export function creditSearched(save: PlayerSaveData): Unlocks {
+	if (addStat(save, TitleStat.Searches, 1) >= TREASURE_HUNTER_SEARCHES) {
+		return grantInto(save, TitleId.TreasureHunter, NONE);
+	}
+	return NONE;
 }
 
 /** a whole id, -1 (none) included: the request travels through a RemoteFunction, so it may be anything */
