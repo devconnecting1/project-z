@@ -333,9 +333,11 @@ function wrappedLines(text: string, perLine: number): number | undefined {
 		for (const word of para.split(" ")) {
 			const n = charCount(word);
 			if (n > perLine) return undefined;
-			if (used < 0) used = n;
-			else if (used + 1 + n <= perLine) used += 1 + n;
-			else {
+			if (used < 0) {
+				used = n;
+			} else if (used + 1 + n <= perLine) {
+				used += 1 + n;
+			} else {
 				lines += 1;
 				used = n;
 			}
@@ -356,8 +358,9 @@ function pixelFitPx(obj: TextObj): number {
 	for (let size = 96; size > PIXEL_GRID_PX; size -= PIXEL_GRID_PX) {
 		const perLine = math.floor(box.X / size);
 		let lines: number | undefined;
-		if (obj.TextWrapped) lines = wrappedLines(plain, perLine);
-		else {
+		if (obj.TextWrapped) {
+			lines = wrappedLines(plain, perLine);
+		} else {
 			lines = 0;
 			for (const line of plain.split("\n")) {
 				lines += 1;
