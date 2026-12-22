@@ -71,7 +71,7 @@ import { iconKeys, iconOf } from "shared/data/itemIcons";
 import { IconView, drawItemIcon, drawnRects, maxFrameCount } from "./itemIcon";
 import { weaponKindName } from "./itemInfo";
 import { pickupFlashTransparency } from "./pickupToast";
-import { PlateState, paintPlate, reliefPx } from "./plate";
+import { PlateState, paintPlate, paintTicks, reliefPx, tickCount } from "./plate";
 import { BAR, STAT, SURFACE, TEXT, THEME, fontOf, hex } from "./theme";
 import { HudSky, Px, SKY_STACK_H, SKY_STACK_W, pixelIcon, skySection } from "./hudSky";
 import { QuickPlate, QuickTip, quickTipText, quickViewsOf } from "./hudQuick";
@@ -1068,6 +1068,9 @@ export class HudConsole {
 		fill.ZIndex = z + 1;
 		fill.Parent = inner;
 		paintPlate(fill, face, "idle", FILL_UNIT);
+		// the fill in blocks, as every bar of the kit (window.ts Meter): notches of the groove's colour at its edges, so the
+		// number in the middle stays whole
+		paintTicks(inner, tickCount(w, L.barH), SURFACE.groove, z + 2, true);
 		const label = this.text(groove, "Value", "", 0, 0, labelW, L.barH, TEXT.sm, THEME.foreground, {
 			font: BOLD,
 			zIndex: z + 3,

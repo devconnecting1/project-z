@@ -34,7 +34,7 @@
  * - no skin textures (or a failed fetch) = the previous flat look, drawn from the same tokens (skin.ts)
  */
 import { BORDER, GAME, SIDEBAR, SURFACE, TEXT, THEME, TRANSPARENCY, TextRole, fontOf, roleFont, space } from "./theme";
-import { PlateState, clearPlate, paintPlate, plateUnit, reliefPx } from "./plate";
+import { PlateState, clearPlate, paintPlate, paintTicks, plateUnit, reliefPx, tickCount } from "./plate";
 import { PixelCoin } from "./pixelArt";
 import { registerBack } from "./backStack";
 import { inputDevice } from "./device";
@@ -502,11 +502,14 @@ export const BUTTON_SIZE: Record<ButtonSize, { h: number; text: number; padX: nu
  *   notched plates: light band and ears on top, dark lip under; hovering brightens the light, pressing pushes the
  *   plate in. The active tab and the selected rail item are BLUE (`tabActive`, DESIGN_RULES UI-07);
  * - flat variants (an inactive tab) are the same notched plate in iron with no bands, and rise on hover;
- * - recessed variants (outline / row / rail item / ghost) are wells that fill with `frame` on hover;
- * - disabled is always a dark slot outlined in `line`, with muted text (a plate draws it with its own frames).
+ * - the OUTLINE button is the same notched plate, hollow: a dark face inside a thick pixel ring in `border`, which
+ *   lights to `secondary` (and the face to `frame`) on hover -- and a hovered ghost wears that same ring;
+ * - recessed variants (row / rail item) are wells that fill with `frame` on hover;
+ * - disabled is the same notched plate again, grey (`window`) and SUNK -- its bevel turned over, nothing to press --
+ *   with muted text (the owner, 2026-12-21: every button speaks the pixel language, the dead one too).
  */
 interface VariantSpec {
-	kind: "raised" | "flat" | "well" | "ghost";
+	kind: "raised" | "flat" | "ring" | "well" | "ghost";
 	/** raised face / well fill */
 	face: Color3;
 	/** well border */
@@ -584,8 +587,8 @@ function variantSpec(v: AnyVariant): VariantSpec {
 	const t = THEME;
 	if (v === "secondary") return raised(t.secondary, t.secondaryForeground);
 	if (v === "destructive") return raised(t.destructive, t.destructiveForeground);
-	if (v === "outline") return sunk(SURFACE.well, t.border, t.foreground);
-	if (v === "ghost") return sunk(SURFACE.well, t.border, t.foreground, { kind: "ghost" });
+	if (v === "outline") return sunk(SURFACE.well, t.border, t.foreground, { kind: "ring", hotFg: t.foreground });
+	if (v === "ghost") return sunk(SURFACE.well, t.border, t.foreground, { kind: "ghost", hotFg: t.foreground });
 	// the reference's tab bar: inactive tabs are flat iron plates with the light label, the active one is blue
 	if (v === "tab") return raised(t.secondary, t.secondaryForeground, { kind: "flat", ringInner: true });
 	if (v === "tabActive") return raised(t.tabActive, t.tabActiveForeground, { ringInner: true });
@@ -686,6 +689,12 @@ function pressShift(b: TextButton, on: boolean): void {
 	pad.PaddingBottom = new UDim(0, -drop);
 }
 
+/** the ring of a hollow (outline) plate: one relief unit under the raised plates', never below 2 (design units) */
+function ringUnit(b: GuiObject): number {
+	const h = b.GetAttribute("DesignH");
+	return math.max(2, plateUnit(typeIs(h, "number") && h > 0 ? h : 40) - 1);
+}
+
 /** redraws a kit button from its variant, GuiState, disabled flag and focus (instant: tokens are never blended) */
 function refreshButton(b: TextButton): void {
 	const s = variantSpec(variantOf(b));
@@ -699,10 +708,11 @@ function refreshButton(b: TextButton): void {
 		// disabled, every variant: a plain well with `muted-foreground` text. mutedForeground (#818c96) on the
 		// well fill (#0e0f11) is 5.6:1 (>= 4.5:1 AA); no transparency is applied to the text itself.
 		fg = THEME.mutedForeground;
-		if (s.kind === "raised" || s.kind === "flat") {
-			// the same dark slot outlined in `line`, drawn by the plate's own frames: disabling creates nothing
+		if (s.kind !== "well") {
+			// the button's own notched shape, grey and sunk, drawn by the plate's own frames: disabling creates nothing.
+			// mutedForeground on `window` is 4,54:1 (test:contrast)
 			clearSurface(b);
-			paintPlate(b, SURFACE.well, "outline", 1, SURFACE.line);
+			paintPlate(b, SURFACE.window, "sunk");
 		} else {
 			clearPlate(b);
 			paintSurface(b, wellSurface(SURFACE.well, SURFACE.line));
@@ -714,6 +724,13 @@ function refreshButton(b: TextButton): void {
 		const plateState: PlateState = pressed ? "press" : hot ? "hot" : rest;
 		clearSurface(b);
 		paintPlate(b, s.face, plateState);
+		pressShift(b, pressed);
+	} else if (s.kind === "ring" || (s.kind === "ghost" && (hot || (focus && s.ringInner)))) {
+		// the hollow plate: a thick notched ring around a dark face (a ghost shows it only while hovered)
+		clearSurface(b);
+		const face = pressed ? s.pressFace : hot ? s.hotFace : s.face;
+		paintPlate(b, face, "outline", ringUnit(b), hot ? s.hotBorder : s.border);
+		if (hot) fg = s.hotFg;
 		pressShift(b, pressed);
 	} else {
 		clearPlate(b);
@@ -1119,45 +1136,80 @@ export function badgeWidth(text: string, textSize = TEXT.xs, h = 22): number {
 	return math.max(h, math.ceil(chars * textSize * 0.6 + space(2) * 2));
 }
 
-/** [surface kind, fill, border, text] of a badge */
-function badgeLook(variant: BadgeVariant, color: Color3 | undefined): [SurfaceKind, Color3, Color3, Color3] {
+/** [plate state, face, ring, text] of a badge */
+function badgeLook(variant: BadgeVariant, color: Color3 | undefined): [PlateState, Color3, Color3, Color3] {
 	// a GAME.* accent as a SOLID fill can't clear 4.5:1 against either foreground or background text (e.g.
-	// GAME.success only reaches ~4.2:1 on foreground, GAME.xp ~4.0:1) — read it as an outlined chip instead:
-	// the well fill, the accent as the border, `foreground` text (~18.7:1 on that fill)
-	if (color !== undefined) return ["well", SURFACE.well, color, THEME.foreground];
+	// GAME.success only reaches ~4.2:1 on foreground, GAME.xp ~4.0:1) — read it as a ringed chip instead:
+	// the well face, the accent as the pixel ring, `foreground` text (~18.7:1 on that face)
+	if (color !== undefined) return ["outline", SURFACE.well, color, THEME.foreground];
 	// "default" is the key cap of the reference art (the E prompt): a small raised plate of dark iron
-	if (variant === "default") return ["raised", SURFACE.key, SURFACE.line, THEME.foreground];
-	if (variant === "secondary") return ["well", THEME.secondary, SURFACE.line, THEME.secondaryForeground];
-	if (variant === "destructive") return ["well", SURFACE.well, THEME.destructive, THEME.foreground];
-	return ["well", SURFACE.well, THEME.border, THEME.foreground];
+	if (variant === "default") return ["idle", SURFACE.key, SURFACE.line, THEME.foreground];
+	if (variant === "secondary") return ["idle", THEME.secondary, SURFACE.line, THEME.secondaryForeground];
+	if (variant === "destructive") return ["outline", SURFACE.well, THEME.destructive, THEME.foreground];
+	return ["outline", SURFACE.well, THEME.border, THEME.foreground];
 }
 
-/** shadcn Badge: a small chip (well or key cap), text-xs Bold; no contour (UI-04), the fill carries the contrast */
+/** relief unit of a badge's plate: a chip is small, so its bevel / ring is the kit's thinnest */
+const BADGE_UNIT = 2;
+
+/**
+ * shadcn Badge: a small chip, text-xs Bold, drawn as a PLATE like every piece of the kit (UI-07; the owner,
+ * 2026-12-21: no flat web chip) -- a raised key or iron plate, or a hollow one ringed in its accent. No contour on the
+ * text (UI-04), the face carries the contrast.
+ */
 export function Badge(parent: Instance, name: string, text: string, props: BadgeProps): Frame {
 	const h = props.h ?? 22;
 	const size = props.textSize ?? TEXT.xs;
 	const w = props.w ?? badgeWidth(text, size, h);
-	const [kind, fill, border, fg] = badgeLook(props.variant ?? "default", props.color);
+	const [state, face, ring, fg] = badgeLook(props.variant ?? "default", props.color);
 	const zIndex = props.zIndex ?? 2;
-	const f = makeSurface(parent, name, props.x, props.y, w, h, kind, { fill, border, zIndex });
-	makeLabel(f, "Text", text, space(1.5), 0, w - space(3), h, size, fg, {
-		font: fontOf("sans", Enum.FontWeight.Bold),
-		zIndex: zIndex + 1,
+	const f = makeFrame(parent, name, props.x, props.y, w, h, THEME.background, { transparency: 1, zIndex });
+	paintPlate(f, face, state, BADGE_UNIT, ring);
+	// the CHIP fits the TEXT (the Keycap's way): on a phone the text's floor (MIN_TEXT_PX) is bigger than the design
+	// size, and a chip sized in design units let "DESTRUCTIVE" run out of its plate on both sides
+	const legend = new Instance("TextLabel");
+	legend.Name = "Text";
+	legend.BackgroundTransparency = 1;
+	legend.BackgroundColor3 = THEME.background;
+	legend.BorderSizePixel = 0;
+	legend.Text = text;
+	legend.TextColor3 = fg;
+	legend.FontFace = fontOf("sans", Enum.FontWeight.Bold);
+	legend.TextWrapped = false;
+	legend.AutomaticSize = Enum.AutomaticSize.X;
+	legend.AnchorPoint = new Vector2(0.5, 0.5);
+	legend.Position = UDim2.fromScale(0.5, 0.5);
+	legend.Size = new UDim2(0, 0, 1, 0);
+	legend.ZIndex = zIndex + 1;
+	fixedText(legend, size * inheritedTextScale(parent));
+	legend.Parent = f;
+	const fit = (): void => {
+		const scale = uiScale();
+		const pad = space(2) * scale;
+		const pw = math.max(w * scale, legend.AbsoluteSize.X + pad * 2);
+		const ph = math.max(h * scale, legend.TextSize + 2 * reliefPx(BADGE_UNIT) + 2);
+		f.Size = UDim2.fromOffset(math.round(pw), math.round(ph));
+	};
+	legend.GetPropertyChangedSignal("AbsoluteSize").Connect(fit);
+	onLayoutChange(f, () => {
+		// the legend keeps at least the design's room inside the chip (centred text, as before), and grows past it
+		legend.Size = new UDim2(0, math.round((w - space(3)) * uiScale()), 1, 0);
+		fit();
 	});
 	return f;
 }
 
-/** updates a Badge's text (and, for a custom-colour badge, its accent — the chip keeps the well fill) */
+/** updates a Badge's text (and, for a custom-colour badge, its accent — the chip keeps the well face) */
 export function setBadge(badge: Frame, text: string, color?: Color3): void {
 	const label = badge.FindFirstChild("Text");
 	if (label !== undefined && label.IsA("TextLabel")) label.Text = text;
-	if (color !== undefined) setSurface(badge, "well", { fill: SURFACE.well, border: color });
+	if (color !== undefined) paintPlate(badge, SURFACE.well, "outline", BADGE_UNIT, color);
 }
 
 /** repaints a Badge as another variant / accent in place (e.g. a station tag going `secondary` -> `destructive`) */
 export function setBadgeLook(badge: Frame, variant: BadgeVariant, color?: Color3): void {
-	const [kind, fill, border, fg] = badgeLook(variant, color);
-	setSurface(badge, kind, { fill, border });
+	const [state, face, ring, fg] = badgeLook(variant, color);
+	paintPlate(badge, face, state, BADGE_UNIT, ring);
 	const label = badge.FindFirstChild("Text");
 	if (label !== undefined && label.IsA("TextLabel")) label.TextColor3 = fg;
 }
@@ -1295,38 +1347,37 @@ export interface ProgressProps {
 	zIndex?: number;
 }
 
-/** inner area of a well, inset by its 1 skin px border (screen px, follows the UI scale) */
-function wellInner(host: GuiObject, name: string, zIndex: number): Frame {
-	const inner = new Instance("Frame");
-	inner.Name = name;
-	inner.BackgroundTransparency = 1;
-	inner.BackgroundColor3 = THEME.background;
-	inner.BorderSizePixel = 0;
-	inner.ZIndex = zIndex;
-	inner.ClipsDescendants = true;
-	onLayoutChange(inner, () => {
-		const px = skinEnabled() ? skinPx() : hairline(BORDER.width);
-		inner.Position = new UDim2(0, px, 0, px);
-		inner.Size = new UDim2(1, -px * 2, 1, -px * 2);
-	});
-	inner.Parent = host;
-	return inner;
-}
+/** relief of a Progress bar's groove and of its fill (design units), the HUD console's bars' */
+const PROGRESS_UNIT = 2;
 
-/** shadcn Progress: a recessed track with a flat indicator (the reference's bars) */
+/**
+ * shadcn Progress in the plate vocabulary (UI-07, UI-14; the owner, 2026-12-21: "as barras ... não estão usando
+ * pixel-art"): the dark notched groove, the fill a PLATE in relief inside it, cut into blocks by slits of the groove's
+ * own colour (paintTicks) -- the HUD console's bars, for the windows (the XP of the Survivor screen, the boss card,
+ * the coach). A sliver of progress keeps its notched shape; nothing is drawn for zero.
+ */
 export function Progress(parent: Instance, name: string, props: ProgressProps): Bar {
 	const { w, h } = props;
 	const zIndex = props.zIndex ?? 1;
-	const frame = makeSurface(parent, name, props.x, props.y, w, h, "well", { zIndex });
-	const inner = wellInner(frame, "Inner", zIndex + 1);
+	const frame = makeFrame(parent, name, props.x, props.y, w, h, THEME.background, { transparency: 1, zIndex });
+	paintPlate(frame, SURFACE.well, "flat", PROGRESS_UNIT);
+	const inner = new Instance("Frame");
+	inner.Name = "Inner";
+	inner.BackgroundTransparency = 1;
+	inner.BackgroundColor3 = THEME.background;
+	inner.BorderSizePixel = 0;
+	inner.ZIndex = zIndex + 1;
+	inner.Parent = frame;
 	const fill = new Instance("Frame");
 	fill.Name = "Fill";
+	fill.BackgroundTransparency = 1;
 	fill.BackgroundColor3 = props.color ?? THEME.primary;
 	fill.BorderSizePixel = 0;
-	fill.Position = new UDim2();
-	fill.Size = UDim2.fromScale(1, 1);
 	fill.ZIndex = zIndex + 2;
 	fill.Parent = inner;
+	let face = props.color ?? THEME.primary;
+	paintPlate(fill, face, "idle", PROGRESS_UNIT);
+	paintTicks(inner, tickCount(w, h), SURFACE.well, zIndex + 3, props.label === true);
 	let label: TextLabel | undefined;
 	if (props.label === true) {
 		label = makeLabel(
@@ -1339,23 +1390,39 @@ export function Progress(parent: Instance, name: string, props: ProgressProps): 
 			h,
 			props.textSize ?? h * 0.7,
 			THEME.foreground,
-			{ font: "numeric", zIndex: zIndex + 3 },
+			{ font: "numeric", zIndex: zIndex + 4 },
 		);
 	}
+	let ratio = 0;
+	let minPx = 0;
+	const size = (): void => {
+		// from `minPx` at 0+ to the full width at 1 (the notched sliver), the Meter's way
+		fill.Size = new UDim2(ratio, (1 - ratio) * minPx, 1, 0);
+		fill.Visible = ratio > 0.001;
+	};
+	onLayoutChange(inner, () => {
+		const u = reliefPx(PROGRESS_UNIT);
+		inner.Position = new UDim2(0, u, 0, u);
+		inner.Size = new UDim2(1, -2 * u, 1, -2 * u);
+		minPx = 2 * reliefPx(PROGRESS_UNIT) + 1;
+		size();
+	});
 	const bar: Bar = {
 		frame,
 		fill,
 		label,
 		setRatio(r: number): void {
-			const v = math.clamp(r === r ? r : 0, 0, 1);
-			fill.Size = UDim2.fromScale(v, 1);
-			fill.Visible = v > 0.001;
+			ratio = math.clamp(r === r ? r : 0, 0, 1);
+			size();
 		},
 		setText(text: string): void {
 			if (label !== undefined) label.Text = text;
 		},
 		setColor(c: Color3): void {
+			if (c === face) return;
+			face = c;
 			fill.BackgroundColor3 = c;
+			paintPlate(fill, c, "idle", PROGRESS_UNIT);
 		},
 	};
 	bar.setRatio(props.value ?? 1);
@@ -1871,16 +1938,20 @@ export function Slider(parent: Instance, name: string, props: SliderProps): Slid
 		inner.Size = new UDim2(1, -2 * u, 1, -2 * u);
 	});
 	inner.Parent = track;
+	// the chosen amount: a blue plate in relief, cut into blocks like every bar of the kit (the owner, 2026-12-21)
 	const range = new Instance("Frame");
 	range.Name = "Range";
+	range.BackgroundTransparency = 1;
 	range.BackgroundColor3 = THEME.tabActive;
 	range.BorderSizePixel = 0;
 	range.Size = UDim2.fromScale(1, 1);
 	range.ZIndex = z + 3;
 	range.Parent = inner;
+	paintPlate(range, THEME.tabActive, "idle", 1);
+	paintTicks(inner, tickCount(trackW, TRACK_H), SURFACE.well, z + 4);
 	const thumb = makeFrame(track, "Thumb", 0, (TRACK_H - THUMB_H) / 2, THUMB_W, THUMB_H, THEME.background, {
 		transparency: 1,
-		zIndex: z + 4,
+		zIndex: z + 5,
 	});
 	thumb.AnchorPoint = new Vector2(0.5, 0.5);
 	addAspect(thumb, THUMB_W / THUMB_H);
@@ -1888,6 +1959,7 @@ export function Slider(parent: Instance, name: string, props: SliderProps): Slid
 	const refresh = (): void => {
 		const v = math.clamp(props.get(), 0, 1);
 		range.Size = UDim2.fromScale(v, 1);
+		range.Visible = v > 0.001;
 		thumb.Position = UDim2.fromScale(v, 0.5);
 		// focused (gamepad / keyboard): the handle lights up like a hovered plate, in the ring colour
 		const ring = isFocused(hit);
@@ -2292,7 +2364,9 @@ export function makeCoinPill(
 	const frame: GuiObject =
 		onClick !== undefined
 			? Button(parent, name, "", { x, y, w, h, variant: "outline", onClick })
-			: makeSurface(parent, name, x, y, w, h, "well");
+			: makeFrame(parent, name, x, y, w, h, THEME.background, { transparency: 1 });
+	// a pill that opens nothing is the outline button's hollow plate, standing still (the owner, 2026-12-21: pixel art)
+	if (onClick === undefined) paintPlate(frame, SURFACE.well, "outline", 2, THEME.border);
 	// the pixel coin (MON-06) takes the pill's height less its margins: a 9-pixel coin needs the room to land on whole pixels
 	const iconSize = h - space(4);
 	CoinIcon(frame, "Icon", space(3), (h - iconSize) / 2, iconSize, frame.ZIndex + 1);
