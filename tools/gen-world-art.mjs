@@ -2665,7 +2665,7 @@ const SNOW_GREY = { top: 255, under: 206 };
  * reads as before; and on a few of the wider caps a drip one or two texels longer. Greyscale + alpha, drawn over the
  * fills by its own ImageLabel (client/ui/logo.ts), only on the loading screen at Christmas.
  */
-function wordmarkSnow(mark) {
+function wordmarkSnow(mark, thin = false) {
 	const { ring, w, cellH } = mark;
 	const t = new Tex(w, cellH);
 	const inRing = (x, y) => x >= 0 && y >= 0 && x < ring.w && y < ring.h && ring.bits[y * ring.w + x] === 1;
@@ -2675,6 +2675,9 @@ function wordmarkSnow(mark) {
 		for (let y = 0; y < ring.h; y++) {
 			if (!inRing(x, y) || inRing(x, y - 1)) continue;
 			t.set(x, y, [SNOW_GREY.top, SNOW_GREY.top, SNOW_GREY.top]);
+			// the thin cap (the menu's small title, the owner's "pode afinar", 2026-12-22): one texel, no drips, so the
+			// letters read at phone size
+			if (thin) continue;
 			if (inRing(x, y + 1)) t.set(x, y + 1, [SNOW_GREY.under, SNOW_GREY.under, SNOW_GREY.under]);
 			// a drip on every seventh capped column of the top row: a little icicle of snow down the outline
 			if (y === 0) capped = true;
@@ -2983,6 +2986,12 @@ function build() {
 		"ui",
 		wordmarkSnow(mark),
 		`the snow on the LAST TOWN wordmark at Christmas: one ${mark.tex.w} x ${mark.cellH} cell over its fills (tint: foreground) (client/ui/logo.ts)`,
+	);
+	add_(
+		"wordmarkSnowThin",
+		"ui",
+		wordmarkSnow(mark, true),
+		`the thin snow on the menu's small LAST TOWN wordmark at Christmas: one texel on each letter's top, no drips (client/ui/logo.ts)`,
 	);
 }
 

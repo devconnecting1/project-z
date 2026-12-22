@@ -287,7 +287,7 @@ class MenuPage {
 		// 4,5:1 over a white world (test:contrast, UI-10), so the title and the tagline use it; the note, whose red
 		// would not, sits on a small panel plate of its own
 		// at Christmas the name wears the same snow as on the loading screen (the owner, 2026-12-22: "Neve no menu também")
-		Wordmark(frame, "Title", MARGIN, 20, 460, 60, TEXT.xl5, "left", mapTheme() === "christmas");
+		Wordmark(frame, "Title", MARGIN, 20, 460, 60, TEXT.xl5, "left", mapTheme() === "christmas", true);
 		makeLabel(frame, "Tagline", tr("Zombie survival"), MARGIN + 2, 80, 400, 22, TEXT.sm, THEME.foreground, {
 			align: "left",
 		});
