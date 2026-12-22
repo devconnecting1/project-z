@@ -16,7 +16,7 @@
  *
  *   1. THE MENU        no ticker and no survivor column; START (steel blue, bigger) then Shop, Wardrobe (Rooms
  *                      lives on the Survivor screen now, docs/ROOMS.md §8 decision 3),
- *                      Achievements, Records, Statistics (UI-23), Leaderboard (MON-08), How to play, Updates, Settings and Credits (iron), each with a pixel icon and a
+ *                      Achievements, Records, Statistics (UI-23), Leaderboard (MON-08), How to play, Updates, Settings and Credits (iron), each its name, big and centred, and a
  *                      subtitle only where it says something; the ten plates fit under the Town section; the stage draws the survivor (from the uploaded
  *                      characters' sheets, and flat without them); the menu counts no bosses (the Survivor's Stats do);
  *                      the game's name, LAST TOWN (client/ui/logo.ts): the flat text wordmark without the `wordmark`
@@ -936,9 +936,14 @@ check(
 	menuPage().FindFirstChild("Release")?.Text,
 );
 check(
-	"ladrilhos (o redesign de 2026-12-21): duas colunas de cinco, cada um com o seu icone de pixel ao lado do nome; o START sem icone",
+	"ladrilhos (o redesign de 2026-12-21): duas colunas de cinco, cada um so com o nome, grande e no centro (sem icone: o dono, 2026-12-22)",
 	start.FindFirstChild("Icon") === undefined &&
-		nav.every(b => b.FindFirstChild("Icon") !== undefined && b.FindFirstChild("Title") !== undefined) &&
+		nav.every(
+			b =>
+				b.FindFirstChild("Icon") === undefined &&
+				b.FindFirstChild("Title") !== undefined &&
+				b.FindFirstChild("Title").TextXAlignment?.Name === "Center",
+		) &&
 		nav.map(b => b.Position.X.Scale.toFixed(4)).filter((x, i, a) => a.indexOf(x) === i).length === 2,
 	nav.map(b => b.Position.X.Scale.toFixed(3)).join(" "),
 );

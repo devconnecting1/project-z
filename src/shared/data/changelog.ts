@@ -307,7 +307,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"The touch controls were redrawn: about a fifth smaller (no button under the 44 pixel thumb size), the move stick a dark disc with a light ring, the fire button a ring with a red core. The Bag, Menu and Use buttons carry a word instead of a drawing. The thumbs keep the bottom of the screen: the move stick on the left, the fire pad on the right, Use straight above the fire pad, Menu and Bag in the top-right corner. Left-handed mode mirrors them.",
 					"There is no Reload button on a phone any more: the weapon reloads by itself, at once when the magazine is empty, after a second of rest when it is half empty and always for a shotgun.",
 					"Opening the Roblox menu or chat while walking no longer leaves the stick stuck, and a finger the game never heard lift is let go on the next frame. Closing the world map with its X no longer leaves the survivor unable to move or shoot. The map opens at once and the town is drawn right after, with no trees or shadows on a phone.",
-					"The title-screen menu is a grid of tiles, two across: each one has its pixel drawing, its name and a short note under it where there is something to say, and a red square in the corner when something new waits behind it (a pack, an update). New key: M opens and closes the world map.",
+					"The title-screen menu is a grid of tiles, two across: each one has its name, big and centred, a short note under it where there is something to say, and a red square in the corner when something new waits behind it (a pack, an update). New key: M opens and closes the world map.",
 				],
 			},
 			{
