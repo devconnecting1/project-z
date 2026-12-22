@@ -24,7 +24,7 @@
  * (npm run check:registers), and these pieces are compositions of it, not primitives.
  */
 import { registerBack } from "./backStack";
-import { pixelRoundNearest, setWorldTransparency, uiScale, viewportSize } from "./skin";
+import { setWorldTransparency, uiScale, viewportSize } from "./skin";
 import { SURFACE, TEXT, THEME, fontOf, space } from "./theme";
 import { PlateState, drawPadlock, paintPlate, paintSegment, paintTicks, reliefPx, tickCount } from "./plate";
 import {
@@ -52,8 +52,6 @@ import {
 } from "./widgets";
 
 const BOLD = fontOf("sans", Enum.FontWeight.Bold);
-/** a section's title, in the pixel font (the fonte mista: titles, buttons, tabs, keys and numbers) */
-const PIXEL = fontOf("pixel", Enum.FontWeight.Regular);
 const UserInputService = game.GetService("UserInputService");
 
 // ---------------------------------------------------------------- Window
@@ -314,10 +312,8 @@ export function Section(parent: Instance, name: string, props: SectionProps): Se
 			SECTION_TITLE_H,
 			TEXT.xl2,
 			THEME.foreground,
-			{ font: PIXEL, align: "left", zIndex: f.ZIndex + 1 },
+			{ font: BOLD, align: "left", zIndex: f.ZIndex + 1 },
 		);
-		// on a phone the title is drawn at the nearest step of the pixel grid (16 px), not the one below (8)
-		pixelRoundNearest(handle.title);
 		handle.contentY = SECTION_CONTENT_Y;
 	}
 	return handle;
