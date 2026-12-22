@@ -342,7 +342,6 @@ They are a record of what you did: they give no coins and no items. Titles are e
 ,,,Shop
 ,,,Settings
 ,,,Achievements
-,"menu button: your personal-best stats, not audio/db records",,Records
 ,,,How to play
 ,"menu button: the credits screen (who made it), not currency",,Credits
 ,,,Developed by
@@ -1174,7 +1173,6 @@ Build holds the turrets, barricades and other constructions you carry: Place put
 Craft makes items from materials. Here you craft by hand; press E at a craft desk, a fire or a furnace to open its own recipes.
 Level up to earn skill points, and spend them in Skills.
 The backpack and the menu never stop the world: open them somewhere safe."
-,Records section: totals across every life ever played,,All time
 ,,,Titles earned
 ,Records stat: how many times you've paid to Rebirth,,Rebirths
 ,,,Survivors
@@ -1327,6 +1325,30 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Medicines used
 ,,,Counted by the server while you play.
 ,"button: empty the search box (not the weather, not tidying up)",,Clear
+,,,The day this life has reached.
+,,,Nights the server counted in this life. A night spent away does not count.
+,,,Rebirths paid for in this life. Each one makes the next cost more.
+,,,"Time spent in the city, counted by the server."
+,,,When the server last closed one of your sessions.
+,,,Every life from day 1: the first one and each new one.
+,,,"Your survivor's level, from the experience you earn."
+,,,"Times you fell, in every life."
+,,,"Ground covered on foot, never in a vehicle."
+,,,"Nights survived, in every life."
+,,,The most zombies you put down between dusk and dawn.
+,,,The furthest day any of your lives reached.
+,,,Killing blows the server credited to you.
+,,,Bosses you helped bring down.
+,,,Damage your weapons dealt.
+,,,Damage you took.
+,,,Gun shots fired.
+,,,Gun shots that reached a zombie or a boss.
+,,,"Shots that hit, out of every shot fired."
+,,,"Health you got back, from items or by healing on your own."
+,,,"Items you picked up from the street, a search or a pile."
+,,,Items you made.
+,,,Constructions you built in the city.
+,,,Medicines used.
 ,,,Beta 0.1.0
 ,,,"The first Beta of Last Town: Zombie Survival, a top-down co-op zombie survival game for up to six survivors. Everything the game does is listed here: the town twice its first size, the full-screen map and the minimap, rooms, spectating, boss health bars, trees and cars that run out, a horde of people in the clothes they died in, statistics and a leaderboard, and what the game already had: the town, the zombies, survival, co-op and progress."
 ,,,A town twice the size
@@ -1419,11 +1441,11 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"Spectate follows a survivor who is still standing: the camera goes to them and you see what they see, nothing more. The bar at the top says who it is and how long until daybreak. Switch who you watch with its arrows, or with the left and right keys, and leave when you like."
 ,,,"A survivor who falls now lies where they fell, still and dark, for everyone to see, yours included. Over the body their name stays, with when they wake: Wakes at daybreak in 3:06 by night, Wakes in 3:06 by day. The body blocks nobody and the zombies leave it alone."
 ,,,"While you watch, your own health, hotbar and touch controls are hidden (they showed a fallen survivor's numbers over someone else's view), and the bar is slim: about the height of the top buttons on any screen. If the survivor you watch falls or leaves, the bar moves you to the next one. When nobody is left, the town falls as before. The menu and the shop stay open to you while you watch, and the town goes on behind them."
-,,,"A new Statistics page in the lobby, after Records: play time, your last visit and how many lives you have lived."
+,,,"A new Statistics page in the lobby, with your records inside it: your four bests on top (best day, level, zombies put down, bosses defeated), your collection as progress bars and this life's numbers. Tap a line to see what it counts."
 ,,,"Journey and Combat: zombies and bosses put down, the most zombies you put down in one night, metres walked, damage dealt and taken, shots fired and hit, accuracy and health restored."
 ,,,"Loot: what you have looted, crafted and built, and how many medicines you used."
 ,,,"Type in the search box to find any number. Nothing is cut off and nothing hides behind the buttons. The page is still being built, so the lobby shows it as In development for now."
-,,,"A new Leaderboard plate in the lobby, after Records: the 100 best survivors of every server, on three boards: best day, level and bosses defeated."
+,,,"A new Leaderboard plate in the lobby, after Achievements: the 100 best survivors of every server, on three boards: best day, level and bosses defeated."
 ,,,"Tap a row to open that survivor's profile: their place on each board (or not in the top 100), best day, level, bosses, zombies put down, title and look."
 ,,,"Your own row is marked, and under the list you see your best and your place. The boards refresh about once a minute and the window says how old they are. Only what you earn in your own run counts."
 ,,,"The Leaderboard is still being built, so the lobby shows it as In development for now."
@@ -1435,8 +1457,8 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Updates and the Beta
 ,,,"The Updates window lists what each update of the game changed, newest first. When the game updates it opens by itself once, the first time you reach the lobby. A brand new survivor is not shown it."
 ,,,"Last Town is in Beta. The lobby says BETA and the number of the update under the game name, the same number Settings shows, so a bug report can say which update it was. Until the Beta is finished, every change lands in this one update."
-,,,"Windows opened from the lobby (Leaderboard, Records, Statistics, Achievements, Rooms, Updates and Servers) no longer darken the screen behind them. Like How to play and Settings, each one stands on its own over the town, and the lobby menu steps aside until you close it."
-,,,"The Shop, the Wardrobe, the Leaderboard, Statistics, Achievements, Records, Rooms, Servers, Updates and Settings (from the lobby) fill the whole screen: the title and the close button along the top, the page under it. The Bag, the craft benches, the match menu and the small questions stay windows, so the town stays in sight around them."
+,,,"Windows opened from the lobby (Leaderboard, Statistics, Achievements, Rooms, Updates and Servers) no longer darken the screen behind them. Like How to play and Settings, each one stands on its own over the town, and the lobby menu steps aside until you close it."
+,,,"The Shop, the Wardrobe, the Leaderboard, Statistics, Achievements, Rooms, Servers, Updates and Settings (from the lobby) fill the whole screen: the title and the close button along the top, the page under it. The Bag, the craft benches, the match menu and the small questions stay windows, so the town stays in sight around them."
 ,,,"Every piece of the menus is pixel art now: bars fill in blocks, outlined buttons are hollow plates with a thick pixel rim, a button you cannot press lies sunk and grey, and small tags grow to fit their word on a phone."
 ,,,"A new loading screen: the game's own from the first moment instead of the plain Loading, a bar in blocks with its percentage and the step, and a faint drift of pixel snow behind it (ash outside Christmas) on a dark night-blue sky, and at Christmas the name LAST TOWN wears snow, here and on the menu. The bar follows what really loads, file by file and step by step, and the screen stays at least five seconds so it can be enjoyed. A trip to a Room's town keeps the same screen, and the chat stays out of the way until the lobby opens."
 ,,,"Twice as many titles to earn by playing: one for each boss, for the melee, the bow, the flamethrower and running zombies down, for your own house and its solar roof, for forcing locked doors and searching buildings, for long nights alone or with a full room, and a secret one for nights with your pet. The Builder title is now Handyman, so it no longer shares a name with the Builder outfit."

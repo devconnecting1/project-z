@@ -256,7 +256,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "new",
 				title: "Statistics",
 				items: [
-					"A new Statistics page in the lobby, after Records: play time, your last visit and how many lives you have lived.",
+					"A new Statistics page in the lobby, with your records inside it: your four bests on top (best day, level, zombies put down, bosses defeated), your collection as progress bars and this life's numbers. Tap a line to see what it counts.",
 					"Journey and Combat: zombies and bosses put down, the most zombies you put down in one night, metres walked, damage dealt and taken, shots fired and hit, accuracy and health restored.",
 					"Loot: what you have looted, crafted and built, and how many medicines you used.",
 					"Type in the search box to find any number. Nothing is cut off and nothing hides behind the buttons. The page is still being built, so the lobby shows it as In development for now.",
@@ -266,7 +266,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "new",
 				title: "Leaderboard",
 				items: [
-					"A new Leaderboard plate in the lobby, after Records: the 100 best survivors of every server, on three boards: best day, level and bosses defeated.",
+					"A new Leaderboard plate in the lobby, after Achievements: the 100 best survivors of every server, on three boards: best day, level and bosses defeated.",
 					"Tap a row to open that survivor's profile: their place on each board (or not in the top 100), best day, level, bosses, zombies put down, title and look.",
 					"Your own row is marked, and under the list you see your best and your place. The boards refresh about once a minute and the window says how old they are. Only what you earn in your own run counts.",
 					"The Leaderboard is still being built, so the lobby shows it as In development for now.",
@@ -294,8 +294,8 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				items: [
 					"The Updates window lists what each update of the game changed, newest first. When the game updates it opens by itself once, the first time you reach the lobby. A brand new survivor is not shown it.",
 					"Last Town is in Beta. The lobby says BETA and the number of the update under the game name, the same number Settings shows, so a bug report can say which update it was. Until the Beta is finished, every change lands in this one update.",
-					"Windows opened from the lobby (Leaderboard, Records, Statistics, Achievements, Rooms, Updates and Servers) no longer darken the screen behind them. Like How to play and Settings, each one stands on its own over the town, and the lobby menu steps aside until you close it.",
-					"The Shop, the Wardrobe, the Leaderboard, Statistics, Achievements, Records, Rooms, Servers, Updates and Settings (from the lobby) fill the whole screen: the title and the close button along the top, the page under it. The Bag, the craft benches, the match menu and the small questions stay windows, so the town stays in sight around them.",
+					"Windows opened from the lobby (Leaderboard, Statistics, Achievements, Rooms, Updates and Servers) no longer darken the screen behind them. Like How to play and Settings, each one stands on its own over the town, and the lobby menu steps aside until you close it.",
+					"The Shop, the Wardrobe, the Leaderboard, Statistics, Achievements, Rooms, Servers, Updates and Settings (from the lobby) fill the whole screen: the title and the close button along the top, the page under it. The Bag, the craft benches, the match menu and the small questions stay windows, so the town stays in sight around them.",
 					"Every piece of the menus is pixel art now: bars fill in blocks, outlined buttons are hollow plates with a thick pixel rim, a button you cannot press lies sunk and grey, and small tags grow to fit their word on a phone.",
 					"A new loading screen: the game's own from the first moment instead of the plain Loading, a bar in blocks with its percentage and the step, and a faint drift of pixel snow behind it (ash outside Christmas) on a dark night-blue sky, and at Christmas the name LAST TOWN wears snow, here and on the menu. The bar follows what really loads, file by file and step by step, and the screen stays at least five seconds so it can be enjoyed. A trip to a Room's town keeps the same screen, and the chat stays out of the way until the lobby opens.",
 					"Twice as many titles to earn by playing: one for each boss, for the melee, the bow, the flamethrower and running zombies down, for your own house and its solar roof, for forcing locked doors and searching buildings, for long nights alone or with a full room, and a secret one for nights with your pet. The Builder title is now Handyman, so it no longer shares a name with the Builder outfit.",

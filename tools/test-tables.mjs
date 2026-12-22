@@ -48,7 +48,8 @@ const { SRC, require, flush, service, measure, setViewport, setClock } = ui;
 const boot = require(join(SRC, "client/bootstrap.ts"));
 const T = require(join(SRC, "client/ui/table.ts"));
 const NF = require(join(SRC, "client/ui/numberField.ts"));
-const REC = require(join(SRC, "client/ui/records.ts"));
+const STATS = require(join(SRC, "client/ui/statistics.ts"));
+const FEAT = require(join(SRC, "shared/data/features.ts"));
 const SB = require(join(SRC, "client/ui/scoreboard.ts"));
 const { Hud } = require(join(SRC, "client/ui/hud.ts"));
 const W = require(join(SRC, "client/ui/widgets.ts"));
@@ -873,7 +874,7 @@ globalThis.task.spawn = realSpawn;
 
 // ================================================================ 4. Records
 
-console.log("\n4) Records: so o que o jogo guarda, numeros alinhados\n");
+console.log("\n4) Statistics (o antigo Records junto): so o que o jogo guarda, numeros alinhados\n");
 
 const rs = defaultSave();
 rs.bestDay = 12;
@@ -885,67 +886,74 @@ rs.lifeNights = 2;
 rs.deathCount = 1;
 rs.titles[TIT.TitleId.Survivor] = 1;
 rs.titles[TIT.TitleId.HordeBreaker] = 1;
-const recs = REC.recordRows(rs);
+const best = STATS.highlights(rs);
+const life = STATS.statItems(rs, k => k, 0, false).filter(i => !i.head);
 check(
-	"as linhas sao exatamente as que o jogo guarda",
-	recs.map(r => r.key).join(",") === "bestDay,level,zombieKills,bossKills,titles,lifeDay,lifeNights,rebirths",
-	recs.map(r => r.key).join(","),
+	"os destaques e This life sao exatamente os numeros do antigo Records",
+	best.map(r => r.key).join(",") === "bestDay,level,kills,bosses" &&
+		life.map(r => r.key).join(",") === "lifeDay,lifeNights,rebirths",
+	`${best.map(r => r.key).join(",")} | ${life.map(r => r.key).join(",")}`,
 );
 check(
 	"chefes derrubados = bossKills, o numero do servidor (CON-03: os chefes estao no jogo desde o dia 5)",
-	recs.find(r => r.key === "bossKills")?.value === "2" &&
-		recs.find(r => r.key === "bossKills")?.label === "Bosses defeated" &&
-		recs.find(r => r.key === "bossKills")?.group === "allTime",
+	best.find(r => r.key === "bosses")?.value === "2" &&
+		best.find(r => r.key === "bosses")?.label === "Bosses defeated",
 );
 check(
 	"zumbis postos no chao = zombieKills (o contador do servidor, MON-05)",
-	recs.find(r => r.key === "zombieKills").value === "137",
+	best.find(r => r.key === "kills").value === "137",
 );
-check(
-	"titulos ganhos = os que o servidor deu, de quantos existem",
-	recs.find(r => r.key === "titles").value === `2 / ${TIT.TITLES.length}`,
-);
+{
+	const was = FEAT.PUBLIC_FEATURES.titles;
+	FEAT.PUBLIC_FEATURES.titles = true;
+	const titles = STATS.collectionRows(rs).find(r => r.key === "titles");
+	FEAT.PUBLIC_FEATURES.titles = was;
+	check(
+		"titulos ganhos = os que o servidor deu, de quantos existem (na Collection, quando os titulos estao abertos)",
+		titles?.owned === 2 && titles?.of === TIT.TITLES.length,
+	);
+}
 check(
 	"melhor dia, nivel, dia da vida, noites e rebirths do save",
-	["12", "7", "3", "2", "1"].join() ===
-		["bestDay", "level", "lifeDay", "lifeNights", "rebirths"].map(k => recs.find(r => r.key === k).value).join(),
+	["12", "7", "3", "2", "1"].join() === [best[0].value, best[1].value, ...life.map(r => r.value)].join(),
 );
 const lang = readFileSync(join(SRC, "shared/data/lang.ts"), "utf8");
 check(
 	"cada rotulo passa pelo lang.ts",
-	recs.every(r => lang.includes(`"${r.label}"`)) && lang.includes('"All time"') && lang.includes('"This life"'),
+	[...best, ...life].every(r => lang.includes(`"${r.label}"`)) && lang.includes('"This life"'),
 );
 const saved = ctx.save;
 ctx.save = rs;
-const closeRecords = REC.showRecords(ctx);
+const statsWin = STATS.showStatistics(ctx);
 flush();
-const recRoot = deep(ctx.uiLayer, "Records");
+const recRoot = deep(ctx.uiLayer, "Statistics");
 const recTexts = recRoot
 	.GetDescendants()
 	.filter(d => d.ClassName === "TextLabel" && shown(d))
 	.map(d => d.Text);
 check(
 	"a janela mostra cada rotulo e cada valor",
-	recs.every(r => recTexts.includes(r.label) && recTexts.includes(r.value)),
+	[...best, ...life].every(r => recTexts.includes(r.label) && recTexts.includes(r.value)),
 );
 check("a janela mostra os chefes derrubados", recTexts.includes("Bosses defeated"));
-const valueCells = recRoot.GetDescendants().filter(d => d.Name === "Cvalue" && shown(d));
+const valueCells = recRoot.GetDescendants().filter(d => d.Name === "Cvalue" && shown(d) && d.Text !== "");
 check(
-	"valores: fonte numerica, alinhados a direita (a coluna se alinha)",
-	valueCells.length === recs.length &&
+	"valores da tabela: fonte numerica, alinhados a direita (a coluna se alinha)",
+	valueCells.length > 0 &&
 		valueCells.every(
 			c => c.TextXAlignment.Name === "Right" && String(c.FontFace.Family).toLowerCase().includes("mono"),
 		),
 );
 check(
-	"e a janela da UI-07: titulo Records e o X vermelho",
-	deep(recRoot, "Title")?.Text === "Records" && deep(recRoot, "Close")?.GetAttribute("Variant") === "destructive",
+	"e a janela da UI-07: titulo Statistics e o X vermelho",
+	deep(recRoot, "Title")?.Text === "Statistics" && deep(recRoot, "Close")?.GetAttribute("Variant") === "destructive",
 );
 const lobbySrc = readFileSync(join(SRC, "client/ui/lobby.ts"), "utf8");
 check(
-	"a chapa Records do lobby abre esta janela (e o popup antigo saiu)",
-	/showRecords\(ctx\)/.test(lobbySrc) && /from "\.\/records"/.test(lobbySrc) && !lobbySrc.includes("Personal bests"),
+	"o lobby nao tem mais Records: a chapa Statistics abre esta janela",
+	/showStatistics\(ctx\)/.test(lobbySrc) && !/from "\.\/records"/.test(lobbySrc) && !lobbySrc.includes("showRecords"),
 );
+const closeRecords = statsWin.close;
 
 // ================================================================ 5. the scoreboard
 
@@ -1484,7 +1492,7 @@ for (const [w, h, bar, label, buttons] of SCREENS) {
 		}
 		b.close();
 	}
-	// the Records window over the lobby
+	// the Statistics window over the lobby (the old Records joined into it)
 	const recW = rectOf(deep(recRoot, "Window"));
 	layoutGame(ui, boot.getCtx());
 	// a full-screen page (UI-07, 2026-12-21): its layout lives in the page's centred Column
@@ -1494,7 +1502,7 @@ for (const [w, h, bar, label, buttons] of SCREENS) {
 	// a UI-07 window is centred on the FULL screen and only keeps clear of the Roblox BUTTONS (UI-02), not the bar
 	const robloxButtons = { x: 0, y: 0, w: buttons ?? w, h: bar };
 	check(
-		`${label}: Records na tela, fora dos botoes do Roblox`,
+		`${label}: Statistics na tela, fora dos botoes do Roblox`,
 		recWin.x >= 0 &&
 			recWin.y >= 0 &&
 			recWin.x + recWin.w <= w + 0.5 &&
@@ -1504,12 +1512,18 @@ for (const [w, h, bar, label, buttons] of SCREENS) {
 	);
 	const recProblems = textProblems(recRoot);
 	check(
-		`${label}: Records sem texto cortado ou pequeno demais`,
+		`${label}: Statistics sem texto cortado ou pequeno demais`,
 		recProblems.length === 0,
 		recProblems.slice(0, 3).join(" | "),
 	);
-	const recTables = recRoot.GetDescendants().filter(d => d.Name === "Table");
-	check(`${label}: Records, as secoes nao se sobrepoem`, !overlapR(rectOf(recTables[0]), rectOf(recTables[1])));
+	const recTable = recRoot.GetDescendants().find(d => d.Name === "Table");
+	const collection = deep(recRoot, "Collection");
+	check(
+		`${label}: Statistics, a tabela nao entra nos destaques nem na Collection`,
+		recTable !== undefined &&
+			!overlapR(rectOf(recTable), rectOf(deep(recRoot, "Cardbosses"))) &&
+			(collection === undefined || !overlapR(rectOf(recTable), rectOf(collection))),
+	);
 }
 uis.TouchEnabled = false;
 uis.MouseEnabled = true;
@@ -1685,5 +1699,5 @@ if (failures > 0) {
 	process.exit(1);
 }
 console.log(
-	"OK: a Table e os formularios no vocabulario da UI-07, o admin, o Records e o placar da partida (UI-12, MP-23)",
+	"OK: a Table e os formularios no vocabulario da UI-07, o admin, o Statistics e o placar da partida (UI-12, MP-23)",
 );

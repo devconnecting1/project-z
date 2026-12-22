@@ -468,13 +468,24 @@ const PAIRS = [
 	["THEME.tabActive", "SURFACE.groove", MIN_UI, "o anel azul da linha selecionada sobre o leito"],
 	["SURFACE.row", "SURFACE.well", MIN_TONE, "linha ganha x linha bloqueada: a bloqueada e mais escura"],
 
-	// --- tables and forms (UI-12, client/ui/table.ts / numberField.ts): the Records window, the match scoreboard
+	// --- tables and forms (UI-12, client/ui/table.ts / numberField.ts): the Statistics window, the match scoreboard
 	// (MP-23) and the admin panel. Rows are the wardrobe's (SURFACE.row, or SURFACE.well in the denser admin table), on
 	// the groove; the header is the form row's label cell, blue when it is the sorted column
 	["THEME.foreground", "SURFACE.cellLabel", MIN_TEXT, "Table: cabecalho (Bold) na celula de ferro"],
 	["THEME.foreground", "THEME.tabActive", MIN_TEXT, "Table: cabecalho da coluna ordenada e suas setas, no azul"],
 	["SURFACE.cellLabel", "SURFACE.groove", MIN_RELIEF, "Table: cabecalho sobre o leito"],
-	["THEME.foreground", "SURFACE.row", MIN_TEXT, "Table: texto e numeros da linha (Records, placar)"],
+	["THEME.foreground", "SURFACE.row", MIN_TEXT, "Table: texto e numeros da linha (Statistics, placar)"],
+	// the Statistics window's four highlight plates (UI-23): the number in yellow, its name in grey, the pixel icon in
+	// the game's colour for it in a dark socket (on the section plate itself the icons fell under 3:1); the Collection's
+	// bars on their well
+	["SURFACE.line", "SURFACE.section", MIN_RELIEF, "Statistics: o contorno do encaixe do icone sobre a placa"],
+	["STAT.value", "SURFACE.section", MIN_TEXT, "Statistics: o numero do destaque (melhor dia, nivel, zumbis, chefes)"],
+	["THEME.foreground", "SURFACE.section", MIN_TEXT, "Statistics: o nome sob o numero do destaque"],
+	["GAME.warning", "SURFACE.well", MIN_UI, "Statistics: o sol do melhor dia"],
+	["GAME.xp", "SURFACE.well", MIN_UI, "Statistics: o icone do nivel"],
+	["GAME.hp", "SURFACE.well", MIN_UI, "Statistics: a lapide dos zumbis"],
+	["GAME.medal", "SURFACE.well", MIN_UI, "Statistics: o trofeu dos chefes"],
+	["GAME.success", "SURFACE.well", MIN_UI, "Statistics: a barra da Collection no poco"],
 	["THEME.mutedForeground", "SURFACE.row", MIN_TEXT, 'Table: segunda linha e traco "-" (placar: "until dawn")'],
 	["STAT.bonus", "SURFACE.row", MIN_TEXT, "placar: Alive; [Survivor] sob o nome"],
 	["STAT.effect", "SURFACE.row", MIN_TEXT, "placar: Down; [Horde Breaker] sob o nome"],

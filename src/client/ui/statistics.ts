@@ -1,44 +1,39 @@
 /*
- * The STATISTICS window, opened from the lobby's Statistics plate (docs/DESIGN_RULES.md UI-23, UI-07, UI-12) -- for the
- * developer only while the feature is in development (shared/data/features.ts, `stats`).
+ * The STATISTICS window, opened from the lobby's wide Statistics plate (docs/DESIGN_RULES.md UI-23, UI-07, UI-12): the
+ * personal bests and the numbers the server counts, in ONE window -- the Records window joined it (the owner,
+ * 2026-12-22: "Pode juntar"; Records and Statistics told the same story twice).
  *
- *   ┌────────────────────────── Statistics ────────────────────────── X ┐
- *   │ [ Search                                                        ]  │
- *   │ ┌───────────────────────────────────────────────────────────────┐ │
- *   │ │  Account                                                      │ │   a SECTION TITLE: no plate, a thin line
- *   │ │  ─────────────────────────────────────────────────────────    │ │   under it (the Table's `heading` rows)
- *   │ │ ┌ Play time                                         12:04:09 ┐│ │
- *   │ │ ┌ Last visit                                     2 days ago ┐│ │
- *   │ │ ┌ Lives                                                    3 ┐│ │
- *   │ │  Collection                                                   │ │   (scrolls)
- *   │ │  ...                                                          │ │
- *   │ └───────────────────────────────────────────────────────────────┘ │
- *   │ Counted by the server while you play.                    [Clear]   │   the FOOTER: its strip is reserved
- *   └───────────────────────────────────────────────────────────────────┘
+ *   ┌───────────────────────────── Statistics ───────────────────────────── X ┐
+ *   │ ┌[sun] 12 ──┐ ┌[star] 7 ──┐ ┌[grave] 137 ─┐ ┌[trophy] 2 ─┐              │   the HIGHLIGHTS: the four bests, big,
+ *   │ │ Best day   │ │ Level      │ │ Zombies...  │ │ Bosses...   │              │   in the pixel font
+ *   │ ┌ Collection ────────┐ ┌ [ Search                              ] ─────┐ │
+ *   │ │ Achievements  1/18 │ │  This life                                   │ │   the COLLECTION: block bars (owned of
+ *   │ │ [██░░░░░░░░░░]    │ │ ┌ Life day                               3 ┐│ │   what there is), each only while its
+ *   │ │ Outfits ...        │ │  Account / Journey / Combat / Loot ...       │ │   feature is open (UI-22)
+ *   │ └────────────────────┘ └──────────────────────────────────────────────┘ │
+ *   │ What the picked row counts (or where the numbers come from)    [Clear]   │   the FOOTER: the picked row explained
+ *   └─────────────────────────────────────────────────────────────────────────┘
  *
- * ONE Table (client/ui/table.ts), not one per section: the sections are its heading rows, so a search that drops rows
- * drops the titles with nothing under them and nothing is resized -- the Table is a pool of rows, and typing, clearing
- * and re-searching create no Instance. The table ENDS above the footer (a row never slides behind a button: its height
- * is what is left of the window once the search and the footer have their strips) and every label has a column that
- * fits it (nothing is cut with an ellipsis: test:stats measures each text against its cell).
+ * The table is ONE Table (client/ui/table.ts) with the sections as heading rows, so a search that drops rows drops the
+ * titles with nothing under them and nothing is resized: typing, clearing and re-searching create no Instance. Picking a
+ * row (a tap, a click or the pad) writes what it counts in the footer -- a number is never left unexplained. Clear only
+ * shows while something is typed (a greyed button that did nothing read as broken).
  *
- * ONLY what the game really keeps (`statItems` is the list, and test:stats pins it), every number the server's:
- *   - Account     play time, the last visit (when the server closed the last session), lives lived;
- *   - Collection  achievements, outfits, pets, titles -- each only while its feature is open to this player
- *                 (UI-22: a number of something "In development" would give it away);
- *   - Journey     deaths, distance walked, nights survived, the most zombies put down in one night (the biggest horde
- *                 faced), the highest day;
+ * ONLY what the game really keeps, every number the server's (`statItems` and `collectionRows` are the lists, test:stats
+ * pins them):
+ *   - Highlights  best day, level, zombies put down, bosses defeated (Records' "All time");
+ *   - Collection  achievements, outfits, pets, titles (UI-22: only while each is open to this player);
+ *   - This life   its day, the nights the server credited to it, the rebirths bought in it (Records' "This life");
+ *   - Account     play time, the last visit, lives lived, level;
+ *   - Journey     deaths, distance walked, nights survived, the most zombies put down in one night, the highest day;
  *   - Combat      zombies put down, bosses defeated, damage dealt and taken, shots fired and hit, accuracy, health restored;
  *   - Loot        items looted, crafted and built, medicines used.
- * The numbers new in v9 are `PlayerSaveData.stats` (shared/data/stats.ts, server/save/stats.ts); the rest are read where the
- * game already kept them (`zombieKills`, `bossKills`, `bestDay`, the title counters). NOT here, and never invented: a
- * dungeon, a festival, honour, valour or a trade -- the game has none of them.
+ * The highlights, the collection and This life are everyone's (they were the public Records window); Account, Journey,
+ * Combat and Loot are the developer's until the owner opens the feature (shared/data/features.ts `stats`). NOT here, and
+ * never invented: a dungeon, a festival, honour, valour or a trade -- the game has none of them.
  *
- * The search: a text box over the table; what is typed is matched, case aside, against a row's label and its section's
- * title (a section whose title matches shows whole). Nothing matching says so. Nothing pauses (UI-06): the town drifts on
- * behind it. On a touch screen the box and the Clear button are a thumb's size (MIN_TOUCH_PX), and the rows are not
- * targets at all (they do nothing); with a mouse or a pad a row can be picked (the blue ring), which is what lets the
- * pad scroll the list.
+ * Nothing pauses (UI-06): the town drifts on behind it. On a touch screen the box and Clear are a thumb's size
+ * (MIN_TOUCH_PX).
  */
 import { GameContext } from "shared/game/context";
 import { PlayerSaveData, costumeListed, ownsEquip, ownsTitle } from "shared/game/save";
@@ -52,33 +47,39 @@ import { MIN_TOUCH_PX } from "shared/engine/input";
 import { achievementCounts } from "./achievements";
 import { inputDevice } from "./device";
 import { featureOpen } from "./features";
-import { clockText, touchHit } from "./leaderboard";
+import { clockText, rowHeight, touchHit } from "./leaderboard";
+import { PixelIcon, PixelIconKind } from "./pixelIcon";
+import { paintPlate } from "./plate";
 import { uiScale } from "./skin";
 import { Table, TableCell, TableHandle } from "./table";
-import { SURFACE, TEXT, THEME, TRANSPARENCY, roleFont, space } from "./theme";
+import { GAME, STAT, SURFACE, TEXT, THEME, TRANSPARENCY, roleFont, space } from "./theme";
 import {
 	Button,
+	Progress,
 	autoFocus,
 	fmtInt,
+	makeFrame,
 	makeLabel,
 	makeScreen,
 	makeSurface,
 	scaleText,
-	setButtonEnabled,
 	setSurface,
 } from "./widgets";
 import * as Kit from "./window";
 
-export type StatSection = "account" | "collection" | "journey" | "combat" | "loot";
+export type StatSection = "life" | "account" | "journey" | "combat" | "loot";
 
-/** the sections in the order the window shows them, each with the lang key of its title */
+/** the sections in the order the table shows them, each with the lang key of its title */
 export const STAT_SECTIONS: ReadonlyArray<[StatSection, string]> = [
+	["life", "This life"],
 	["account", "Account"],
-	["collection", "Collection"],
 	["journey", "Journey"],
 	["combat", "Combat"],
 	["loot", "Loot"],
 ];
+
+/** the sections everyone sees (the old Records window's); the rest wait for the `stats` feature (UI-22) */
+export const PUBLIC_SECTIONS: ReadonlyArray<StatSection> = ["life"];
 
 /** one row of the table: a section's title (`head`) or a statistic */
 export interface StatItem {
@@ -92,14 +93,47 @@ export interface StatItem {
 	head: boolean;
 }
 
+/** what each row counts, in a sentence (the footer, when the row is picked): the lang key, by the row's key */
+export const STAT_EXPLAIN: Record<string, string> = {
+	lifeDay: "The day this life has reached.",
+	lifeNights: "Nights the server counted in this life. A night spent away does not count.",
+	rebirths: "Rebirths paid for in this life. Each one makes the next cost more.",
+	playTime: "Time spent in the city, counted by the server.",
+	lastVisit: "When the server last closed one of your sessions.",
+	lives: "Every life from day 1: the first one and each new one.",
+	level: "Your survivor's level, from the experience you earn.",
+	deaths: "Times you fell, in every life.",
+	distance: "Ground covered on foot, never in a vehicle.",
+	nights: "Nights survived, in every life.",
+	bestNight: "The most zombies you put down between dusk and dawn.",
+	bestDay: "The furthest day any of your lives reached.",
+	kills: "Killing blows the server credited to you.",
+	bosses: "Bosses you helped bring down.",
+	damageDealt: "Damage your weapons dealt.",
+	damageTaken: "Damage you took.",
+	shotsFired: "Gun shots fired.",
+	shotsHit: "Gun shots that reached a zombie or a boss.",
+	accuracy: "Shots that hit, out of every shot fired.",
+	healed: "Health you got back, from items or by healing on your own.",
+	looted: "Items you picked up from the street, a search or a pile.",
+	crafted: "Items you made.",
+	built: "Constructions you built in the city.",
+	medicines: "Medicines used.",
+};
+
 export const WIN_W = 800;
 export const WIN_H = 630;
 const PAD = 24;
 const SEARCH_H = 40;
 const FOOT_H = 44;
 const ROW_H = 34;
-const VALUE_W = 240;
+const VALUE_W = 150;
 const CLEAR_W = 140;
+/** the highlights' row and the collection's column (design units) */
+const CARD_H = 84;
+const COLLECTION_W = 260;
+/** the width of a collection bar's count ("8/18", the pixel font) */
+const COUNT_W = 96;
 /** the longest text the search keeps (a label is under 30 letters) */
 const QUERY_MAX = 32;
 
@@ -146,37 +180,75 @@ function costumeCounts(save: PlayerSaveData, slot: number): [number, number] {
 	return [owned, total];
 }
 
-/**
- * Every row of the window for this save, in order, titles included: each statistic once, each section only while it has a
- * row to show. `now` is os.time() (the last visit is written against it). Pure: nothing here touches a screen.
- */
-export function statItems(save: PlayerSaveData, tr: (k: string) => string, now: number): Array<StatItem> {
-	const s = save.stats;
-	const ts = save.titleStats;
-	const rows: Array<[StatSection, string, string, string]> = [];
-	const add = (section: StatSection, key: string, label: string, value: string): void => {
-		rows.push([section, key, label, value]);
-	};
-	// Account
-	add("account", "playTime", "Play time", clockText(s[PlayStat.PlaySeconds] ?? 0));
-	add("account", "lastVisit", "Last visit", visitText(s[PlayStat.LastSeen] ?? 0, now, tr));
-	add("account", "lives", "Lives", fmtInt(1 + (s[PlayStat.NewLives] ?? 0)));
-	// Collection: only what is open (UI-22)
+/** one of the four bests at the top: the lang key of its label, the number, its pixel icon */
+export interface Highlight {
+	key: string;
+	label: string;
+	value: string;
+	icon: PixelIconKind;
+}
+
+/** the four bests the window opens on (the old Records window's "All time"), in order */
+export function highlights(save: PlayerSaveData): Array<Highlight> {
+	return [
+		{ key: "bestDay", label: "Best day", value: fmtInt(save.bestDay), icon: "sun" },
+		{ key: "level", label: "Level", value: fmtInt(save.level), icon: "records" },
+		{ key: "kills", label: "Zombies put down", value: fmtInt(save.zombieKills), icon: "grave" },
+		{ key: "bosses", label: "Bosses defeated", value: fmtInt(save.bossKills), icon: "trophy" },
+	];
+}
+
+/** one bar of the collection: the lang key of its label, how many are owned of how many there are */
+export interface CollectionRow {
+	key: string;
+	label: string;
+	owned: number;
+	of: number;
+}
+
+/** the collection's bars, each only while its feature is open to this player (UI-22) */
+export function collectionRows(save: PlayerSaveData): Array<CollectionRow> {
+	const out: Array<CollectionRow> = [];
 	if (featureOpen("achievements")) {
 		const [done, total] = achievementCounts(save);
-		add("collection", "achievements", "Achievements", `${done} / ${total}`);
+		out.push({ key: "achievements", label: "Achievements", owned: done, of: total });
 	}
 	if (featureOpen("wardrobe")) {
 		const [outfits, ofOutfits] = costumeCounts(save, EquipSlot.Outfit);
 		const [pets, ofPets] = costumeCounts(save, EquipSlot.Pet);
-		add("collection", "outfits", "Outfits", `${outfits} / ${ofOutfits}`);
-		add("collection", "pets", "Pets", `${pets} / ${ofPets}`);
+		out.push({ key: "outfits", label: "Outfits", owned: outfits, of: ofOutfits });
+		out.push({ key: "pets", label: "Pets", owned: pets, of: ofPets });
 	}
 	if (featureOpen("titles")) {
 		let earned = 0;
 		for (const t of TITLES) if (ownsTitle(save, t.id)) earned++;
-		add("collection", "titles", "Titles earned", `${earned} / ${TITLES.size()}`);
+		out.push({ key: "titles", label: "Titles earned", owned: earned, of: TITLES.size() });
 	}
+	return out;
+}
+
+/**
+ * Every row of the table for this save, in order, titles included: each statistic once, each section only while it
+ * has a row to show. `full`: the developer's sections too (the `stats` feature); without it, This life alone. `now` is
+ * os.time() (the last visit is written against it). Pure: nothing here touches a screen.
+ */
+export function statItems(save: PlayerSaveData, tr: (k: string) => string, now: number, full = true): Array<StatItem> {
+	const s = save.stats;
+	const ts = save.titleStats;
+	const rows: Array<[StatSection, string, string, string]> = [];
+	const add = (section: StatSection, key: string, label: string, value: string): void => {
+		if (!full && !PUBLIC_SECTIONS.includes(section)) return;
+		rows.push([section, key, label, value]);
+	};
+	// This life (the old Records window's)
+	add("life", "lifeDay", "Life day", fmtInt(save.day));
+	add("life", "lifeNights", "Nights survived in this life", fmtInt(save.lifeNights));
+	add("life", "rebirths", "Rebirths", fmtInt(save.deathCount));
+	// Account
+	add("account", "playTime", "Play time", clockText(s[PlayStat.PlaySeconds] ?? 0));
+	add("account", "lastVisit", "Last visit", visitText(s[PlayStat.LastSeen] ?? 0, now, tr));
+	add("account", "lives", "Lives", fmtInt(1 + (s[PlayStat.NewLives] ?? 0)));
+	add("account", "level", "Level", fmtInt(save.level));
 	// Journey
 	add("journey", "deaths", "Deaths", fmtInt(s[PlayStat.Deaths] ?? 0));
 	add("journey", "distance", "Distance walked", distanceText(s[PlayStat.Distance] ?? 0));
@@ -266,9 +338,19 @@ export interface StatisticsWindow {
 	readonly all: () => ReadonlyArray<StatItem>;
 	/** the table (tests) */
 	readonly table: TableHandle<StatItem>;
+	/** the footer's line as it stands (tests) */
+	readonly note: () => string;
 }
 
-/** the Statistics window over the lobby */
+/** the colour of each highlight's icon: the game's own meaning for it (UI-12) */
+const HIGHLIGHT_TINT: Record<string, Color3> = {
+	bestDay: GAME.warning,
+	level: GAME.xp,
+	kills: GAME.hp,
+	bosses: GAME.medal,
+};
+
+/** the Statistics window over the lobby: four bests, the collection, then every number in one searchable table */
 export function showStatistics(ctx: GameContext): StatisticsWindow {
 	const lang = ctx.save.settings.langType;
 	const tr = (k: string): string => langGet(k, lang);
@@ -296,10 +378,133 @@ export function showStatistics(ctx: GameContext): StatisticsWindow {
 	if (touch && win.close !== undefined) touchHit(win.close, close);
 	const z = win.frame.ZIndex + 1;
 	const innerW = WIN_W - PAD * 2;
+	const gap = space(4);
+
+	// ---- the highlights: four plates in a row, a pixel icon, the number big in the pixel font, its name under it
+	const cardsY = win.contentY;
+	const best = highlights(ctx.save);
+	const cardW = (innerW - gap * (best.size() - 1)) / best.size();
+	best.forEach((h, i) => {
+		const card = makeFrame(
+			win.frame,
+			`Card${h.key}`,
+			PAD + i * (cardW + gap),
+			cardsY,
+			cardW,
+			CARD_H,
+			SURFACE.section,
+			{
+				transparency: 1,
+				zIndex: z,
+			},
+		);
+		paintPlate(card, SURFACE.section, "flat", 4);
+		// the icon in its own dark socket (an inventory slot: the game's colours read on it, they did not on the plate),
+		// the number beside it, the name under both across the whole plate (a long name never wraps)
+		const socket = makeSurface(card, "Socket", space(4), space(3), 40, 40, "well", {
+			fill: SURFACE.well,
+			border: SURFACE.line,
+			zIndex: z + 1,
+		});
+		PixelIcon(socket, "Icon", h.icon, 20, 20, 24, HIGHLIGHT_TINT[h.key] ?? STAT.value, z + 2);
+		const valueX = space(4) + 40 + space(3);
+		makeLabel(card, "Value", h.value, valueX, space(3), cardW - valueX - space(4), 40, TEXT.xl2, STAT.value, {
+			font: "numeric",
+			align: "left",
+			zIndex: z + 1,
+		});
+		makeLabel(
+			card,
+			"Caption",
+			tr(h.label),
+			space(4),
+			space(3) + 44,
+			cardW - space(8),
+			22,
+			TEXT.sm,
+			THEME.foreground,
+			{
+				font: "caption",
+				align: "left",
+				zIndex: z + 1,
+			},
+		);
+	});
+
+	// ---- the body: the collection at left (when any of it is open), the search and the table at right
+	const footY = WIN_H - PAD - FOOT_H;
+	const bodyY = cardsY + CARD_H + gap;
+	// the table under the search holds whole rows only; the Collection beside it ends where the table does
+	const searchY = bodyY;
+	const tableY = searchY + searchH + space(3);
+	// on touch a row grows to a thumb, since tapping one explains it (the leaderboard's rows, rowHeight)
+	const rowH = touch ? rowHeight(true) : ROW_H;
+	// on a pointer screen whole rows only; on touch the last row shows in part, the sign that the list scrolls
+	const roomH = footY - space(3) - tableY;
+	const tableH = touch ? roomH : math.floor(roomH / rowH) * rowH;
+	const bodyH = tableY + tableH - bodyY;
+	const owned = collectionRows(ctx.save);
+	let rightX = PAD;
+	if (owned.size() > 0) {
+		const section = Kit.Section(win.frame, "Collection", {
+			x: PAD,
+			y: bodyY,
+			w: COLLECTION_W,
+			h: bodyH,
+			title: tr("Collection"),
+			zIndex: z,
+		});
+		const barW = COLLECTION_W - space(5) * 2;
+		let y = section.contentY;
+		for (const row of owned) {
+			makeLabel(
+				section.frame,
+				`Name${row.key}`,
+				tr(row.label),
+				space(5),
+				y,
+				barW - COUNT_W,
+				24,
+				TEXT.sm,
+				THEME.foreground,
+				{
+					align: "left",
+					zIndex: section.frame.ZIndex + 1,
+				},
+			);
+			makeLabel(
+				section.frame,
+				`Count${row.key}`,
+				`${fmtInt(row.owned)}/${fmtInt(row.of)}`,
+				space(5) + barW - COUNT_W,
+				y,
+				COUNT_W,
+				24,
+				TEXT.sm,
+				STAT.value,
+				{
+					font: "numeric",
+					align: "right",
+					zIndex: section.frame.ZIndex + 1,
+				},
+			);
+			const bar = Progress(section.frame, `Bar${row.key}`, {
+				x: space(5),
+				y: y + 28,
+				w: barW,
+				h: 16,
+				color: GAME.success,
+				zIndex: section.frame.ZIndex + 1,
+			});
+			bar.setRatio(row.of > 0 ? row.owned / row.of : 0);
+			y += 28 + 16 + space(4);
+		}
+		rightX = PAD + COLLECTION_W + gap;
+	}
+	const rightW = WIN_W - PAD - rightX;
 
 	// ---- the search box: a well with a text box in it (the room code's field, client/ui/rooms.ts)
-	const searchY = win.contentY;
-	const field = makeSurface(win.frame, "SearchField", PAD, searchY, innerW, searchH, "well", {
+	const field = makeSurface(win.frame, "SearchField", rightX, searchY, rightW, searchH, "well", {
 		fill: SURFACE.well,
 		border: THEME.input,
 		zIndex: z,
@@ -321,29 +526,49 @@ export function showStatistics(ctx: GameContext): StatisticsWindow {
 	box.ZIndex = field.ZIndex + 1;
 	scaleText(box, TEXT.base);
 	const boxPad = new Instance("UIPadding");
-	boxPad.PaddingLeft = new UDim(space(3) / innerW, 0);
-	boxPad.PaddingRight = new UDim(space(3) / innerW, 0);
+	boxPad.PaddingLeft = new UDim(space(3) / rightW, 0);
+	boxPad.PaddingRight = new UDim(space(3) / rightW, 0);
 	boxPad.PaddingTop = new UDim(0.2, 0);
 	boxPad.PaddingBottom = new UDim(0.2, 0);
 	boxPad.Parent = box;
 	box.Parent = field;
 
-	// ---- the table: between the search and the footer, whose strip it never enters
-	const footY = WIN_H - PAD - FOOT_H;
-	const tableY = searchY + searchH + space(3);
-	const tableH = footY - space(3) - tableY;
-	const all = statItems(ctx.save, tr, os.time());
+	// ---- the footer: what the picked row counts (or where the numbers come from), and Clear while a search stands
+	const NOTE = tr("Counted by the server while you play.");
+	const note = makeLabel(
+		win.frame,
+		"Note",
+		NOTE,
+		PAD,
+		footY,
+		innerW - CLEAR_W - gap,
+		FOOT_H,
+		TEXT.sm,
+		THEME.mutedForeground,
+		{
+			align: "left",
+			zIndex: z,
+		},
+	);
+
+	// ---- the table: under the search, whole rows only, and never into the footer's strip
+	const all = statItems(ctx.save, tr, os.time(), featureOpen("stats"));
 	let shown: Array<StatItem> = all;
 	const rows = Table<StatItem>(win.frame, "Table", {
-		x: PAD,
+		x: rightX,
 		y: tableY,
-		w: innerW,
+		w: rightW,
 		h: tableH,
 		header: "none",
-		rowH: ROW_H,
+		rowH,
 		textSize: TEXT.base,
-		// a row can be picked with a mouse or a pad (that is what lets the pad scroll); on touch the rows are not targets
-		selectable: !touch,
+		// every row can be picked (mouse, pad and touch): picking one writes what it counts in the footer
+		selectable: true,
+		onSelect: (key: string | undefined, item: StatItem | undefined): void => {
+			const why = key !== undefined ? STAT_EXPLAIN[key] : undefined;
+			// the row's name, then what it counts: the line still says which row when the row has scrolled away
+			note.Text = why !== undefined && item !== undefined ? `${tr(item.label)}: ${tr(why)}` : NOTE;
+		},
 		heading: item => item.head,
 		columns: [
 			{ key: "label", header: "", flex: 1 },
@@ -358,22 +583,6 @@ export function showStatistics(ctx: GameContext): StatisticsWindow {
 	});
 	rows.setItems(shown);
 
-	// ---- the footer: where the numbers come from, and Clear (the strip the table stops above)
-	makeLabel(
-		win.frame,
-		"Note",
-		tr("Counted by the server while you play."),
-		PAD,
-		footY,
-		innerW - CLEAR_W - space(4),
-		FOOT_H,
-		TEXT.sm,
-		THEME.mutedForeground,
-		{
-			align: "left",
-			zIndex: z,
-		},
-	);
 	const wipe = (): void => {
 		if (box.Text !== "") box.Text = "";
 	};
@@ -386,9 +595,8 @@ export function showStatistics(ctx: GameContext): StatisticsWindow {
 		zIndex: z,
 		onClick: wipe,
 	});
-	if (touch) {
-		touchHit(clear, wipe);
-	}
+	if (touch) touchHit(clear, wipe);
+	clear.Visible = false;
 
 	const apply = (): void => {
 		if (closed) return;
@@ -401,7 +609,8 @@ export function showStatistics(ctx: GameContext): StatisticsWindow {
 		rows.setItems(shown);
 		rows.list.frame.CanvasPosition = new Vector2(0, 0);
 		const typed = cleanQuery(text) !== "";
-		if (clear.GetAttribute("Disabled") === typed) setButtonEnabled(clear, typed);
+		if (clear.Visible !== typed) clear.Visible = typed;
+		note.Text = NOTE;
 	};
 	let focused = false;
 	const paint = (): void => {
@@ -416,7 +625,6 @@ export function showStatistics(ctx: GameContext): StatisticsWindow {
 		focused = false;
 		paint();
 	});
-	setButtonEnabled(clear, false);
 	if (win.close !== undefined) autoFocus(win.close);
 
 	return {
@@ -428,5 +636,6 @@ export function showStatistics(ctx: GameContext): StatisticsWindow {
 		shown: () => shown,
 		all: () => all,
 		table: rows,
+		note: () => note.Text,
 	};
 }

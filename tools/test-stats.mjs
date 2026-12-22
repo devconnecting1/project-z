@@ -779,6 +779,10 @@ function lived() {
 	save.zombieKills = 2048;
 	save.bossKills = 3;
 	save.bestDay = 27;
+	save.day = 12;
+	save.lifeNights = 9;
+	save.deathCount = 2;
+	save.level = 14;
 	save.titles[0] = 1;
 	save.titles[1] = 1;
 	save.costumes[0] = 1;
@@ -792,6 +796,10 @@ function adopt(from) {
 	ctx.save.zombieKills = from.zombieKills;
 	ctx.save.bossKills = from.bossKills;
 	ctx.save.bestDay = from.bestDay;
+	ctx.save.day = from.day;
+	ctx.save.lifeNights = from.lifeNights;
+	ctx.save.deathCount = from.deathCount;
+	ctx.save.level = from.level;
 	ctx.save.titles = from.titles;
 	ctx.save.costumes = from.costumes;
 }
@@ -807,12 +815,16 @@ section("5) a janela: cada linha pelo caminho real, as secoes, a busca, o Clear,
 	check(
 		"as cinco secoes na ordem, cada uma com o seu titulo, e as linhas que o jogo guarda",
 		JSON.stringify(items.filter(i => i.head).map(i => i.label)) ===
-			JSON.stringify(["Account", "Collection", "Journey", "Combat", "Loot"]),
+			JSON.stringify(["This life", "Account", "Journey", "Combat", "Loot"]),
 	);
 	const wanted = [
+		["lifeDay", "12"],
+		["lifeNights", "9"],
+		["rebirths", "2"],
 		["playTime", "3:07:09"],
 		["lastVisit", "2 days ago"],
 		["lives", "3"],
+		["level", "14"],
 		["deaths", "5"],
 		["distance", "12.3 km"],
 		["nights", "31"],
@@ -833,14 +845,32 @@ section("5) a janela: cada linha pelo caminho real, as secoes, a busca, o Clear,
 	];
 	for (const [key, text] of wanted)
 		eq(value(key), text, `${byKey[key]?.label ?? key}: ${text} (o campo certo do save)`);
+	const col = Object.fromEntries(W.collectionRows(save).map(r => [r.key, `${r.owned} / ${r.of}`]));
 	check(
 		"Collection: conquistas, trajes, pets e titulos como x / y (o contador da carteira e o do guarda-roupa)",
-		/^\d+ \/ \d+$/.test(value("achievements")) &&
+		/^\d+ \/ \d+$/.test(col.achievements) &&
 			// melhor dia 27: o traje ganho no dia 15 (MON-04) ja e dele
-			/^1 \/ \d+$/.test(value("outfits")) &&
-			/^1 \/ \d+$/.test(value("pets")) &&
-			value("titles") === `2 / ${TIT.TITLES.length}`,
-		`${value("achievements")} | ${value("outfits")} | ${value("pets")} | ${value("titles")}`,
+			/^1 \/ \d+$/.test(col.outfits) &&
+			/^1 \/ \d+$/.test(col.pets) &&
+			col.titles === `2 / ${TIT.TITLES.length}`,
+		`${col.achievements} | ${col.outfits} | ${col.pets} | ${col.titles}`,
+	);
+	const best = W.highlights(save);
+	check(
+		"os quatro destaques (o antigo 'All time' do Records): melhor dia, nivel, zumbis e chefes, nessa ordem",
+		JSON.stringify(best.map(h => [h.key, h.value])) ===
+			JSON.stringify([
+				["bestDay", "27"],
+				["level", "14"],
+				["kills", "2,048"],
+				["bosses", "3"],
+			]),
+		JSON.stringify(best.map(h => [h.key, h.value])),
+	);
+	check(
+		"cada linha da tabela tem a sua explicacao no rodape, e toda explicacao esta na lang.ts",
+		items.filter(i => !i.head).every(i => typeof W.STAT_EXPLAIN[i.key] === "string") &&
+			Object.values(W.STAT_EXPLAIN).every(t => LANG_TABLE.includes(t)),
 	);
 	eq(W.distanceText(4210), "4,210 m", "menos de 10.000 m: em metros");
 	eq(W.distanceText(10000), "10.0 km", "10.000 m: 10.0 km");
@@ -864,45 +894,39 @@ section("5) a janela: cada linha pelo caminho real, as secoes, a busca, o Clear,
 	setAdmin(false);
 	// nothing open (the Wardrobe closed again for this check: it is open to the public since 2026-12-18)
 	F.PUBLIC_FEATURES.wardrobe = false;
-	const pub = W.statItems(save, tr, os.time());
+	const pub = W.collectionRows(save);
 	F.PUBLIC_FEATURES.wardrobe = true;
 	check(
-		"o publico (nada aberto): a secao Collection nem aparece, e nenhum numero de recurso fechado vaza",
-		!pub.some(i => i.section === "collection") && pub.some(i => i.key === "kills"),
-		pub
-			.filter(i => i.head)
-			.map(i => i.label)
-			.join(","),
+		"o publico (nada aberto): a Collection fica vazia, e nenhum numero de recurso fechado vaza",
+		pub.length === 0,
+		pub.map(r => r.key).join(),
 	);
-	const today = W.statItems(save, tr, os.time());
+	const today = W.collectionRows(save);
 	check(
 		"o publico hoje (o Wardrobe aberto, 2026-12-18): Collection tem so trajes e pets",
-		today
-			.filter(i => i.section === "collection" && !i.head)
-			.map(i => i.key)
-			.join() === "outfits,pets",
-		today
-			.filter(i => i.section === "collection" && !i.head)
-			.map(i => i.key)
-			.join(),
+		today.map(r => r.key).join() === "outfits,pets",
+		today.map(r => r.key).join(),
 	);
 	F.PUBLIC_FEATURES.wardrobe = false;
 	F.PUBLIC_FEATURES.titles = true;
-	const oneOpen = W.statItems(save, tr, os.time());
+	const oneOpen = W.collectionRows(save);
 	F.PUBLIC_FEATURES.titles = false;
 	F.PUBLIC_FEATURES.wardrobe = true;
 	check(
 		"com so os titulos abertos: Collection tem so a linha dos titulos",
-		oneOpen
-			.filter(i => i.section === "collection" && !i.head)
-			.map(i => i.key)
-			.join() === "titles",
+		oneOpen.map(r => r.key).join() === "titles",
+	);
+	const lifeOnly = W.statItems(save, tr, os.time(), false);
+	check(
+		"sem a feature stats (o publico hoje): a tabela so tem This life, com as 3 linhas do antigo Records",
+		JSON.stringify(lifeOnly.map(i => i.key)) === JSON.stringify(["head:life", "lifeDay", "lifeNights", "rebirths"]),
+		lifeOnly.map(i => i.key).join(),
 	);
 	setAdmin(true);
 	const lines = items.filter(i => !i.head);
 	check("cada linha tem uma chave so", [...new Set(lines.map(l => l.key))].length === lines.length);
 	check(
-		"a lista tem as 5 secoes e as 24 linhas do pedido (conta, colecao, jornada, combate, saque)",
+		"a lista tem as 5 secoes e as 24 linhas (esta vida, conta, jornada, combate, saque)",
 		lines.length === 24,
 		`${lines.length} linhas`,
 	);
@@ -921,14 +945,36 @@ section("5) a janela: cada linha pelo caminho real, as secoes, a busca, o Clear,
 	const rowAt = i => w.table.rowButton(i);
 	const labelOf = i => deep(rowAt(i), "Clabel")?.Text;
 	const valueOf = i => deep(rowAt(i), "Cvalue")?.Text;
-	eq(labelOf(0), "Account", "a primeira linha e o titulo da secao");
+	eq(labelOf(0), "This life", "a primeira linha e o titulo da secao");
 	check(
 		"o titulo nao tem placa: a linha e invisivel contra o leito e tem a linha fina",
 		deep(rowAt(0), "Rule")?.Visible === true && valueOf(0) === "",
 	);
 	check("uma linha de dado nao tem a linha fina", deep(rowAt(1), "Rule")?.Visible === false);
-	eq(labelOf(1), "Play time", "depois do titulo, a primeira estatistica");
-	eq(valueOf(1), "3:07:09", "com o numero escrito como o servidor o guardou");
+	eq(labelOf(1), "Life day", "depois do titulo, a primeira estatistica");
+	eq(valueOf(1), "12", "com o numero escrito como o servidor o guardou");
+	check(
+		"os quatro destaques no alto: placa, icone, numero na fonte pixel e o nome",
+		["bestDay", "level", "kills", "bosses"].every(
+			k => deep(root, `Card${k}`) !== undefined && deep(deep(root, `Card${k}`), "Value")?.Text !== "",
+		) && deep(deep(root, "Cardkills"), "Value")?.Text === "2,048",
+	);
+	check(
+		"a Collection a esquerda: uma barra por linha aberta, com x/y",
+		deep(root, "Collection") !== undefined &&
+			deep(deep(root, "Collection"), "Countoutfits")?.Text?.startsWith("1/"),
+	);
+	eq(w.note(), "Counted by the server while you play.", "o rodape, sem linha escolhida, diz de onde vem os numeros");
+	w.table.select("kills");
+	flush();
+	eq(
+		w.note(),
+		`Zombies put down: ${W.STAT_EXPLAIN.kills}`,
+		"escolher 'Zombies put down' escreve no rodape o nome e o que ela conta",
+	);
+	w.table.select(undefined);
+	flush();
+	eq(w.note(), "Counted by the server while you play.", "sem linha escolhida o rodape volta");
 	check(
 		"o titulo nao e parada do controle nem alvo de clique; a linha de dado e (mouse e controle)",
 		rowAt(0).Selectable === false &&
@@ -962,8 +1008,8 @@ section("5) a janela: cada linha pelo caminho real, as secoes, a busca, o Clear,
 	w.search("day");
 	flush();
 	check(
-		"'day': so 'Highest day' (e o titulo Journey sobre ela): a linha que casa",
-		rowsOf().includes("Highest day") && rowsOf()[0] === "#Journey" && !rowsOf().includes("Deaths"),
+		"'day': 'Life day' e 'Highest day' (cada uma sob o seu titulo): as linhas que casam",
+		JSON.stringify(rowsOf()) === JSON.stringify(["#This life", "Life day", "#Journey", "Highest day"]),
 		rowsOf().join("|"),
 	);
 	w.search("zzz");
@@ -975,14 +1021,14 @@ section("5) a janela: cada linha pelo caminho real, as secoes, a busca, o Clear,
 			deep(root, "Empty")?.Text === "Nothing matches your search",
 	);
 	const clear = deep(root, "Clear", "TextButton");
-	check("com texto digitado o Clear esta ligado", clear.GetAttribute("Disabled") === false);
+	check("com texto digitado o Clear aparece", clear.Visible === true);
 	clear.Activated.Fire();
 	flush();
 	check(
-		"Clear limpa a busca: a lista toda volta, o Clear desliga",
+		"Clear limpa a busca: a lista toda volta, o Clear some",
 		w.query() === "" &&
 			w.shown().length === w.all().length &&
-			clear.GetAttribute("Disabled") === true &&
+			clear.Visible === false &&
 			deep(root, "Empty")?.Visible === false,
 	);
 	w.search("a".repeat(80));
@@ -1052,8 +1098,13 @@ section(
 			const scroll = (label, pos) => {
 				win.table.list.frame.CanvasPosition = new Vector2(0, pos);
 			};
-			for (const query of ["", "shots", "day", "zzz"]) {
-				win.search(query);
+			// "picked": the row whose explanation is the longest, picked, so the footer holds its longest line
+			const longest = Object.keys(W.STAT_EXPLAIN).reduce((a, b) =>
+				`${b}${W.STAT_EXPLAIN[b]}`.length > `${a}${W.STAT_EXPLAIN[a]}`.length ? b : a,
+			);
+			for (const query of ["", "shots", "day", "zzz", "picked"]) {
+				win.search(query === "picked" ? "" : query);
+				if (query === "picked") win.table.select(longest);
 				flush();
 				layoutGame(ui, ctx, 3);
 				const wr = windowR();
@@ -1126,7 +1177,7 @@ section(
 			win.close();
 			flush();
 		}
-		// touch: the box and Clear are a thumb's size, the rows are not targets
+		// touch: the box, Clear and every data row are a thumb's size
 		const UIS = service("UserInputService");
 		const was = { touch: UIS.TouchEnabled, mouse: UIS.MouseEnabled, last: UIS.GetLastInputType };
 		UIS.TouchEnabled = true;
@@ -1154,9 +1205,17 @@ section(
 				small.length === 0,
 				small.join("; "),
 			);
+			const dataRows = win.table
+				.order()
+				.map((_, i) => win.table.rowButton(i))
+				.filter(b => b.Interactable);
 			check(
-				"no toque as linhas nao sao alvos: nada que o polegar pegue e nao faca nada",
-				win.table.order().every((_, i) => win.table.rowButton(i).Interactable === false),
+				"no toque cada linha de dado e alvo de polegar (tocar explica o numero no rodape, >= 44 px)",
+				dataRows.length > 0 && dataRows.every(b => rectOf(b).h >= MIN - 0.5),
+				dataRows
+					.map(b => rectOf(b).h.toFixed(1))
+					.slice(0, 3)
+					.join(","),
 			);
 			check(
 				"a altura da busca cresce para o polegar",
@@ -1174,88 +1233,91 @@ section(
 	},
 );
 
-section("7) em desenvolvimento: o publico ve a placa e um aviso; o desenvolvedor abre", () => {
-	const noop = () => {};
-	const handlers = {
-		onPlay: noop,
-		onRebirth: noop,
-		onWaitDawn: noop,
-		onNewRun: noop,
-		onShop: noop,
-		onWardrobe: noop,
-		onSettings: noop,
-		onCredits: noop,
-		onTutorial: noop,
-		onPage: noop,
-	};
-	const status = { loading: false, run: "fresh", hosted: false, seed: DESIGN.TOWN_SEED };
-	const plateOf = title =>
-		layer
-			.FindFirstChild("Lobby")
-			?.GetDescendants()
-			.find(d => /^Nav\d+$/.test(d.Name) && d.FindFirstChild("Title")?.Text === title);
-	setAdmin(false);
-	try {
-		const lobby = showLobby(ctx, handlers, status, "menu");
-		flush();
-		const plate = plateOf("Statistics");
-		const records = plateOf("Records");
-		const board = plateOf("Leaderboard");
-		const idx = p => Number(p.Name.slice(3));
+section(
+	"7) a placa: uma so, larga, depois do Leaderboard; aberta a todos, com a tabela completa so no desenvolvimento",
+	() => {
+		const noop = () => {};
+		const handlers = {
+			onPlay: noop,
+			onRebirth: noop,
+			onWaitDawn: noop,
+			onNewRun: noop,
+			onShop: noop,
+			onWardrobe: noop,
+			onSettings: noop,
+			onCredits: noop,
+			onTutorial: noop,
+			onPage: noop,
+		};
+		const status = { loading: false, run: "fresh", hosted: false, seed: DESIGN.TOWN_SEED };
+		const plateOf = title =>
+			layer
+				.FindFirstChild("Lobby")
+				?.GetDescendants()
+				.find(d => /^Nav\d+$/.test(d.Name) && d.FindFirstChild("Title")?.Text === title);
+		setAdmin(false);
+		try {
+			const lobby = showLobby(ctx, handlers, status, "menu");
+			flush();
+			const plate = plateOf("Statistics");
+			const board = plateOf("Leaderboard");
+			const idx = p => Number(p.Name.slice(3));
+			check(
+				"a placa Statistics vem logo depois do Leaderboard, e Records nao existe mais (juntos, o dono 2026-12-22)",
+				plate !== undefined &&
+					board !== undefined &&
+					idx(plate) === idx(board) + 1 &&
+					plateOf("Records") === undefined,
+				`${board?.Name} -> ${plate?.Name}`,
+			);
+			check(
+				"a placa ocupa a linha inteira (a largura de duas)",
+				plate !== undefined && board !== undefined && plate.Size.X.Scale > board.Size.X.Scale * 1.9,
+				`${plate?.Size.X.Scale} vs ${board?.Size.X.Scale}`,
+			);
+			check(
+				"o publico: a placa mostra o melhor dia, nao 'In development'",
+				plate?.FindFirstChild("Sub")?.Text?.startsWith("Best day"),
+			);
+			plate.Activated.Fire();
+			flush();
+			const pub = layer.FindFirstChild("Statistics");
+			check("tocar nela abre a janela para o publico", pub !== undefined);
+			pub?.Destroy();
+			lobby.close();
+			flush();
+			setAdmin(true);
+			const dev = showLobby(ctx, handlers, status, "menu");
+			flush();
+			plateOf("Statistics").Activated.Fire();
+			flush();
+			check("o desenvolvedor: abre a janela tambem", layer.FindFirstChild("Statistics") !== undefined);
+			layer.FindFirstChild("Statistics")?.Destroy();
+			dev.close();
+			flush();
+		} finally {
+			setAdmin(true);
+		}
 		check(
-			"a placa Statistics vem logo depois de Records (e antes do Leaderboard)",
-			plate !== undefined &&
-				records !== undefined &&
-				idx(plate) === idx(records) + 1 &&
-				idx(board) === idx(plate) + 1,
-			`${records?.Name} -> ${plate?.Name} -> ${board?.Name}`,
+			"PUBLIC_FEATURES tem stats: false (abrir a tabela completa ao publico e uma palavra)",
+			F.PUBLIC_FEATURES.stats === false && F.featureOpenFor("stats", true) && !F.featureOpenFor("stats", false),
 		);
-		check("o publico: a placa diz 'In development'", plate?.FindFirstChild("Sub")?.Text === "In development");
-		plate.Activated.Fire();
-		flush();
-		const pop = layer.FindFirstChild("PopupOverlay");
-		check(
-			"tocar nela: o aviso curto 'In development' e nenhuma janela",
-			pop !== undefined &&
-				pop.GetDescendants().some(d => d.Text === "In development") &&
-				layer.FindFirstChild("Statistics") === undefined,
-		);
-		pop?.Destroy();
-		lobby.close();
-		flush();
-		setAdmin(true);
-		const dev = showLobby(ctx, handlers, status, "menu");
-		flush();
-		const devPlate = plateOf("Statistics");
-		check("o desenvolvedor: a placa sem 'In development'", (devPlate?.FindFirstChild("Sub")?.Text ?? "") === "");
-		devPlate.Activated.Fire();
-		flush();
-		check("...e ela abre a janela", layer.FindFirstChild("Statistics") !== undefined);
-		layer.FindFirstChild("Statistics")?.Destroy();
-		dev.close();
-		flush();
-	} finally {
-		setAdmin(true);
-	}
-	check(
-		"PUBLIC_FEATURES tem stats: false (abrir ao publico e uma palavra)",
-		F.PUBLIC_FEATURES.stats === false && F.featureOpenFor("stats", true) && !F.featureOpenFor("stats", false),
-	);
-	// every word the window writes is in lang.ts
-	const keys = new Set(LANG_TABLE);
-	const probe = W.statItems(lived(), k => k, 100);
-	const words = new Set([
-		"Statistics",
-		"Search",
-		"Nothing matches your search",
-		"Counted by the server while you play.",
-		"Clear",
-		"First visit",
-	]);
-	for (const i of probe) words.add(i.label);
-	const missing = [...words].filter(k => !keys.has(k));
-	check("toda palavra da janela esta na lang.ts (UI-03)", missing.length === 0, missing.join(", "));
-});
+		// every word the window writes is in lang.ts
+		const keys = new Set(LANG_TABLE);
+		const probe = W.statItems(lived(), k => k, 100);
+		const words = new Set([
+			"Statistics",
+			"Search",
+			"Nothing matches your search",
+			"Counted by the server while you play.",
+			"Clear",
+			"First visit",
+		]);
+		for (const i of probe) words.add(i.label);
+		const missing = [...words].filter(k => !keys.has(k));
+		check("toda palavra da janela esta na lang.ts (UI-03)", missing.length === 0, missing.join(", "));
+	},
+);
 
 console.log(`\n${checks} verificacoes, ${failures} falhas`);
 process.exit(failures === 0 ? 0 : 1);

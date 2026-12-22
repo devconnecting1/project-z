@@ -163,7 +163,6 @@ export const CONTEXT = {
 	// main menu
 	Continue: "main menu button: resume your saved survivor (not New game)",
 	"New game": "main menu button: start a new life (keeps level and coins)",
-	Records: "menu button: your personal-best stats, not audio/db records",
 	Credits: "menu button: the credits screen (who made it), not currency",
 
 	// Settings (client/ui/settings.ts, tutorial.ts SCHEMES)
@@ -376,7 +375,6 @@ export const CONTEXT = {
 	Max: "value: this skill is at its maximum level",
 
 	// Records window
-	"All time": "Records section: totals across every life ever played",
 	Rebirths: "Records stat: how many times you've paid to Rebirth",
 
 	// match scoreboard (client/ui/scoreboard.ts)

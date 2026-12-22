@@ -25,7 +25,6 @@ import { Wordmark } from "./logo";
 import { paintPlate } from "./plate";
 import { PixelIcon, PixelIconKind } from "./pixelIcon";
 import { showLeaderboard } from "./leaderboard";
-import { showRecords } from "./records";
 import { showStatistics } from "./statistics";
 import { armRooms, globalPlayers, lobbyCapacity, showRooms } from "./rooms";
 import { showServers } from "./servers";
@@ -238,6 +237,8 @@ interface NavItem {
 	noticeDot?: Frame;
 	/** the name, moved down to the middle when the tile has no subtitle to show */
 	titleLabel?: TextLabel;
+	/** the tile takes the whole row (Statistics, since the Records plate joined it) */
+	wide?: boolean;
 }
 
 interface TownCell {
@@ -411,27 +412,23 @@ class MenuPage {
 				},
 			},
 			{
-				key: "Records",
-				onClick: (): void => {
-					showRecords(ctx);
-				},
-				sub: () => `${tr("Best day")} ${ctx.save.bestDay}`,
-			},
-			{
-				// UI-23: the numbers the server counts of a life -- the developer's only while it is being built
-				key: "Statistics",
-				onClick: (): void => {
-					if (featureGate(ctx, "stats", tr("Statistics"))) showStatistics(ctx);
-				},
-				sub: () => (featureOpen("stats") ? "" : tr("In development")),
-			},
-			{
 				// MON-08: the global boards -- the developer's only while it is being built (shared/data/features.ts)
 				key: "Leaderboard",
 				onClick: (): void => {
 					if (featureGate(ctx, "leaderboard", tr("Leaderboard"))) showLeaderboard(ctx);
 				},
 				sub: () => (featureOpen("leaderboard") ? "" : tr("In development")),
+			},
+			{
+				// UI-23: the personal bests and the numbers the server counts, in one window (the Records plate joined it,
+				// the owner 2026-12-22: "Pode juntar"). The bests are everyone's; the full statistics stay the developer's
+				// until the owner opens them (shared/data/features.ts `stats`)
+				key: "Statistics",
+				wide: true,
+				onClick: (): void => {
+					showStatistics(ctx);
+				},
+				sub: () => `${tr("Best day")} ${ctx.save.bestDay}`,
 			},
 			{ key: "How to play", onClick: (): void => handlers.onTutorial(false) },
 			{
@@ -448,14 +445,19 @@ class MenuPage {
 		];
 		this.items = items;
 		const ifg = buttonForeground("secondary");
+		// the tiles fill the grid two by two; a wide one starts a row of its own and takes all of it
+		let slot = 0;
 		for (let i = 0; i < items.size(); i++) {
 			const item = items[i];
-			const col = i % ITEM_COLS;
-			const row = math.floor(i / ITEM_COLS);
+			if (item.wide === true && slot % ITEM_COLS !== 0) slot += ITEM_COLS - (slot % ITEM_COLS);
+			const col = slot % ITEM_COLS;
+			const row = math.floor(slot / ITEM_COLS);
+			slot += item.wide === true ? ITEM_COLS : 1;
+			const tileW = item.wide === true ? NAV_W : ITEM_W;
 			const b = Button(frame, `Nav${i}`, "", {
 				x: NAV_X + col * (ITEM_W + ITEM_GAP),
 				y: ITEMS_Y + row * (ITEM_H + ITEM_GAP),
-				w: ITEM_W,
+				w: tileW,
 				h: ITEM_H,
 				variant: "secondary",
 				onClick: item.onClick,
@@ -463,7 +465,7 @@ class MenuPage {
 			this.plates.push(b);
 			const z = b.ZIndex + 1;
 			// the red square sits in the corner ABOVE the name's line, so the name can take the whole width
-			const textW = ITEM_W - TILE_TEXT_X * 2;
+			const textW = tileW - TILE_TEXT_X * 2;
 			item.titleLabel = makeLabel(
 				b,
 				"Title",
@@ -487,7 +489,7 @@ class MenuPage {
 				});
 			}
 			if (item.notice !== undefined) {
-				item.noticeDot = makeFrame(b, "Notice", ITEM_W - NOTICE - 5, 2, NOTICE, NOTICE, THEME.destructive, {
+				item.noticeDot = makeFrame(b, "Notice", tileW - NOTICE - 5, 2, NOTICE, NOTICE, THEME.destructive, {
 					zIndex: z + 1,
 				});
 				setVisible(item.noticeDot, false);
@@ -785,7 +787,6 @@ class MenuPage {
 export const LOBBY_WINDOWS: ReadonlySet<string> = new Set<string>([
 	"Rooms",
 	"Achievements",
-	"Records",
 	"Statistics",
 	"Leaderboard",
 	"LeaderboardProfile",

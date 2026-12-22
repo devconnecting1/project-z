@@ -366,7 +366,6 @@ export const LANG_TABLE: Array<string> = [
 	"Shop",
 	"Settings",
 	"Achievements",
-	"Records",
 	"How to play",
 	"Credits",
 	// the credits page (client/ui/credits.ts); its names -- the developer's, the original's -- stay as they are
@@ -1251,9 +1250,8 @@ export const LANG_TABLE: Array<string> = [
 	"No skill points",
 	"No skill points to spend. Level up to earn more.",
 	"Everything you carry, by kind. Pick an item to see what it is and what you can do with it.#Build holds the turrets, barricades and other constructions you carry: Place puts one in front of you.#Craft makes items from materials. Here you craft by hand; press E at a craft desk, a fire or a furnace to open its own recipes.#Level up to earn skill points, and spend them in Skills.#The backpack and the menu never stop the world: open them somewhere safe.",
-	// the Records window (client/ui/records.ts, DESIGN_RULES UI-12): its two sections and the rows the table did not
-	// already have ("Best day", "Level", "Zombies put down", "Life day", "Nights survived in this life" are above)
-	"All time",
+	// rows the Statistics window took over from the old Records window (DESIGN_RULES UI-23); "Best day", "Level",
+	// "Zombies put down", "Life day", "Nights survived in this life" and "This life" are above
 	"Titles earned",
 	"Rebirths",
 	// the match scoreboard (client/ui/scoreboard.ts, DESIGN_RULES MP-23): the window, its columns and sort bar, the
@@ -1443,6 +1441,31 @@ export const LANG_TABLE: Array<string> = [
 	"Medicines used",
 	"Counted by the server while you play.",
 	"Clear",
+	// what each row counts, written in the footer when the row is picked (STAT_EXPLAIN)
+	"The day this life has reached.",
+	"Nights the server counted in this life. A night spent away does not count.",
+	"Rebirths paid for in this life. Each one makes the next cost more.",
+	"Time spent in the city, counted by the server.",
+	"When the server last closed one of your sessions.",
+	"Every life from day 1: the first one and each new one.",
+	"Your survivor's level, from the experience you earn.",
+	"Times you fell, in every life.",
+	"Ground covered on foot, never in a vehicle.",
+	"Nights survived, in every life.",
+	"The most zombies you put down between dusk and dawn.",
+	"The furthest day any of your lives reached.",
+	"Killing blows the server credited to you.",
+	"Bosses you helped bring down.",
+	"Damage your weapons dealt.",
+	"Damage you took.",
+	"Gun shots fired.",
+	"Gun shots that reached a zombie or a boss.",
+	"Shots that hit, out of every shot fired.",
+	"Health you got back, from items or by healing on your own.",
+	"Items you picked up from the street, a search or a pile.",
+	"Items you made.",
+	"Constructions you built in the city.",
+	"Medicines used.",
 ];
 
 // the patch notes (shared/data/changelog.ts): every title, summary and item is a string of its own
