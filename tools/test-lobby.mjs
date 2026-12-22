@@ -1288,7 +1288,7 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 	};
 	const constOf = name => (bootSrc.match(new RegExp(`const ${name} = Color3\\.fromRGB\\(([^)]*)\\)`)) ?? [])[1];
 	const pairs = [
-		["BACKGROUND", "background"],
+		["NIGHT_SKY", "nightSky"],
 		["BRAND", "destructive"],
 		["FOREGROUND", "foreground"],
 		["MUTED", "mutedForeground"],

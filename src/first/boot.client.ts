@@ -25,8 +25,8 @@ const Players = game.GetService("Players");
 const TeleportService = game.GetService("TeleportService");
 const TextChatService = game.GetService("TextChatService");
 
-/** THEME.background, GAME.brand (destructive), THEME.foreground, THEME.mutedForeground, THEME.secondary, THEME.primary */
-const BACKGROUND = Color3.fromRGB(20, 20, 20);
+/** GAME.nightSky (the loading screen's sky), GAME.brand (destructive), THEME.foreground, THEME.mutedForeground, THEME.secondary, THEME.primary */
+const NIGHT_SKY = Color3.fromRGB(15, 23, 38);
 const BRAND = Color3.fromRGB(239, 68, 68);
 const FOREGROUND = Color3.fromRGB(250, 250, 250);
 const MUTED = Color3.fromRGB(156, 156, 156);
@@ -64,7 +64,7 @@ function build(): ScreenGui {
 	screen.DisplayOrder = 1000;
 	const back = new Instance("Frame");
 	back.Name = "Back";
-	back.BackgroundColor3 = BACKGROUND;
+	back.BackgroundColor3 = NIGHT_SKY;
 	back.BorderSizePixel = 0;
 	back.Size = UDim2.fromScale(1, 1);
 	back.Parent = screen;

@@ -76,6 +76,25 @@ for (const dir of ["ui-skin", "world-art"]) {
 		if (typeof id === "string" && id !== "") files.set(id, join(ROOT, "design", dir, `${name}.png`));
 	}
 }
+// a texture generated but not uploaded yet (no id in the table): the picture draws it from its local PNG all the same,
+// under an id of its own, so a change to the art shows before CI uploads it
+{
+	const WA = require(join(SRC, "client/view/worldArt.ts"));
+	const { WORLD_ART } = require(join(SRC, "client/view/worldArtAssets.ts"));
+	const ids = {};
+	let pending = 0;
+	for (const [name, art] of Object.entries(WORLD_ART)) {
+		if (art.id !== undefined && art.id !== "") {
+			ids[name] = art.id;
+			continue;
+		}
+		const local = `rbxassetid://local-${name}`;
+		ids[name] = local;
+		files.set(local, join(ROOT, "design", "world-art", `${name}.png`));
+		pending++;
+	}
+	if (pending > 0) WA.overrideWorldArt(ids);
+}
 const decoded = new Map();
 const resolve = id => {
 	if (decoded.has(id)) return decoded.get(id);

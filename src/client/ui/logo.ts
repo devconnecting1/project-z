@@ -30,6 +30,8 @@ export const WORDMARK = `<font color="${hex(GAME.brand)}">LAST</font> TOWN`;
 
 /** the texture of the pixel wordmark (design/world-art/wordmark.png) */
 const ART = "wordmark";
+/** the snow that lies on it at Christmas (design/world-art/wordmarkSnow.png: one cell the size of the wordmark's) */
+const SNOW_ART = "wordmarkSnow";
 
 /**
  * its cells, top to bottom: the layer's name and the theme token it is tinted with -- the ink, then the fill of each
@@ -76,6 +78,9 @@ class Mark implements WordmarkView {
 	private readonly w: number;
 	private readonly h: number;
 	private readonly align: "left" | "center";
+	/** the snow layer over the fills (only a wordmark asked for snow, and only once its texture has an id) */
+	private snowLayer: ImageLabel | undefined;
+	private readonly snow: boolean;
 
 	constructor(
 		parent: Instance,
@@ -83,7 +88,9 @@ class Mark implements WordmarkView {
 		box: [number, number, number, number],
 		size: number,
 		align: "left" | "center",
+		snow: boolean,
 	) {
+		this.snow = snow;
 		const [x, y, w, h] = box;
 		this.w = w;
 		this.h = h;
@@ -107,12 +114,14 @@ class Mark implements WordmarkView {
 		this.transparency = transparency;
 		this.text.TextTransparency = transparency;
 		for (const l of this.layers) l.ImageTransparency = transparency;
+		if (this.snowLayer !== undefined) this.snowLayer.ImageTransparency = transparency;
 	}
 
 	fade(time: number, transparency: number): void {
 		this.transparency = transparency;
 		fadeText(this.text, time, transparency);
 		for (const l of this.layers) motionTween(l, time, { ImageTransparency: transparency });
+		if (this.snowLayer !== undefined) motionTween(this.snowLayer, time, { ImageTransparency: transparency });
 	}
 
 	/** the drawing that fits the texture's state: the pixel wordmark once its image is in, the text otherwise */
@@ -126,10 +135,37 @@ class Mark implements WordmarkView {
 		const art = this.art ?? this.build();
 		for (const l of this.layers) if (l.Image !== id) l.Image = id;
 		art.Visible = true;
+		// the snow on the letters: its own texture, so a name with no snow id yet is simply the name
+		const snowId = this.snow ? artId(SNOW_ART) : undefined;
+		if (snowId !== undefined) {
+			const snow = this.snowLayer ?? this.buildSnow(art);
+			if (snow.Image !== snowId) snow.Image = snowId;
+			snow.Visible = true;
+		} else if (this.snowLayer !== undefined) {
+			this.snowLayer.Visible = false;
+		}
 		// the flat text NEVER stands behind the pixel art (owner, 2026-12-10: a text "muito rápido" flashes behind the title
 		// on the way into the lobby): an image still loading draws nothing, and a blink of nothing is better than a second,
 		// white "LAST TOWN" through the red letters. The text is only for a name whose art has no id (none yet, or moderated)
 		this.text.Visible = false;
+	}
+
+	private buildSnow(art: Frame): ImageLabel {
+		const l = new Instance("ImageLabel");
+		l.Name = "Snow";
+		l.BackgroundTransparency = 1;
+		l.BackgroundColor3 = THEME.background;
+		l.BorderSizePixel = 0;
+		l.Size = UDim2.fromScale(1, 1);
+		l.ScaleType = Enum.ScaleType.Stretch;
+		l.ResampleMode = Enum.ResamplerMode.Pixelated;
+		l.ImageColor3 = THEME.foreground;
+		l.ImageTransparency = this.transparency;
+		// over the ink and the fills
+		l.ZIndex = 3;
+		l.Parent = art;
+		this.snowLayer = l;
+		return l;
 	}
 
 	private build(): Frame {
@@ -189,8 +225,9 @@ export function Wordmark(
 	h: number,
 	size: number,
 	align: "left" | "center" = "left",
+	snow = false,
 ): WordmarkView {
-	return new Mark(parent, name, [x, y, w, h], size, align);
+	return new Mark(parent, name, [x, y, w, h], size, align, snow);
 }
 
 /** the splash stays at least this long (the name and its subtitle fade in), and gives up waiting after the cap */
@@ -212,9 +249,25 @@ export interface SplashLoad {
  * old fixed time.
  */
 export function showLogo(layer: Instance, onDone: () => void, loading?: () => SplashLoad): void {
-	const { root, body } = makeScreen(layer, "Logo", { zIndex: 500 });
+	// the loading screen sits on the night sky (the owner asked for another background, 2026-12-22); the old splash
+	// keeps the base background
+	const { root, body } = makeScreen(layer, "Logo", {
+		zIndex: 500,
+		color: loading === undefined ? THEME.background : GAME.nightSky,
+	});
 
-	const title = Wordmark(body, "LogoTitle", 60, loading === undefined ? 230 : 200, 1000, 110, 84, "center");
+	// on the loading screen at Christmas the name wears snow (the owner, 2026-12-22), like the drift behind it
+	const title = Wordmark(
+		body,
+		"LogoTitle",
+		60,
+		loading === undefined ? 230 : 200,
+		1000,
+		110,
+		84,
+		"center",
+		loading !== undefined && mapTheme() === "christmas",
+	);
 	title.setTransparency(1);
 
 	const sub = makeLabel(
