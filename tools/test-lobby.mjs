@@ -1191,9 +1191,6 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 	);
 	flush();
 	const logo = () => ctx.uiLayer.FindFirstChild("Logo");
-	const LOGO = require(join(SRC, "client/ui/logo.ts"));
-	const tipOf = () => deep(logo(), "LoadTip")?.Text;
-	const firstTip = tipOf();
 	advance(5);
 	// the bar is the kit's Progress (a block bar, UI-17 of 2026-12-22): its fill is a share of its own groove, 500 wide
 	const fillW = () => Math.round((deep(logo(), "LoadFill")?.Size.X.Scale ?? -1) * 500);
@@ -1225,13 +1222,23 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 	);
 	const pct = deep(deep(logo(), "LoadTrack"), "Value")?.Text;
 	check("...com a porcentagem dentro da barra", pct === "100%", pct);
+	const driftPos = () =>
+		logo()
+			.GetDescendants()
+			.filter(d => /^Drift\d+$/.test(d.Name))
+			.map(d => `${d.Position.X.Scale.toFixed(4)},${d.Position.Y.Scale.toFixed(4)}`)
+			.join(" ");
+	const drift0 = driftPos();
+	const made = alive();
+	advance(0.5);
 	check(
-		"uma dica que muda a cada 5 s, sempre uma da lista (e cada uma na lang.ts)",
-		LOGO.LOADING_TIPS.includes(firstTip) &&
-			LOGO.LOADING_TIPS.includes(tipOf()) &&
-			tipOf() !== firstTip &&
-			LOGO.LOADING_TIPS.every(t => LANG_TABLE.includes(t)),
-		`${firstTip} -> ${tipOf()}`,
+		"no fundo, um punhado de pixels quase invisiveis que se movem (neve no Natal, cinza no resto do ano), sem criar Instance",
+		drift0.split(" ").length >= 20 && driftPos() !== drift0 && alive() === made,
+		`${drift0.split(" ").length} pixels`,
+	);
+	check(
+		"sem cidade, sem lua e sem dica (o dono, 2026-12-22)",
+		["House0", "Moon", "LoadTip", "LoadTipKey"].every(n => deep(logo(), n) === undefined),
 	);
 	state.done = true;
 	advance(3);

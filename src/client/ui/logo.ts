@@ -1,8 +1,8 @@
 import { artId, artSize, onWorldArtChange } from "../view/worldArt";
-import { motionTween, onLayoutChange, uiScale } from "./skin";
+import { motionTween, onLayoutChange, reducedMotion, uiScale } from "./skin";
 import { mapTheme } from "shared/data/theme";
-import { GAME, STAT, SURFACE, TEXT, THEME, hex } from "./theme";
-import { Progress, fadeText, makeFrame, makeLabel, makeScreen } from "./widgets";
+import { GAME, SURFACE, TEXT, THEME, hex } from "./theme";
+import { Progress, designOf, fadeText, makeFrame, makeLabel, makeScreen } from "./widgets";
 
 /*
  * The game's name, LAST TOWN (DESIGN_RULES UI-10): the lobby's title and the splash draw the same one.
@@ -214,7 +214,7 @@ export interface SplashLoad {
 export function showLogo(layer: Instance, onDone: () => void, loading?: () => SplashLoad): void {
 	const { root, body } = makeScreen(layer, "Logo", { zIndex: 500 });
 
-	const title = Wordmark(body, "LogoTitle", 60, loading === undefined ? 230 : 170, 1000, 110, 84, "center");
+	const title = Wordmark(body, "LogoTitle", 60, loading === undefined ? 230 : 200, 1000, 110, 84, "center");
 	title.setTransparency(1);
 
 	const sub = makeLabel(
@@ -222,7 +222,7 @@ export function showLogo(layer: Instance, onDone: () => void, loading?: () => Sp
 		"LogoSub",
 		"Zombie Survival",
 		60,
-		loading === undefined ? 350 : 290,
+		loading === undefined ? 350 : 320,
 		1000,
 		50,
 		TEXT.xl2,
@@ -245,14 +245,15 @@ export function showLogo(layer: Instance, onDone: () => void, loading?: () => Sp
 		return;
 	}
 
-	// ---- the loading screen (UI-17, the owner's "Loading" made better, 2026-12-22): the night town under the name, a
-	// block bar that follows what has loaded with its percentage, the step under it, and a tip that changes
-	drawSkyline(body);
+	// ---- the loading screen (UI-17, the owner's "Loading" made better, 2026-12-22): a faint drift of pixels behind the
+	// name (snow while the town wears Christmas, ash the rest of the year), and a block bar that follows what has loaded
+	// with its percentage and the step under it. No town, no moon, no tip (the owner, the same day: only a light effect)
+	const drift = makeDrift(body);
 	// the bar's groove is the kit's well (the body's own colour): an iron plate behind it shows where the bar ends
-	makeFrame(body, "LoadPlate", 304, 374, 512, 36, SURFACE.frame, { zIndex: 2 });
+	makeFrame(body, "LoadPlate", 304, 404, 512, 36, SURFACE.frame, { zIndex: 2 });
 	const bar = Progress(body, "LoadTrack", {
 		x: 310,
-		y: 380,
+		y: 410,
 		w: 500,
 		h: 24,
 		label: true,
@@ -265,7 +266,7 @@ export function showLogo(layer: Instance, onDone: () => void, loading?: () => Sp
 		"LoadLabel",
 		"Loading art and sounds",
 		60,
-		412,
+		442,
 		1000,
 		26,
 		TEXT.base,
@@ -276,39 +277,22 @@ export function showLogo(layer: Instance, onDone: () => void, loading?: () => Sp
 			zIndex: 3,
 		},
 	);
-	const tipKey = makeLabel(body, "LoadTipKey", "TIP", 60, 452, 1000, 20, TEXT.sm, STAT.value, {
-		font: "label",
-		align: "center",
-		zIndex: 3,
-	});
-	const tip = makeLabel(body, "LoadTip", LOADING_TIPS[0], 110, 474, 900, 40, TEXT.base, THEME.mutedForeground, {
-		align: "center",
-		zIndex: 3,
-	});
-	tip.TextWrapped = true;
-	tipKey.TextTransparency = 0;
 	const t0 = os.clock();
+	let last = t0;
 	let shown = 0;
 	let finished = false;
-	let tipAt = t0;
-	let tipIndex = math.random(0, LOADING_TIPS.size() - 1);
-	tip.Text = LOADING_TIPS[tipIndex];
 	const tick = (): void => {
 		if (finished) return;
 		const now = os.clock();
 		const waited = now - t0;
+		drift(now - last);
+		last = now;
 		const s = loading();
 		// the bar only ever moves forward, a step at a time (a smooth catch-up, never a jump back)
 		shown = math.max(shown, math.min(s.fraction, shown + 0.08));
 		bar.setRatio(shown);
 		bar.setText(`${math.floor(shown * 100 + 0.5)}%`);
 		if (what.Text !== s.label) what.Text = s.label;
-		// a new tip every TIP_S seconds, never the same one twice in a row
-		if (now - tipAt >= TIP_S) {
-			tipAt = now;
-			tipIndex = (tipIndex + 1) % LOADING_TIPS.size();
-			tip.Text = LOADING_TIPS[tipIndex];
-		}
 		if ((s.done && waited >= SPLASH_MIN_S && shown >= 0.999) || waited >= SPLASH_CAP_S) {
 			finished = true;
 			root.Destroy();
@@ -320,68 +304,59 @@ export function showLogo(layer: Instance, onDone: () => void, loading?: () => Sp
 	task.delay(0.05, tick);
 }
 
-/** seconds a loading tip stays */
-const TIP_S = 5;
+/** the drift behind the loading screen: how many pixels, and how faint (0.9 = barely there) */
+const DRIFT_COUNT = 28;
+const DRIFT_TRANSPARENCY = 0.88;
 
 /**
- * The loading screen's tips (lang.ts keys): one true thing about the game each, short enough for a phone, and none that
- * promises what the game does not do (each one is a rule of DESIGN_RULES the game already follows).
+ * A faint drift of square pixels over the whole design space, built once (DRIFT_COUNT Frames, moved every tick, never
+ * created again): snow falling with a slow sway while the town wears Christmas (TEM-05), grey ash drifting down and
+ * to the right the rest of the year. Each pixel has its own size (2 or 3 units of 2), speed and phase from a fixed
+ * seed, so the drift looks the same every time and never clumps. Reduce Motion keeps them still. Colours from the
+ * theme only (UI-01). Answers the step: `dt` seconds of drift.
  */
-export const LOADING_TIPS: ReadonlyArray<string> = [
-	"A crowbar forces a locked door quietly. Kicking it in calls the horde.",
-	"Hold E in a searched house with no zombies inside to make it your own.",
-	"The horde grows through the night. Find walls before dark.",
-	"Solar panels give less power in the rain.",
-	"Barricades go in doorways and windows to slow the horde.",
-	"Titles are earned by playing, never sold.",
-	"Outfits and pets change how you look, never how you fight.",
-	"A boss wakes every week or so. Fight it together.",
-];
-
-/**
- * The night town under the name: a row of roofs in the panel's colour on the body's darker one, a few lit windows in
- * the value yellow, a square moon, and snow on the roofs while the town wears Christmas (TEM-05). Frames of fixed
- * design sizes, drawn once (the splash is built once and destroyed whole); colours only from the theme (UI-01).
- */
-function drawSkyline(body: Frame): void {
-	const z = 1;
-	const groundY = 630;
-	// width and height of each building, left to right, across the 1120-unit design width
-	const blocks: ReadonlyArray<[number, number]> = [
-		[70, 90],
-		[54, 140],
-		[90, 70],
-		[60, 170],
-		[80, 110],
-		[46, 60],
-		[100, 150],
-		[64, 95],
-		[84, 185],
-		[58, 80],
-		[96, 130],
-		[52, 65],
-		[78, 160],
-		[88, 100],
-		[60, 75],
-	];
+function makeDrift(body: Frame): (dt: number) => void {
 	const snow = mapTheme() === "christmas";
-	let x = 0;
-	let n = 0;
-	for (const [w, h] of blocks) {
-		// half height: the roofs stay under the tip line (the text never sits on a wall)
-		const top = groundY - math.floor(h / 2);
-		makeFrame(body, `House${n}`, x, top, w - 4, groundY - top, SURFACE.panel, { zIndex: z });
-		if (snow) makeFrame(body, `Snow${n}`, x, top, w - 4, 4, THEME.mutedForeground, { zIndex: z + 1 });
-		// a lit window in every other building, high up (somebody is still awake)
-		if (n % 2 === 1)
-			makeFrame(body, `Lit${n}`, x + 12, top + 18, 8, 10, STAT.value, { zIndex: z + 1, transparency: 0.35 });
-		if (n % 3 === 0)
-			makeFrame(body, `Lit${n}b`, x + w - 26, top + 34, 8, 10, STAT.value, { zIndex: z + 1, transparency: 0.55 });
-		x += w;
-		n += 1;
+	const color = snow ? THEME.foreground : THEME.mutedForeground;
+	// a fixed seed (a little LCG: the same drift every time, in Luau and in the Node tests alike)
+	let seed = 20261222;
+	const next = (): number => {
+		seed = (seed * 1103515245 + 12345) % 2147483648;
+		return seed / 2147483648;
+	};
+	const [W, H] = designOf(body);
+	const flakes = new Array<{ f: Frame; x: number; y: number; vx: number; vy: number; phase: number; size: number }>();
+	for (let i = 0; i < DRIFT_COUNT; i++) {
+		const size = (next() < 0.5 ? 2 : 3) * 2;
+		const x = next() * W;
+		const y = next() * H;
+		const f = makeFrame(body, `Drift${i}`, x, y, size, size, color, {
+			zIndex: 1,
+			transparency: DRIFT_TRANSPARENCY + next() * 0.06,
+		});
+		flakes.push({
+			f,
+			x,
+			y,
+			// snow falls 14-26 units a second; ash drifts slower, a little sideways
+			vx: snow ? 0 : 6 + next() * 6,
+			vy: snow ? 14 + next() * 12 : 8 + next() * 8,
+			phase: next() * math.pi * 2,
+			size,
+		});
 	}
-	// the moon: a disc of pixel steps (a cross of two bars and a square), a crescent where the night's colour covers it
-	makeFrame(body, "Moon", 952, 44, 32, 48, THEME.mutedForeground, { zIndex: z });
-	makeFrame(body, "MoonW", 944, 52, 48, 32, THEME.mutedForeground, { zIndex: z });
-	makeFrame(body, "MoonBite", 968, 48, 26, 32, THEME.background, { zIndex: z + 1 });
+	let t = 0;
+	return (dt: number): void => {
+		if (reducedMotion()) return;
+		t += dt;
+		for (const p of flakes) {
+			p.x += p.vx * dt;
+			p.y += p.vy * dt;
+			if (p.y > H) p.y -= H + p.size;
+			if (p.x > W) p.x -= W + p.size;
+			// the sway: a snowflake rocks a few units side to side, ash barely
+			const sway = math.sin(t * 0.8 + p.phase) * (snow ? 6 : 2);
+			p.f.Position = UDim2.fromScale((p.x + sway) / W, p.y / H);
+		}
+	};
 }

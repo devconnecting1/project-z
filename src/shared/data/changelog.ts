@@ -297,7 +297,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Windows opened from the lobby (Leaderboard, Records, Statistics, Achievements, Rooms, Updates and Servers) no longer darken the screen behind them. Like How to play and Settings, each one stands on its own over the town, and the lobby menu steps aside until you close it.",
 					"The Shop, the Wardrobe, the Leaderboard, Statistics, Achievements, Records, Rooms, Servers, Updates and Settings (from the lobby) fill the whole screen: the title and the close button along the top, the page under it. The Bag, the craft benches, the match menu and the small questions stay windows, so the town stays in sight around them.",
 					"Every piece of the menus is pixel art now: bars fill in blocks, outlined buttons are hollow plates with a thick pixel rim, a button you cannot press lies sunk and grey, and small tags grow to fit their word on a phone.",
-					"A new loading screen: the game's own from the first moment instead of the plain Loading, the town at night under the name, a bar in blocks with its percentage and a tip while you wait. A trip to a Room's town keeps the same screen, and the chat stays out of the way until the lobby opens.",
+					"A new loading screen: the game's own from the first moment instead of the plain Loading, a bar in blocks with its percentage and the step, and a faint drift of pixel snow behind it (ash outside Christmas). A trip to a Room's town keeps the same screen, and the chat stays out of the way until the lobby opens.",
 				],
 			},
 			{

@@ -31,16 +31,7 @@ export type LangType = (typeof LangType)[keyof typeof LangType];
 export const LANG_TABLE: Array<string> = [
 	"Loading art and sounds",
 	"Loading your save",
-	// the loading screen (UI-17, client/ui/logo.ts LOADING_TIPS; client/boot/bootScreen.ts): its key, its tips, the trip
-	"TIP",
-	"A crowbar forces a locked door quietly. Kicking it in calls the horde.",
-	"Hold E in a searched house with no zombies inside to make it your own.",
-	"The horde grows through the night. Find walls before dark.",
-	"Solar panels give less power in the rain.",
-	"Barricades go in doorways and windows to slow the horde.",
-	"Titles are earned by playing, never sold.",
-	"Outfits and pets change how you look, never how you fight.",
-	"A boss wakes every week or so. Fight it together.",
+	// the trip to another server (client/boot/bootScreen.ts): the first screen's line while it travels
 	"Travelling to the town...",
 	"Building the town",
 	"Ready",
