@@ -73,10 +73,10 @@ export function drawLine(face, text, x, top, plot, hs = 1) {
 	const { img, scale } = face;
 	let pen = 0;
 	for (const ch of Array.from(text)) {
-		const [gx, gw, adv] = glyphOf(face, ch);
+		const [gx, gw, adv, pad = 0] = glyphOf(face, ch);
 		const cols = Math.ceil(gw * scale * hs);
 		const rows = Math.round(face.meta.height * scale);
-		const left = Math.round(x + pen * scale * hs);
+		const left = Math.round(x + (pen - pad) * scale * hs);
 		for (let r = 0; r < rows; r++) {
 			const sy = Math.min(img.h - 1, Math.floor(r / scale));
 			for (let c = 0; c < cols; c++) {
