@@ -386,30 +386,30 @@ function makeDrift(body: Frame): (dt: number) => void {
 	const color = snow ? THEME.foreground : THEME.mutedForeground;
 	// a fixed seed (a little LCG: the same drift every time, in Luau and in the Node tests alike)
 	let seed = 20261222;
-	const next = (): number => {
+	const rand = (): number => {
 		seed = (seed * 1103515245 + 12345) % 2147483648;
 		return seed / 2147483648;
 	};
 	const [W, H] = designOf(body);
 	const flakes = new Array<{ f: Frame; x: number; y: number; vx: number; vy: number; phase: number; size: number }>();
 	for (let i = 0; i < DRIFT_COUNT; i++) {
-		const size = (next() < 0.5 ? 3 : 4) * 2;
-		const x = next() * W;
-		const y = next() * H;
+		const size = (rand() < 0.5 ? 3 : 4) * 2;
+		const x = rand() * W;
+		const y = rand() * H;
 		// ZIndex 0: under the name, the line and the bar (all 1 or more), whatever order they were made in -- at 1 the
 		// flakes, made last, drew over the letters (the owner's picture, 2026-12-22)
 		const f = makeFrame(body, `Drift${i}`, x, y, size, size, color, {
 			zIndex: 0,
-			transparency: DRIFT_TRANSPARENCY + next() * 0.1,
+			transparency: DRIFT_TRANSPARENCY + rand() * 0.1,
 		});
 		flakes.push({
 			f,
 			x,
 			y,
 			// snow falls 14-26 units a second; ash drifts slower, a little sideways
-			vx: snow ? 0 : 6 + next() * 6,
-			vy: snow ? 14 + next() * 12 : 8 + next() * 8,
-			phase: next() * math.pi * 2,
+			vx: snow ? 0 : 6 + rand() * 6,
+			vy: snow ? 14 + rand() * 12 : 8 + rand() * 8,
+			phase: rand() * math.pi * 2,
 			size,
 		});
 	}
