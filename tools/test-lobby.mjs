@@ -1241,6 +1241,19 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 		drift0.split(" ").length >= 20 && driftPos() !== drift0 && alive() === made,
 		`${drift0.split(" ").length} pixels`,
 	);
+	{
+		const kids = logo().FindFirstChild("Body")?.GetChildren() ?? [];
+		const flakes = kids.filter(d => /^Drift\d+$/.test(d.Name));
+		const front = kids.filter(d =>
+			["LogoTitle", "LogoSub", "LoadPlate", "LoadTrack", "LoadLabel"].includes(d.Name),
+		);
+		const low = Math.min(...front.map(d => d.ZIndex ?? 1));
+		check(
+			"...e os pixels ficam ATRAS do nome, da frase e da barra (nao por cima das letras)",
+			flakes.length > 0 && front.length === 5 && flakes.every(d => (d.ZIndex ?? 1) < low),
+			`${flakes.length} pixels, ${front.length} na frente, menor ZIndex da frente ${low}`,
+		);
+	}
 	check(
 		"sem cidade, sem lua e sem dica (o dono, 2026-12-22)",
 		["House0", "Moon", "LoadTip", "LoadTipKey"].every(n => deep(logo(), n) === undefined),

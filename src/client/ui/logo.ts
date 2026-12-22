@@ -383,8 +383,10 @@ function makeDrift(body: Frame): (dt: number) => void {
 		const size = (next() < 0.5 ? 3 : 4) * 2;
 		const x = next() * W;
 		const y = next() * H;
+		// ZIndex 0: under the name, the line and the bar (all 1 or more), whatever order they were made in -- at 1 the
+		// flakes, made last, drew over the letters (the owner's picture, 2026-12-22)
 		const f = makeFrame(body, `Drift${i}`, x, y, size, size, color, {
-			zIndex: 1,
+			zIndex: 0,
 			transparency: DRIFT_TRANSPARENCY + next() * 0.1,
 		});
 		flakes.push({
