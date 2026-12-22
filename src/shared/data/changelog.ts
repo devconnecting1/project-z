@@ -298,6 +298,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"The Shop, the Wardrobe, the Leaderboard, Statistics, Achievements, Records, Rooms, Servers, Updates and Settings (from the lobby) fill the whole screen: the title and the close button along the top, the page under it. The Bag, the craft benches, the match menu and the small questions stay windows, so the town stays in sight around them.",
 					"Every piece of the menus is pixel art now: bars fill in blocks, outlined buttons are hollow plates with a thick pixel rim, a button you cannot press lies sunk and grey, and small tags grow to fit their word on a phone.",
 					"Twice as many titles to earn by playing: one for each boss, for the melee, the bow, the flamethrower and running zombies down, for your own house and its solar roof, for forcing locked doors and searching buildings, for long nights alone or with a full room, and a secret one for nights with your pet. The Builder title is now Handyman, so it no longer shares a name with the Builder outfit.",
+					"A pixel font for titles, buttons, tabs, keys and numbers, so the menus look like the rest of the game; sentences, names and tables stay in the plain font, which reads better on a phone. Every tile of the main menu and every tab of a bar is written at the same size.",
 				],
 			},
 			{

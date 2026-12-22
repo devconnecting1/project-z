@@ -37,7 +37,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { installUiShims } from "./ui-shim.mjs";
-import { layoutGame, rectOf, shown, textPx, textWidth } from "./ui-layout.mjs";
+import { isPixelLabel, layoutGame, minReadablePx, rectOf, shown, textPx, textWidth } from "./ui-layout.mjs";
 
 const ui = installUiShims({ seed: 1, viewport: [1120, 630] });
 const { SRC, require, flush, service, measure, setViewport, setClock, getClock, Signal } = ui;
@@ -1142,7 +1142,7 @@ function overflowing(roots) {
 			if (rect.w <= 0 || rect.h <= 0) continue;
 			const px = textPx(d, rect);
 			const bold = /Bold|SemiBold/.test(d.FontFace?.Weight?.Name ?? "");
-			const w = textWidth(d.Text, px, bold);
+			const w = textWidth(d.Text, px, bold, false, isPixelLabel(d));
 			if (w > rect.w + 0.5) out.push(`${d.Name} "${d.Text.slice(0, 24)}" ${w.toFixed(0)} > ${rect.w.toFixed(0)}`);
 		}
 	}
@@ -1213,7 +1213,11 @@ section(
 					if (value === undefined || place.Text === "" || !shown(place)) continue;
 					const pr = rectOf(place);
 					const vr = rectOf(value);
-					const gap = pr.x + pr.w - textWidth(place.Text, textPx(place, pr)) - (vr.x + vr.w);
+					const gap =
+						pr.x +
+						pr.w -
+						textWidth(place.Text, textPx(place, pr), false, false, isPixelLabel(place)) -
+						(vr.x + vr.w);
 					if (gap < 8) touching.push(`"${place.Text}" ${gap.toFixed(1)} px`);
 				}
 				check(
@@ -1288,10 +1292,15 @@ section("8) toque num celular 844 x 390: linhas, abas e botoes >= 44 px, texto >
 				const rect = rectOf(d);
 				if (rect.w <= 0 || rect.h <= 0) continue;
 				const size = textPx(d, rect);
-				if (size < 8.99) tiny.push(`${d.Name} "${d.Text.slice(0, 20)}" ${size.toFixed(1)} px`);
+				if (size < minReadablePx(d) - 0.01)
+					tiny.push(`${d.Name} "${d.Text.slice(0, 20)}" ${size.toFixed(1)} px`);
 			}
 		}
-		check("nenhum texto da lista e do perfil abaixo de 9 px", tiny.length === 0, tiny.slice(0, 4).join("; "));
+		check(
+			"nenhum texto da lista e do perfil abaixo do piso (9 px; 8 na fonte de pixel)",
+			tiny.length === 0,
+			tiny.slice(0, 4).join("; "),
+		);
 		check(
 			"no toque a linha cresce para o polegar (MIN_TOUCH_PX na escala dos menus)",
 			W.rowHeight(true) > W.rowHeight(false),

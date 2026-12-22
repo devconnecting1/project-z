@@ -421,11 +421,19 @@ export const TEXT = {
 	xl6: 60,
 };
 
-export const FONT_FAMILY = FONT_FAMILIES;
+/**
+ * The pixel font (the owner, 2026-12-22, "fonte mista"): Press Start 2P, the pixel family Roblox ships with the engine,
+ * for what the eye meets first -- titles, buttons, tabs, keys and numbers -- while sentences (descriptions, tips, notes)
+ * stay in the theme's sans, which a phone reads better at small sizes. It is drawn sharp only at whole multiples of its
+ * 8-pixel grid, so client/ui/skin.ts snaps its sizes (`pixelTextPx`).
+ */
+export const PIXEL_FAMILY = "rbxasset://fonts/families/PressStart2P.json";
 
-export type FontFamilyKey = "sans" | "mono";
+export const FONT_FAMILY: Record<FontFamilyKey, string> = { ...FONT_FAMILIES, pixel: PIXEL_FAMILY };
 
-export type TextRole = "display" | "title" | "heading" | "body" | "label" | "caption" | "numeric";
+export type FontFamilyKey = "sans" | "mono" | "pixel";
+
+export type TextRole = "display" | "title" | "heading" | "body" | "label" | "control" | "caption" | "numeric";
 
 export interface TextStyle {
 	size: number;
@@ -440,19 +448,21 @@ export interface TextStyle {
  */
 export const TYPE: Record<TextRole, TextStyle> = {
 	/** logo, round banners */
-	display: { size: TEXT.xl5, weight: Enum.FontWeight.ExtraBold, family: "sans" },
+	display: { size: TEXT.xl5, weight: Enum.FontWeight.Regular, family: "pixel" },
 	/** screen titles (h1) */
-	title: { size: TEXT.xl3, weight: Enum.FontWeight.Bold, family: "sans" },
+	title: { size: TEXT.xl3, weight: Enum.FontWeight.Regular, family: "pixel" },
 	/** card / dialog titles (CardTitle: font-semibold) */
-	heading: { size: TEXT.xl, weight: Enum.FontWeight.SemiBold, family: "sans" },
+	heading: { size: TEXT.xl, weight: Enum.FontWeight.Regular, family: "pixel" },
 	/** paragraphs */
 	body: { size: TEXT.base, weight: Enum.FontWeight.Regular, family: "sans" },
 	/** buttons, tabs, nav items, form labels: SemiBold so it stays legible on `accent` (hover) backgrounds */
 	label: { size: TEXT.sm, weight: Enum.FontWeight.SemiBold, family: "sans" },
+	/** what is pressed: a button's legend, a tab, a key (the fonte mista, 2026-12-22: the pixel font) */
+	control: { size: TEXT.sm, weight: Enum.FontWeight.Regular, family: "pixel" },
 	/** descriptions, hints (CardDescription: text-sm text-muted-foreground) */
 	caption: { size: TEXT.xs, weight: Enum.FontWeight.Regular, family: "sans" },
 	/** counters, ammo, timers: tabular digits */
-	numeric: { size: TEXT.base, weight: Enum.FontWeight.Bold, family: "mono" },
+	numeric: { size: TEXT.base, weight: Enum.FontWeight.Regular, family: "pixel" },
 };
 
 const fontCache = new Map<string, Font>();

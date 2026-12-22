@@ -9,12 +9,12 @@
  *
  * A rect covers the pixels whose CENTRE falls inside it (a fractional edge rounds to the nearest pixel, as the engine
  * snaps a GuiObject), clipped by its `clip`. A Pixelated image samples its texel at the pixel centre (nearest), a
- * bilinear one is sampled the same way (only the atlas matters here, and it is Pixelated). Text is drawn with the 5 x 7
- * pixel font of tools/pixel-font.mjs, sized from the label's px and aligned like the label: good enough to see where a
- * legend sits, not the engine's font. `resolve(id)` returns a decoded image ({ w, h, data } RGBA) or undefined (then
+ * bilinear one is sampled the same way (only the atlas matters here, and it is Pixelated). Text is drawn with the
+ * game's own fonts (tools/font-atlas.mjs: Press Start 2P on its 8 px grid, Roboto at the label's size), wrapped and
+ * aligned like the label, so the letters and widths in a picture are the game's. `resolve(id)` returns a decoded image ({ w, h, data } RGBA) or undefined (then
  * the image is left out).
  */
-import { FONT } from "./pixel-font.mjs";
+import { drawLine, faceOf, lineHeight, lineWidth } from "./font-atlas.mjs";
 
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 
@@ -103,54 +103,63 @@ function paintImage(img, view, e, resolve) {
 	});
 }
 
-function paintText(img, view, e) {
-	const lines = String(e.text).toUpperCase().split("\n");
-	// font pixels per glyph pixel: the 7-row glyph about as tall as the label's cap height -- one step smaller when the
-	// longest line would not fit the label's width with it (this font is wider than the engine's; a scaled label shrinks)
-	let g = Math.max(1, Math.round((e.px * 0.72) / 7));
-	const longest = Math.max(...lines.map(l => l.length));
-	while (g > 1 && longest * 6 * g - g > e.w + 1) g--;
-	// still too wide at one font pixel a glyph pixel (a phone, where the engine's 9 px floor is ~4,7 px a character and
-	// this font's is 6): the lines are drawn narrower, glyph columns squeezed, so a text that FITS in the game fits in the
-	// picture too instead of running out of its label -- the picture shows where the text is, not its letter shapes
-	const hs = Math.min(1, (e.w + 1) / Math.max(1, longest * 6 * g - g));
-	// a line is as tall as the label's text size, and the block of lines is aligned as one (a "\n" is a line break)
-	const lineH = Math.max(8 * g, Math.round(e.px * 1.1));
-	const blockH = (lines.length - 1) * lineH + 7 * g;
-	const by = e.y - view.y;
-	const top = e.alignY === "Top" ? by : e.alignY === "Bottom" ? by + e.h - blockH : by + (e.h - blockH) / 2;
-	lines.forEach((text, li) => paintLine(img, view, e, text, g, Math.round(top + li * lineH), hs));
+/** `text` broken into lines that fit `w` px with `face` (a wrapped label: at spaces, a long word on its own line) */
+function wrapLines(face, text, w) {
+	const out = [];
+	for (const para of text.split("\n")) {
+		let line = "";
+		for (const word of para.split(" ")) {
+			const next = line === "" ? word : `${line} ${word}`;
+			if (line !== "" && lineWidth(face, next) > w + 0.5) {
+				out.push(line);
+				line = word;
+			} else line = next;
+		}
+		out.push(line);
+	}
+	return out;
 }
 
-function paintLine(img, view, e, text, g, Y, hs = 1) {
-	const tw = (text.length * 6 * g - g) * hs;
-	const bx = e.x - view.x;
-	const x = e.alignX === "Left" ? bx : e.alignX === "Right" ? bx + e.w - tw : bx + (e.w - tw) / 2;
-	const X = Math.round(x);
-	for (let c = 0; c < text.length; c++) {
-		const glyph = FONT[text[c]] ?? FONT[" "];
-		for (let r = 0; r < 7; r++) {
-			for (let q = 0; q < 5; q++) {
-				if (glyph[r][q] !== "1") continue;
-				// the glyph pixel's columns, squeezed by `hs` (1: as drawn); every lit pixel keeps at least one column
-				const x0 = Math.floor((c * 6 + q) * g * hs);
-				const x1 = Math.max(x0 + 1, Math.floor((c * 6 + q + 1) * g * hs));
-				for (let dy = 0; dy < g; dy++) {
-					for (let dx = 0; dx < x1 - x0; dx++) {
-						const px = X + x0 + dx;
-						const py = Y + r * g + dy;
-						if (px < 0 || py < 0 || px >= img.w || py >= img.h) continue;
-						if (e.clip !== undefined) {
-							const sx = px + view.x + 0.5;
-							const sy = py + view.y + 0.5;
-							if (sx < e.clip[0] || sx >= e.clip[2] || sy < e.clip[1] || sy >= e.clip[3]) continue;
-						}
-						blend(img, py * img.w + px, e.color, e.alpha);
-					}
-				}
-			}
-		}
+function paintText(img, view, e) {
+	const text = String(e.text);
+	// the face the label really draws with: the pixel font on its 8 px grid, Roboto at its size. A line that does not
+	// fit is drawn a size smaller (a scaled label shrinks), then squeezed across as a last resort, so a text that FITS in
+	// the game fits in the picture too instead of running out of its label
+	let px = e.px;
+	let face = faceOf(px, { bold: e.bold, pixel: e.pixel });
+	let lines = e.wrapped ? wrapLines(face, text, e.w) : text.split("\n");
+	const widest = f => Math.max(...lines.map(l => lineWidth(f, l)));
+	while (!e.wrapped && widest(face) > e.w + 1 && px > 8) {
+		px = e.pixel ? face.scale * 8 - 8 : px - 1;
+		face = faceOf(px, { bold: e.bold, pixel: e.pixel });
 	}
+	const hs = e.wrapped ? 1 : Math.min(1, (e.w + 1) / Math.max(1, widest(face)));
+	// a line is as tall as the face, at least the label's text size; the block of lines is aligned as one
+	const lineH = Math.max(lineHeight(face), Math.round(px * (e.pixel ? 1.25 : 1.15)));
+	const blockH = (lines.length - 1) * lineH + lineHeight(face);
+	const by = e.y - view.y;
+	const top = e.alignY === "Top" ? by : e.alignY === "Bottom" ? by + e.h - blockH : by + (e.h - blockH) / 2;
+	const bx = e.x - view.x;
+	lines.forEach((line, li) => {
+		const tw = lineWidth(face, line) * hs;
+		const x = e.alignX === "Left" ? bx : e.alignX === "Right" ? bx + e.w - tw : bx + (e.w - tw) / 2;
+		drawLine(
+			face,
+			line,
+			x,
+			Math.round(top + li * lineH),
+			(px2, py, a) => {
+				if (px2 < 0 || py < 0 || px2 >= img.w || py >= img.h) return;
+				if (e.clip !== undefined) {
+					const sx = px2 + view.x + 0.5;
+					const sy = py + view.y + 0.5;
+					if (sx < e.clip[0] || sx >= e.clip[2] || sy < e.clip[1] || sy >= e.clip[3]) return;
+				}
+				blend(img, py * img.w + px2, e.color, e.alpha * a);
+			},
+			hs,
+		);
+	});
 }
 
 /**
