@@ -180,18 +180,20 @@ const NAV_W = 380;
 const START_H = 92;
 const START_GAP = space(3.5);
 /**
- * The ten plates under START are TILES, two across and five down (the owner's AAA redesign, 2026-12-21): each one a
- * pixel icon, its name and, where it says something, a note under it. 66 + 6 keeps the grid inside the Town section's
- * bottom edge, as the old column of ten thin plates (32 + 4) did.
+ * The ten plates under START are TILES, two across and five down (the owner's AAA redesign, 2026-12-21): each one its
+ * name, big and centred, and, where it says something, a note under it -- no drawing (the owner, 2026-12-22: "remove
+ * esses ícones pixel-art nos botões"; the word alone was his choice on 2026-12-10 too). 66 + 6 keeps the grid inside
+ * the Town section's bottom edge, as the old column of ten thin plates (32 + 4) did.
  */
 const ITEM_COLS = 2;
 const ITEM_H = 66;
 const ITEM_GAP = 6;
 const ITEM_W = (NAV_W - ITEM_GAP * (ITEM_COLS - 1)) / ITEM_COLS;
-/** the tile's icon: a 9 x 9 drawing at 3 design units a pixel, centred in the tile's left square */
-const TILE_ICON = 27;
-const TILE_ICON_CX = 22;
-const TILE_TEXT_X = 40;
+/** the tile's name: TEXT.lg, centred, the whole tile wide but for the red square's corner; its note under it */
+const TILE_TEXT_X = 16;
+const TILE_TITLE_H = 26;
+const TILE_TITLE_Y = 9;
+const TILE_SUB_Y = 37;
 /** the red square of something new behind a tile (an unread update, a pack waiting): top right, a pixel badge */
 const NOTICE = 10;
 const ITEMS_Y = NAV_Y + START_H + START_GAP;
@@ -224,8 +226,6 @@ const EXTRA_BOLD = fontOf("sans", Enum.FontWeight.ExtraBold);
 
 interface NavItem {
 	key: string;
-	/** the tile's drawing */
-	icon: PixelIconKind;
 	onClick: () => void;
 	/** the one-line subtitle, only where it carries real information */
 	sub?: () => string;
@@ -375,13 +375,12 @@ class MenuPage {
 			zIndex: start.ZIndex + 1,
 		});
 
-		// ---- the rest of the menu: iron TILES, each with its pixel icon, its name and, where it says something, a note.
+		// ---- the rest of the menu: iron TILES, each with its name, big and centred, and, where it says something, a note.
 		// The icons came back with the redesign (2026-12-21): the owner took them off on 2026-12-10 because a 9 x 9
 		// drawing ALONE was a guess; here the name always stands beside it, and the drawing is three times bigger
 		const items: Array<NavItem> = [
 			{
 				key: "Shop",
-				icon: "shop",
 				notice: () => featureOpen("shop") && totalPendingPacks(ctx.save) > 0,
 				onClick: handlers.onShop,
 				// the waiting packs (the red square says so too); no standing note: "Packs & costumes" did not fit a tile
@@ -393,13 +392,11 @@ class MenuPage {
 			},
 			{
 				key: "Wardrobe",
-				icon: "wardrobe",
 				onClick: (): void => handlers.onWardrobe("menu"),
 				sub: () => (featureOpen("wardrobe") ? this.wardrobeCount() : tr("In development")),
 			},
 			{
 				key: "Achievements",
-				icon: "trophy",
 				onClick: (): void => {
 					if (featureGate(ctx, "achievements", tr("Achievements"))) showAchievements(ctx);
 				},
@@ -411,7 +408,6 @@ class MenuPage {
 			},
 			{
 				key: "Records",
-				icon: "records",
 				onClick: (): void => {
 					showRecords(ctx);
 				},
@@ -420,7 +416,6 @@ class MenuPage {
 			{
 				// UI-23: the numbers the server counts of a life -- the developer's only while it is being built
 				key: "Statistics",
-				icon: "chart",
 				onClick: (): void => {
 					if (featureGate(ctx, "stats", tr("Statistics"))) showStatistics(ctx);
 				},
@@ -429,16 +424,14 @@ class MenuPage {
 			{
 				// MON-08: the global boards -- the developer's only while it is being built (shared/data/features.ts)
 				key: "Leaderboard",
-				icon: "podium",
 				onClick: (): void => {
 					if (featureGate(ctx, "leaderboard", tr("Leaderboard"))) showLeaderboard(ctx);
 				},
 				sub: () => (featureOpen("leaderboard") ? "" : tr("In development")),
 			},
-			{ key: "How to play", icon: "help", onClick: (): void => handlers.onTutorial(false) },
+			{ key: "How to play", onClick: (): void => handlers.onTutorial(false) },
 			{
 				key: "Updates",
-				icon: "news",
 				notice: () => ctx.save.settings.seenUpdate < newestUpdate(),
 				onClick: (): void => {
 					showUpdates(ctx);
@@ -446,8 +439,8 @@ class MenuPage {
 				// NEW until the survivor has read the newest update (closing its window is reading it)
 				sub: () => (ctx.save.settings.seenUpdate < newestUpdate() ? tr("NEW") : ""),
 			},
-			{ key: "Settings", icon: "settings", onClick: handlers.onSettings },
-			{ key: "Credits", icon: "credits", onClick: (): void => handlers.onCredits?.() },
+			{ key: "Settings", onClick: handlers.onSettings },
+			{ key: "Credits", onClick: (): void => handlers.onCredits?.() },
 		];
 		this.items = items;
 		const ifg = buttonForeground("secondary");
@@ -465,17 +458,27 @@ class MenuPage {
 			});
 			this.plates.push(b);
 			const z = b.ZIndex + 1;
-			PixelIcon(b, "Icon", item.icon, TILE_ICON_CX, ITEM_H / 2, TILE_ICON, ifg, z);
 			// the red square sits in the corner ABOVE the name's line, so the name can take the whole width
-			const textW = ITEM_W - TILE_TEXT_X - space(2);
-			item.titleLabel = makeLabel(b, "Title", tr(item.key), TILE_TEXT_X, 12, textW, 24, TEXT.base, ifg, {
-				font: BOLD,
-				align: "left",
-				zIndex: z,
-			});
+			const textW = ITEM_W - TILE_TEXT_X * 2;
+			item.titleLabel = makeLabel(
+				b,
+				"Title",
+				tr(item.key),
+				TILE_TEXT_X,
+				TILE_TITLE_Y,
+				textW,
+				TILE_TITLE_H,
+				TEXT.lg,
+				ifg,
+				{
+					font: BOLD,
+					align: "center",
+					zIndex: z,
+				},
+			);
 			if (item.sub !== undefined) {
-				item.subLabel = makeLabel(b, "Sub", "", TILE_TEXT_X, 36, textW, 18, TEXT.sm, ifg, {
-					align: "left",
+				item.subLabel = makeLabel(b, "Sub", "", TILE_TEXT_X, TILE_SUB_Y, textW, 18, TEXT.sm, ifg, {
+					align: "center",
 					zIndex: z,
 				});
 			}
@@ -636,7 +639,7 @@ class MenuPage {
 			}
 			const title = item.titleLabel;
 			if (title !== undefined) {
-				const y = (sub === "" ? (ITEM_H - 24) / 2 : 12) / ITEM_H;
+				const y = (sub === "" ? (ITEM_H - TILE_TITLE_H) / 2 : TILE_TITLE_Y) / ITEM_H;
 				if (title.Position.Y.Scale !== y) title.Position = new UDim2(title.Position.X.Scale, 0, y, 0);
 			}
 			if (item.noticeDot !== undefined && item.notice !== undefined) setVisible(item.noticeDot, item.notice());
