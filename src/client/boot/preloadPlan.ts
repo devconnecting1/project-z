@@ -27,7 +27,7 @@
  * the disk cache, which is what saves the download. One line in the Output when it is done: [PZ-LOAD] preload ...
  */
 import { SoundBus, soundDef, soundNames } from "shared/data/sounds";
-import { preloadSkin } from "../ui/skin";
+import { preloadSkin, skinTextureCount } from "../ui/skin";
 import { preloadWorldArt } from "../view/worldArt";
 import { WORLD_ART, WORLD_ART_NAMES, WorldArtName } from "../view/worldArtAssets";
 import { info } from "shared/log";
@@ -91,6 +91,9 @@ export function soundIdsInOrder(): Array<string> {
 
 /** preloads `ids` through throwaway ImageLabels out of sight; YIELDS; answers how many did not arrive */
 function fetchImages(ids: ReadonlyArray<string>): number {
+	const each = (): void => {
+		report.arrived += 1;
+	};
 	if (ids.size() === 0) return 0;
 	const holder = new Instance("Folder");
 	holder.Name = "PreloadPlan";
@@ -105,6 +108,7 @@ function fetchImages(ids: ReadonlyArray<string>): number {
 	let missed = 0;
 	pcall(() =>
 		ContentProvider.PreloadAsync(probes, (_id: string, status: Enum.AssetFetchStatus) => {
+			each();
 			if (status !== Enum.AssetFetchStatus.Success) missed += 1;
 		}),
 	);
@@ -120,10 +124,16 @@ export interface PreloadReport {
 	counts: [number, number, number];
 	/** assets that did not arrive (the skin's after its retry; the rest on the first try) */
 	missed: number;
+	/**
+	 * the loading bar's count (UI-17): every asset the plan will ask for, known before the first is fetched, and how
+	 * many have come back so far (arrived or failed: either way the plan is past it), one by one as PreloadAsync answers
+	 */
+	total: number;
+	arrived: number;
 	done: boolean;
 }
 
-const report: PreloadReport = { seconds: [0, 0, 0], counts: [0, 0, 0], missed: 0, done: false };
+const report: PreloadReport = { seconds: [0, 0, 0], counts: [0, 0, 0], missed: 0, total: 0, arrived: 0, done: false };
 let started = false;
 
 /** the plan's report so far */
@@ -136,25 +146,29 @@ function fmt(s: number): string {
 }
 
 /** the plan itself, step after step; YIELDS (startPreload runs it on a thread of its own) */
-export function runPreloadPlan(fetchSounds: (ids: ReadonlyArray<string>) => number): PreloadReport {
+export function runPreloadPlan(fetchSounds: (ids: ReadonlyArray<string>, each: () => void) => number): PreloadReport {
 	const t0 = os.clock();
+	const town = worldArtIds(false);
+	const later = worldArtIds(true);
+	const sounds = soundIdsInOrder();
+	report.total = skinTextureCount() + town.size() + later.size() + sounds.size();
 	// 1. the first screens: the kit's panels, the icon atlas, the town the flyover draws (and the match takes)
 	const skin = preloadSkin();
-	const town = worldArtIds(false);
+	report.arrived += skin.total;
 	report.missed += skin.missing + fetchImages(town);
 	report.counts[0] = skin.total + town.size();
 	const t1 = os.clock();
 	report.seconds[0] = t1 - t0;
 	// 2. the characters; then the world art's own pass keeps its fallbacks (all cached by now)
-	const later = worldArtIds(true);
 	report.missed += fetchImages(later);
 	report.counts[1] = later.size();
 	preloadWorldArt();
 	const t2 = os.clock();
 	report.seconds[1] = t2 - t1;
 	// 3. the sounds: the interface, the fight, the night
-	const sounds = soundIdsInOrder();
-	report.missed += fetchSounds(sounds);
+	report.missed += fetchSounds(sounds, () => {
+		report.arrived += 1;
+	});
 	report.counts[2] = sounds.size();
 	const t3 = os.clock();
 	report.seconds[2] = t3 - t2;
@@ -169,7 +183,7 @@ export function runPreloadPlan(fetchSounds: (ids: ReadonlyArray<string>) => numb
 }
 
 /** starts the plan once, on its own thread: nothing waits for it (client/main.client.ts, at boot) */
-export function startPreload(fetchSounds: (ids: ReadonlyArray<string>) => number): void {
+export function startPreload(fetchSounds: (ids: ReadonlyArray<string>, each: () => void) => number): void {
 	if (started) return;
 	started = true;
 	task.spawn(() => runPreloadPlan(fetchSounds));

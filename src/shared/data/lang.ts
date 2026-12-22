@@ -31,6 +31,8 @@ export type LangType = (typeof LangType)[keyof typeof LangType];
 export const LANG_TABLE: Array<string> = [
 	"Loading art and sounds",
 	"Loading your save",
+	// the trip to another server (client/boot/bootScreen.ts): the first screen's line while it travels
+	"Travelling to the town...",
 	"Building the town",
 	"Ready",
 	"Craft",

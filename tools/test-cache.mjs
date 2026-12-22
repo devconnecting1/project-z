@@ -401,10 +401,16 @@ section("1b) a cidade do lobby e gerada em fatias, um pedaco por quadro, e a par
 		gen0() === g1 && Cache.pendingTown() === S && Cache.readyTown(S) === undefined && renderConns() === conns0 + 1,
 		`pendente ${Cache.pendingTown()}, ${renderConns() - conns0} conexao(oes)`,
 	);
+	check(
+		"a barra do Loading: a cidade pedida e ainda nao gerada esta em 0 (nenhum passo dado)",
+		Cache.townProgress(S) === 0,
+		String(Cache.townProgress(S)),
+	);
 	Cache.requestTown(S);
 	check("pedir de novo a mesma nao recomeca nada", Cache.pendingTown() === S && gen0() === g1);
 	frame();
 	const readyS = Cache.readyTown(S);
+	check("...e pronta, a cidade esta em 1 (100 %)", Cache.townProgress(S) === 1, String(Cache.townProgress(S)));
 	check(
 		"no quadro seguinte ela fica pronta (o Node nao suspende a corrotina: a fatia vai ao fim), e o driver se desliga",
 		readyS !== undefined &&
@@ -580,9 +586,10 @@ const rankOf = id =>
 let soundAsk;
 logged.length = 0;
 holdSpawn = true;
-Plan.startPreload(ids => {
+Plan.startPreload((ids, each) => {
 	soundAsk = [...ids];
 	calls.push(["<sounds>", ...ids]);
+	for (const _ of ids) each();
 	return 0;
 });
 holdSpawn = false;
@@ -675,6 +682,17 @@ check(
 		Plan.preloadReport().counts[2] === soundAsk.length,
 	JSON.stringify(Plan.preloadReport().counts),
 );
+{
+	// the loading bar's count (UI-17, 2026-12-22: "carregar de forma real"): every asset counted before the first fetch,
+	// and each one ticked off as it comes back -- the art one by one (PreloadAsync's callback), the sounds too
+	const r = Plan.preloadReport();
+	const sum = r.counts[0] + r.counts[1] + r.counts[2];
+	check(
+		"a barra do Loading conta de verdade: o total de arquivos e conhecido antes, e cada um que chega soma 1",
+		r.total === sum && r.arrived === r.total && r.total > 0,
+		`${r.arrived} de ${r.total} (etapas ${sum})`,
+	);
+}
 
 /** the plan once more on fresh copies of worldArt.ts and the plan, with `fail` never arriving */
 function planWithFailures(fail) {

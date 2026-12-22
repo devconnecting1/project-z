@@ -663,6 +663,7 @@ const { THEME, SURFACE, TRANSPARENCY, GAME, hex } = require(join(SRC, "client/ui
 const { WORDMARK_LAYERS, wordmarkTexels } = require(join(SRC, "client/ui/logo.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
 const TOWNS = require(join(SRC, "shared/data/townNames.ts"));
+const { LANG_TABLE } = require(join(SRC, "shared/data/lang.ts"));
 const { Renderer } = require(join(SRC, "shared/engine/renderer.ts"));
 const { darkAlphaAt, secondsUntilHour } = require(join(SRC, "shared/sim/clock.ts"));
 const { countdown } = require(join(SRC, "client/onboarding/gameOver.ts"));
@@ -1194,10 +1195,10 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 		() => state,
 	);
 	flush();
-	advance(5);
 	const logo = () => ctx.uiLayer.FindFirstChild("Logo");
-	// the bar is sized in the screen's design space (a share of its 1120 width): never in pixels, which ran past the track on a phone
-	const fillW = () => Math.round((deep(logo(), "LoadFill")?.Size.X.Scale ?? -1) * 1120);
+	advance(5);
+	// the bar is the kit's Progress (a block bar, UI-17 of 2026-12-22): its fill is a share of its own groove, 500 wide
+	const fillW = () => Math.round((deep(logo(), "LoadFill")?.Size.X.Scale ?? -1) * 500);
 	const labelOf = () => deep(logo(), "LoadLabel")?.Text;
 	check(
 		"o splash e a tela de carregamento: 5 s depois, sem o jogo pronto, continua la, com a barra no passo e o que falta",
@@ -1222,7 +1223,40 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 	advance(1);
 	check(
 		"a barra cheia nunca passa da sua pista (no celular passava: 703 px numa pista de 485)",
-		(deep(logo(), "LoadFill")?.Size.X.Scale ?? 9) <= (deep(logo(), "LoadTrack")?.Size.X.Scale ?? 0) + 1e-6,
+		(deep(logo(), "LoadFill")?.Size.X.Scale ?? 9) <= 1 + 1e-6 && deep(logo(), "LoadTrack") !== undefined,
+	);
+	const pct = deep(deep(logo(), "LoadTrack"), "Value")?.Text;
+	check("...com a porcentagem dentro da barra", pct === "100%", pct);
+	const driftPos = () =>
+		logo()
+			.GetDescendants()
+			.filter(d => /^Drift\d+$/.test(d.Name))
+			.map(d => `${d.Position.X.Scale.toFixed(4)},${d.Position.Y.Scale.toFixed(4)}`)
+			.join(" ");
+	const drift0 = driftPos();
+	const made = alive();
+	advance(0.5);
+	check(
+		"no fundo, um punhado de pixels quase invisiveis que se movem (neve no Natal, cinza no resto do ano), sem criar Instance",
+		drift0.split(" ").length >= 20 && driftPos() !== drift0 && alive() === made,
+		`${drift0.split(" ").length} pixels`,
+	);
+	{
+		const kids = logo().FindFirstChild("Body")?.GetChildren() ?? [];
+		const flakes = kids.filter(d => /^Drift\d+$/.test(d.Name));
+		const front = kids.filter(d =>
+			["LogoTitle", "LogoSub", "LoadPlate", "LoadTrack", "LoadLabel"].includes(d.Name),
+		);
+		const low = Math.min(...front.map(d => d.ZIndex ?? 1));
+		check(
+			"...e os pixels ficam ATRAS do nome, da frase e da barra (nao por cima das letras)",
+			flakes.length > 0 && front.length === 5 && flakes.every(d => (d.ZIndex ?? 1) < low),
+			`${flakes.length} pixels, ${front.length} na frente, menor ZIndex da frente ${low}`,
+		);
+	}
+	check(
+		"sem cidade, sem lua e sem dica (o dono, 2026-12-22)",
+		["House0", "Moon", "LoadTip", "LoadTipKey"].every(n => deep(logo(), n) === undefined),
 	);
 	state.done = true;
 	advance(3);
@@ -1231,6 +1265,28 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 		opened === 1 && logo() === undefined && alive() === before,
 		`abriu ${opened}x`,
 	);
+	// a fast device (everything loaded at once): the screen still stays LOADING_MIN_S, the bar climbing steadily, never
+	// jumping to 100 % (the owner, 2026-12-22: "carregar de forma real + 3 segundos extra pra o usuário usufruir")
+	{
+		const fast = { fraction: 1, label: "Ready", done: true };
+		let fastOpened = 0;
+		showLogo(
+			ctx.uiLayer,
+			() => fastOpened++,
+			() => fast,
+		);
+		flush();
+		advance(2.5);
+		const half = fillW();
+		advance(2);
+		const still = fastOpened === 0 && logo() !== undefined;
+		advance(1.5);
+		check(
+			"aparelho rapido: o Loading fica 5 s (a barra sobe aos poucos, ~50 % em 2,5 s, nunca pula para 100 %) e depois abre",
+			half >= 500 * 0.4 && half <= 500 * 0.6 && still && fastOpened === 1 && logo() === undefined,
+			`barra ${half} de 500 em 2,5 s, ainda aberto em 4,5 s ${still}, abriu ${fastOpened}x`,
+		);
+	}
 	// a step that never finishes cannot lock the game: the cap opens the lobby anyway
 	const stuck = { fraction: 0.4, label: "Loading your save", done: false };
 	let capped = 0;
@@ -1255,6 +1311,40 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 	advance(2);
 	check("sem a funcao de carregamento o splash e o de antes: o tempo fixo", plain === 1 && logo() === undefined);
 	task.delay = savedDelay;
+}
+
+// the first screen (src/first/boot.client.ts) imports nothing: its colours and font are the theme's, written out
+{
+	const bootSrc = readFileSync(new URL("../src/first/boot.client.ts", import.meta.url), "utf8");
+	const tokens = readFileSync(new URL("../src/client/ui/themeTokens.ts", import.meta.url), "utf8");
+	const rgbOf = name => {
+		const m = tokens.match(new RegExp(`\\n\\t${name}: Color3\\.fromRGB\\((\\d+), (\\d+), (\\d+)\\)`));
+		return m ? `${m[1]}, ${m[2]}, ${m[3]}` : "?";
+	};
+	const constOf = name => (bootSrc.match(new RegExp(`const ${name} = Color3\\.fromRGB\\(([^)]*)\\)`)) ?? [])[1];
+	const pairs = [
+		["NIGHT_SKY", "nightSky"],
+		["BRAND", "destructive"],
+		["FOREGROUND", "foreground"],
+		["MUTED", "mutedForeground"],
+		["BLOCK_OFF", "secondary"],
+		["BLOCK_ON", "primary"],
+	];
+	const wrong = pairs
+		.filter(([c, t]) => constOf(c) !== rgbOf(t))
+		.map(([c, t]) => `${c} ${constOf(c)} != ${t} ${rgbOf(t)}`);
+	const family = (tokens.match(/sans: "([^"]+)"/) ?? [])[1];
+	check(
+		"a primeira tela (ReplicatedFirst) usa as cores e a fonte do tema, e nao importa nada",
+		wrong.length === 0 && bootSrc.includes(`const FAMILY = "${family}";`) && !/^import /m.test(bootSrc),
+		wrong.join("; ") || family,
+	);
+	check(
+		"ela tira o Loading do Roblox, esconde o chat e pega a tela que chega de outro servidor",
+		/RemoveDefaultLoadingScreen\(\)/.test(bootSrc) &&
+			/ChatWindowConfiguration/.test(bootSrc) &&
+			/GetArrivingTeleportGui\(\)/.test(bootSrc),
+	);
 }
 
 // ================================================================ 2. the Survivor screen

@@ -50,6 +50,7 @@ export interface ThemeColors {
 	titleEpic: Color3;
 	titleLegendary: Color3;
 	supporter: Color3;
+	nightSky: Color3;
 }
 
 export const THEME_NAME = "Meu tema global";
@@ -146,6 +147,8 @@ export const DARK: ThemeColors = {
 	titleLegendary: Color3.fromRGB(246, 214, 83),
 	/** supporter: oklch(0.7800 0.1300 355.0000) #f893bc */
 	supporter: Color3.fromRGB(248, 147, 188),
+	/** night-sky: #0f1726 #0f1726 */
+	nightSky: Color3.fromRGB(15, 23, 38),
 };
 
 /** :root (light) tokens */
@@ -240,6 +243,8 @@ export const LIGHT: ThemeColors = {
 	titleLegendary: Color3.fromRGB(26, 26, 26),
 	/** supporter: var(--chart-4) #ac57ff */
 	supporter: Color3.fromRGB(172, 87, 255),
+	/** night-sky: var(--background) #f5f5f5 */
+	nightSky: Color3.fromRGB(245, 245, 245),
 };
 
 /** sidebar (navigation) tokens: --sidebar-* without the prefix */

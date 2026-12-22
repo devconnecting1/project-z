@@ -2652,7 +2652,41 @@ function wordmark() {
 		}
 		x0 += word.w + gap;
 	});
-	return { tex: t, cellH };
+	return { tex: t, cellH, ring, w };
+}
+
+/** the greys of the snow on the wordmark, tinted THEME.foreground by the client: its top, and its shaded underside */
+const SNOW_GREY = { top: 255, under: 206 };
+
+/**
+ * The snow lying on LAST TOWN while the town wears Christmas (the owner, 2026-12-22: "faz o título do jogo ficar coberto
+ * de neve"), one cell the size of the wordmark's: on every top surface of the letters' outline ring, a cap two texels
+ * deep (the top one white, the one under it shaded), so the outline still closes every letter round and the name
+ * reads as before; and on a few of the wider caps a drip one or two texels longer. Greyscale + alpha, drawn over the
+ * fills by its own ImageLabel (client/ui/logo.ts), only on the loading screen at Christmas.
+ */
+function wordmarkSnow(mark) {
+	const { ring, w, cellH } = mark;
+	const t = new Tex(w, cellH);
+	const inRing = (x, y) => x >= 0 && y >= 0 && x < ring.w && y < ring.h && ring.bits[y * ring.w + x] === 1;
+	let run = 0;
+	for (let x = 0; x < ring.w; x++) {
+		let capped = false;
+		for (let y = 0; y < ring.h; y++) {
+			if (!inRing(x, y) || inRing(x, y - 1)) continue;
+			t.set(x, y, [SNOW_GREY.top, SNOW_GREY.top, SNOW_GREY.top]);
+			if (inRing(x, y + 1)) t.set(x, y + 1, [SNOW_GREY.under, SNOW_GREY.under, SNOW_GREY.under]);
+			// a drip on every seventh capped column of the top row: a little icicle of snow down the outline
+			if (y === 0) capped = true;
+			if (y === 0 && run % 7 === 3) {
+				const len = 1 + (run % 2);
+				for (let k = 2; k <= 1 + len; k++)
+					if (inRing(x, y + k)) t.set(x, y + k, [SNOW_GREY.under, SNOW_GREY.under, SNOW_GREY.under]);
+			}
+		}
+		run = capped ? run + 1 : run;
+	}
+	return t;
 }
 
 // ================================================================ the list
@@ -2943,6 +2977,12 @@ function build() {
 		mark.tex,
 		`the LAST TOWN wordmark: three ${mark.tex.w} x ${mark.cellH} cells top to bottom, the ink (tint: background), ` +
 			"the fill of LAST (tint: brand) and of TOWN (tint: foreground) (client/ui/logo.ts)",
+	);
+	add_(
+		"wordmarkSnow",
+		"ui",
+		wordmarkSnow(mark),
+		`the snow on the LAST TOWN wordmark at Christmas: one ${mark.tex.w} x ${mark.cellH} cell over its fills (tint: foreground) (client/ui/logo.ts)`,
 	);
 }
 

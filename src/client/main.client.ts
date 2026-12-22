@@ -1377,8 +1377,17 @@ pack.onLearned = Bag.learned;
 function begin(): void {
 	if (started) return;
 	started = true;
-	// the title is the loading screen: it stays until the art, the save and the lobby's town are ready (loadGate.ts)
-	showLogo(ctx.uiLayer, () => goLobby(), Boot.loadState);
+	// the title is the loading screen: it stays until the art, the save and the lobby's town are ready (loadGate.ts);
+	// it is drawn over the first screen (src/first/boot.client.ts), which then goes, and the chat comes back with the lobby
+	showLogo(
+		ctx.uiLayer,
+		() => {
+			Boot.showChat();
+			goLobby();
+		},
+		Boot.loadState,
+	);
+	Boot.takeBootScreen(tr("Travelling to the town..."));
 }
 
 // audio (src/client/audio/boot.ts): the mixer boots with the client, reads the Settings sliders straight from the
@@ -1386,7 +1395,7 @@ function begin(): void {
 // the footsteps; the network is handed to it here, so the audio never imports netClient
 startAudio(ctx, { netActive, remotePlayers });
 // one ordered preload (client/boot/preloadPlan.ts): the skin and the lobby's town, the signs and characters, the sounds
-Boot.startPreload(ids => audio.preloadSounds(ids));
+Boot.startPreload((ids, each) => audio.preloadSounds(ids, each));
 
 // save patches / announcements for everyone; the admin panel only when the server marks this player as admin
 admin = startAdmin({

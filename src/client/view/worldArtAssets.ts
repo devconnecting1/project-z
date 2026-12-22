@@ -243,7 +243,8 @@ export type WorldArtName =
 	| "blood"
 	| "townProps"
 	| "entrances"
-	| "wordmark";
+	| "wordmark"
+	| "wordmarkSnow";
 
 export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	/** tile: road asphalt: grain and tar blotches (cracks are decals: a crack here would repeat every tile) */
@@ -702,6 +703,8 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	entrances: { id: "rbxassetid://120219585976482", w: 1024, h: 176 },
 	/** ui: the LAST TOWN wordmark: three 86 x 13 cells top to bottom, the ink (tint: background), the fill of LAST (tint: brand) and of TOWN (tint: foreground) (client/ui/logo.ts) */
 	wordmark: { id: "rbxassetid://70885549730602", w: 86, h: 39 },
+	/** ui: the snow on the LAST TOWN wordmark at Christmas: one 86 x 13 cell over its fills (tint: foreground) (client/ui/logo.ts) */
+	wordmarkSnow: { id: "", w: 86, h: 13 },
 };
 
 /** every texture of the world art (the item icon atlas too), for the preload pass */
@@ -934,4 +937,5 @@ export const WORLD_ART_NAMES: Array<WorldArtName> = [
 	"townProps",
 	"entrances",
 	"wordmark",
+	"wordmarkSnow",
 ];

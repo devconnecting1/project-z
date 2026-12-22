@@ -7,6 +7,7 @@ import { featureOpen, featureGate } from "./features";
 import { GAME_VERSION } from "shared/version";
 import { langGet } from "shared/data/lang";
 import { townNameOf } from "shared/data/townNames";
+import { mapTheme } from "shared/data/theme";
 import { MAX_PLAYERS } from "shared/net/mpConfig";
 import { SERVER_KIND_ATTRIBUTE, ServerKind, cityFrom, readServerKind, roomsFrom } from "shared/match/matchWire";
 import { roomsClient } from "../net/roomsClient";
@@ -285,7 +286,8 @@ class MenuPage {
 		// top of the flyover that read as a rendering fault (owner, 2026-09-23). The scrim alone holds `foreground` at
 		// 4,5:1 over a white world (test:contrast, UI-10), so the title and the tagline use it; the note, whose red
 		// would not, sits on a small panel plate of its own
-		Wordmark(frame, "Title", MARGIN, 20, 460, 60, TEXT.xl5);
+		// at Christmas the name wears the same snow as on the loading screen (the owner, 2026-12-22: "Neve no menu também")
+		Wordmark(frame, "Title", MARGIN, 20, 460, 60, TEXT.xl5, "left", mapTheme() === "christmas");
 		makeLabel(frame, "Tagline", tr("Zombie survival"), MARGIN + 2, 80, 400, 22, TEXT.sm, THEME.foreground, {
 			align: "left",
 		});
