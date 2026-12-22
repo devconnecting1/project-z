@@ -304,14 +304,14 @@ export function showLogo(layer: Instance, onDone: () => void, loading?: () => Sp
 	task.delay(0.05, tick);
 }
 
-/** the drift behind the loading screen: how many pixels, and how faint (0.9 = barely there) */
-const DRIFT_COUNT = 28;
-const DRIFT_TRANSPARENCY = 0.88;
+/** the drift behind the loading screen: how many pixels, and how faint (the owner asked for stronger snow: 0.55-0.65) */
+const DRIFT_COUNT = 48;
+const DRIFT_TRANSPARENCY = 0.55;
 
 /**
  * A faint drift of square pixels over the whole design space, built once (DRIFT_COUNT Frames, moved every tick, never
  * created again): snow falling with a slow sway while the town wears Christmas (TEM-05), grey ash drifting down and
- * to the right the rest of the year. Each pixel has its own size (2 or 3 units of 2), speed and phase from a fixed
+ * to the right the rest of the year. Each pixel has its own size (6 or 8 units), speed and phase from a fixed
  * seed, so the drift looks the same every time and never clumps. Reduce Motion keeps them still. Colours from the
  * theme only (UI-01). Answers the step: `dt` seconds of drift.
  */
@@ -327,12 +327,12 @@ function makeDrift(body: Frame): (dt: number) => void {
 	const [W, H] = designOf(body);
 	const flakes = new Array<{ f: Frame; x: number; y: number; vx: number; vy: number; phase: number; size: number }>();
 	for (let i = 0; i < DRIFT_COUNT; i++) {
-		const size = (next() < 0.5 ? 2 : 3) * 2;
+		const size = (next() < 0.5 ? 3 : 4) * 2;
 		const x = next() * W;
 		const y = next() * H;
 		const f = makeFrame(body, `Drift${i}`, x, y, size, size, color, {
 			zIndex: 1,
-			transparency: DRIFT_TRANSPARENCY + next() * 0.06,
+			transparency: DRIFT_TRANSPARENCY + next() * 0.1,
 		});
 		flakes.push({
 			f,
