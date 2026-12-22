@@ -5,7 +5,7 @@
  *
  *   ┌───────────────────────────── Statistics ───────────────────────────── X ┐
  *   │ ┌[sun] 12 ──┐ ┌[star] 7 ──┐ ┌[grave] 137 ─┐ ┌[trophy] 2 ─┐              │   the HIGHLIGHTS: the four bests, big,
- *   │ │ Best day   │ │ Level      │ │ Zombies...  │ │ Bosses...   │              │   in the pixel font
+ *   │ │ Best day   │ │ Level      │ │ Zombies...  │ │ Bosses...   │              │   in the numeric font
  *   │ ┌ Collection ────────┐ ┌ [ Search                              ] ─────┐ │
  *   │ │ Achievements  1/18 │ │  This life                                   │ │   the COLLECTION: block bars (owned of
  *   │ │ [██░░░░░░░░░░]    │ │ ┌ Life day                               3 ┐│ │   what there is), each only while its
@@ -132,7 +132,7 @@ const CLEAR_W = 140;
 /** the highlights' row and the collection's column (design units) */
 const CARD_H = 84;
 const COLLECTION_W = 260;
-/** the width of a collection bar's count ("8/18", the pixel font) */
+/** the width of a collection bar's count ("8/18", the numeric font) */
 const COUNT_W = 96;
 /** the longest text the search keeps (a label is under 30 letters) */
 const QUERY_MAX = 32;
@@ -380,7 +380,7 @@ export function showStatistics(ctx: GameContext): StatisticsWindow {
 	const innerW = WIN_W - PAD * 2;
 	const gap = space(4);
 
-	// ---- the highlights: four plates in a row, a pixel icon, the number big in the pixel font, its name under it
+	// ---- the highlights: four plates in a row, a pixel icon, the number big in the numeric font, its name under it
 	const cardsY = win.contentY;
 	const best = highlights(ctx.save);
 	const cardW = (innerW - gap * (best.size() - 1)) / best.size();

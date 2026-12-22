@@ -57,7 +57,6 @@ import {
 	onLayoutChange,
 	paintSurface,
 	panelSurface,
-	pixelGroup,
 	placeContent,
 	preferredTextScale,
 	reducedMotion,
@@ -778,7 +777,7 @@ export interface ButtonProps {
 	disabled?: boolean;
 	/** design text size (default: the size's) */
 	textSize?: number;
-	/** default: the "control" role (the pixel font, the fonte mista) */
+	/** default: the "label" role (SemiBold) */
 	font?: FontSpec;
 	align?: TextAlign;
 	zIndex?: number;
@@ -821,7 +820,7 @@ function buildButton(
 	label.Text = text;
 	label.TextColor3 = THEME.foreground;
 	label.TextStrokeColor3 = THEME.background;
-	label.FontFace = resolveFont(props.font, "control");
+	label.FontFace = resolveFont(props.font, "label");
 	label.TextWrapped = true;
 	label.TextXAlignment = xAlign(props.align);
 	label.ZIndex = b.ZIndex;
@@ -1087,7 +1086,7 @@ export function CardHeader(card: Frame, title: string, description?: string, opt
 		opts?.color ?? THEME.foreground,
 		{
 			// heavier than the "title" role: the reference's window titles are its boldest text
-			font: fontOf("pixel", Enum.FontWeight.Regular),
+			font: fontOf("sans", Enum.FontWeight.ExtraBold),
 			zIndex: band.ZIndex + 1,
 		},
 	);
@@ -1175,7 +1174,7 @@ export function Badge(parent: Instance, name: string, text: string, props: Badge
 	legend.BorderSizePixel = 0;
 	legend.Text = text;
 	legend.TextColor3 = fg;
-	legend.FontFace = fontOf("pixel", Enum.FontWeight.Regular);
+	legend.FontFace = fontOf("sans", Enum.FontWeight.Bold);
 	legend.TextWrapped = false;
 	legend.AutomaticSize = Enum.AutomaticSize.X;
 	legend.AnchorPoint = new Vector2(0.5, 0.5);
@@ -1229,7 +1228,7 @@ export interface KeycapProps {
 	minW?: number;
 	/** legend design size (default TEXT.xs), drawn at a fixed size: never squeezed */
 	textSize?: number;
-	/** legend font (default the "control" role: the pixel font) */
+	/** legend font (default the "label" role) */
 	font?: FontSpec;
 	zIndex?: number;
 }
@@ -1269,7 +1268,7 @@ export function Keycap(parent: Instance, name: string, text: string, props: Keyc
 	legend.BorderSizePixel = 0;
 	legend.Text = text;
 	legend.TextColor3 = THEME.foreground;
-	legend.FontFace = resolveFont(props.font, "control");
+	legend.FontFace = resolveFont(props.font, "label");
 	legend.TextWrapped = false;
 	legend.AutomaticSize = Enum.AutomaticSize.X;
 	legend.AnchorPoint = new Vector2(0.5, 0.5);
@@ -1496,7 +1495,7 @@ function tabTriggers(list: Frame, props: TabsProps, inset: number, gap: number):
 				h: h - inset * 2,
 				textSize: props.textSize ?? TEXT.lg,
 				// the reference's tab labels: light and Bold (no contour, UI-04: the plate carries the contrast)
-				font: fontOf("pixel", Enum.FontWeight.Regular),
+				font: fontOf("sans", Enum.FontWeight.Bold),
 				zIndex: list.ZIndex + 1,
 				onClick: (): void => {
 					handle.setActive(index);
@@ -1508,13 +1507,6 @@ function tabTriggers(list: Frame, props: TabsProps, inset: number, gap: number):
 		triggers.push(t);
 		x += tw + gap;
 	}
-	// one pixel size for the whole bar: the largest that fits its longest tab, so "Touch controls" and "About" match
-	const legends = new Array<TextLabel>();
-	for (const t of triggers) {
-		const l = t.FindFirstChild("Label");
-		if (l !== undefined && l.IsA("TextLabel")) legends.push(l);
-	}
-	pixelGroup(legends);
 	// left / right walk the bar, one tab at a time, and never drop into the page under it or the title strip above
 	linkGrid(triggers, triggers.size());
 	handle.setActive(props.value ?? 0);

@@ -54,10 +54,7 @@ import {
 } from "./widgets";
 import { Groove } from "./window";
 
-// a table stays in the sans, its numbers in the mono (the fonte mista, 2026-12-22): rows are dense data, read rather
-// than glanced at, and the pixel font is twice as wide -- at its 8 px floor "90/100" would not fit a narrow column
 const BOLD = fontOf("sans", Enum.FontWeight.Bold);
-const NUMBERS = fontOf("mono", Enum.FontWeight.Bold);
 
 /** padding inside the groove, around the header and the rows (design units) */
 export const TABLE_PAD = 6;
@@ -515,7 +512,7 @@ export function Table<T extends defined>(parent: Instance, name: string, props: 
 				textSize,
 				THEME.foreground,
 				{
-					font: col.numeric === true ? NUMBERS : i === 0 ? BOLD : "label",
+					font: col.numeric === true ? "numeric" : i === 0 ? BOLD : "label",
 					align,
 					valign: two ? "bottom" : undefined,
 					zIndex: b.ZIndex + 1,

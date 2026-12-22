@@ -23,7 +23,7 @@
  */
 import { safeOrigin, safeSize, screenSize, topInset } from "./device";
 import { SKIN_TEXTURES, SKIN_TEXTURE_NAMES, SKIN_UNIT, SkinTextureName } from "./skinAssets";
-import { BORDER, OVER_WORLD, PIXEL_FAMILY, RADIUS, THEME, TRANSPARENCY } from "./theme";
+import { BORDER, OVER_WORLD, RADIUS, THEME, TRANSPARENCY } from "./theme";
 import { info } from "shared/log";
 
 const ContentProvider = game.GetService("ContentProvider");
@@ -161,12 +161,6 @@ export function skinPx(): number {
 // ---------------------------------------------------------------- refresh registries
 
 const textConstraints = new Map<UITextSizeConstraint, number>();
-/**
- * Pixel labels drawn at the NEAREST step of the grid instead of the one below (the owner, 2026-12-22: "Pode aumentar
- * pro celular": a section's title came out at 8 px on a phone, from 15). Still never past what fits its box
- */
-const pixelNearest = new Set<Instance>();
-
 /** text drawn at a fixed size (no TextScaled): object -> design size */
 const fixedTexts = new Map<TextLabel | TextButton, number>();
 const strokeWidths = new Map<UIStroke, number>();
@@ -298,154 +292,9 @@ const MIN_TEXT_PX = 9;
  * Only AutomaticSize would, and that is the structural fix in docs/research/ui.md 2.3.
  */
 function applyTextSize(c: UITextSizeConstraint, designSize: number): void {
-	const px = designSize * uiScale() * textPref;
-	const parent = c.Parent;
-	if (parent !== undefined && isPixelText(parent)) {
-		// the pixel font (theme.ts PIXEL_FAMILY): on its 8-pixel grid, at the largest size that FITS the box (the font is
-		// monospaced, one em a character, so the fit is exact without measuring), and the same size for every label of
-		// its group (pixelGroup: a row of tiles reads as one). Max and min are that size, so TextScaled never lands
-		// between two grid steps, where the font blurs
-		const fit = pixelGroupFit(parent);
-		// a label that asked for the NEAREST grid step (pixelNearest: a section's title) goes up to it when it fits, so
-		// a 15 px title on a phone is written at 16, not 8; the rest go down, so what fitted still fits
-		const wanted = pixelNearest.has(parent) ? math.floor(px / PIXEL_GRID_PX + 0.5) * PIXEL_GRID_PX : px;
-		const size = pixelTextPx(math.min(wanted, fit));
-		c.MaxTextSize = size;
-		c.MinTextSize = size;
-		return;
-	}
-	const max = math.clamp(math.round(px), MIN_TEXT_PX, 100);
+	const max = math.clamp(math.round(designSize * uiScale() * textPref), MIN_TEXT_PX, 100);
 	c.MaxTextSize = max;
 	c.MinTextSize = math.clamp(math.floor(max * 0.5), MIN_TEXT_PX, max);
-}
-
-/** the pixel font's grid: Press Start 2P draws each glyph on 8 x 8 pixels */
-export const PIXEL_GRID_PX = 8;
-
-type TextObj = TextLabel | TextButton | TextBox;
-
-/** draws `obj` (a pixel label) at the nearest grid step that fits, not the one below */
-export function pixelRoundNearest(obj: TextLabel | TextButton | TextBox): void {
-	if (pixelNearest.has(obj)) return;
-	pixelNearest.add(obj);
-	obj.Destroying.Connect(() => pixelNearest.delete(obj));
-	const c = obj.FindFirstChildOfClass("UITextSizeConstraint");
-	const size = c !== undefined ? textConstraints.get(c) : undefined;
-	if (c !== undefined && size !== undefined) applyTextSize(c, size);
-}
-
-/** labels that share one pixel size (pixelGroup), by label */
-const pixelGroups = new Map<Instance, Array<TextObj>>();
-
-/** characters in `text` (utf8.len; its bytes when the text is not valid UTF-8) */
-function charCount(text: string): number {
-	const [n] = utf8.len(text);
-	return typeIs(n, "number") ? n : text.size();
-}
-
-/** lines `text` takes at `perLine` characters a line, wrapped at spaces (a word longer than the line: undefined) */
-function wrappedLines(text: string, perLine: number): number | undefined {
-	let lines = 0;
-	for (const para of text.split("\n")) {
-		let used = -1;
-		lines += 1;
-		for (const word of para.split(" ")) {
-			const n = charCount(word);
-			if (n > perLine) return undefined;
-			if (used < 0) {
-				used = n;
-			} else if (used + 1 + n <= perLine) {
-				used += 1 + n;
-			} else {
-				lines += 1;
-				used = n;
-			}
-		}
-	}
-	return lines;
-}
-
-/**
- * The largest screen px on the pixel font's grid at which `obj`'s text fits its box: the font is monospaced (one em a
- * character, 1.25 em a line), so the fit is exact without measuring -- on one line, or wrapped at spaces when the label
- * wraps (rich-text tags left out). Unlimited before layout
- */
-function pixelFitPx(obj: TextObj): number {
-	const box = obj.AbsoluteSize;
-	if (box.X <= 0 || box.Y <= 0) return math.huge;
-	const [plain] = obj.Text.gsub("<[^>]+>", "");
-	for (let size = 96; size > PIXEL_GRID_PX; size -= PIXEL_GRID_PX) {
-		const perLine = math.floor(box.X / size);
-		let lines: number | undefined;
-		if (obj.TextWrapped) {
-			lines = wrappedLines(plain, perLine);
-		} else {
-			lines = 0;
-			for (const line of plain.split("\n")) {
-				lines += 1;
-				if (charCount(line) > perLine) lines = undefined;
-				if (lines === undefined) break;
-			}
-		}
-		// one line is one em tall (the font's own 8 x 8 cell); more lines keep a quarter em between them
-		const tall = lines === 1 ? size : (lines ?? 0) * size * 1.25;
-		if (lines !== undefined && tall <= box.Y + 0.5) return size;
-	}
-	return PIXEL_GRID_PX;
-}
-
-/** the fit of `obj`, or of the tightest label of its group */
-function pixelGroupFit(obj: Instance): number {
-	const group = pixelGroups.get(obj);
-	if (group === undefined) return obj.IsA("GuiObject") ? pixelFitPx(obj as TextObj) : math.huge;
-	let fit = math.huge;
-	for (const l of group) if (l.Parent !== undefined) fit = math.min(fit, pixelFitPx(l));
-	return fit;
-}
-
-/** re-applies the size of a pixel label (and of its group) when its box or its text changes */
-function watchPixelFit(obj: TextObj): void {
-	const again = (): void => {
-		for (const l of pixelGroups.get(obj) ?? [obj]) {
-			const c = l.FindFirstChildOfClass("UITextSizeConstraint");
-			const size = c !== undefined ? textConstraints.get(c) : undefined;
-			if (c !== undefined && size !== undefined) applyTextSize(c, size);
-		}
-	};
-	obj.GetPropertyChangedSignal("AbsoluteSize").Connect(again);
-	obj.GetPropertyChangedSignal("Text").Connect(again);
-}
-
-/**
- * One pixel size for a set of labels (the lobby's tiles, a row of tabs): the largest on the grid that fits the
- * tightest of them, so "Shop" and "Achievements" are written alike instead of each at its own size
- */
-export function pixelGroup(labels: ReadonlyArray<TextObj>): void {
-	const group = [...labels];
-	for (const l of group) {
-		pixelGroups.set(l, group);
-		l.Destroying.Connect(() => pixelGroups.delete(l));
-	}
-	for (const l of group) {
-		const c = l.FindFirstChildOfClass("UITextSizeConstraint");
-		const size = c !== undefined ? textConstraints.get(c) : undefined;
-		if (c !== undefined && size !== undefined) applyTextSize(c, size);
-	}
-}
-
-/** is this label drawn in the pixel font (theme.ts PIXEL_FAMILY)? */
-export function isPixelText(obj: Instance): boolean {
-	if (!obj.IsA("TextLabel") && !obj.IsA("TextButton") && !obj.IsA("TextBox")) return false;
-	return obj.FontFace.Family === PIXEL_FAMILY;
-}
-
-/**
- * screen px of the pixel font for `px` wanted: a whole multiple of its 8-pixel grid, never above `px` (rounded down,
- * so a string that fitted still fits), never under the grid itself -- the pixel font at 8 px is its native size and
- * reads like the 9 px floor of the other fonts (MIN_TEXT_PX)
- */
-export function pixelTextPx(px: number): number {
-	return math.clamp(math.floor((px + 0.5) / PIXEL_GRID_PX) * PIXEL_GRID_PX, PIXEL_GRID_PX, 96);
 }
 
 /** TextScaled with a design-size cap (kept in sync with the screen size) */
@@ -458,7 +307,6 @@ export function scaleText(obj: TextLabel | TextButton | TextBox, designSize: num
 		created.Destroying.Connect(() => textConstraints.delete(created));
 		c.Parent = obj;
 	}
-	if (!textConstraints.has(c) && isPixelText(obj)) watchPixelFit(obj);
 	textConstraints.set(c, designSize);
 	applyTextSize(c, designSize);
 	return c;
@@ -481,7 +329,7 @@ export function fixedText(obj: TextLabel | TextButton, designSize: number): void
 	obj.TextScaled = false;
 	if (!fixedTexts.has(obj)) obj.Destroying.Connect(() => fixedTexts.delete(obj));
 	fixedTexts.set(obj, designSize);
-	obj.TextSize = isPixelText(obj) ? pixelTextPx(designSize * uiScale()) : fixedTextPx(designSize);
+	obj.TextSize = fixedTextPx(designSize);
 }
 
 /** sets a kit stroke's width in design px (kept in sync with the screen size) */
@@ -507,7 +355,7 @@ function refreshAll(): void {
 	}
 	for (const [obj, size] of fixedTexts) {
 		if (obj.Parent === undefined) fixedTexts.delete(obj);
-		else obj.TextSize = isPixelText(obj) ? pixelTextPx(size * uiScale()) : fixedTextPx(size);
+		else obj.TextSize = fixedTextPx(size);
 	}
 	for (const [s, width] of strokeWidths) {
 		if (s.Parent === undefined) strokeWidths.delete(s);

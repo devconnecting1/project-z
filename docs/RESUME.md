@@ -4,7 +4,7 @@ Rodada do Claude Duet com o dono em 2026-12-22. **Merge e publicação no Roblox
 
 ## Feito hoje (na main, cada um com o ok do dono)
 
-- **#131** 50 títulos (os antigos revistos); **#132** menu sem ícones nos ladrilhos; **#133** Loading novo (céu azul-noite, neve de pixel, nome com neve, progresso real, 5 s no mínimo; sem cidade, lua ou dica); **#134** neve fina no nome do menu; **#135** fonte mista (Press Start 2P em títulos, botões, abas, teclas e números; Roboto nas frases; tabelas em Roboto com números mono); **#136** títulos de seção a 16 px no celular.
+- **#131** 50 títulos (os antigos revistos); **#132** menu sem ícones nos ladrilhos; **#133** Loading novo (céu azul-noite, neve de pixel, nome com neve, progresso real, 5 s no mínimo; sem cidade, lua ou dica); **#134** neve fina no nome do menu; **#135** fonte mista (Press Start 2P) e **#136** títulos de seção a 16 px no celular: **desfeitos à noite** (o dono não gostou da fonte de pixel; a fonte de antes voltou, UI-01).
 - **Este PR:** Records juntou-se ao Statistics (UI-23): uma placa larga no lobby, aberta a todos; quatro destaques (melhor dia, nível, zumbis, chefes), a Collection com barras, This life no topo da tabela, tocar numa linha explica o número no rodapé. `client/ui/records.ts` saiu.
 
 ## O que falta (na ordem do dono)

@@ -32,7 +32,6 @@ import { RunState, SURVIVOR_WINDOW, SurvivorScreen } from "./survivor";
 import { GAME, SURFACE, TEXT, THEME, fontOf, space } from "./theme";
 import { onUpdatesRead, showUpdates } from "./updates";
 import { drawingBox } from "./wardrobe";
-import { pixelGroup } from "./skin";
 import {
 	Button,
 	Keycap,
@@ -223,8 +222,7 @@ const NOTE_W = 320;
 const NOTE_H = 24;
 
 const BOLD = fontOf("sans", Enum.FontWeight.Bold);
-/** the fonte mista (2026-12-22): the tiles, START, the counter and the level in the pixel font; names stay in the sans */
-const PIXEL = fontOf("pixel", Enum.FontWeight.Regular);
+const EXTRA_BOLD = fontOf("sans", Enum.FontWeight.ExtraBold);
 
 interface NavItem {
 	key: string;
@@ -321,7 +319,7 @@ class MenuPage {
 			this.online = {
 				pill,
 				value: makeLabel(pill, "Value", "", tx, 4, ONLINE_W - tx - space(3), 22, TEXT.base, THEME.foreground, {
-					font: PIXEL,
+					font: BOLD,
 					align: "left",
 					zIndex: z,
 				}),
@@ -371,7 +369,7 @@ class MenuPage {
 		this.start = start;
 		const fg = buttonForeground("default");
 		this.startTitle = makeLabel(start, "Title", tr("START"), 28, 16, NAV_W - 56, 40, TEXT.xl3, fg, {
-			font: PIXEL,
+			font: EXTRA_BOLD,
 			align: "left",
 			zIndex: start.ZIndex + 1,
 		});
@@ -477,7 +475,7 @@ class MenuPage {
 				TEXT.lg,
 				ifg,
 				{
-					font: PIXEL,
+					font: BOLD,
 					align: "center",
 					zIndex: z,
 				},
@@ -495,10 +493,6 @@ class MenuPage {
 				setVisible(item.noticeDot, false);
 			}
 		}
-		// the tiles' names in the pixel font, all at one size: the largest that fits the longest name (in this language)
-		const tileTitles = new Array<TextLabel>();
-		for (const item of items) if (item.titleLabel !== undefined) tileTitles.push(item.titleLabel);
-		pixelGroup(tileTitles);
 
 		// ---- the stage: the survivor, big, as everyone sees them, with the name and level of their nameplate
 		const stage = Kit.Section(frame, "Stage", { x: RIGHT_X, y: NAV_Y, w: RIGHT_W, h: STAGE_H });
@@ -525,7 +519,7 @@ class MenuPage {
 			h: 28,
 			minW: 110,
 			textSize: TEXT.base,
-			font: PIXEL,
+			font: BOLD,
 			zIndex: sz,
 		});
 		const bedW = RIGHT_W - INSET * 2;
