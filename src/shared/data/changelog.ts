@@ -299,6 +299,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Every piece of the menus is pixel art now: bars fill in blocks, outlined buttons are hollow plates with a thick pixel rim, a button you cannot press lies sunk and grey, and small tags grow to fit their word on a phone.",
 					"A new loading screen: the game's own from the first moment instead of the plain Loading, a bar in blocks with its percentage and the step, and a faint drift of pixel snow behind it (ash outside Christmas) on a dark night-blue sky, and at Christmas the name LAST TOWN wears snow, here and on the menu. The bar follows what really loads, file by file and step by step, and the screen stays at least five seconds so it can be enjoyed. A trip to a Room's town keeps the same screen, and the chat stays out of the way until the lobby opens.",
 					"Twice as many titles to earn by playing: one for each boss, for the melee, the bow, the flamethrower and running zombies down, for your own house and its solar roof, for forcing locked doors and searching buildings, for long nights alone or with a full room, and a secret one for nights with your pet. The Builder title is now Handyman, so it no longer shares a name with the Builder outfit.",
+					"A pixel font for titles, buttons, tabs, keys and numbers, so the menus look like the rest of the game; sentences, names and tables stay in the plain font, which reads better on a phone. Every tile of the main menu and every tab of a bar is written at the same size.",
 				],
 			},
 			{

@@ -52,6 +52,8 @@ import {
 } from "./widgets";
 
 const BOLD = fontOf("sans", Enum.FontWeight.Bold);
+/** a section's title, in the pixel font (the fonte mista: titles, buttons, tabs, keys and numbers) */
+const PIXEL = fontOf("pixel", Enum.FontWeight.Regular);
 const UserInputService = game.GetService("UserInputService");
 
 // ---------------------------------------------------------------- Window
@@ -312,7 +314,7 @@ export function Section(parent: Instance, name: string, props: SectionProps): Se
 			SECTION_TITLE_H,
 			TEXT.xl2,
 			THEME.foreground,
-			{ font: BOLD, align: "left", zIndex: f.ZIndex + 1 },
+			{ font: PIXEL, align: "left", zIndex: f.ZIndex + 1 },
 		);
 		handle.contentY = SECTION_CONTENT_Y;
 	}

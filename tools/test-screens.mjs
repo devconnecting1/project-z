@@ -74,7 +74,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { installUiShims } from "./ui-shim.mjs";
-import { layoutGame, rectOf as layoutRect } from "./ui-layout.mjs";
+import { layoutGame, minReadablePx, rectOf as layoutRect } from "./ui-layout.mjs";
 
 const ui = installUiShims({ seed: 1, viewport: [1120, 630] });
 const { SRC, require, flush, service, measure, setViewport } = ui;
@@ -1954,7 +1954,8 @@ console.log(
 				const fit = textFits(d);
 				if (!fit.ok) clipped.push(`${c.name} ${d.Parent.Name}.${d.Name}: ${fit.detail}`);
 				const k = d.FindFirstChildOfClass("UITextSizeConstraint");
-				if ((k?.MinTextSize ?? d.TextSize) < 9 - 1e-6) small.push(`${c.name} ${d.Name}: ${k?.MinTextSize}`);
+				if ((k?.MinTextSize ?? d.TextSize) < minReadablePx(d) - 1e-6)
+					small.push(`${c.name} ${d.Name}: ${k?.MinTextSize}`);
 			}
 			// the screen's edges, and the Roblox buttons in the bar's corner
 			if (fr.x < -0.5 || fr.y < -0.5 || fr.x + fr.w > w + 0.5 || fr.y + fr.h > h + 0.5) {
@@ -2478,7 +2479,7 @@ console.log(
 			texts++;
 			const fit = textFits(d);
 			if (!fit.ok) bad.push(fit.detail);
-			else if (fit.size < 9 - 1e-6) bad.push(`"${d.Text}" fica em ${fit.size} px (< 9)`);
+			else if (fit.size < minReadablePx(d) - 1e-6) bad.push(`"${d.Text}" fica em ${fit.size} px (< 9)`);
 		}
 		stop();
 		flush();

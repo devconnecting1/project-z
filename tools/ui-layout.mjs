@@ -19,10 +19,26 @@ const EPS = 1e-9;
 
 const isGui = n => n !== undefined && typeof n.IsA === "function" && n.IsA("GuiObject");
 
-/** a text's width in px at `px` (a generous estimate of the kit's fonts, bold wider) */
-export function textWidth(text, px, bold = false, mono = false) {
+/**
+ * a text's width in px at `px` (a generous estimate of the kit's fonts, bold wider; the pixel font, Press Start 2P, is
+ * exactly one px a character per px: every glyph is an 8 x 8 cell at 8 px)
+ */
+export function textWidth(text, px, bold = false, mono = false, pixel = false) {
 	const chars = Array.from(String(text).replace(/<[^>]+>/g, "")).length;
-	return chars * px * (mono ? 0.62 : bold ? 0.57 : 0.52);
+	return chars * px * (pixel ? 1 : mono ? 0.62 : bold ? 0.57 : 0.52);
+}
+
+/**
+ * the smallest px a label may be drawn at: 9 for the sans (skin.ts MIN_TEXT_PX), 8 for the pixel font, whose native
+ * grid is 8 px (skin.ts PIXEL_GRID_PX: it reads at 8 like the sans at 9, and blurs between grid steps)
+ */
+export function minReadablePx(label) {
+	return isPixelLabel(label) ? 8 : 9;
+}
+
+/** is `label` written in the pixel font (theme.ts PIXEL_FAMILY, Press Start 2P) */
+export function isPixelLabel(label) {
+	return String(label?.FontFace?.Family ?? "").includes("PressStart2P");
 }
 
 function padOf(n, w, h) {
@@ -38,7 +54,10 @@ function sizeOf(n, pw, ph) {
 	// a label that grows with its text (the Keycap legend): its width is its text's
 	if ((n.ClassName === "TextLabel" || n.ClassName === "TextButton") && n.AutomaticSize?.Name === "X") {
 		const px = n.TextSize ?? 14;
-		w = Math.max(w, textWidth(n.Text ?? "", px, /Bold|SemiBold/.test(n.FontFace?.Weight?.Name ?? "")));
+		w = Math.max(
+			w,
+			textWidth(n.Text ?? "", px, /Bold|SemiBold/.test(n.FontFace?.Weight?.Name ?? ""), false, isPixelLabel(n)),
+		);
 	}
 	const ar = n.FindFirstChildOfClass?.("UIAspectRatioConstraint");
 	if (ar !== undefined && w > 0 && h > 0) {
@@ -205,7 +224,7 @@ export function textPx(label, rect) {
 		.includes("mono");
 	const lines = text.split("\n");
 	const longest = Math.max(...lines.map(l => Array.from(l).length), 1);
-	const perChar = mono ? 0.62 : bold ? 0.57 : 0.52;
+	const perChar = isPixelLabel(label) ? 1 : mono ? 0.62 : bold ? 0.57 : 0.52;
 	let fit = Math.min(rect.h / (lines.length * 1.15), rect.w / (longest * perChar));
 	if (label.TextWrapped && lines.length === 1 && longest * perChar * fit > rect.w) fit = rect.h / 2.3;
 	const max = c?.MaxTextSize ?? 100;
@@ -220,7 +239,7 @@ export function textPx(label, rect) {
  *   { kind: "stroke", ..., thickness }
  *   { kind: "image", x, y, w, h, image, slice: [l, t, r, b], sliceScale, rectOffset, rectSize, pixelated, tint, alpha,
  *     clip }
- *   { kind: "text", x, y, w, h, text, color, alpha, px, bold, mono, alignX, alignY, wrapped, clip }
+ *   { kind: "text", x, y, w, h, text, color, alpha, px, bold, mono, pixel, alignX, alignY, wrapped, clip }
  */
 export function paintList(root) {
 	const out = [];
@@ -289,9 +308,11 @@ export function paintList(root) {
 				// picture (it squeezed the whole line before, which no player ever sees)
 				if (n.TextTruncate?.Name === "AtEnd" && n.TextWrapped !== true && !shownText.includes("\n")) {
 					const px = textPx(n, box);
-					if (textWidth(shownText, px, bold) > box.w) {
+					const pixel = isPixelLabel(n);
+					if (textWidth(shownText, px, bold, false, pixel) > box.w) {
 						let cut = Array.from(shownText);
-						while (cut.length > 1 && textWidth(`${cut.join("")}...`, px, bold) > box.w) cut.pop();
+						while (cut.length > 1 && textWidth(`${cut.join("")}...`, px, bold, false, pixel) > box.w)
+							cut.pop();
 						shownText = `${cut.join("").trimEnd()}...`;
 					}
 				}
@@ -303,6 +324,7 @@ export function paintList(root) {
 					alpha,
 					px: textPx(n, box),
 					bold,
+					pixel: isPixelLabel(n),
 					mono: String(n.FontFace?.Family ?? "")
 						.toLowerCase()
 						.includes("mono"),

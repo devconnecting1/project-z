@@ -40,7 +40,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { installUiShims } from "./ui-shim.mjs";
-import { layoutGame, paintList, rectOf, shown, textPx, textWidth } from "./ui-layout.mjs";
+import { isPixelLabel, layoutGame, minReadablePx, paintList, rectOf, shown, textPx, textWidth } from "./ui-layout.mjs";
 
 const ui = installUiShims({ seed: 1, viewport: [1120, 630] });
 const { SRC, require, flush, service, measure, setViewport, setClock } = ui;
@@ -251,7 +251,7 @@ check("com linhas, o aviso some", !empty.Visible);
 const r0 = tbl.rowButton(0);
 const lvCell = r0.FindFirstChild("Clevel");
 check(
-	"numero: fonte numerica (mono) e alinhado a direita",
+	"numero: fonte numerica (mono: numa tabela os numeros ficam fora da fonte de pixel) e alinhado a direita",
 	String(lvCell.FontFace.Family).toLowerCase().includes("mono") && lvCell.TextXAlignment.Name === "Right",
 );
 check("texto: alinhado a esquerda", r0.FindFirstChild("Cname").TextXAlignment.Name === "Left");
@@ -1367,8 +1367,8 @@ function textProblems(root) {
 		const mono = String(l.FontFace?.Family ?? "")
 			.toLowerCase()
 			.includes("mono");
-		const need = textWidth(l.Text, c.MinTextSize, bold, mono);
-		if (px < MIN_PX - 1e-6) out.push(`${l.Name} "${l.Text}" ${px.toFixed(1)} px`);
+		const need = textWidth(l.Text, c.MinTextSize, bold, mono, isPixelLabel(l));
+		if (px < minReadablePx(l) - 1e-6) out.push(`${l.Name} "${l.Text}" ${px.toFixed(1)} px`);
 		else if (!l.TextWrapped && need > r.w + 1)
 			out.push(`${l.Name} "${l.Text}" precisa ${need.toFixed(0)} px, tem ${r.w.toFixed(0)}`);
 	}

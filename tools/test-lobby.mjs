@@ -1074,7 +1074,10 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 	);
 	const ID = "rbxassetid://424242";
 	const built = measure(() => withWordmark(ID));
-	const layers = (art()?.GetChildren() ?? []).filter(c => c.ClassName === "ImageLabel");
+	const allLayers = (art()?.GetChildren() ?? []).filter(c => c.ClassName === "ImageLabel");
+	// the snow on the letters (UI-17, the menu's title at Christmas) is a layer of its own, checked below
+	const layers = allLayers.filter(c => c.Name !== "Snow");
+	const snowLayer = allLayers.find(c => c.Name === "Snow");
 	const cell = wordmarkTexels();
 	check(
 		"com id, a pixel art do nome: tres ImageLabels da textura, uma celula cada, Pixelated, tingidas com tokens do tema",
@@ -1102,7 +1105,14 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 		"...enquanto a imagem nao chegou (IsLoaded) o texto NAO aparece atras: nada de texto piscando atras do titulo",
 		!shown(text) && shown(art()),
 	);
-	layers.forEach(l => (l.IsLoaded = true));
+	check(
+		"...e a neve do Natal por cima das letras do menu, quando a textura dela tem id: uma camada a mais, acima das tres, tingida de foreground",
+		snowLayer === undefined ||
+			(snowLayer.ZIndex > Math.max(...layers.map(l => l.ZIndex)) &&
+				sameColor(snowLayer.ImageColor3, THEME.foreground)),
+		snowLayer === undefined ? "sem neve (sem id ou fora do Natal)" : `ZIndex ${snowLayer.ZIndex}`,
+	);
+	allLayers.forEach(l => (l.IsLoaded = true));
 	flush();
 	check(
 		"...e quando as tres chegam, a pixel art segue sozinha, sem texto atras",

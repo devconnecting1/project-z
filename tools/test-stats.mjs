@@ -32,7 +32,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { installUiShims } from "./ui-shim.mjs";
-import { layoutGame, rectOf, shown, textPx, textWidth } from "./ui-layout.mjs";
+import { isPixelLabel, layoutGame, minReadablePx, rectOf, shown, textPx, textWidth } from "./ui-layout.mjs";
 
 const ui = installUiShims({ seed: 1, viewport: [1120, 630] });
 const { SRC, require, flush, service, measure, setViewport, setClock } = ui;
@@ -1066,8 +1066,13 @@ section(
 					const mono = String(d.FontFace?.Family ?? "")
 						.toLowerCase()
 						.includes("mono");
-					if (px < 8.99) problems.push(`${query}: ${d.Name} "${d.Text.slice(0, 18)}" ${px.toFixed(1)} px`);
-					if (d.Name !== "Title" && !d.TextWrapped && textWidth(d.Text, px, bold, mono) > r.w + 0.5) {
+					if (px < minReadablePx(d) - 0.01)
+						problems.push(`${query}: ${d.Name} "${d.Text.slice(0, 18)}" ${px.toFixed(1)} px`);
+					if (
+						d.Name !== "Title" &&
+						!d.TextWrapped &&
+						textWidth(d.Text, px, bold, mono, isPixelLabel(d)) > r.w + 0.5
+					) {
 						problems.push(
 							`${query}: "${d.Text.slice(0, 24)}" ${textWidth(d.Text, px, bold, mono).toFixed(0)} > ${r.w.toFixed(0)} px`,
 						);
