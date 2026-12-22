@@ -1377,8 +1377,17 @@ pack.onLearned = Bag.learned;
 function begin(): void {
 	if (started) return;
 	started = true;
-	// the title is the loading screen: it stays until the art, the save and the lobby's town are ready (loadGate.ts)
-	showLogo(ctx.uiLayer, () => goLobby(), Boot.loadState);
+	// the title is the loading screen: it stays until the art, the save and the lobby's town are ready (loadGate.ts);
+	// it is drawn over the first screen (src/first/boot.client.ts), which then goes, and the chat comes back with the lobby
+	showLogo(
+		ctx.uiLayer,
+		() => {
+			Boot.showChat();
+			goLobby();
+		},
+		Boot.loadState,
+	);
+	Boot.takeBootScreen(tr("Travelling to the town..."));
 }
 
 // audio (src/client/audio/boot.ts): the mixer boots with the client, reads the Settings sliders straight from the

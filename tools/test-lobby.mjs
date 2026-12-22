@@ -663,6 +663,7 @@ const { THEME, SURFACE, TRANSPARENCY, GAME, hex } = require(join(SRC, "client/ui
 const { WORDMARK_LAYERS, wordmarkTexels } = require(join(SRC, "client/ui/logo.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
 const TOWNS = require(join(SRC, "shared/data/townNames.ts"));
+const { LANG_TABLE } = require(join(SRC, "shared/data/lang.ts"));
 const { Renderer } = require(join(SRC, "shared/engine/renderer.ts"));
 const { darkAlphaAt, secondsUntilHour } = require(join(SRC, "shared/sim/clock.ts"));
 const { countdown } = require(join(SRC, "client/onboarding/gameOver.ts"));
@@ -1189,10 +1190,13 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 		() => state,
 	);
 	flush();
-	advance(5);
 	const logo = () => ctx.uiLayer.FindFirstChild("Logo");
-	// the bar is sized in the screen's design space (a share of its 1120 width): never in pixels, which ran past the track on a phone
-	const fillW = () => Math.round((deep(logo(), "LoadFill")?.Size.X.Scale ?? -1) * 1120);
+	const LOGO = require(join(SRC, "client/ui/logo.ts"));
+	const tipOf = () => deep(logo(), "LoadTip")?.Text;
+	const firstTip = tipOf();
+	advance(5);
+	// the bar is the kit's Progress (a block bar, UI-17 of 2026-12-22): its fill is a share of its own groove, 500 wide
+	const fillW = () => Math.round((deep(logo(), "LoadFill")?.Size.X.Scale ?? -1) * 500);
 	const labelOf = () => deep(logo(), "LoadLabel")?.Text;
 	check(
 		"o splash e a tela de carregamento: 5 s depois, sem o jogo pronto, continua la, com a barra no passo e o que falta",
@@ -1217,7 +1221,17 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 	advance(1);
 	check(
 		"a barra cheia nunca passa da sua pista (no celular passava: 703 px numa pista de 485)",
-		(deep(logo(), "LoadFill")?.Size.X.Scale ?? 9) <= (deep(logo(), "LoadTrack")?.Size.X.Scale ?? 0) + 1e-6,
+		(deep(logo(), "LoadFill")?.Size.X.Scale ?? 9) <= 1 + 1e-6 && deep(logo(), "LoadTrack") !== undefined,
+	);
+	const pct = deep(deep(logo(), "LoadTrack"), "Value")?.Text;
+	check("...com a porcentagem dentro da barra", pct === "100%", pct);
+	check(
+		"uma dica que muda a cada 5 s, sempre uma da lista (e cada uma na lang.ts)",
+		LOGO.LOADING_TIPS.includes(firstTip) &&
+			LOGO.LOADING_TIPS.includes(tipOf()) &&
+			tipOf() !== firstTip &&
+			LOGO.LOADING_TIPS.every(t => LANG_TABLE.includes(t)),
+		`${firstTip} -> ${tipOf()}`,
 	);
 	state.done = true;
 	advance(3);
@@ -1250,6 +1264,40 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 	advance(2);
 	check("sem a funcao de carregamento o splash e o de antes: o tempo fixo", plain === 1 && logo() === undefined);
 	task.delay = savedDelay;
+}
+
+// the first screen (src/first/boot.client.ts) imports nothing: its colours and font are the theme's, written out
+{
+	const bootSrc = readFileSync(new URL("../src/first/boot.client.ts", import.meta.url), "utf8");
+	const tokens = readFileSync(new URL("../src/client/ui/themeTokens.ts", import.meta.url), "utf8");
+	const rgbOf = name => {
+		const m = tokens.match(new RegExp(`\\n\\t${name}: Color3\\.fromRGB\\((\\d+), (\\d+), (\\d+)\\)`));
+		return m ? `${m[1]}, ${m[2]}, ${m[3]}` : "?";
+	};
+	const constOf = name => (bootSrc.match(new RegExp(`const ${name} = Color3\\.fromRGB\\(([^)]*)\\)`)) ?? [])[1];
+	const pairs = [
+		["BACKGROUND", "background"],
+		["BRAND", "destructive"],
+		["FOREGROUND", "foreground"],
+		["MUTED", "mutedForeground"],
+		["BLOCK_OFF", "secondary"],
+		["BLOCK_ON", "primary"],
+	];
+	const wrong = pairs
+		.filter(([c, t]) => constOf(c) !== rgbOf(t))
+		.map(([c, t]) => `${c} ${constOf(c)} != ${t} ${rgbOf(t)}`);
+	const family = (tokens.match(/sans: "([^"]+)"/) ?? [])[1];
+	check(
+		"a primeira tela (ReplicatedFirst) usa as cores e a fonte do tema, e nao importa nada",
+		wrong.length === 0 && bootSrc.includes(`const FAMILY = "${family}";`) && !/^import /m.test(bootSrc),
+		wrong.join("; ") || family,
+	);
+	check(
+		"ela tira o Loading do Roblox, esconde o chat e pega a tela que chega de outro servidor",
+		/RemoveDefaultLoadingScreen\(\)/.test(bootSrc) &&
+			/ChatWindowConfiguration/.test(bootSrc) &&
+			/GetArrivingTeleportGui\(\)/.test(bootSrc),
+	);
 }
 
 // ================================================================ 2. the Survivor screen
