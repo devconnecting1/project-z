@@ -2208,6 +2208,14 @@
 			"w": 86,
 			"h": 13,
 			"description": "the snow on the LAST TOWN wordmark at Christmas: one 86 x 13 cell over its fills (tint: foreground) (client/ui/logo.ts)"
+		},
+		{
+			"name": "wordmarkSnowThin",
+			"file": "wordmarkSnowThin.png",
+			"kind": "ui",
+			"w": 86,
+			"h": 13,
+			"description": "the thin snow on the menu's small LAST TOWN wordmark at Christmas: one texel on each letter's top, no drips (client/ui/logo.ts)"
 		}
 	]
 }

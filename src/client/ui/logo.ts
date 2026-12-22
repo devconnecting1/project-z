@@ -1,4 +1,5 @@
 import { artId, artSize, onWorldArtChange } from "../view/worldArt";
+import type { WorldArtName } from "../view/worldArtAssets";
 import { motionTween, onLayoutChange, reducedMotion, uiScale } from "./skin";
 import { mapTheme } from "shared/data/theme";
 import { GAME, SURFACE, TEXT, THEME, hex } from "./theme";
@@ -31,7 +32,9 @@ export const WORDMARK = `<font color="${hex(GAME.brand)}">LAST</font> TOWN`;
 /** the texture of the pixel wordmark (design/world-art/wordmark.png) */
 const ART = "wordmark";
 /** the snow that lies on it at Christmas (design/world-art/wordmarkSnow.png: one cell the size of the wordmark's) */
-const SNOW_ART = "wordmarkSnow";
+const SNOW_ART: WorldArtName = "wordmarkSnow";
+/** the thinner snow of a small wordmark (the menu's title): a one-texel cap and no drips, so the letters stay clear */
+const SNOW_THIN_ART: WorldArtName = "wordmarkSnowThin";
 
 /**
  * its cells, top to bottom: the layer's name and the theme token it is tinted with -- the ink, then the fill of each
@@ -81,6 +84,7 @@ class Mark implements WordmarkView {
 	/** the snow layer over the fills (only a wordmark asked for snow, and only once its texture has an id) */
 	private snowLayer: ImageLabel | undefined;
 	private readonly snow: boolean;
+	private readonly snowArt: WorldArtName;
 
 	constructor(
 		parent: Instance,
@@ -89,8 +93,10 @@ class Mark implements WordmarkView {
 		size: number,
 		align: "left" | "center",
 		snow: boolean,
+		thinSnow: boolean,
 	) {
 		this.snow = snow;
+		this.snowArt = thinSnow ? SNOW_THIN_ART : SNOW_ART;
 		const [x, y, w, h] = box;
 		this.w = w;
 		this.h = h;
@@ -136,7 +142,7 @@ class Mark implements WordmarkView {
 		for (const l of this.layers) if (l.Image !== id) l.Image = id;
 		art.Visible = true;
 		// the snow on the letters: its own texture, so a name with no snow id yet is simply the name
-		const snowId = this.snow ? artId(SNOW_ART) : undefined;
+		const snowId = this.snow ? artId(this.snowArt) : undefined;
 		if (snowId !== undefined) {
 			const snow = this.snowLayer ?? this.buildSnow(art);
 			if (snow.Image !== snowId) snow.Image = snowId;
@@ -226,8 +232,9 @@ export function Wordmark(
 	size: number,
 	align: "left" | "center" = "left",
 	snow = false,
+	thinSnow = false,
 ): WordmarkView {
-	return new Mark(parent, name, [x, y, w, h], size, align, snow);
+	return new Mark(parent, name, [x, y, w, h], size, align, snow, thinSnow);
 }
 
 /** the splash stays at least this long (the name and its subtitle fade in), and gives up waiting after the cap */
