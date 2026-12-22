@@ -1101,7 +1101,8 @@ section(
 				problems.length === 0,
 				problems.slice(0, 3).join("; "),
 			);
-			const wr = windowR();
+			// a full-screen page (UI-07, 2026-12-21): its column is what is centred and fits; the page runs edge to edge
+			const wr = rectOf(deep(root, "Window")?.FindFirstChild("Column") ?? deep(root, "Window"));
 			check(
 				`${name}: a janela e centrada na tela inteira e cabe nela`,
 				Math.abs(wr.x + wr.w / 2 - w / 2) <= 2 &&

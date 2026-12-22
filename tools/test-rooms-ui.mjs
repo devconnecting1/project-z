@@ -1375,9 +1375,19 @@ console.log("\n6) tudo cabe: cada texto inteiro na sua caixa, sem sobreposicao, 
 			}
 			const winR = rectOf(winOf());
 			const page = state.startsWith("lista") ? control("Browse") : control("Waiting");
-			const containers = [winOf(), page, ...page.GetChildren().filter(c => c.Name !== "Rows")];
+			// a full-screen page (UI-07, 2026-12-21): the header on the page, the window's layout in its centred Column
+			const column = winOf().FindFirstChild("Column");
+			const containers = [
+				winOf(),
+				...(column ? [column] : []),
+				page,
+				...page.GetChildren().filter(c => c.Name !== "Rows"),
+			];
 			for (const container of containers) {
-				const kids = container.GetChildren().filter(placed);
+				const kids = container
+					.GetChildren()
+					.filter(placed)
+					.filter(k => k.Name !== "Column");
 				const rects = kids.map(rectOf);
 				const outer = rectOf(container);
 				for (let i = 0; i < kids.length; i++) {
@@ -1411,7 +1421,7 @@ console.log("\n6) tudo cabe: cada texto inteiro na sua caixa, sem sobreposicao, 
 			// the dialogs the window opens fit too
 			void drive;
 		}
-		const wr = rectOf(winOf());
+		const wr = rectOf(winOf().FindFirstChild("Column") ?? winOf());
 		check(
 			`${name}: nenhum texto cortado, nada fora nem sobreposto (${count} textos em ${STATES.length} estados)`,
 			problems.length === 0,

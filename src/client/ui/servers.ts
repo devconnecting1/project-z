@@ -27,7 +27,7 @@ import { onJoinFailed, townRequestAsync } from "../net/townNet";
 import { popup, toast } from "./popup";
 import { TEXT, THEME, TRANSPARENCY, space } from "./theme";
 import { Table, TableCell, TABLE_GAP, TABLE_PAD } from "./table";
-import { Button, autoFocus, cardHeaderHeight, centredRect, makeLabel, makeScreen, setButtonEnabled } from "./widgets";
+import { Button, autoFocus, cardHeaderHeight, makeLabel, makeScreen, setButtonEnabled } from "./widgets";
 import * as Kit from "./window";
 
 const WIN_W = 680;
@@ -77,13 +77,12 @@ export function showServers(ctx: GameContext): ServersWindow {
 	const tr = (k: string): string => langGet(k, lang);
 	const sectionH = Kit.sectionHeight(TABLE_H);
 	const winH = cardHeaderHeight(TEXT.xl3) + sectionH + space(3) + FOOT_H + PAD;
-	const rect = centredRect(WIN_W, winH);
-	const { root, body } = makeScreen(ctx.uiLayer, "Servers", {
+	const screen = makeScreen(ctx.uiLayer, "Servers", {
 		color: THEME.background,
 		transparency: TRANSPARENCY.overlay,
 		zIndex: 300,
-		content: rect,
 	});
+	const { root } = screen;
 	let closed = false;
 	let loading = false;
 	let joining = false;
@@ -101,9 +100,8 @@ export function showServers(ctx: GameContext): ServersWindow {
 		unsubscribe?.();
 		root.Destroy();
 	};
-	const win = Kit.Window(body, "Window", {
-		x: rect.x,
-		y: rect.y,
+	// a full-screen page (UI-07, the owner 2026-12-21): its layout in a centred column, the page edge to edge
+	const win = Kit.FullScreenWindow(screen, "Window", {
 		w: WIN_W,
 		h: winH,
 		title: tr("Servers"),

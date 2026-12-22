@@ -295,6 +295,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"The Updates window lists what each update of the game changed, newest first. When the game updates it opens by itself once, the first time you reach the lobby. A brand new survivor is not shown it.",
 					"Last Town is in Beta. The lobby says BETA and the number of the update under the game name, the same number Settings shows, so a bug report can say which update it was. Until the Beta is finished, every change lands in this one update.",
 					"Windows opened from the lobby (Leaderboard, Records, Statistics, Achievements, Rooms, Updates and Servers) no longer darken the screen behind them. Like How to play and Settings, each one stands on its own over the town, and the lobby menu steps aside until you close it.",
+					"The Shop, the Wardrobe, the Leaderboard, Statistics, Achievements, Records, Rooms, Servers, Updates and Settings (from the lobby) fill the whole screen: the title and the close button along the top, the page under it. The Bag, the craft benches, the match menu and the small questions stay windows, so the town stays in sight around them.",
 					"Every piece of the menus is pixel art now: bars fill in blocks, outlined buttons are hollow plates with a thick pixel rim, a button you cannot press lies sunk and grey, and small tags grow to fit their word on a phone.",
 				],
 			},

@@ -310,6 +310,43 @@ function judge(label, r) {
 	return { r, moved: wouldHit };
 }
 
+/**
+ * A full-screen PAGE (UI-07, the owner 2026-12-21: the Shop, the Wardrobe, the boards, Settings from the lobby): the kit's
+ * window over the whole design space plus its bleed (window.ts FULL_W), the device's graphite behind it and the header
+ * band edge to edge. What must hold: the screen is all page (opaque, no town at the sides), the design space -- and
+ * so every button of the page -- is inside the screen and never under a Roblox button, and the page's column, where
+ * its layout lives, is centred across the screen.
+ */
+const FULL_PAGE_W = 1136;
+function judgePage(label, f) {
+	const root = f.Parent?.Parent;
+	const body = f.Parent;
+	const b = rectOf(body);
+	const col = f.FindFirstChild("Column");
+	const c = col !== undefined ? rectOf(col) : b;
+	const band = root?.FindFirstChild("HeaderBand");
+	const bandR = band !== undefined ? rectOf(band) : undefined;
+	check(
+		`${label}: pagina cheia -- a tela toda e o corpo da janela (opaco) e a faixa do cabecalho vai de borda a borda`,
+		root?.BackgroundTransparency === 0 &&
+			bandR !== undefined &&
+			bandR.x <= 0.5 &&
+			bandR.x + bandR.w >= screen.w - 0.5 &&
+			bandR.y <= 0.5,
+		bandR !== undefined ? fmt(bandR) : "sem faixa",
+	);
+	check(
+		`${label}: o espaco de desenho (e todo botao da pagina) dentro da tela e nunca sob um botao do Roblox`,
+		b.x >= -0.5 && b.y >= -0.5 && b.x + b.w <= screen.w + 0.5 && b.y + b.h <= screen.h + 0.5 && !underButtons(b),
+		fmt(b),
+	);
+	check(
+		`${label}: a coluna da pagina centrada na horizontal (+-2 px)`,
+		Math.abs(c.x + c.w / 2 - screen.w / 2) <= 2,
+		fmt(c),
+	);
+}
+
 const moved = [];
 const measured = new Map();
 for (const win of WINDOWS) {
@@ -322,6 +359,10 @@ for (const win of WINDOWS) {
 		if (f === undefined) {
 			check(`${win.name} aberta`, false);
 			break;
+		}
+		if (f.GetAttribute("DesignW") === FULL_PAGE_W) {
+			judgePage(`${win.name}, ${label}`, f);
+			continue;
 		}
 		const res = judge(`${win.name}, ${label}`, rectOf(f));
 		if (res.moved) moved.push(`${win.name} @ ${w}x${h}`);
@@ -363,7 +404,8 @@ check(
 			const close = win.open();
 			flush();
 			layoutGame(ui, ctx);
-			const r = layoutRect(win.frame());
+			const fr = win.frame();
+			const r = layoutRect(fr.FindFirstChild("Column") ?? fr);
 			const cx = r.x + r.w / 2;
 			const inside = r.x >= safe.x - 0.5 && r.x + r.w <= safe.x + safe.w + 0.5 && r.y + r.h <= safe.h + 0.5;
 			if (!inside || Math.abs(cx - (safe.x + safe.w / 2)) > 2) {
@@ -593,11 +635,15 @@ function looseText(root) {
 		if (!same) still++;
 		const root = layer.FindFirstChild(name);
 		const body = root?.FindFirstChild("Body");
+		// a window over the flyover is see-through (the town behind it, under the flyover's scrim alone); a full-screen
+		// PAGE (UI-07, the owner 2026-12-21) is the window's body edge to edge: opaque, with its header band -- the
+		// flyover stays pinned behind it, untouched, for the screen that comes back
+		const page = root?.FindFirstChild("HeaderBand") !== undefined;
 		check(
-			`${name}: por cima do voo e transparente -- a cidade atras, sob o scrim do voo e nenhum outro`,
+			`${name}: por cima do voo, transparente (janela) ou pagina cheia opaca; nenhum outro scrim`,
 			root !== undefined &&
 				root.ZIndex > fly.layer.ZIndex &&
-				root.BackgroundTransparency === 1 &&
+				(page ? root.BackgroundTransparency === 0 : root.BackgroundTransparency === 1) &&
 				body.BackgroundTransparency === 1,
 			root === undefined ? "nao abriu" : `fundo ${root.BackgroundTransparency}, ZIndex ${root.ZIndex}`,
 		);
@@ -803,7 +849,11 @@ function textFits(label) {
 		() => {},
 	);
 	flush();
-	const winFrame = () => settingsRoot().FindFirstChild("Body").FindFirstChild("Window");
+	// from the lobby Settings is a full-screen page: its layout lives in the page's Column (window.ts FullScreenWindow)
+	const winFrame = () => {
+		const w = settingsRoot().FindFirstChild("Body").FindFirstChild("Window");
+		return w.FindFirstChild("Column") ?? w;
+	};
 	const win0 = rectOf(winFrame());
 	const sectionsBottom = names =>
 		Math.max(...names.map(n => rectOf(findIn(settingsRoot(), n)).y + rectOf(findIn(settingsRoot(), n)).h));

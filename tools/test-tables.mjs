@@ -1487,7 +1487,9 @@ for (const [w, h, bar, label, buttons] of SCREENS) {
 	// the Records window over the lobby
 	const recW = rectOf(deep(recRoot, "Window"));
 	layoutGame(ui, boot.getCtx());
-	const recWin = rectOf(deep(recRoot, "Window"));
+	// a full-screen page (UI-07, 2026-12-21): its layout lives in the page's centred Column
+	const recPage = deep(recRoot, "Window");
+	const recWin = rectOf(recPage?.FindFirstChild("Column") ?? recPage);
 	void recW;
 	// a UI-07 window is centred on the FULL screen and only keeps clear of the Roblox BUTTONS (UI-02), not the bar
 	const robloxButtons = { x: 0, y: 0, w: buttons ?? w, h: bar };

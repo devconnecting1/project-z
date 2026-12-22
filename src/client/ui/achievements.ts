@@ -46,7 +46,6 @@ import { popup } from "./popup";
 import { GAME, SURFACE, TEXT, THEME, TRANSPARENCY, fontOf, space } from "./theme";
 import {
 	autoFocus,
-	centredRect,
 	fmtInt,
 	isFocused,
 	makeFrame,
@@ -109,8 +108,8 @@ export function achievementCounts(save: PlayerSaveData): [number, number] {
 
 // ---------------------------------------------------------------- layout (1120 x 630 design units)
 
-const WIN_W = 760;
-const WIN_H = 590;
+const WIN_W = 960;
+const WIN_H = 630;
 const PAD = space(6);
 const INNER_W = WIN_W - PAD * 2;
 const SUMMARY_H = 100;
@@ -163,23 +162,24 @@ export function showAchievements(ctx: GameContext): () => void {
 	const lang = ctx.save.settings.langType;
 	const tr = (k: string): string => langGet(k, lang);
 	const save = ctx.save;
-	const rect = centredRect(WIN_W, WIN_H);
 	// over the lobby's menu, which stays open behind it: the menus' own scrim dims that page, as Records does. Under the
 	// kit's popup (300), so its "?" opens on top of it
-	const { root, body } = makeScreen(ctx.uiLayer, "Achievements", {
+	const screen = makeScreen(ctx.uiLayer, "Achievements", {
 		color: THEME.background,
 		transparency: TRANSPARENCY.overlay,
 		zIndex: 290,
-		content: rect,
 	});
+	const { root } = screen;
 	let closed = false;
 	const close = (): void => {
 		if (closed) return;
 		closed = true;
 		root.Destroy();
 	};
-	const win = Kit.Window(body, "Window", {
-		...rect,
+	// a full-screen page (UI-07, the owner 2026-12-21): its layout in a centred column, the page edge to edge
+	const win = Kit.FullScreenWindow(screen, "Window", {
+		w: WIN_W,
+		h: WIN_H,
 		title: tr("Achievements"),
 		onClose: close,
 		onHelp: (): void => {

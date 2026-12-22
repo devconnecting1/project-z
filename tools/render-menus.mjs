@@ -442,6 +442,8 @@ const SCREENS = [
 	{
 		// the Wardrobe on its Outfits tab: every outfit on sale, the grid inside the window (UI-07)
 		name: "wardrobe-outfits",
+		wrapText: true,
+		wrapRoot: "Wardrobe",
 		open: () => {
 			const close = showWardrobe(ctx, { onBack: () => {}, onEquip: () => {}, onUnequip: () => {} });
 			flush();
@@ -455,6 +457,8 @@ const SCREENS = [
 		// the same grid scrolled to its end: the last outfits, reachable by a finger
 		name: "wardrobe-outfits-end",
 		scrollEnd: true,
+		wrapText: true,
+		wrapRoot: "Wardrobe",
 		open: () => {
 			const close = showWardrobe(ctx, { onBack: () => {}, onEquip: () => {}, onUnequip: () => {} });
 			flush();

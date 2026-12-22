@@ -43,7 +43,6 @@ import {
 	Badge,
 	autoFocus,
 	badgeWidth,
-	centredRect,
 	gamepadActive,
 	isFocused,
 	makeFrame,
@@ -59,7 +58,7 @@ import * as Kit from "./window";
 // ---------------------------------------------------------------- layout (1120 x 630 design units)
 
 const WIN_W = 800;
-const WIN_H = 560;
+const WIN_H = 630;
 const PAD = space(5);
 const RAIL_W = 224;
 const GAP = space(3);
@@ -195,14 +194,13 @@ export function showUpdates(ctx: GameContext): () => void {
 	const tr = (k: string): string => langGet(k, lang);
 	// the entries newer than what the survivor had read when they opened it keep their NEW chip while it is open
 	const seenAtOpen = ctx.save.settings.seenUpdate;
-	const rect = centredRect(WIN_W, WIN_H);
 	// over the lobby's menu, which stays open behind it (the menus' own scrim dims that page, as Records does)
-	const { root, body } = makeScreen(ctx.uiLayer, "Updates", {
+	const screen = makeScreen(ctx.uiLayer, "Updates", {
 		color: THEME.background,
 		transparency: TRANSPARENCY.overlay,
 		zIndex: 290,
-		content: rect,
 	});
+	const { root } = screen;
 	let closed = false;
 	const close = (): void => {
 		if (closed) return;
@@ -218,8 +216,10 @@ export function showUpdates(ctx: GameContext): () => void {
 		}
 		for (const fn of readListeners) fn();
 	};
-	const win = Kit.Window(body, "Window", {
-		...rect,
+	// a full-screen page (UI-07, the owner 2026-12-21): its layout in a centred column, the page edge to edge
+	const win = Kit.FullScreenWindow(screen, "Window", {
+		w: WIN_W,
+		h: WIN_H,
 		title: tr("Updates"),
 		onClose: close,
 	});
