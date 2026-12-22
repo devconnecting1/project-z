@@ -24,7 +24,7 @@
  * (npm run check:registers), and these pieces are compositions of it, not primitives.
  */
 import { registerBack } from "./backStack";
-import { setWorldTransparency, uiScale, viewportSize } from "./skin";
+import { pixelRoundNearest, setWorldTransparency, uiScale, viewportSize } from "./skin";
 import { SURFACE, TEXT, THEME, fontOf, space } from "./theme";
 import { PlateState, drawPadlock, paintPlate, paintSegment, paintTicks, reliefPx, tickCount } from "./plate";
 import {
@@ -316,6 +316,8 @@ export function Section(parent: Instance, name: string, props: SectionProps): Se
 			THEME.foreground,
 			{ font: PIXEL, align: "left", zIndex: f.ZIndex + 1 },
 		);
+		// on a phone the title is drawn at the nearest step of the pixel grid (16 px), not the one below (8)
+		pixelRoundNearest(handle.title);
 		handle.contentY = SECTION_CONTENT_Y;
 	}
 	return handle;

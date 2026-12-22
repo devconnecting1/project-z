@@ -161,6 +161,12 @@ export function skinPx(): number {
 // ---------------------------------------------------------------- refresh registries
 
 const textConstraints = new Map<UITextSizeConstraint, number>();
+/**
+ * Pixel labels drawn at the NEAREST step of the grid instead of the one below (the owner, 2026-12-22: "Pode aumentar
+ * pro celular": a section's title came out at 8 px on a phone, from 15). Still never past what fits its box
+ */
+const pixelNearest = new Set<Instance>();
+
 /** text drawn at a fixed size (no TextScaled): object -> design size */
 const fixedTexts = new Map<TextLabel | TextButton, number>();
 const strokeWidths = new Map<UIStroke, number>();
@@ -300,7 +306,10 @@ function applyTextSize(c: UITextSizeConstraint, designSize: number): void {
 		// its group (pixelGroup: a row of tiles reads as one). Max and min are that size, so TextScaled never lands
 		// between two grid steps, where the font blurs
 		const fit = pixelGroupFit(parent);
-		const size = pixelTextPx(math.min(px, fit));
+		// a label that asked for the NEAREST grid step (pixelNearest: a section's title) goes up to it when it fits, so
+		// a 15 px title on a phone is written at 16, not 8; the rest go down, so what fitted still fits
+		const wanted = pixelNearest.has(parent) ? math.floor(px / PIXEL_GRID_PX + 0.5) * PIXEL_GRID_PX : px;
+		const size = pixelTextPx(math.min(wanted, fit));
 		c.MaxTextSize = size;
 		c.MinTextSize = size;
 		return;
@@ -314,6 +323,16 @@ function applyTextSize(c: UITextSizeConstraint, designSize: number): void {
 export const PIXEL_GRID_PX = 8;
 
 type TextObj = TextLabel | TextButton | TextBox;
+
+/** draws `obj` (a pixel label) at the nearest grid step that fits, not the one below */
+export function pixelRoundNearest(obj: TextLabel | TextButton | TextBox): void {
+	if (pixelNearest.has(obj)) return;
+	pixelNearest.add(obj);
+	obj.Destroying.Connect(() => pixelNearest.delete(obj));
+	const c = obj.FindFirstChildOfClass("UITextSizeConstraint");
+	const size = c !== undefined ? textConstraints.get(c) : undefined;
+	if (c !== undefined && size !== undefined) applyTextSize(c, size);
+}
 
 /** labels that share one pixel size (pixelGroup), by label */
 const pixelGroups = new Map<Instance, Array<TextObj>>();
@@ -368,7 +387,9 @@ function pixelFitPx(obj: TextObj): number {
 				if (lines === undefined) break;
 			}
 		}
-		if (lines !== undefined && lines * size * 1.25 <= box.Y + 0.5) return size;
+		// one line is one em tall (the font's own 8 x 8 cell); more lines keep a quarter em between them
+		const tall = lines === 1 ? size : (lines ?? 0) * size * 1.25;
+		if (lines !== undefined && tall <= box.Y + 0.5) return size;
 	}
 	return PIXEL_GRID_PX;
 }
