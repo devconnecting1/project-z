@@ -59,7 +59,7 @@ export type { RunState } from "./survivor";
  *   │ ▶  START                  │   │                                    │
  *   │    Continue this run      │   │   the survivor, outfit and pet     │
  *   └───────────────────────────┘   │                                    │
- *   [🛍 Shop      Packs & costumes]   └────────────────────────────────────┘
+ *   [🛍 Shop      Packs +2        ]   └────────────────────────────────────┘
  *   [👕 Wardrobe             2 / 9]   ┌ Brackenmere ──────────────── [Servers] ┐
  *   [🏆 Achievements        3 / 18]   │ [☀ Day 7   ] [👤 2 / 6  ] [✝ Day 12]      │
  *   [▮ Records         Best day 12]   │   Afternoon    in town     last fell      │
@@ -180,12 +180,20 @@ const NAV_W = 380;
 const START_H = 92;
 const START_GAP = space(3.5);
 /**
- * ten plates under START (the Leaderboard plate, MON-08, and the Statistics plate, UI-23; the Rooms plate moved to the
- * Survivor screen): 32 + 4 keeps the column inside the Town section's bottom edge, as eleven did at 29 + 3, nine at
- * 36 + 4, eight at 41 + 4 and seven at 46 + 6
+ * The ten plates under START are TILES, two across and five down (the owner's AAA redesign, 2026-12-21): each one a
+ * pixel icon, its name and, where it says something, a note under it. 66 + 6 keeps the grid inside the Town section's
+ * bottom edge, as the old column of ten thin plates (32 + 4) did.
  */
-const ITEM_H = 32;
-const ITEM_GAP = 4;
+const ITEM_COLS = 2;
+const ITEM_H = 66;
+const ITEM_GAP = 6;
+const ITEM_W = (NAV_W - ITEM_GAP * (ITEM_COLS - 1)) / ITEM_COLS;
+/** the tile's icon: a 9 x 9 drawing at 3 design units a pixel, centred in the tile's left square */
+const TILE_ICON = 27;
+const TILE_ICON_CX = 22;
+const TILE_TEXT_X = 40;
+/** the red square of something new behind a tile (an unread update, a pack waiting): top right, a pixel badge */
+const NOTICE = 10;
 const ITEMS_Y = NAV_Y + START_H + START_GAP;
 const RIGHT_X = NAV_X + NAV_W + space(8);
 const RIGHT_W = 1120 - MARGIN - RIGHT_X;
@@ -216,10 +224,17 @@ const EXTRA_BOLD = fontOf("sans", Enum.FontWeight.ExtraBold);
 
 interface NavItem {
 	key: string;
+	/** the tile's drawing */
+	icon: PixelIconKind;
 	onClick: () => void;
 	/** the one-line subtitle, only where it carries real information */
 	sub?: () => string;
 	subLabel?: TextLabel;
+	/** something new behind the tile (an unread update, a pack waiting): the red square in its corner */
+	notice?: () => boolean;
+	noticeDot?: Frame;
+	/** the name, moved down to the middle when the tile has no subtitle to show */
+	titleLabel?: TextLabel;
 }
 
 interface TownCell {
@@ -360,21 +375,31 @@ class MenuPage {
 			zIndex: start.ZIndex + 1,
 		});
 
-		// ---- the rest of the menu: iron plates with a title and, where it says something, a subtitle (no icons: the owner,
-		// 2026-12-10 -- a word says what a plate opens, a 9 x 9 drawing was a guess)
+		// ---- the rest of the menu: iron TILES, each with its pixel icon, its name and, where it says something, a note.
+		// The icons came back with the redesign (2026-12-21): the owner took them off on 2026-12-10 because a 9 x 9
+		// drawing ALONE was a guess; here the name always stands beside it, and the drawing is three times bigger
 		const items: Array<NavItem> = [
 			{
 				key: "Shop",
+				icon: "shop",
+				notice: () => featureOpen("shop") && totalPendingPacks(ctx.save) > 0,
 				onClick: handlers.onShop,
-				sub: () => (featureOpen("shop") ? tr("Packs & costumes") : tr("In development")),
+				// the waiting packs (the red square says so too); no standing note: "Packs & costumes" did not fit a tile
+				sub: () => {
+					if (!featureOpen("shop")) return tr("In development");
+					const packs = totalPendingPacks(ctx.save);
+					return packs > 0 ? `${tr("Packs")} +${packs}` : "";
+				},
 			},
 			{
 				key: "Wardrobe",
+				icon: "wardrobe",
 				onClick: (): void => handlers.onWardrobe("menu"),
 				sub: () => (featureOpen("wardrobe") ? this.wardrobeCount() : tr("In development")),
 			},
 			{
 				key: "Achievements",
+				icon: "trophy",
 				onClick: (): void => {
 					if (featureGate(ctx, "achievements", tr("Achievements"))) showAchievements(ctx);
 				},
@@ -386,6 +411,7 @@ class MenuPage {
 			},
 			{
 				key: "Records",
+				icon: "records",
 				onClick: (): void => {
 					showRecords(ctx);
 				},
@@ -394,6 +420,7 @@ class MenuPage {
 			{
 				// UI-23: the numbers the server counts of a life -- the developer's only while it is being built
 				key: "Statistics",
+				icon: "chart",
 				onClick: (): void => {
 					if (featureGate(ctx, "stats", tr("Statistics"))) showStatistics(ctx);
 				},
@@ -402,47 +429,61 @@ class MenuPage {
 			{
 				// MON-08: the global boards -- the developer's only while it is being built (shared/data/features.ts)
 				key: "Leaderboard",
+				icon: "podium",
 				onClick: (): void => {
 					if (featureGate(ctx, "leaderboard", tr("Leaderboard"))) showLeaderboard(ctx);
 				},
 				sub: () => (featureOpen("leaderboard") ? "" : tr("In development")),
 			},
-			{ key: "How to play", onClick: (): void => handlers.onTutorial(false) },
+			{ key: "How to play", icon: "help", onClick: (): void => handlers.onTutorial(false) },
 			{
 				key: "Updates",
+				icon: "news",
+				notice: () => ctx.save.settings.seenUpdate < newestUpdate(),
 				onClick: (): void => {
 					showUpdates(ctx);
 				},
 				// NEW until the survivor has read the newest update (closing its window is reading it)
 				sub: () => (ctx.save.settings.seenUpdate < newestUpdate() ? tr("NEW") : ""),
 			},
-			{ key: "Settings", onClick: handlers.onSettings },
-			{ key: "Credits", onClick: (): void => handlers.onCredits?.() },
+			{ key: "Settings", icon: "settings", onClick: handlers.onSettings },
+			{ key: "Credits", icon: "credits", onClick: (): void => handlers.onCredits?.() },
 		];
 		this.items = items;
 		const ifg = buttonForeground("secondary");
 		for (let i = 0; i < items.size(); i++) {
 			const item = items[i];
+			const col = i % ITEM_COLS;
+			const row = math.floor(i / ITEM_COLS);
 			const b = Button(frame, `Nav${i}`, "", {
-				x: NAV_X,
-				y: ITEMS_Y + i * (ITEM_H + ITEM_GAP),
-				w: NAV_W,
+				x: NAV_X + col * (ITEM_W + ITEM_GAP),
+				y: ITEMS_Y + row * (ITEM_H + ITEM_GAP),
+				w: ITEM_W,
 				h: ITEM_H,
 				variant: "secondary",
 				onClick: item.onClick,
 			});
 			this.plates.push(b);
 			const z = b.ZIndex + 1;
-			makeLabel(b, "Title", tr(item.key), 20, 0, 190, ITEM_H, TEXT.lg, ifg, {
+			PixelIcon(b, "Icon", item.icon, TILE_ICON_CX, ITEM_H / 2, TILE_ICON, ifg, z);
+			// the red square sits in the corner ABOVE the name's line, so the name can take the whole width
+			const textW = ITEM_W - TILE_TEXT_X - space(2);
+			item.titleLabel = makeLabel(b, "Title", tr(item.key), TILE_TEXT_X, 12, textW, 24, TEXT.base, ifg, {
 				font: BOLD,
 				align: "left",
 				zIndex: z,
 			});
 			if (item.sub !== undefined) {
-				item.subLabel = makeLabel(b, "Sub", "", NAV_W - space(4) - 150, 0, 150, ITEM_H, TEXT.sm, ifg, {
-					align: "right",
+				item.subLabel = makeLabel(b, "Sub", "", TILE_TEXT_X, 36, textW, 18, TEXT.sm, ifg, {
+					align: "left",
 					zIndex: z,
 				});
+			}
+			if (item.notice !== undefined) {
+				item.noticeDot = makeFrame(b, "Notice", ITEM_W - NOTICE - 5, 2, NOTICE, NOTICE, THEME.destructive, {
+					zIndex: z + 1,
+				});
+				setVisible(item.noticeDot, false);
 			}
 		}
 
@@ -581,10 +622,24 @@ class MenuPage {
 		if (label.Text !== text) label.Text = text;
 	}
 
-	/** the plates' one-line subtitles (the counts, the best day, the Updates plate's NEW) */
+	/**
+	 * the tiles' notes under their names (the counts, the best day, the Updates tile's NEW) and their red squares; a tile
+	 * with no note to show has its name in the middle
+	 */
 	writeSubs(): void {
 		for (const item of this.items) {
-			if (item.sub !== undefined && item.subLabel !== undefined) this.write(item.subLabel, item.sub());
+			let sub = "";
+			if (item.sub !== undefined && item.subLabel !== undefined) {
+				sub = item.sub();
+				this.write(item.subLabel, sub);
+				setVisible(item.subLabel, sub !== "");
+			}
+			const title = item.titleLabel;
+			if (title !== undefined) {
+				const y = (sub === "" ? (ITEM_H - 24) / 2 : 12) / ITEM_H;
+				if (title.Position.Y.Scale !== y) title.Position = new UDim2(title.Position.X.Scale, 0, y, 0);
+			}
+			if (item.noticeDot !== undefined && item.notice !== undefined) setVisible(item.noticeDot, item.notice());
 		}
 	}
 
