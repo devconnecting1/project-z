@@ -283,14 +283,26 @@ export function paintList(root) {
 				const pad = padOf(n, r.w, r.h);
 				const box = { x: r.x + pad.l, y: r.y + pad.t, w: r.w - pad.l - pad.r, h: r.h - pad.t - pad.b };
 				const weight = n.FontFace?.Weight?.Name ?? "Regular";
+				const bold = /Bold|SemiBold|ExtraBold|Heavy/.test(weight);
+				let shownText = String(str).replace(/<[^>]+>/g, "");
+				// TextTruncate.AtEnd on one line: the engine cuts what does not fit and ends it in "...", and so does the
+				// picture (it squeezed the whole line before, which no player ever sees)
+				if (n.TextTruncate?.Name === "AtEnd" && n.TextWrapped !== true && !shownText.includes("\n")) {
+					const px = textPx(n, box);
+					if (textWidth(shownText, px, bold) > box.w) {
+						let cut = Array.from(shownText);
+						while (cut.length > 1 && textWidth(`${cut.join("")}...`, px, bold) > box.w) cut.pop();
+						shownText = `${cut.join("").trimEnd()}...`;
+					}
+				}
 				out.push({
 					kind: "text",
 					...box,
-					text: String(str).replace(/<[^>]+>/g, ""),
+					text: shownText,
 					color: rgb(placeholder ? (n.PlaceholderColor3 ?? n.TextColor3) : n.TextColor3),
 					alpha,
 					px: textPx(n, box),
-					bold: /Bold|SemiBold|ExtraBold|Heavy/.test(weight),
+					bold,
 					mono: String(n.FontFace?.Family ?? "")
 						.toLowerCase()
 						.includes("mono"),

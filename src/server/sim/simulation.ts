@@ -30,7 +30,7 @@ import { MAX_PLAYERS, MP_PHASE, SIM_HZ, WORLD_SERVER_PHASE } from "shared/net/mp
 import { EdgeShift, edgeCount, FxEvent, FxType, HeldBit, IntentMessage } from "shared/net/protocol";
 import { wireSoundId } from "shared/net/fxWire";
 import { useSoundOf } from "shared/data/usables";
-import { serverWorld, updateGroundItems, WorldData } from "shared/game/world";
+import { serverWorld, Solid, updateGroundItems, WorldData } from "shared/game/world";
 import { applyPlayerDamage, currentWeapon, PlayerState } from "shared/game/player";
 import { ZombieState } from "shared/game/entities";
 import { gameHours } from "shared/sim/clock";
@@ -52,12 +52,19 @@ import { WeaponKind } from "shared/data/kinds";
 import {
 	NightLived,
 	Unlocks,
+	RAM_WEAPON,
 	creditBuilt,
+	creditClaimed,
 	creditCrafted,
+	creditDoorForced,
 	creditLifeNight,
 	creditNightLived,
+	creditRoofSolar,
+	creditSearched,
 	creditVault,
 } from "../save/titles";
+import { mapTheme } from "shared/data/theme";
+import { roofOf, roofPanels } from "shared/sim/placement";
 import { PlayStat } from "shared/data/stats";
 import { creditStat, creditWalked, raiseStat, stepStats } from "../save/stats";
 import { ServerProjectiles } from "./projectiles";
@@ -405,6 +412,9 @@ export class ServerSimulation {
 		rolledWeather: 0,
 		worldDay: 1,
 		livedTogether: 0,
+		inTown: 0,
+		christmas: false,
+		withPet: false,
 	};
 
 	constructor(options: SimulationOptions) {
@@ -668,6 +678,9 @@ export class ServerSimulation {
 				paysRewards: slot => this.paysSlot(slot),
 				// MON-05 "Safecracker": the survivor whose work made a vault give way (EDI-24), in a run that pays
 				onVaultCracked: (_door, slot) => this.creditVaultCracked(slot),
+				// MON-05 "Homeowner" and "Locksmith": a house made one's own (EDI-34), a locked door forced open
+				onClaimed: slot => this.creditHouseClaimed(slot),
+				onDoorForced: slot => this.creditDoorGaveWay(slot),
 				windows,
 				// EDI-34: a house is the ACCOUNT's (MP-24, like a construction); a claim's last look at the zombies, and the
 				// clock its loot comes back on once given back, read when they run
@@ -696,8 +709,13 @@ export class ServerSimulation {
 					ram: (sp, z, damage, knock, stun, away) => {
 						// weapon kind -1: a kill by the vehicle is nobody's weapon (not the holstered one), so it counts for
 						// the kill credit and Street Sweeper, never for Quiet Archer or Long Shot (review of 5874cfa, V3)
-						if (this.combat !== undefined) this.combat.hitZombieWith(sp, z, damage, knock, stun, away, -1);
-						else reactToHit(z, away, knock, stun);
+						// and its weapon id is the ram's own (MON-05 Road Rage)
+						const combat = this.combat;
+						if (combat !== undefined) {
+							combat.hitZombieWith(sp, z, damage, knock, stun, away, -1, RAM_WEAPON);
+						} else {
+							reactToHit(z, away, knock, stun);
+						}
 					},
 					shove: (z, dir, knock, stun) => reactToHit(z, dir, knock, stun),
 				},
@@ -918,6 +936,8 @@ export class ServerSimulation {
 		night.rolledWeather = this.clock.dayRoll;
 		night.worldDay = this.clock.day;
 		night.livedTogether = lived.size();
+		night.inTown = this.roster.size();
+		night.christmas = mapTheme() === "christmas";
 		for (const sp of lived) {
 			const p = this.presence.get(sp.userId);
 			if (p === undefined) continue;
@@ -925,6 +945,7 @@ export class ServerSimulation {
 			night.otherKills = p.nightOtherKills;
 			night.hurt = p.nightHurt;
 			night.lowestShare = p.nightLowest;
+			night.withPet = sp.save.equipPet >= 0;
 			// Survivor, Nightwatch, and the nights with something to tell (server/save/titles.ts `creditNightLived`)
 			this.announce(sp, creditNightLived(sp.save, night));
 			// UI-23: the biggest horde faced in one whole night
@@ -959,9 +980,30 @@ export class ServerSimulation {
 		if (weaponKind !== WeaponKind.Melee) p.nightOtherKills += 1;
 	}
 
-	/** MON-05 "Builder": the server placed a construction for this survivor, in a run that pays */
-	private creditPlaced(sp: ServerPlayer): void {
-		if (this.pays(sp)) this.announce(sp, creditBuilt(sp.save));
+	/**
+	 * MON-05 "Handyman" / "Architect": the server placed a construction for this survivor, in a run that pays -- and
+	 * "Off the Grid" when it is a solar panel on the roof of the house they own (EDI-34), the roof now full
+	 */
+	private creditPlaced(sp: ServerPlayer, solid?: Solid): void {
+		if (!this.pays(sp)) return;
+		this.announce(sp, creditBuilt(sp.save));
+		if (solid === undefined || solid.tags !== "solar" || solid.passable !== true) return;
+		const house = roofOf(this.world, solid);
+		if (house !== undefined && house.claimOwner === sp.slot) {
+			this.announce(sp, creditRoofSolar(sp.save, roofPanels(this.world, house)));
+		}
+	}
+
+	/** MON-05 "Homeowner": a house became the survivor's in `slot` (EDI-34), in a run that pays */
+	private creditHouseClaimed(slot: number): void {
+		const sp = this.bySlot.get(slot);
+		if (sp !== undefined && this.pays(sp)) this.announce(sp, creditClaimed(sp.save));
+	}
+
+	/** MON-05 "Locksmith": a locked town door the survivor in `slot` worked gave way, in a run that pays */
+	private creditDoorGaveWay(slot: number): void {
+		const sp = this.bySlot.get(slot);
+		if (sp !== undefined && this.pays(sp)) this.announce(sp, creditDoorForced(sp.save));
 	}
 
 	/** MON-05 "Safecracker": the survivor in `slot` cracked a vault (EDI-24), in a run that pays */
@@ -1416,7 +1458,7 @@ export class ServerSimulation {
 					const s = placed.solid;
 					emitSound(horde.refs, s.x + s.w / 2, s.y + s.h / 2, Noise.BUILD, true);
 				}
-				if (placed.kind === "placed") this.creditPlaced(sp);
+				if (placed.kind === "placed") this.creditPlaced(sp, placed.solid);
 			}
 			return;
 		}
@@ -1437,6 +1479,8 @@ export class ServerSimulation {
 		});
 		// MP-24: a repair of a construction that is rotting (its builder long gone) makes it the repairer's
 		if (outcome.kind === "repair") build.adopt(outcome.solid, sp.slot);
+		// MON-05 "Treasure Hunter": a search that gave this survivor something, in a run that pays
+		if (outcome.kind === "search" && this.pays(sp)) this.announce(sp, creditSearched(sp.save));
 		if (this.onInteract !== undefined) this.onInteract(sp, outcome);
 	}
 

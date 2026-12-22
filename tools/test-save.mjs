@@ -1679,7 +1679,9 @@ section("27) os caminhos reais do servidor chamam o credito (craft, madeira, mor
 	);
 	check(
 		/const kind = weaponKind \?\? Wp\.WEAPONS\[st\.weaponId\]\?\.kind \?\? -1;/.test(src("server/sim/combat.ts")) &&
-			/zombieKilled\(z\.id, z\.exp, sp\.slot, this\.nowS, z\.type, kind\)/.test(src("server/sim/combat.ts")) &&
+			/zombieKilled\(z\.id, z\.exp, sp\.slot, this\.nowS, z\.type, kind, false, id\)/.test(
+				src("server/sim/combat.ts"),
+			) &&
 			/bossKilled\(b\.id, b\.exp, b\.hpMax, sp\.slot, b\.type\)/.test(src("server/sim/combat.ts")),
 		"o combate do servidor passa o tipo do zumbi e o da arma (a que lancou, ou a da mao) ao credito; o do chefe tambem",
 	);
@@ -1805,7 +1807,8 @@ section("29) o maior relatorio honesto cabe com folga em MAX_SAVE_PAYLOAD (revis
 	const worst = JSON.parse(JSON.stringify(SAVE.defaultSave()));
 	for (const k of Object.keys(worst)) {
 		const v = worst[k];
-		if (Array.isArray(v)) worst[k] = v.map(() => 10000000);
+		// `titles` holds flags (0 or 1, server/save/titles.ts `grantTitle`): its widest honest entry is one digit
+		if (Array.isArray(v)) worst[k] = v.map(() => (k === "titles" ? 1 : 10000000));
 		else if (typeof v === "number") worst[k] = -12345678901.5;
 	}
 	for (const k of Object.keys(worst.settings)) {
@@ -2895,11 +2898,11 @@ section(
 	const again = SAVE.sanitizeStoredSave(JSON.parse(JSON.stringify(migrated)));
 	checkArrayEq(again.titleStats, migrated.titleStats, "o v7 gravado (JSON) volta com os contadores");
 	const junk = JSON.parse(JSON.stringify(migrated));
-	junk.titleStats = [-5, 999, 99, 1.7, "x", 1e12, null, 4, 4];
+	junk.titleStats = [-5, 999, 99, 1.7, "x", 1e12, null, ...new Array(N - 7).fill(2), 4, 4];
 	const read = SAVE.sanitizeStoredSave(junk);
 	checkArrayEq(
 		read.titleStats,
-		[0, 31, 15, 1, 0, SAVE.SAVE_LIMITS.COUNTER_MAX, 0],
+		[0, 31, 15, 1, 0, SAVE.SAVE_LIMITS.COUNTER_MAX, 0, ...new Array(N - 7).fill(2)],
 		"lixo: negativo 0, bits no maximo deles (5 tipos de zumbi, 4 chefes), fracao para baixo, texto 0, teto e excesso cai",
 	);
 	junk.titleStats = "nope";

@@ -683,8 +683,8 @@ for (const [frontPath, backPath, min, why] of PAIRS) {
 		);
 	}
 	check(
-		"cada titulo da tabela tem uma raridade (25 titulos, as 5 raridades)",
-		rarities.length === 25 && new Set(rarities).size === 5,
+		"cada titulo da tabela tem uma raridade (50 titulos, as 5 raridades)",
+		rarities.length === 50 && new Set(rarities).size === 5,
 		`${rarities.length} titulos, ${new Set(rarities).size} raridades em titles.ts`,
 	);
 	const worldArt = readFileSync(join(ROOT, "tools", "test-world-art.mjs"), "utf8");

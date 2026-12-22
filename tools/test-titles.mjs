@@ -106,7 +106,7 @@ section("1) a tabela: ids fixos, raridades, segredos, contadores do servidor e t
 			TIT.TITLES[ID.WeekOne].name === "Week One",
 		"os tres primeiros continuam onde estavam (0, 1, 2)",
 	);
-	checkEq(TIT.TITLES.length, 25, "25 titulos: os 3 de antes e 22 novos");
+	checkEq(TIT.TITLES.length, 50, "50 titulos: os 25 de antes e os 25 de 2026-12-22 (o teto do dono)");
 	check(TIT.TITLE_WIRE_MAX === TIT.TITLES.length && TIT.TITLE_WIRE_MAX <= 255, "o byte do fio (id + 1) cabe num u8");
 	check(new Set(TIT.TITLES.map(t => t.name)).size() === TIT.TITLES.length, "nenhum nome repetido");
 	const rarities = new Set(TIT.TITLE_RARITIES);
@@ -239,15 +239,20 @@ section("2) cada gatilho na meta e nao um antes, uma vez so, lixo ignorado, cont
 			SRV.creditBossTitles(bo, "1").length === 0,
 		"chefe lixo nao conta",
 	);
-	check(same(SRV.creditBossTitles(bo, 3), [ID.BossHunter]), "o primeiro chefe: Boss Hunter");
 	check(
-		SRV.creditBossTitles(bo, 3).length === 0 && SRV.creditBossTitles(bo, 1).length === 0,
-		"o mesmo, e um segundo tipo: nada novo",
+		same(SRV.creditBossTitles(bo, 3), [ID.BossHunter, ID.GiantSlayer]),
+		"o primeiro chefe: Boss Hunter (e o titulo dele)",
 	);
 	check(
-		same(SRV.creditBossTitles(bo, 2), []) && same(SRV.creditBossTitles(bo, 4), [ID.ApexHunter]),
+		SRV.creditBossTitles(bo, 3).length === 0 && same(SRV.creditBossTitles(bo, 1), [ID.BugSquasher]),
+		"o mesmo de novo: nada; um segundo tipo: so o titulo dele",
+	);
+	check(
+		same(SRV.creditBossTitles(bo, 2), [ID.WeedKiller]) &&
+			same(SRV.creditBossTitles(bo, 4), [ID.ApexHunter, ID.SpineBreaker]),
 		"os quatro tipos: Apex Hunter",
 	);
+	checkEq(bo.titleStats[TS.BossKills], 5, "cada chefe conta para o Boss Slayer, o mesmo tipo de novo tambem");
 	checkEq(bo.titleStats[TS.BossKinds], 15, "os quatro bits dos chefes");
 	// the nights of one life
 	const li = fresh();
@@ -259,10 +264,11 @@ section("2) cada gatilho na meta e nao um antes, uma vez so, lixo ignorado, cont
 				[7, ID.WeekOne],
 				[10, ID.Unbroken],
 				[25, ID.Seasoned],
+				[30, ID.IronWill],
 				[50, ID.OldGuard],
 				[100, ID.Centurion],
 			]),
-		"uma vida sem morte: Week One (7), Unbroken (10), Seasoned (25), Old Guard (50), Centurion (100)",
+		"uma vida sem morte: Week One (7), Unbroken (10), Seasoned (25), Iron Will (30), Old Guard (50), Centurion (100)",
 		JSON.stringify(nights),
 	);
 	const died = fresh();
@@ -282,6 +288,9 @@ section("2) cada gatilho na meta e nao um antes, uma vez so, lixo ignorado, cont
 		rolledWeather: Weather.Clear,
 		worldDay: 3,
 		livedTogether: 1,
+		inTown: 2,
+		christmas: false,
+		withPet: false,
 		...over,
 	});
 	const lived = (over, save = fresh()) => [...SRV.creditNightLived(save, night(over))];
@@ -358,6 +367,164 @@ section("2) cada gatilho na meta e nao um antes, uma vez so, lixo ignorado, cont
 	check(
 		same(SRV.creditVault(va), [ID.Safecracker]) && SRV.creditVault(va).length === 0,
 		"um cofre arrombado: Safecracker, uma vez",
+	);
+	// ---- the titles of 2026-12-22: each at its goal and not one before
+	const upTo = (n, f) => {
+		const got = [];
+		for (let i = 1; i <= n; i++) for (const t of f()) got.push([i, t]);
+		return got;
+	};
+	const firstAt = (got, id) => (got.find(([, t]) => t === id) ?? [0])[0];
+	const me = fresh();
+	checkEq(
+		firstAt(
+			upTo(TIT.BRAWLER_KILLS, () => SRV.creditZombieKill(me, 1, WeaponKind.Melee)),
+			ID.Brawler,
+		),
+		TIT.BRAWLER_KILLS,
+		"Brawler no 2.500o abate de corpo a corpo",
+	);
+	const bw = fresh();
+	checkEq(
+		firstAt(
+			upTo(TIT.SILENT_HUNTER_KILLS, () => SRV.creditZombieKill(bw, 1, WeaponKind.Bow)),
+			ID.SilentHunter,
+		),
+		TIT.SILENT_HUNTER_KILLS,
+		"Silent Hunter no 500o abate de arco",
+	);
+	const fl = fresh();
+	for (let i = 0; i < 300; i++) SRV.creditZombieKill(fl, 1, WeaponKind.Special, 26);
+	check(
+		fl.titleStats[TS.FlameKills] === 0 && !SAVE.ownsTitle(fl, ID.Firestarter),
+		"a arma de choque (Special tambem) nao conta para o Firestarter",
+	);
+	checkEq(
+		firstAt(
+			upTo(TIT.FIRESTARTER_KILLS, () => SRV.creditZombieKill(fl, 1, WeaponKind.Special, SRV.FLAMETHROWER_WEAPON)),
+			ID.Firestarter,
+		),
+		TIT.FIRESTARTER_KILLS,
+		"Firestarter no 200o abate do lanca-chamas",
+	);
+	const rr = fresh();
+	checkEq(
+		firstAt(
+			upTo(TIT.ROAD_RAGE_KILLS, () => SRV.creditZombieKill(rr, 1, -1, SRV.RAM_WEAPON)),
+			ID.RoadRage,
+		),
+		TIT.ROAD_RAGE_KILLS,
+		"Road Rage no 100o atropelado",
+	);
+	const pe = fresh();
+	pe.zombieKills = TIT.PLAGUES_END_KILLS - 2;
+	check(
+		!SRV.creditZombieKill(pe, 1).includes(ID.PlaguesEnd) && SRV.creditZombieKill(pe, 1).includes(ID.PlaguesEnd),
+		"Plague's End no 50.000o abate",
+	);
+	const fo = fresh();
+	checkEq(
+		firstAt(
+			upTo(TIT.FORTRESS_KILLS, () => SRV.creditMachineTitles(fo)),
+			ID.Fortress,
+		),
+		1000,
+		"Fortress em 1.000",
+	);
+	const ar = fresh();
+	checkEq(
+		firstAt(
+			upTo(TIT.ARCHITECT_BUILDS, () => SRV.creditBuilt(ar)),
+			ID.Architect,
+		),
+		250,
+		"Architect em 250 obras",
+	);
+	const mc = fresh();
+	checkEq(
+		firstAt(
+			upTo(TIT.MASTER_CRAFTER_CRAFTS, () => SRV.creditCrafted(mc, 1)),
+			ID.MasterCrafter,
+		),
+		500,
+		"Master Crafter em 500 itens",
+	);
+	const bj = fresh();
+	checkEq(
+		firstAt(
+			upTo(TIT.BANK_JOB_VAULTS, () => SRV.creditVault(bj)),
+			ID.BankJob,
+		),
+		5,
+		"Bank Job no 5o cofre",
+	);
+	const old = fresh();
+	old.titles[ID.Safecracker] = 1;
+	SRV.creditVault(old);
+	checkEq(old.titleStats[TS.Vaults], 2, "quem ja era Safecracker comeca com o cofre de antes contado");
+	const ho = fresh();
+	check(
+		same(SRV.creditClaimed(ho), [ID.Homeowner]) && SRV.creditClaimed(ho).length === 0,
+		"uma casa sua: Homeowner, uma vez",
+	);
+	const og = fresh();
+	check(
+		SRV.creditRoofSolar(og, 3).length === 0 && same(SRV.creditRoofSolar(og, 4), [ID.OffTheGrid]),
+		"o 4o painel no telhado da sua casa: Off the Grid (3, nao)",
+	);
+	const lk = fresh();
+	checkEq(
+		firstAt(
+			upTo(TIT.LOCKSMITH_DOORS, () => SRV.creditDoorForced(lk)),
+			ID.Locksmith,
+		),
+		50,
+		"Locksmith na 50a porta",
+	);
+	const th = fresh();
+	checkEq(
+		firstAt(
+			upTo(TIT.TREASURE_HUNTER_SEARCHES, () => SRV.creditSearched(th)),
+			ID.TreasureHunter,
+		),
+		300,
+		"Treasure Hunter no 300o predio",
+	);
+	check(
+		lived({ kills: 100 }).includes(ID.LastStand) && !lived({ kills: 99 }).includes(ID.LastStand),
+		"100 abates numa noite: Last Stand (99, nao)",
+	);
+	check(
+		lived({ inTown: 1, worldDay: 10 }).includes(ID.LoneWolf) &&
+			!lived({ inTown: 1, worldDay: 9 }).includes(ID.LoneWolf) &&
+			!lived({ inTown: 2, worldDay: 12 }).includes(ID.LoneWolf),
+		"sozinho na cidade do dia 10 em diante: Lone Wolf",
+	);
+	check(
+		lived({ livedTogether: 6, inTown: 6 }).includes(ID.SixStrong) &&
+			!lived({ livedTogether: 5 }).includes(ID.SixStrong),
+		"seis que viveram a noite: Six Strong (cinco, nao)",
+	);
+	check(
+		lived({ christmas: true }).includes(ID.Snowbound) && !lived({}).includes(ID.Snowbound),
+		"uma noite na neve do Natal: Snowbound",
+	);
+	const pet = fresh();
+	const petNights = upTo(TIT.BEST_FRIEND_NIGHTS, () => SRV.creditNightLived(pet, night({ withPet: true })));
+	const noPet = fresh();
+	for (let i = 0; i < 20; i++) SRV.creditNightLived(noPet, night({}));
+	check(
+		firstAt(petNights, ID.BestFriend) === 10 && !SAVE.ownsTitle(noPet, ID.BestFriend),
+		"10 noites com um pet: Best Friend (sem pet, nunca)",
+	);
+	const sl = fresh();
+	checkEq(
+		firstAt(
+			upTo(TIT.SLEEPLESS_NIGHTS, () => SRV.creditNightLived(sl, night({}))),
+			ID.Sleepless,
+		),
+		100,
+		"Sleepless em 100 noites",
 	);
 	// bounded
 	const cap = fresh();
@@ -606,7 +773,13 @@ section(
 	const simSrc = readFileSync(join(SRC, "server/sim/simulation.ts"), "utf8");
 	check(
 		/onVaultCracked: \(_door, slot\) => this\.creditVaultCracked\(slot\)/.test(simSrc) &&
-			/if \(placed\.kind === "placed"\) this\.creditPlaced\(sp\);/.test(simSrc) &&
+			/if \(placed\.kind === "placed"\) this\.creditPlaced\(sp, placed\.solid\);/.test(simSrc) &&
+			/onClaimed: slot => this\.creditHouseClaimed\(slot\)/.test(simSrc) &&
+			/onDoorForced: slot => this\.creditDoorGaveWay\(slot\)/.test(simSrc) &&
+			/outcome\.kind === "search" && this\.pays\(sp\)\) this\.announce\(sp, creditSearched\(sp\.save\)\)/.test(
+				simSrc,
+			) &&
+			/combat\.hitZombieWith\(sp, z, damage, knock, stun, away, -1, RAM_WEAPON\)/.test(simSrc) &&
 			/killCredited: \(slot, _zombieType, weaponKind\) => this\.noteNightKill\(slot, weaponKind\)/.test(simSrc),
 		"e os ganchos estao ligados onde o servidor decide (o cofre da interacao, a obra do build, o golpe do Progress)",
 	);

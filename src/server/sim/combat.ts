@@ -1412,6 +1412,7 @@ export class ServerCombat {
 		stun: number,
 		away?: number,
 		weaponKind?: number,
+		weaponId?: number,
 	): void {
 		if (damage <= 0 || z.hp <= 0) return;
 		const dir = away ?? math.atan2(z.y - sp.state.y, z.x - sp.state.x);
@@ -1429,9 +1430,11 @@ export class ServerCombat {
 			// the credit says what did it too (CON-04): the zombie's kind, and the kind of the weapon -- the one that
 			// launched the projectile, or the one the server says is in hand
 			const kind = weaponKind ?? Wp.WEAPONS[st.weaponId]?.kind ?? -1;
+			// and which weapon, when the server knows it (MON-05 Firestarter, Road Rage): the one in hand, or the caller's
+			const id = weaponId ?? (weaponKind === undefined ? st.weaponId : -1);
 			// an admin's spawn pays nobody (§10): no XP, no kill credit, no achievement
 			if (z.unpaid === true) this.progress?.forgetZombie(z.id);
-			else this.progress?.zombieKilled(z.id, z.exp, sp.slot, this.nowS, z.type, kind);
+			else this.progress?.zombieKilled(z.id, z.exp, sp.slot, this.nowS, z.type, kind, false, id);
 			this.history.forget(z.id);
 			this.hooks.zombieKilled?.(z, sp.slot);
 		}
@@ -1471,8 +1474,9 @@ export class ServerCombat {
 		stun: number,
 		away?: number,
 		weaponKind?: number,
+		weaponId?: number,
 	): void {
-		this.damageZombie(sp, this.slotOf(sp.slot), z, damage, knock, stun, away, weaponKind);
+		this.damageZombie(sp, this.slotOf(sp.slot), z, damage, knock, stun, away, weaponKind, weaponId);
 	}
 
 	/** the same for a boss (`x`, `y` are where the projectile touched it, for the blood) */

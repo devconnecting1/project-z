@@ -58,6 +58,8 @@ export interface ServerClaimOptions {
 	zombies?: () => ReadonlyArray<ZombieState>;
 	/** the world clock in game hours: a house given back refills its loot on the town's own timer */
 	hours?: () => number;
+	/** (MON-05 Homeowner) the house became the survivor's in `slot` */
+	onClaimed?: (slot: number) => void;
 }
 
 interface Claimer {
@@ -85,6 +87,7 @@ export class ServerClaims {
 	private readonly userOf?: (slot: number) => number | undefined;
 	private readonly zombies?: () => ReadonlyArray<ZombieState>;
 	private readonly hours?: () => number;
+	private readonly onClaimed?: (slot: number) => void;
 	private readonly claimers = new Map<number, Claimer>();
 	/** owner account → their house */
 	private readonly owners = new Map<number, Owner>();
@@ -103,6 +106,7 @@ export class ServerClaims {
 		this.userOf = options.userOf;
 		this.zombies = options.zombies;
 		this.hours = options.hours;
+		this.onClaimed = options.onClaimed;
 	}
 
 	private account(slot: number): number {
@@ -256,6 +260,7 @@ export class ServerClaims {
 		const got = math.min(wood, room);
 		if (got > 0) addItem(save, ItemKind.Etc, CLAIM_WOOD_INDEX, got);
 		this.setOwner(house, slot);
+		this.onClaimed?.(slot);
 		this.onSolidChanged?.(house.x, house.y, house.w, house.h);
 		const x = house.x + house.w / 2;
 		const y = house.y + house.h / 2;

@@ -35,6 +35,8 @@ export interface ServerTownDoorOptions {
 	noise?: (x: number, y: number, radius: number, shot: boolean) => void;
 	/** may this body still work this door (the E press's own reach and line) */
 	reach: (body: PlayerState, door: Solid) => boolean;
+	/** (MON-05 Locksmith) the door gave way: once for each survivor working it at that moment */
+	onForced?: (slot: number) => void;
 }
 
 interface Forcer {
@@ -54,6 +56,7 @@ export class ServerTownDoors {
 	private readonly fx?: (event: FxEvent) => void;
 	private readonly noise?: (x: number, y: number, radius: number, shot: boolean) => void;
 	private readonly reach: (body: PlayerState, door: Solid) => boolean;
+	private readonly onForced?: (slot: number) => void;
 	private readonly forcers = new Map<number, Forcer>();
 	/** seconds of work on each door, and to its next kick or creak */
 	private readonly progress = new Map<Solid, number>();
@@ -69,6 +72,7 @@ export class ServerTownDoors {
 		this.fx = options.fx;
 		this.noise = options.noise;
 		this.reach = options.reach;
+		this.onForced = options.onForced;
 	}
 
 	/** E at a town door (its reach already checked): the work starts, or goes on */
@@ -181,7 +185,11 @@ export class ServerTownDoors {
 
 	/** the door gives way: it falls on the step, the doorway open for good */
 	private giveWay(door: Solid): void {
-		for (const [slot, f] of this.forcers) if (f.door === door) this.forcers.delete(slot);
+		for (const [slot, f] of this.forcers) {
+			if (f.door !== door) continue;
+			this.forcers.delete(slot);
+			this.onForced?.(slot);
+		}
 		const x = door.x + door.w / 2;
 		const y = door.y + door.h / 2;
 		this.noise?.(x, y, TD.FORCE_OPEN_NOISE, true);

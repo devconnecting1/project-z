@@ -148,6 +148,10 @@ export interface ServerInteractionOptions {
 	noise?: (x: number, y: number, radius: number, shot?: boolean) => void;
 	/** a bank vault gave way, cracked by the survivor in `slot` (EDI-24) */
 	onVaultCracked?: (door: Solid, slot: number) => void;
+	/** (MON-05 Homeowner) a house became the survivor's in `slot` (EDI-34) */
+	onClaimed?: (slot: number) => void;
+	/** (MON-05 Locksmith) a locked town door the survivor in `slot` worked gave way, once per survivor working it */
+	onDoorForced?: (slot: number) => void;
 	/** (EDI-34, MP-24) the account in `slot`: a house is owned by the account, not the slot */
 	userOf?: (slot: number) => number | undefined;
 	/** (EDI-34) the live zombies, for a claim's last look; undefined (no horde, a test): none */
@@ -233,6 +237,7 @@ export class ServerInteraction {
 			fx: options.fx,
 			noise: options.noise,
 			reach: (body, door) => this.inReach(body, door, DOOR_REACH),
+			onForced: options.onDoorForced,
 		});
 		this.claims = new ServerClaims({
 			world: options.world,
@@ -242,6 +247,7 @@ export class ServerInteraction {
 			userOf: options.userOf,
 			zombies: options.zombies,
 			hours: options.hours,
+			onClaimed: options.onClaimed,
 		});
 	}
 
