@@ -238,7 +238,8 @@
 		"buildFurnace": "rbxassetid://91371675263317",
 		"buildFurnaceGlow": "rbxassetid://108284516345216",
 		"buildBarsSteel": "rbxassetid://127698928427925",
-		"wordmarkSnow": "rbxassetid://96410667219185"
+		"wordmarkSnow": "rbxassetid://96410667219185",
+		"wordmarkSnowThin": "rbxassetid://83242549571416"
 	},
 	"sha1": {
 		"asphalt": "1fdd11ece41556e020ccd9dce6df52694cf3fc1f",
@@ -476,7 +477,8 @@
 		"buildFurnace": "d8a0e1d4cbc45d04f0e3d52f517bb01b4f377aed",
 		"buildFurnaceGlow": "19f4c86575a1058bf65e82669eac08613095c792",
 		"buildBarsSteel": "78b7fdf10c78f5220ea2a90d5dc7e08b9bfe8a69",
-		"wordmarkSnow": "4644d0c3c0a64534f1f18fdb734db3f13758ab32"
+		"wordmarkSnow": "4644d0c3c0a64534f1f18fdb734db3f13758ab32",
+		"wordmarkSnowThin": "944c02c1e46db763da7bdd4abe780b48e9ad0c7b"
 	},
 	"creator": {
 		"asphalt": "user:8424325451",
@@ -713,6 +715,7 @@
 		"buildFurnace": "user:8424325451",
 		"buildFurnaceGlow": "user:8424325451",
 		"buildBarsSteel": "user:8424325451",
-		"wordmarkSnow": "user:8424325451"
+		"wordmarkSnow": "user:8424325451",
+		"wordmarkSnowThin": "user:8424325451"
 	}
 }

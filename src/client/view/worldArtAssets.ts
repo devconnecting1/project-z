@@ -707,7 +707,7 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	/** ui: the snow on the LAST TOWN wordmark at Christmas: one 86 x 13 cell over its fills (tint: foreground) (client/ui/logo.ts) */
 	wordmarkSnow: { id: "rbxassetid://96410667219185", w: 86, h: 13 },
 	/** ui: the thin snow on the menu's small LAST TOWN wordmark at Christmas: one texel on each letter's top, no drips (client/ui/logo.ts) */
-	wordmarkSnowThin: { id: "", w: 86, h: 13 },
+	wordmarkSnowThin: { id: "rbxassetid://83242549571416", w: 86, h: 13 },
 };
 
 /** every texture of the world art (the item icon atlas too), for the preload pass */
