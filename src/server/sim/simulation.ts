@@ -710,9 +710,12 @@ export class ServerSimulation {
 						// weapon kind -1: a kill by the vehicle is nobody's weapon (not the holstered one), so it counts for
 						// the kill credit and Street Sweeper, never for Quiet Archer or Long Shot (review of 5874cfa, V3)
 						// and its weapon id is the ram's own (MON-05 Road Rage)
-						if (this.combat !== undefined)
-							this.combat.hitZombieWith(sp, z, damage, knock, stun, away, -1, RAM_WEAPON);
-						else reactToHit(z, away, knock, stun);
+						const combat = this.combat;
+						if (combat !== undefined) {
+							combat.hitZombieWith(sp, z, damage, knock, stun, away, -1, RAM_WEAPON);
+						} else {
+							reactToHit(z, away, knock, stun);
+						}
 					},
 					shove: (z, dir, knock, stun) => reactToHit(z, dir, knock, stun),
 				},

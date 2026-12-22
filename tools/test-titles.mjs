@@ -779,7 +779,7 @@ section(
 			/outcome\.kind === "search" && this\.pays\(sp\)\) this\.announce\(sp, creditSearched\(sp\.save\)\)/.test(
 				simSrc,
 			) &&
-			/hitZombieWith\(sp, z, damage, knock, stun, away, -1, RAM_WEAPON\)/.test(simSrc) &&
+			/combat\.hitZombieWith\(sp, z, damage, knock, stun, away, -1, RAM_WEAPON\)/.test(simSrc) &&
 			/killCredited: \(slot, _zombieType, weaponKind\) => this\.noteNightKill\(slot, weaponKind\)/.test(simSrc),
 		"e os ganchos estao ligados onde o servidor decide (o cofre da interacao, a obra do build, o golpe do Progress)",
 	);
