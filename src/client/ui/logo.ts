@@ -248,6 +248,8 @@ export function showLogo(layer: Instance, onDone: () => void, loading?: () => Sp
 	// ---- the loading screen (UI-17, the owner's "Loading" made better, 2026-12-22): the night town under the name, a
 	// block bar that follows what has loaded with its percentage, the step under it, and a tip that changes
 	drawSkyline(body);
+	// the bar's groove is the kit's well (the body's own colour): an iron plate behind it shows where the bar ends
+	makeFrame(body, "LoadPlate", 304, 374, 512, 36, SURFACE.frame, { zIndex: 2 });
 	const bar = Progress(body, "LoadTrack", {
 		x: 310,
 		y: 380,
