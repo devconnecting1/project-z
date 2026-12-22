@@ -116,6 +116,10 @@ const COLOR_TOKENS = [
 	// colour no title and no game signal uses (not the damage red, LEG-02). A theme without it falls back to chart-4
 	/** the Supporter mark: rose */
 	["supporter", "chart-4"],
+	// the loading screen (docs/DESIGN_RULES UI-17): a very dark night blue behind the name, so the snow and the ash read
+	// and the screen feels like a winter night (the owner, 2026-12-22). A theme without it falls back to the background
+	/** the loading screen's sky */
+	["night-sky", "background"],
 ];
 
 /** navigation (sidebar) tokens, emitted as a separate group; keys drop the "sidebar-" prefix */

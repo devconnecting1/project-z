@@ -77,8 +77,17 @@ interface Job {
 	/** frames it took, and seconds of work in them */
 	frames: number;
 	workS: number;
+	/** steps the generator has passed (`pace` calls: one between two buildings' interiors), for the loading bar */
+	steps: number;
 	world?: WorldData;
 }
+
+/**
+ * How many steps a town takes (`pace` calls, measured: 670-693 for five seeds, 2026-12-22), until this client has
+ * generated one and knows its own count. Only the loading bar uses it: a town that takes more stays at 95 % until done
+ */
+const TOWN_STEPS_GUESS = 680;
+let lastSteps = 0;
 let job: Job | undefined;
 let driver: RBXScriptConnection | undefined;
 /** a seed whose paced generation threw: the menus do not ask for it again every frame (`townFor` still tries) */
@@ -185,6 +194,7 @@ function resume(j: Job): boolean {
 	stats.paced += 1;
 	stats.lastGenMs = j.workS * 1000;
 	stats.lastFrames = j.frames;
+	lastSteps = j.steps;
 	keep(j.seed, j.world);
 	info(
 		`[PZ-LOAD] town ${j.seed}: generated for the menus over ${j.frames} frame(s) (${fmtMs()} of work` +
@@ -229,8 +239,10 @@ export function requestTown(seed: number): void {
 		budget: TOWN_SLICE_IDLE_S,
 		frames: 0,
 		workS: 0,
+		steps: 0,
 	};
 	const pace = (): void => {
+		j.steps += 1;
 		if (j.rush || os.clock() - j.sliceAt < j.budget) return;
 		coroutine.yield();
 		// a new slice from here (`resume` stamps it too; this keeps the cadence whoever resumes the coroutine)
@@ -250,6 +262,18 @@ export function requestTown(seed: number): void {
 /** the menus' town of `seed` when it is generated and still the cache's (a match has not taken it); else undefined */
 export function readyTown(seed: number): WorldData | undefined {
 	return cached !== undefined && cachedSeed === seed ? cached : undefined;
+}
+
+/**
+ * How far the town of `seed` is (the loading bar, UI-17): 1 when it is ready, the share of its steps passed while it is
+ * being generated (at most 0.95: the count is the last town's, or a measured guess), 0 when nothing works on it yet
+ */
+export function townProgress(seed: number): number {
+	if (readyTown(seed) !== undefined) return 1;
+	const j = job;
+	if (j === undefined || j.seed !== seed) return 0;
+	const expected = lastSteps > 0 ? lastSteps : TOWN_STEPS_GUESS;
+	return math.min(0.95, j.steps / expected);
 }
 
 /** the seed being generated a slice per frame right now, if any */

@@ -963,6 +963,14 @@ let skinPreloaded = false;
  * Fetches the skin's textures (one retry) and falls back to the flat UI when none of them can be. YIELDS until then;
  * answers how many were asked for and how many did not arrive. Client only; the second call does nothing.
  */
+/** how many textures `preloadSkin` asks for (the loading bar counts them before they are fetched); 0 when the skin is off */
+export function skinTextureCount(): number {
+	if (!skinOn) return 0;
+	let n = 0;
+	for (const name of SKIN_TEXTURE_NAMES) if (SKIN_TEXTURES[name].id !== "") n += 1;
+	return n;
+}
+
 export function preloadSkin(): { total: number; missing: number } {
 	if (skinPreloaded || !skinOn) return { total: 0, missing: 0 };
 	skinPreloaded = true;

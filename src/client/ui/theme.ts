@@ -289,6 +289,10 @@ export const GAME = {
 	weatherCloud: TOKENS.mutedForeground,
 	weatherRain: TOKENS.chart2,
 	weatherBolt: TOKENS.statValue,
+	/**
+	 * the loading screen's sky (UI-17): a very dark night blue, the same all year, under the name, the drift and the bar
+	 */
+	nightSky: TOKENS.nightSky,
 	/** the "Z" of the logo */
 	brand: TOKENS.destructive,
 	/** damage vignette: destructive */

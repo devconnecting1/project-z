@@ -114,6 +114,7 @@
 			"title-epic": "oklch(0.7400 0.1500 50.0000)",
 			"title-legendary": "oklch(0.8800 0.1500 95.0000)",
 			"supporter": "oklch(0.7800 0.1300 355.0000)",
+			"night-sky": "#0f1726",
 			"radius": "0.25rem",
 			"sidebar": "#1a1a1a",
 			"sidebar-foreground": "#f4f4f4",
