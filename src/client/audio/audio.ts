@@ -444,7 +444,7 @@ class AudioEngine {
 	 * nothing to switch to), but one of OUR banks that does not arrive -- not approved yet, not shared with this
 	 * experience -- sends its events back to their library takes for the session (sounds.ts `dropSoundAsset`, SND-01).
 	 */
-	preloadSounds(ids: ReadonlyArray<string>): number {
+	preloadSounds(ids: ReadonlyArray<string>, each?: () => void): number {
 		const parent = this.flatRoot;
 		if (parent === undefined || ids.size() === 0) return 0;
 		const holder = new Instance("Folder");
@@ -462,6 +462,8 @@ class AudioEngine {
 		const failed: Array<string> = [];
 		pcall(() =>
 			ContentProvider.PreloadAsync(list, (id: string, status: Enum.AssetFetchStatus) => {
+				// the loading bar counts each sound as it comes back (client/boot/preloadPlan.ts)
+				each?.();
 				if (status === Enum.AssetFetchStatus.Success) return;
 				missed += 1;
 				failed.push(id);

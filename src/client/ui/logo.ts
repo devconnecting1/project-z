@@ -233,6 +233,15 @@ export function Wordmark(
 /** the splash stays at least this long (the name and its subtitle fade in), and gives up waiting after the cap */
 const SPLASH_MIN_S = 1.5;
 const SPLASH_CAP_S = 12;
+/**
+ * The loading screen stays at least this long (the owner, 2026-12-22: "carregar de forma real + 3 segundos extra pra o
+ * usuário usufruir do Loading"): a fast device sees the snow, the name and the bar for 5 s, a slow one waits nothing
+ * extra (its real loading is longer). The bar never shows more than what has really loaded, and never fills faster
+ * than this time, so on a fast device it climbs steadily instead of jumping to 100 % at once
+ */
+const LOADING_MIN_S = 5;
+/** once at 100 %, "Ready" stays this long before the menu opens (inside LOADING_MIN_S on a fast device) */
+const READY_HOLD_S = 0.5;
 
 /** what the splash waits for (client/boot/loadGate.ts): a bar, and a line saying what is loading */
 export interface SplashLoad {
@@ -245,7 +254,7 @@ export interface SplashLoad {
  * splash: the game's name on the base background, in `layer`, and "Zombie Survival" under it. The two lines fade in
  * through the kit's fade (skin.ts motionTween), so under Reduce Motion they are simply there. With `loading` the
  * splash is the LOADING screen (DESIGN_RULES UI-17): a thin bar and a line under the name follow what the game has
- * loaded, and it goes only when everything is (and never before SPLASH_MIN_S, nor after SPLASH_CAP_S); without it, the
+ * loaded, and it goes only when everything is (and never before LOADING_MIN_S, nor after SPLASH_CAP_S); without it, the
  * old fixed time.
  */
 export function showLogo(layer: Instance, onDone: () => void, loading?: () => SplashLoad): void {
@@ -333,6 +342,7 @@ export function showLogo(layer: Instance, onDone: () => void, loading?: () => Sp
 	const t0 = os.clock();
 	let last = t0;
 	let shown = 0;
+	let fullAt = -1;
 	let finished = false;
 	const tick = (): void => {
 		if (finished) return;
@@ -341,12 +351,15 @@ export function showLogo(layer: Instance, onDone: () => void, loading?: () => Sp
 		drift(now - last);
 		last = now;
 		const s = loading();
-		// the bar only ever moves forward, a step at a time (a smooth catch-up, never a jump back)
-		shown = math.max(shown, math.min(s.fraction, shown + 0.08));
+		// the bar only ever moves forward, a step at a time (a smooth catch-up, never a jump back), never past what has
+		// really loaded, and never faster than LOADING_MIN_S from empty to full
+		shown = math.max(shown, math.min(s.fraction, shown + 0.08, waited / LOADING_MIN_S));
+		if (shown >= 0.999 && fullAt < 0) fullAt = waited;
 		bar.setRatio(shown);
 		bar.setText(`${math.floor(shown * 100 + 0.5)}%`);
 		if (what.Text !== s.label) what.Text = s.label;
-		if ((s.done && waited >= SPLASH_MIN_S && shown >= 0.999) || waited >= SPLASH_CAP_S) {
+		const ready = s.done && fullAt >= 0 && waited >= LOADING_MIN_S && waited - fullAt >= READY_HOLD_S;
+		if (ready || waited >= SPLASH_CAP_S) {
 			finished = true;
 			root.Destroy();
 			onDone();

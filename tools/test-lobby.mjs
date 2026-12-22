@@ -1265,6 +1265,28 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 		opened === 1 && logo() === undefined && alive() === before,
 		`abriu ${opened}x`,
 	);
+	// a fast device (everything loaded at once): the screen still stays LOADING_MIN_S, the bar climbing steadily, never
+	// jumping to 100 % (the owner, 2026-12-22: "carregar de forma real + 3 segundos extra pra o usuário usufruir")
+	{
+		const fast = { fraction: 1, label: "Ready", done: true };
+		let fastOpened = 0;
+		showLogo(
+			ctx.uiLayer,
+			() => fastOpened++,
+			() => fast,
+		);
+		flush();
+		advance(2.5);
+		const half = fillW();
+		advance(2);
+		const still = fastOpened === 0 && logo() !== undefined;
+		advance(1.5);
+		check(
+			"aparelho rapido: o Loading fica 5 s (a barra sobe aos poucos, ~50 % em 2,5 s, nunca pula para 100 %) e depois abre",
+			half >= 500 * 0.4 && half <= 500 * 0.6 && still && fastOpened === 1 && logo() === undefined,
+			`barra ${half} de 500 em 2,5 s, ainda aberto em 4,5 s ${still}, abriu ${fastOpened}x`,
+		);
+	}
 	// a step that never finishes cannot lock the game: the cap opens the lobby anyway
 	const stuck = { fraction: 0.4, label: "Loading your save", done: false };
 	let capped = 0;

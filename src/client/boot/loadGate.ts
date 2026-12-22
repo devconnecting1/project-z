@@ -13,7 +13,7 @@
 import { sessionReady } from "../systems/saveClient";
 import { preloadReport } from "./preloadPlan";
 import { knownTownSeed } from "./serverTown";
-import { readyTown } from "./townCache";
+import { townProgress } from "./townCache";
 
 export interface LoadState {
 	/** 0..1 across the three steps, weighted by how long each usually takes */
@@ -23,19 +23,26 @@ export interface LoadState {
 	done: boolean;
 }
 
-/** the share of the bar each step fills: the preload is the long one */
+/**
+ * the share of the bar each step fills: the preload is the long one. Each share fills as its step really goes
+ * (2026-12-22, the owner: "Faz o Loading carregar de forma real"):
+ *   art and sounds  asset by asset, as PreloadAsync answers (preloadReport's arrived / total)
+ *   save            all at once: it is one message from the server, nothing to count inside it
+ *   town            step by step as the town is generated (townProgress: interiors passed / the usual count)
+ */
 const W_PRELOAD = 0.55;
 const W_SAVE = 0.2;
 const W_TOWN = 0.25;
 
 export function loadState(): LoadState {
 	const pre = preloadReport();
-	const steps = (pre.seconds[0] > 0 ? 1 : 0) + (pre.seconds[1] > 0 ? 1 : 0) + (pre.seconds[2] > 0 ? 1 : 0);
 	const preDone = pre.done;
+	const preShare = preDone ? 1 : pre.total > 0 ? math.min(0.99, pre.arrived / pre.total) : 0;
 	const saveDone = sessionReady();
 	const seed = knownTownSeed();
-	const townDone = seed !== undefined && readyTown(seed) !== undefined;
-	let fraction = (preDone ? 1 : steps / 3) * W_PRELOAD + (saveDone ? W_SAVE : 0) + (townDone ? W_TOWN : 0);
+	const town = seed === undefined ? 0 : townProgress(seed);
+	const townDone = town >= 1;
+	let fraction = preShare * W_PRELOAD + (saveDone ? W_SAVE : 0) + town * W_TOWN;
 	if (fraction > 1) fraction = 1;
 	const label = !preDone
 		? "Loading art and sounds"

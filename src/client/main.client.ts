@@ -1395,7 +1395,7 @@ function begin(): void {
 // the footsteps; the network is handed to it here, so the audio never imports netClient
 startAudio(ctx, { netActive, remotePlayers });
 // one ordered preload (client/boot/preloadPlan.ts): the skin and the lobby's town, the signs and characters, the sounds
-Boot.startPreload(ids => audio.preloadSounds(ids));
+Boot.startPreload((ids, each) => audio.preloadSounds(ids, each));
 
 // save patches / announcements for everyone; the admin panel only when the server marks this player as admin
 admin = startAdmin({
