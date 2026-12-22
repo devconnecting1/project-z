@@ -318,6 +318,12 @@ type TextObj = TextLabel | TextButton | TextBox;
 /** labels that share one pixel size (pixelGroup), by label */
 const pixelGroups = new Map<Instance, Array<TextObj>>();
 
+/** characters in `text` (utf8.len; its bytes when the text is not valid UTF-8) */
+function charCount(text: string): number {
+	const [n] = utf8.len(text);
+	return typeIs(n, "number") ? n : text.size();
+}
+
 /** lines `text` takes at `perLine` characters a line, wrapped at spaces (a word longer than the line: undefined) */
 function wrappedLines(text: string, perLine: number): number | undefined {
 	let lines = 0;
@@ -325,7 +331,7 @@ function wrappedLines(text: string, perLine: number): number | undefined {
 		let used = -1;
 		lines += 1;
 		for (const word of para.split(" ")) {
-			const n = utf8.len(word)[0] ?? word.size();
+			const n = charCount(word);
 			if (n > perLine) return undefined;
 			if (used < 0) used = n;
 			else if (used + 1 + n <= perLine) used += 1 + n;
@@ -355,7 +361,7 @@ function pixelFitPx(obj: TextObj): number {
 			lines = 0;
 			for (const line of plain.split("\n")) {
 				lines += 1;
-				if ((utf8.len(line)[0] ?? line.size()) > perLine) lines = undefined;
+				if (charCount(line) > perLine) lines = undefined;
 				if (lines === undefined) break;
 			}
 		}
