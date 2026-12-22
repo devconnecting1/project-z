@@ -444,6 +444,7 @@ export class Progress {
 		zombieType = -1,
 		weaponKind = -1,
 		byMachine = false,
+		weaponId = -1,
 	): Array<ExpAward> {
 		const l = this.zombies.get(zombieId);
 		this.zombies.delete(zombieId);
@@ -458,7 +459,7 @@ export class Progress {
 				this.creditMachineKill(killerSlot);
 			} else {
 				this.bump(killerSlot).kills += 1;
-				this.creditKill(killerSlot, zombieType, weaponKind);
+				this.creditKill(killerSlot, zombieType, weaponKind, weaponId);
 			}
 		}
 		if (l !== undefined) {
@@ -587,11 +588,11 @@ export class Progress {
 	 * the kill achievements, from the same credit. Not in an assisted run (§9.3): an admin's spawn tools would make the
 	 * count a button, and a title or an achievement is a reward like coins.
 	 */
-	private creditKill(slot: number, zombieType: number, weaponKind: number): void {
+	private creditKill(slot: number, zombieType: number, weaponKind: number, weaponId = -1): void {
 		const save = this.saveOf(slot);
 		if (save === undefined || !this.paysRewards(slot)) return;
 		creditKillAchievements(save, zombieType, weaponKind);
-		this.announce(slot, creditZombieKill(save, zombieType, weaponKind));
+		this.announce(slot, creditZombieKill(save, zombieType, weaponKind, weaponId));
 		this.killCredited?.(slot, zombieType, weaponKind);
 		// counted for the session's WeaponKills, sent on leaving (docs/ANALYTICS.md: never an event per kill)
 		Analytics.kill(save, weaponKind);

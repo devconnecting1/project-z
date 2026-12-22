@@ -740,11 +740,37 @@ Pick an item to try it on in the preview, then buy or wear it."
 ,title name: helped defeat all four bosses,,Apex Hunter
 ,title name: many kills with firearms,,Sharpshooter
 ,title name: many kills by turrets you built (a guard),,Sentry
-,title name: placed many constructions,,Builder
+,outfit name: a construction worker's clothes,,Builder
 ,title name: crafted many items,,Tinkerer
 ,title name: cracked a bank vault,,Safecracker
 ,secret title name: a night with no kills and no damage (stealthy),,Ghost
 ,secret title name: survived a night after nearly dying,,Close Call
+,title name: placed many constructions,,Handyman
+,title name: many zombies put down with melee weapons (a fighter),,Brawler
+,title name: many zombies put down with bows,,Silent Hunter
+,title name: many zombies put down with a flamethrower,,Firestarter
+,title name: many zombies run over with a vehicle,,Road Rage
+,"title name: put down 50,000 zombies (the end of the plague)",,Plague's End
+,title name: 100 kills in one night,,Last Stand
+,title name: helped defeat the giant centipede boss,,Bug Squasher
+,title name: helped defeat the giant plant boss,,Weed Killer
+,title name: helped defeat the giant boss,,Giant Slayer
+,title name: helped defeat the hedgehog boss,,Spine Breaker
+,title name: helped defeat 10 bosses,,Boss Slayer
+,title name: 30 days in one life without dying,,Iron Will
+,title name: survived 100 whole nights,,Sleepless
+,title name: survived a night as the only player in town,,Lone Wolf
+,title name: survived a night with a full group of six players,,Six Strong
+,title name: survived a night in the Christmas snow,,Snowbound
+,title name: claimed a house as your own,,Homeowner
+,title name: four solar panels on your own roof (own electricity),,Off the Grid
+,title name: forced open many locked doors,,Locksmith
+,title name: searched many buildings for supplies,,Treasure Hunter
+,title name: placed very many constructions,,Architect
+,title name: crafted very many items,,Master Crafter
+,title name: very many kills by turrets you built (a stronghold),,Fortress
+,title name: cracked five bank vaults (a heist),,Bank Job
+,secret title name: many nights survived with a pet,,Best Friend
 ,,,"Put down 1,000 zombies."
 ,,,"Put down 10,000 zombies."
 ,,,Stay alive for 25 days in one life.
@@ -761,12 +787,37 @@ Pick an item to try it on in the preview, then buy or wear it."
 ,,,Help bring down a boss.
 ,,,Help bring down all four bosses.
 ,,,Put down 500 zombies with firearms.
-,,,Bring down 100 zombies with turrets you built.
 ,,,Place 25 constructions.
 ,,,Craft 50 items.
 ,,,Crack a bank vault.
 ,,,Survive a night from world day 10 on without putting down a zombie or losing health.
 ,,,Survive a whole night after falling to a tenth of your health.
+,,,"Put down 2,500 zombies with melee weapons."
+,,,Put down 500 zombies with bows and crossbows.
+,,,Put down 200 zombies with the flamethrower.
+,,,Run down 100 zombies with a vehicle you drive.
+,,,"Put down 50,000 zombies."
+,,,Survive a whole night putting down 100 zombies in it.
+,,,Help bring down the Centipede.
+,,,Help bring down the Rafflesia.
+,,,Help bring down the Giant.
+,,,Help bring down the Hedgehog.
+,,,Help bring down 10 bosses.
+,,,Live 30 days in one life without dying once.
+,,,Survive 100 whole nights.
+,,,"From day 10 on, survive a whole night alone in town."
+,,,Survive a whole night with 5 other survivors who make it too.
+,,,Survive a whole night while the town is under Christmas snow.
+,,,Make a house your own.
+,,,Put 4 solar panels on the roof of your own house.
+,,,Force open 50 locked doors.
+,,,Search 300 buildings and find something in them.
+,,,Place 250 constructions.
+,,,Craft 500 items.
+,,,"Bring down 1,000 zombies with your turrets or drones."
+,,,Crack 5 bank vaults.
+,,,Survive 10 whole nights with a pet at your side.
+,,,Bring down 100 zombies with your turrets or drones.
 ,,,Nights without dying in this life
 ,,,Kinds of zombie put down
 ,,,Kinds of boss brought down
@@ -774,6 +825,15 @@ Pick an item to try it on in the preview, then buy or wear it."
 ,,,Zombies your turrets brought down
 ,,,Constructions placed
 ,,,Items crafted
+,,,Zombies put down with melee weapons
+,,,Zombies put down with bows
+,,,Zombies put down with the flamethrower
+,,,Zombies run down
+,,,Bosses brought down
+,,,Locked doors forced
+,,,Buildings searched
+,,,Bank vaults cracked
+,,,Nights survived with a pet
 ,title rarity: the easiest to earn,,Common
 ,title rarity: the second step,,Uncommon
 ,title rarity: the middle step,,Rare
@@ -1379,6 +1439,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"The Shop, the Wardrobe, the Leaderboard, Statistics, Achievements, Records, Rooms, Servers, Updates and Settings (from the lobby) fill the whole screen: the title and the close button along the top, the page under it. The Bag, the craft benches, the match menu and the small questions stay windows, so the town stays in sight around them."
 ,,,"Every piece of the menus is pixel art now: bars fill in blocks, outlined buttons are hollow plates with a thick pixel rim, a button you cannot press lies sunk and grey, and small tags grow to fit their word on a phone."
 ,,,"A new loading screen: the game's own from the first moment instead of the plain Loading, a bar in blocks with its percentage and the step, and a faint drift of pixel snow behind it (ash outside Christmas) on a dark night-blue sky, and at Christmas the name LAST TOWN wears snow, here and on the menu. The bar follows what really loads, file by file and step by step, and the screen stays at least five seconds so it can be enjoyed. A trip to a Room's town keeps the same screen, and the chat stays out of the way until the lobby opens."
+,,,"Twice as many titles to earn by playing: one for each boss, for the melee, the bow, the flamethrower and running zombies down, for your own house and its solar roof, for forcing locked doors and searching buildings, for long nights alone or with a full room, and a secret one for nights with your pet. The Builder title is now Handyman, so it no longer shares a name with the Builder outfit."
 ,,,Touch controls and the HUD
 ,,,"The touch controls were redrawn: about a fifth smaller (no button under the 44 pixel thumb size), the move stick a dark disc with a light ring, the fire button a ring with a red core. The Bag, Menu and Use buttons carry a word instead of a drawing. The thumbs keep the bottom of the screen: the move stick on the left, the fire pad on the right, Use straight above the fire pad, Menu and Bag in the top-right corner. Left-handed mode mirrors them."
 ,,,"There is no Reload button on a phone any more: the weapon reloads by itself, at once when the magazine is empty, after a second of rest when it is half empty and always for a shotgun."

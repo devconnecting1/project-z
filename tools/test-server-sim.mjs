@@ -1528,6 +1528,10 @@ section("(i) midnight pays who LIVED through the day: not the dead, the absent o
 }
 
 // ---------------------------------------------------------------- (j) titles: earned on the server's own counters
+// these sections count every title a night gives: the town in its normal look, so Snowbound (the Christmas night, MON-05
+// of 2026-12-22) is not one of them; the Christmas look comes back before (k)
+const THEME_MOD = require(join(SRC, "shared/data/theme.ts"));
+THEME_MOD.setMapTheme("normal");
 
 section(
 	"(j) titles are EARNED on the server's counters, once each: Survivor, Week One, not idle or AFK (MON-05, MP-13)",
@@ -1895,6 +1899,7 @@ section("(j2) Horde Breaker: 100 zombies put down by the server's kill credit --
 
 // ---------------------------------------------------------------- (k) the measured ping outlives the slot
 
+THEME_MOD.setMapTheme(THEME_MOD.MAP_THEME);
 section("(k) the rewind ceiling's ping survives a leave/enter and a new town (§2.3; the review of dee095a, N4)");
 
 {

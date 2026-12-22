@@ -71,6 +71,32 @@ export const TitleId = {
 	Safecracker: 22,
 	Ghost: 23,
 	CloseCall: 24,
+	// the titles of 2026-12-22 (the owner: "até 50 títulos"), each on one of the server's own events
+	Brawler: 25,
+	SilentHunter: 26,
+	Firestarter: 27,
+	RoadRage: 28,
+	PlaguesEnd: 29,
+	LastStand: 30,
+	BugSquasher: 31,
+	WeedKiller: 32,
+	GiantSlayer: 33,
+	SpineBreaker: 34,
+	BossSlayer: 35,
+	IronWill: 36,
+	Sleepless: 37,
+	LoneWolf: 38,
+	SixStrong: 39,
+	Snowbound: 40,
+	Homeowner: 41,
+	OffTheGrid: 42,
+	Locksmith: 43,
+	TreasureHunter: 44,
+	Architect: 45,
+	MasterCrafter: 46,
+	Fortress: 47,
+	BankJob: 48,
+	BestFriend: 49,
 } as const;
 export type TitleId = (typeof TitleId)[keyof typeof TitleId];
 
@@ -93,11 +119,29 @@ export const TitleStat = {
 	Builds: 5,
 	/** items crafted */
 	Crafts: 6,
+	/** zombies put down with a melee weapon (Brawler) */
+	MeleeKills: 7,
+	/** zombies put down with a bow or a crossbow (Silent Hunter) */
+	BowKills: 8,
+	/** zombies put down with the flamethrower (Firestarter) */
+	FlameKills: 9,
+	/** zombies run down by a vehicle you drove (Road Rage) */
+	RamKills: 10,
+	/** bosses brought down with you in the fight, every one counted (Boss Slayer) */
+	BossKills: 11,
+	/** locked town doors you forced open (Locksmith) */
+	DoorsForced: 12,
+	/** buildings you searched and found something in (Treasure Hunter) */
+	Searches: 13,
+	/** bank vaults your work cracked (Bank Job) */
+	Vaults: 14,
+	/** whole nights lived with a pet at your side (Best Friend) */
+	PetNights: 15,
 } as const;
 export type TitleStat = (typeof TitleStat)[keyof typeof TitleStat];
 
 /** how many numbers `titleStats` holds */
-export const TITLE_STAT_COUNT = 7;
+export const TITLE_STAT_COUNT = 16;
 /** the zombie kinds (ZombieType 1..5) and the boss kinds (1..4) a set of bits can hold */
 export const ZOMBIE_KIND_COUNT = 5;
 export const BOSS_KIND_COUNT = 4;
@@ -173,6 +217,45 @@ export const SENTRY_KILLS = 100;
 /** Builder / Tinkerer */
 export const BUILDER_BUILDS = 25;
 export const TINKERER_CRAFTS = 50;
+
+// the numbers of the titles of 2026-12-22: each above the achievement that counts the same thing (CON-04), so the
+// title is the next rung of that ladder, never the same rung twice
+/** Brawler / Silent Hunter / Firestarter / Road Rage: zombies put down that way, lifetime */
+export const BRAWLER_KILLS = 2500;
+export const SILENT_HUNTER_KILLS = 500;
+export const FIRESTARTER_KILLS = 200;
+export const ROAD_RAGE_KILLS = 100;
+/** Plague's End: zombies put down, lifetime */
+export const PLAGUES_END_KILLS = 50000;
+/** Last Stand: zombies put down in one whole night lived */
+export const LAST_STAND_KILLS = 100;
+/** Boss Slayer: bosses brought down with you, every kind counted each time */
+export const BOSS_SLAYER_BOSSES = 10;
+/** Iron Will: nights of one life that has not died once */
+export const IRON_WILL_NIGHTS = 30;
+/** Sleepless: whole nights lived, over every life */
+export const SLEEPLESS_NIGHTS = 100;
+/** Lone Wolf: the only survivor in the town that whole night, on this world day or later */
+export const LONE_WOLF_FROM_DAY = 10;
+/** Six Strong: survivors who lived the same whole night, you included (a full room) */
+export const SIX_STRONG_SURVIVORS = 6;
+/** Locksmith / Treasure Hunter */
+export const LOCKSMITH_DOORS = 50;
+export const TREASURE_HUNTER_SEARCHES = 300;
+/** Architect / Master Crafter / Fortress / Bank Job / Best Friend */
+export const ARCHITECT_BUILDS = 250;
+export const MASTER_CRAFTER_CRAFTS = 500;
+export const FORTRESS_KILLS = 1000;
+export const BANK_JOB_VAULTS = 5;
+export const BEST_FRIEND_NIGHTS = 10;
+/** the boss of each boss title, by type (shared/sim/ai/bossBrain.ts: 1 centipede, 2 rafflesia, 3 giant, 4 hedgehog) */
+export const BOSS_TITLE_OF_TYPE: ReadonlyArray<number> = [
+	-1,
+	TitleId.BugSquasher,
+	TitleId.WeedKiller,
+	TitleId.GiantSlayer,
+	TitleId.SpineBreaker,
+];
 
 // ---------------------------------------------------------------- the table
 
@@ -419,7 +502,7 @@ export const TITLES: Array<TitleDef> = [
 	{
 		id: TitleId.Sentry,
 		name: "Sentry",
-		howTo: "Bring down 100 zombies with turrets you built.",
+		howTo: "Bring down 100 zombies with your turrets or drones.",
 		progressLabel: "Zombies your turrets brought down",
 		goal: SENTRY_KILLS,
 		rarity: "rare",
@@ -428,7 +511,8 @@ export const TITLES: Array<TitleDef> = [
 	},
 	{
 		id: TitleId.Builder,
-		name: "Builder",
+		// "Handyman", not "Builder": the Builder is an outfit in the same wardrobe (the owner, 2026-12-22)
+		name: "Handyman",
 		howTo: "Place 25 constructions.",
 		progressLabel: "Constructions placed",
 		goal: BUILDER_BUILDS,
@@ -473,6 +557,247 @@ export const TITLES: Array<TitleDef> = [
 		goal: 1,
 		rarity: "rare",
 		track: "none",
+		secret: true,
+	},
+
+	// ---------------------------------------------------------------- the titles of 2026-12-22
+	{
+		id: TitleId.Brawler,
+		name: "Brawler",
+		howTo: "Put down 2,500 zombies with melee weapons.",
+		progressLabel: "Zombies put down with melee weapons",
+		goal: BRAWLER_KILLS,
+		rarity: "epic",
+		track: "stat",
+		stat: TitleStat.MeleeKills,
+	},
+	{
+		id: TitleId.SilentHunter,
+		name: "Silent Hunter",
+		howTo: "Put down 500 zombies with bows and crossbows.",
+		progressLabel: "Zombies put down with bows",
+		goal: SILENT_HUNTER_KILLS,
+		rarity: "rare",
+		track: "stat",
+		stat: TitleStat.BowKills,
+	},
+	{
+		id: TitleId.Firestarter,
+		name: "Firestarter",
+		howTo: "Put down 200 zombies with the flamethrower.",
+		progressLabel: "Zombies put down with the flamethrower",
+		goal: FIRESTARTER_KILLS,
+		rarity: "rare",
+		track: "stat",
+		stat: TitleStat.FlameKills,
+	},
+	{
+		id: TitleId.RoadRage,
+		name: "Road Rage",
+		howTo: "Run down 100 zombies with a vehicle you drive.",
+		progressLabel: "Zombies run down",
+		goal: ROAD_RAGE_KILLS,
+		rarity: "rare",
+		track: "stat",
+		stat: TitleStat.RamKills,
+	},
+	{
+		id: TitleId.PlaguesEnd,
+		name: "Plague's End",
+		howTo: "Put down 50,000 zombies.",
+		progressLabel: "Zombies put down",
+		goal: PLAGUES_END_KILLS,
+		rarity: "legendary",
+		track: "kills",
+	},
+	{
+		id: TitleId.LastStand,
+		name: "Last Stand",
+		howTo: "Survive a whole night putting down 100 zombies in it.",
+		progressLabel: "",
+		goal: 1,
+		rarity: "epic",
+		track: "none",
+	},
+	{
+		id: TitleId.BugSquasher,
+		name: "Bug Squasher",
+		howTo: "Help bring down the Centipede.",
+		progressLabel: "",
+		goal: 1,
+		rarity: "uncommon",
+		track: "none",
+	},
+	{
+		id: TitleId.WeedKiller,
+		name: "Weed Killer",
+		howTo: "Help bring down the Rafflesia.",
+		progressLabel: "",
+		goal: 1,
+		rarity: "uncommon",
+		track: "none",
+	},
+	{
+		id: TitleId.GiantSlayer,
+		name: "Giant Slayer",
+		howTo: "Help bring down the Giant.",
+		progressLabel: "",
+		goal: 1,
+		rarity: "uncommon",
+		track: "none",
+	},
+	{
+		id: TitleId.SpineBreaker,
+		name: "Spine Breaker",
+		howTo: "Help bring down the Hedgehog.",
+		progressLabel: "",
+		goal: 1,
+		rarity: "uncommon",
+		track: "none",
+	},
+	{
+		id: TitleId.BossSlayer,
+		name: "Boss Slayer",
+		howTo: "Help bring down 10 bosses.",
+		progressLabel: "Bosses brought down",
+		goal: BOSS_SLAYER_BOSSES,
+		rarity: "epic",
+		track: "stat",
+		stat: TitleStat.BossKills,
+	},
+	{
+		id: TitleId.IronWill,
+		name: "Iron Will",
+		howTo: "Live 30 days in one life without dying once.",
+		progressLabel: "Nights without dying in this life",
+		goal: IRON_WILL_NIGHTS,
+		rarity: "epic",
+		track: "deathless",
+	},
+	{
+		id: TitleId.Sleepless,
+		name: "Sleepless",
+		howTo: "Survive 100 whole nights.",
+		progressLabel: "Nights survived",
+		goal: SLEEPLESS_NIGHTS,
+		rarity: "rare",
+		track: "stat",
+		stat: TitleStat.NightsSurvived,
+	},
+	{
+		id: TitleId.LoneWolf,
+		name: "Lone Wolf",
+		howTo: "From day 10 on, survive a whole night alone in town.",
+		progressLabel: "",
+		goal: 1,
+		rarity: "rare",
+		track: "none",
+	},
+	{
+		id: TitleId.SixStrong,
+		name: "Six Strong",
+		howTo: "Survive a whole night with 5 other survivors who make it too.",
+		progressLabel: "",
+		goal: 1,
+		rarity: "rare",
+		track: "none",
+	},
+	{
+		id: TitleId.Snowbound,
+		name: "Snowbound",
+		howTo: "Survive a whole night while the town is under Christmas snow.",
+		progressLabel: "",
+		goal: 1,
+		rarity: "uncommon",
+		track: "none",
+	},
+	{
+		id: TitleId.Homeowner,
+		name: "Homeowner",
+		howTo: "Make a house your own.",
+		progressLabel: "",
+		goal: 1,
+		rarity: "common",
+		track: "none",
+	},
+	{
+		id: TitleId.OffTheGrid,
+		name: "Off the Grid",
+		howTo: "Put 4 solar panels on the roof of your own house.",
+		progressLabel: "",
+		goal: 1,
+		rarity: "uncommon",
+		track: "none",
+	},
+	{
+		id: TitleId.Locksmith,
+		name: "Locksmith",
+		howTo: "Force open 50 locked doors.",
+		progressLabel: "Locked doors forced",
+		goal: LOCKSMITH_DOORS,
+		rarity: "uncommon",
+		track: "stat",
+		stat: TitleStat.DoorsForced,
+	},
+	{
+		id: TitleId.TreasureHunter,
+		name: "Treasure Hunter",
+		howTo: "Search 300 buildings and find something in them.",
+		progressLabel: "Buildings searched",
+		goal: TREASURE_HUNTER_SEARCHES,
+		rarity: "uncommon",
+		track: "stat",
+		stat: TitleStat.Searches,
+	},
+	{
+		id: TitleId.Architect,
+		name: "Architect",
+		howTo: "Place 250 constructions.",
+		progressLabel: "Constructions placed",
+		goal: ARCHITECT_BUILDS,
+		rarity: "rare",
+		track: "stat",
+		stat: TitleStat.Builds,
+	},
+	{
+		id: TitleId.MasterCrafter,
+		name: "Master Crafter",
+		howTo: "Craft 500 items.",
+		progressLabel: "Items crafted",
+		goal: MASTER_CRAFTER_CRAFTS,
+		rarity: "rare",
+		track: "stat",
+		stat: TitleStat.Crafts,
+	},
+	{
+		id: TitleId.Fortress,
+		name: "Fortress",
+		howTo: "Bring down 1,000 zombies with your turrets or drones.",
+		progressLabel: "Zombies your turrets brought down",
+		goal: FORTRESS_KILLS,
+		rarity: "epic",
+		track: "stat",
+		stat: TitleStat.MachineKills,
+	},
+	{
+		id: TitleId.BankJob,
+		name: "Bank Job",
+		howTo: "Crack 5 bank vaults.",
+		progressLabel: "Bank vaults cracked",
+		goal: BANK_JOB_VAULTS,
+		rarity: "epic",
+		track: "stat",
+		stat: TitleStat.Vaults,
+	},
+	{
+		id: TitleId.BestFriend,
+		name: "Best Friend",
+		howTo: "Survive 10 whole nights with a pet at your side.",
+		progressLabel: "Nights survived with a pet",
+		goal: BEST_FRIEND_NIGHTS,
+		rarity: "uncommon",
+		track: "stat",
+		stat: TitleStat.PetNights,
 		secret: true,
 	},
 ];
