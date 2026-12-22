@@ -90,7 +90,7 @@ const { showCredits } = require(join(SRC, "client/ui/credits.ts"));
 const { showTutorial, SCHEMES } = require(join(SRC, "client/ui/tutorial.ts"));
 const { showPause } = require(join(SRC, "client/ui/pauseMenu.ts"));
 const { popup } = require(join(SRC, "client/ui/popup.ts"));
-const { showRecords } = require(join(SRC, "client/ui/records.ts"));
+const { showStatistics } = require(join(SRC, "client/ui/statistics.ts"));
 const { showAchievements } = require(join(SRC, "client/ui/achievements.ts"));
 const GO = require(join(SRC, "client/onboarding/gameOver.ts"));
 const Fly = require(join(SRC, "client/view/townFlyover.ts"));
@@ -211,13 +211,13 @@ const WINDOWS = [
 		open: () => showPause(ctx, 0, {}),
 		frame: () => layer.FindFirstChild("Menu")?.FindFirstChild("Body")?.FindFirstChild("Panel"),
 	},
-	// the lobby's Records window (UI-12). Not here: the match scoreboard (MP-23) -- a HUD panel, not a screen: it
+	// the lobby's Statistics window (UI-23, Records joined into it). Not here: the match scoreboard (MP-23) -- a HUD panel, not a screen: it
 	// stands at the LEFT, so it never covers the survivor in the middle of the screen, and its place is checked by
 	// test:tables (on screen, under the bar, clear of the day clock, the console, the survivor and the thumbs)
 	{
-		name: "Records",
-		open: () => showRecords(ctx),
-		frame: () => layer.FindFirstChild("Records")?.FindFirstChild("Body")?.FindFirstChild("Window"),
+		name: "Statistics",
+		open: () => showStatistics(ctx).close,
+		frame: () => layer.FindFirstChild("Statistics")?.FindFirstChild("Body")?.FindFirstChild("Window"),
 	},
 	// the Shop and the Achievements, UI-07 windows since their polish (MON-06, UI-14): the shop's Back page and the
 	// achievements' dialog are gone

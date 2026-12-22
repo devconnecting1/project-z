@@ -1341,17 +1341,22 @@ section("9) em desenvolvimento: o publico ve a placa e um aviso; o desenvolvedor
 		const lobby = showLobby(ctx, handlers, status, "menu");
 		flush();
 		const plate = plateOf(lobby);
-		// UI-23: the Statistics plate sits right after Records, and the Leaderboard right after it
-		const records = layer
-			.FindFirstChild("Lobby")
-			.GetDescendants()
-			.find(d => /^Nav\d+$/.test(d.Name) && d.FindFirstChild("Title")?.Text === "Statistics");
+		// UI-23: the Leaderboard sits right after Achievements, and Statistics (Records joined into it) right after it
+		const navOf = title =>
+			layer
+				.FindFirstChild("Lobby")
+				.GetDescendants()
+				.find(d => /^Nav\d+$/.test(d.Name) && d.FindFirstChild("Title")?.Text === title);
+		const ach = navOf("Achievements");
+		const stats = navOf("Statistics");
 		check(
-			"a placa Leaderboard vem logo depois de Statistics (que vem depois de Records)",
+			"a placa Leaderboard vem logo depois de Achievements, e Statistics logo depois dela",
 			plate !== undefined &&
-				records !== undefined &&
-				Number(plate.Name.slice(3)) === Number(records.Name.slice(3)) + 1,
-			`${records?.Name} -> ${plate?.Name}`,
+				ach !== undefined &&
+				stats !== undefined &&
+				Number(plate.Name.slice(3)) === Number(ach.Name.slice(3)) + 1 &&
+				Number(stats.Name.slice(3)) === Number(plate.Name.slice(3)) + 1,
+			`${ach?.Name} -> ${plate?.Name} -> ${stats?.Name}`,
 		);
 		check("o publico: a placa diz 'In development'", plate?.FindFirstChild("Sub")?.Text === "In development");
 		const before = requests.length;

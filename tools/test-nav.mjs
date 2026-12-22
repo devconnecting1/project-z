@@ -37,7 +37,7 @@
  *      AND RECORDS      achievement has a trigger on the SERVER (server/save/achievements.ts, reached from a server
  *                       file) and the client writes none (CON-04): a report cannot move one, the end-of-run kills are
  *                       the server's kill credit, Never die stops at ANY death; nothing of content outside Núcleo 1
- *                       is on view (CON-03); Records shows the save's real values.
+ *                       is on view (CON-03); Statistics shows the save's real values.
  *   6. STRINGS          every literal key the code asks lang.ts for is in LANG_TABLE; every text any of these screens
  *                       shows is a LANG_TABLE entry, made of entries and numbers, or a proper noun; no label is an
  *                       entry upper-cased in code (LOC-UPPER: translation is case-sensitive, capitals are their own
@@ -102,7 +102,7 @@ const { showLobby } = require(join(SRC, "client/ui/lobby.ts"));
 const { Backpack } = require(join(SRC, "client/ui/backpack.ts"));
 const { Hud } = require(join(SRC, "client/ui/hud.ts"));
 const { showRunSummary, showDaybreakWait } = require(join(SRC, "client/onboarding/gameOver.ts"));
-const REC = require(join(SRC, "client/ui/records.ts"));
+const STATS = require(join(SRC, "client/ui/statistics.ts"));
 const { ACHIEVEMENTS, AchievementId } = require(join(SRC, "shared/data/achievements.ts"));
 const Fly = require(join(SRC, "client/view/townFlyover.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
@@ -246,13 +246,13 @@ const SCREENS = [
 		needsLobby: true,
 	},
 	{
-		// a UI-07 window since the tables merge (client/ui/records.ts), no longer a popup
-		name: "Records (lobby)",
+		// UI-23: the Statistics window, which the old Records window joined (the owner, 2026-12-22)
+		name: "Statistics (lobby)",
 		phase: "lobby",
-		root: "Records",
+		root: "Statistics",
 		control: "Close",
 		open: () => {
-			findIn(layer.FindFirstChild("Lobby"), "Nav3").Activated.Fire();
+			findIn(layer.FindFirstChild("Lobby"), "Nav4").Activated.Fire();
 			flush();
 		},
 		selfClosing: true,
@@ -1736,31 +1736,32 @@ console.log("\n5) conquistas e recordes: o que a tela mostra e o que da para gan
 	lastInput.type = Enum.UserInputType.MouseMovement;
 	findIn(dialog, "Close").Activated.Fire();
 	flush();
-	nav(3).Activated.Fire();
+	nav(4).Activated.Fire();
 	flush();
-	const records = layer.FindFirstChild("Records");
-	// the window's own rows (client/ui/table.ts: a row is "Row<n>", its cells "Clabel" / "Cvalue"), against what
-	// recordRows(save) says the save holds -- All time (Best day, Level, Zombies put down, Titles earned) and
-	// This life (Life day, Nights survived in this life, Rebirths)
-	const recRows = REC.recordRows(save);
+	const stats = layer.FindFirstChild("Statistics");
+	// the window's own rows (client/ui/table.ts: a row is "Row<n>", its cells "Clabel" / "Cvalue") and its four cards,
+	// against what the save holds: This life (Life day, Nights survived in this life, Rebirths) and the bests (Best day,
+	// Level, Zombies put down, Bosses defeated), the old Records window's numbers
 	const shownRows = new Map(
-		records
+		stats
 			.GetDescendants()
 			.filter(d => /^Row\d+$/.test(d.Name))
 			.map(r => [findIn(r, "Clabel")?.Text, findIn(r, "Cvalue")?.Text]),
 	);
-	const wrongRecs = recRows.filter(r => shownRows.get(r.label) !== r.value);
-	check(
-		"Records: o recorde, o dia desta vida, o nivel e os Rebirths sao os do save",
-		// Map#size is a method under the Luau shims (see the LANG_COUNT comment above)
-		wrongRecs.length === 0 && shownRows.size() === recRows.length,
-		wrongRecs.map(r => `${r.label}: mostra "${shownRows.get(r.label)}", esperado "${r.value}"`).join("; ") ||
-			[...shownRows].map(([l, v]) => `${l}=${v}`).join(", "),
+	const life = STATS.statItems(save, k => k, 0, false).filter(i => !i.head);
+	const wrongLife = life.filter(r => shownRows.get(r.label) !== r.value);
+	const wrongBest = STATS.highlights(save).filter(
+		h => findIn(findIn(stats, `Card${h.key}`), "Value")?.Text !== h.value,
 	);
-	findIn(records, "Close").Activated.Fire();
+	check(
+		"Statistics: o dia desta vida, as noites, os Rebirths e os quatro recordes sao os do save",
+		life.length === 3 && wrongLife.length === 0 && wrongBest.length === 0,
+		[...wrongLife.map(r => `${r.label}: "${shownRows.get(r.label)}"`), ...wrongBest.map(h => h.key)].join("; "),
+	);
+	findIn(stats, "Close").Activated.Fire();
 	flush();
-	const lobbySub = findIn(nav(3), "Sub")?.Text;
-	check("...e a chapa Records diz o mesmo recorde", lobbySub === "Best day 12", lobbySub);
+	const lobbySub = findIn(nav(4), "Sub")?.Text;
+	check("...e a chapa Statistics diz o mesmo recorde", lobbySub === "Best day 12", lobbySub);
 	closeLobby();
 	save.achievements.fill(0);
 

@@ -16,7 +16,7 @@
  *
  *   1. THE MENU        no ticker and no survivor column; START (steel blue, bigger) then Shop, Wardrobe (Rooms
  *                      lives on the Survivor screen now, docs/ROOMS.md §8 decision 3),
- *                      Achievements, Records, Statistics (UI-23), Leaderboard (MON-08), How to play, Updates, Settings and Credits (iron), each its name, big and centred, and a
+ *                      Achievements, Leaderboard (MON-08), Statistics (UI-23, Records joined into it, a whole row), How to play, Updates, Settings and Credits (iron), each its name, big and centred, and a
  *                      subtitle only where it says something; the ten plates fit under the Town section; the stage draws the survivor (from the uploaded
  *                      characters' sheets, and flat without them); the menu counts no bosses (the Survivor's Stats do);
  *                      the game's name, LAST TOWN (client/ui/logo.ts): the flat text wordmark without the `wordmark`
@@ -886,9 +886,8 @@ const NAV = [
 	"Shop",
 	"Wardrobe",
 	"Achievements",
-	"Records",
-	"Statistics",
 	"Leaderboard",
+	"Statistics",
 	"How to play",
 	"Updates",
 	"Settings",
@@ -907,15 +906,15 @@ check(
 	`${((start.Size.X.Scale * start.Size.Y.Scale) / (nav[0].Size.X.Scale * nav[0].Size.Y.Scale)).toFixed(2)}x`,
 );
 check(
-	"depois dele, em coluna e nesta ordem: Shop, Wardrobe, Achievements, Records, Statistics, Leaderboard, How to play, Updates, Settings, Credits",
+	"depois dele, em coluna e nesta ordem: Shop, Wardrobe, Achievements, Leaderboard, Statistics, How to play, Updates, Settings, Credits",
 	nav.every((b, i) => b?.FindFirstChild("Title")?.Text === NAV[i]) &&
 		nav.every((b, i) => i === 0 || b.Position.Y.Scale >= nav[i - 1].Position.Y.Scale) &&
 		nav[0].Position.Y.Scale > start.Position.Y.Scale,
 	nav.map(b => b?.FindFirstChild("Title")?.Text).join(", "),
 );
 check(
-	"nenhuma placa Rooms no menu: os dez ladrilhos na ordem de leitura (o seguinte a direita na mesma fileira, ou na fileira de baixo)",
-	menuPage().FindFirstChild("Nav10") === undefined &&
+	"nenhuma placa Rooms no menu: os nove ladrilhos na ordem de leitura (o seguinte a direita na mesma fileira, ou na fileira de baixo)",
+	menuPage().FindFirstChild("Nav9") === undefined &&
 		nav.every(
 			(b, i) =>
 				shown(b) &&
@@ -936,7 +935,7 @@ check(
 	menuPage().FindFirstChild("Release")?.Text,
 );
 check(
-	"ladrilhos (o redesign de 2026-12-21): duas colunas de cinco, cada um so com o nome, grande e no centro (sem icone: o dono, 2026-12-22)",
+	"ladrilhos (o redesign de 2026-12-21): duas colunas, Statistics numa fileira inteira, cada um so com o nome, grande e no centro (sem icone: o dono, 2026-12-22)",
 	start.FindFirstChild("Icon") === undefined &&
 		nav.every(
 			b =>
@@ -956,22 +955,21 @@ const subOf = b =>
 		? b.FindFirstChild("Sub")?.Text
 		: undefined;
 check(
-	"subtitulo so onde diz algo: os pacotes esperando (nenhum aqui), a colecao, as conquistas, o recorde (Statistics e Leaderboard, abertos ao desenvolvedor, nenhum)",
+	"subtitulo so onde diz algo: os pacotes esperando (nenhum aqui), a colecao, as conquistas, o Leaderboard nenhum, o recorde no Statistics",
 	(subOf(nav[0]) ?? "") === "" &&
 		!dotOn(nav[0]) &&
 		/^\d+ \/ \d+$/.test(subOf(nav[1]) ?? "") &&
 		/^\d+ \/ \d+$/.test(subOf(nav[2]) ?? "") &&
-		subOf(nav[3]) === `Best day ${save.bestDay}` &&
-		(subOf(nav[4]) ?? "") === "" &&
-		(subOf(nav[5]) ?? "") === "" &&
-		nav.slice(6, 7).every(b => b.FindFirstChild("Sub") === undefined) &&
-		nav.slice(8).every(b => b.FindFirstChild("Sub") === undefined),
+		(subOf(nav[3]) ?? "") === "" &&
+		subOf(nav[4]) === `Best day ${save.bestDay}` &&
+		nav.slice(5, 6).every(b => b.FindFirstChild("Sub") === undefined) &&
+		nav.slice(7).every(b => b.FindFirstChild("Sub") === undefined),
 	nav.map(b => subOf(b) ?? "-").join(" | "),
 );
 // the Updates plate (UI-16): NEW until the newest update has been read, then nothing; its click opens the window, and
 // closing it (reading it) takes the NEW away from the plate behind it
-check("a placa Updates diz NEW enquanto a atualizacao nao foi lida", subOf(nav[7]) === "NEW", String(subOf(nav[7])));
-nav[7].Activated.Fire();
+check("a placa Updates diz NEW enquanto a atualizacao nao foi lida", subOf(nav[6]) === "NEW", String(subOf(nav[6])));
+nav[6].Activated.Fire();
 check(
 	"...e abre a janela Updates (sobre o lobby, que segue de pe)",
 	ctx.uiLayer.FindFirstChild("Updates") !== undefined && lobbyRoot() !== undefined,
@@ -983,12 +981,12 @@ ctx.uiLayer
 	?.Activated.Fire();
 check(
 	"fechar a janela e le-la: a placa nao diz mais NEW e a janela some",
-	ctx.uiLayer.FindFirstChild("Updates") === undefined && (subOf(nav[7]) ?? "") === "",
-	String(subOf(nav[7])),
+	ctx.uiLayer.FindFirstChild("Updates") === undefined && (subOf(nav[6]) ?? "") === "",
+	String(subOf(nav[6])),
 );
 save.settings.seenUpdate = 0;
 lobby.refresh(status());
-check("(devolve o save ao de antes: NEW de novo)", subOf(nav[7]) === "NEW");
+check("(devolve o save ao de antes: NEW de novo)", subOf(nav[6]) === "NEW");
 check("START de um save novo nao tem subtitulo", !shown(start.FindFirstChild("Sub")));
 // the stage's survivor (SurvivorPreview), both ways the world draws one: from the characters' sheets (ART-09: the
 // body's cell of the outfit worn -- none, so the plain rows of survivorsA -- and the dagger's cell), and without them
@@ -1029,7 +1027,7 @@ check(
 	`${townCell(0).FindFirstChild("Value").Text} / ${townCell(1).FindFirstChild("Value").Text}`,
 );
 check(
-	"o menu nao conta chefes: eles moram nas Stats da tela Survivor e no Records (CON-03: os chefes estao no jogo)",
+	"o menu nao conta chefes: eles moram nas Stats da tela Survivor e no Statistics (CON-03: os chefes estao no jogo)",
 	texts(menuPage()).every(t => !/boss/i.test(t)),
 );
 // the owner, 2026-09-23: the opaque band behind the header read as a black strip cut across the town
@@ -1801,7 +1799,7 @@ Workspace.SetAttribute("pz_server_kind", "private");
 flush();
 lobby.refresh(status());
 {
-	// MON-08, UI-23: ten plates under START (the Rooms plate moved to the Survivor screen) end inside the Town
+	// MON-08, UI-23: nine plates in five rows under START (Records joined Statistics, which takes a whole row) (the Rooms plate moved to the Survivor screen) end inside the Town
 	// section's bottom edge (32 + 4 per plate, as eleven at 29 + 3, nine at 36 + 4 and eight at 41 + 4 did: the column
 	// never grows past the section beside it)
 	lobby.refresh(status({ hosted: true }));
@@ -1811,8 +1809,8 @@ lobby.refresh(status());
 	const bottom = g => (g.Position.Y.Scale + g.Size.Y.Scale) * 630;
 	const town = deep(menuPage(), "Town");
 	check(
-		"o menu nao tem mais a placa Rooms, e as dez placas terminam dentro da secao Town",
-		plates.length === 10 &&
+		"o menu nao tem mais a placa Rooms, e as nove placas terminam dentro da secao Town",
+		plates.length === 9 &&
 			plates.every(g => shownIn(g, menuPage())) &&
 			plates.every(g => g.FindFirstChild("Title").Text !== "Rooms") &&
 			plates[0].FindFirstChild("Title").Text === "Shop" &&

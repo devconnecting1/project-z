@@ -1,3 +1,21 @@
+# Ponto de retomada (2026-12-22) — o que ficou para a próxima sessão
+
+Rodada do Claude Duet com o dono em 2026-12-22. **Merge e publicação no Roblox só com o "pode" do dono, a cada vez; nada foi publicado.** A publicação automática está desligada (o workflow `Publish to Roblox` só roda à mão).
+
+## Feito hoje (na main, cada um com o ok do dono)
+
+- **#131** 50 títulos (os antigos revistos); **#132** menu sem ícones nos ladrilhos; **#133** Loading novo (céu azul-noite, neve de pixel, nome com neve, progresso real, 5 s no mínimo; sem cidade, lua ou dica); **#134** neve fina no nome do menu; **#135** fonte mista (Press Start 2P em títulos, botões, abas, teclas e números; Roboto nas frases; tabelas em Roboto com números mono); **#136** títulos de seção a 16 px no celular.
+- **Este PR:** Records juntou-se ao Statistics (UI-23): uma placa larga no lobby, aberta a todos; quatro destaques (melhor dia, nível, zumbis, chefes), a Collection com barras, This life no topo da tabela, tocar numa linha explica o número no rodapé. `client/ui/records.ts` saiu.
+
+## O que falta (na ordem do dono)
+
+1. **Pets** (pedido de 2026-12-22: "Faz mais de 20 pets, verifica os pets atuais se precisa ou não melhorar"): (a) **redesenhar os 6 de hoje** (Pigeon, White pigeon, Eagle, Carolina, Malamute, Doberman: `shared/data/cosmetics.ts` `PET_EQUIP`, o desenho em `client/` por `PetLook`, a arte em `tools/gen-world-art.mjs`) e (b) **18 novos** (24 no total), no estilo de pixel art do jogo e nas regras ART / MON-04 do DESIGN_RULES, com imagens de antes × depois de cada parte antes de fechar. Nada começado.
+2. **Abrir a tabela completa do Statistics ao público** (`PUBLIC_FEATURES.stats`, hoje `false`): decisão do dono. Hoje o público vê os destaques, a Collection e This life; Account, Journey, Combat e Loot só o desenvolvedor.
+3. **Do dono, no Creator Hub:** conferir Server Size = 50 antes de publicar (pedido de 2026-12-21).
+4. **Celular:** no Statistics cada linha tem a altura de um polegar (tocar explica), então a tabela mostra umas 3 linhas por vez no 844 × 390. Se o dono achar pouco, a saída pensada é, no toque, levar os destaques para a coluna da Collection e dar à tabela a altura inteira.
+
+---
+
 # Ponto de retomada (2026-12-16) — onde cada PR parou
 
 Rodada feita pelo Claude Duet com o dono (o limite de uso da sessão nuvem tinha acabado). Ordem combinada: **#84 → #85 → #86**, depois trocada pelo dono (2026-12-16, 09:03): **a noite sem ondas (PR próprio) → as skins (PR próprio) → veículos variados + áudio → quarteirões (#85)**, um de cada vez, com aviso e imagens de antes × depois quando cada um termina. **Merge e publicação no Roblox só com o "pode" do dono, a cada vez** (nada foi publicado).

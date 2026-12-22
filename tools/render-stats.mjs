@@ -7,9 +7,10 @@
  *   node tools/render-stats.mjs --out <dir>
  *   PZ_SRC=<another checkout>/src node tools/render-stats.mjs --out <dir>/before
  *
- * Writes stats-<screen>-<w>x<h>.png: `top` (the list from Account on), `bottom` (scrolled to Combat and Loot), `search`
- * (what typing "shots" leaves) at 1365 x 567 (a wide PC window), and `phone` (the same window on touch, under the Roblox
- * bar) at 844 x 390.
+ * Writes stats-<screen>-<w>x<h>.png: `top` (the highlights, the Collection and the table from This life on), `bottom`
+ * (scrolled to Combat and Loot), `search` (what typing "shots" leaves), `picked` (a row picked: the footer explains it)
+ * and `public` (a player without the `stats` feature: This life alone) at 1365 x 567 (a wide PC window), and `phone`
+ * (the same window on touch, under the Roblox bar) at 844 x 390.
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -84,6 +85,10 @@ ctx.save.titleStats[TitleStat.Builds] = 47;
 ctx.save.zombieKills = 6120;
 ctx.save.bossKills = 9;
 ctx.save.bestDay = 44;
+ctx.save.day = 17;
+ctx.save.lifeNights = 16;
+ctx.save.deathCount = 1;
+ctx.save.level = 23;
 for (const i of [0, 1, 2, 3, 5, 9]) ctx.save.titles[i] = 1;
 for (const i of [0, 3, 4]) ctx.save.costumes[i] = 1;
 for (const i of [0, 1, 2, 3, 4, 6, 7, 8, 12]) ctx.save.achievements[i] = 1000;
@@ -93,6 +98,8 @@ const SHOTS = [
 	{ name: "top", size: [1365, 567, 0, false], query: "", scroll: 0 },
 	{ name: "bottom", size: [1365, 567, 0, false], query: "", scroll: 1e5 },
 	{ name: "search", size: [1365, 567, 0, false], query: "shots", scroll: 0 },
+	{ name: "picked", size: [1365, 567, 0, false], query: "", scroll: 0, pick: "playTime" },
+	{ name: "public", size: [1365, 567, 0, false], query: "", scroll: 0, publicView: true },
 	{ name: "phone", size: [844, 390, 36, true], query: "", scroll: 0 },
 ];
 for (const sc of SHOTS) {
@@ -101,9 +108,11 @@ for (const sc of SHOTS) {
 	UIS.MouseEnabled = !touch;
 	UIS.GetLastInputType = () => (touch ? Enum.UserInputType.Touch : Enum.UserInputType.MouseMovement);
 	setViewport(w, h, bar);
+	service("Players").LocalPlayer.SetAttribute("PZAdmin", sc.publicView !== true);
 	const win = W.showStatistics(ctx);
 	flush();
 	if (sc.query !== "") win.search(sc.query);
+	if (sc.pick !== undefined) win.table.select(sc.pick);
 	flush();
 	for (let i = 0; i < 3; i++) layoutGame(ui, ctx, 3);
 	if (sc.scroll > 0) {
