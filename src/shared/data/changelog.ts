@@ -63,6 +63,13 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "Danger zones",
+				items: [
+					"The farther you go from the centre of town, the tougher the dead: more health, harder hits and more XP for each. Five zones, out to the corners. The messages tell you when you cross into one.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Every town is different",
 				items: [
 					"What a town has is dealt from its seed, so two worlds are never the same town: the number of schools, hospitals, gas stations, parks and fire stations, and of every kind of shop, changes from one to the next. One town has a third bakery and no pawn shop, another two post offices and a single gun shop. Every town still has the shops a survivor cannot do without: medicine, food, tools, the law and two gun shops.",
