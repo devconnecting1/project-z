@@ -603,15 +603,17 @@ section("1) the rules: the server kind, the offer, the ticket, the gates, the pl
 			!W.playSoloFrom(undefined),
 		"Play solo from a public, private or Studio server; never from a solo town or an unknown server",
 	);
+	const cities = () => ["public", "solo", "room", "private", "studio", undefined].filter(k => W.cityFrom(k));
 	check(
-		!W.cityFrom("public") &&
-			W.cityFrom("solo") &&
-			W.cityFrom("room") &&
-			W.cityFrom("private") &&
-			W.cityFrom("studio") &&
-			W.cityFrom(undefined),
-		"docs/ROOMS.md §8 decision 3: the public server is only a meeting point (no city); every other server has one",
+		cities().length === 6,
+		"docs/ROOMS.md §8 decision 3 (27 Dec 2026): every server has a city, the public one too",
 	);
+	W.setPublicHasCity(false);
+	check(
+		cities().length === 5 && !W.cityFrom("public"),
+		"...the meeting point of 16 Dec, kept switched off: no city on the public server only",
+	);
+	W.setPublicHasCity(true);
 	check(
 		W.roomsFrom("public") &&
 			W.roomsFrom("private") &&
@@ -1204,13 +1206,22 @@ section("3) the real server: attributes, the offer, New town and Play solo, refu
 	const pD = s.join(dead, "dead");
 	s.run(1);
 	s.ask(pD, { k: "solo" });
-	// the public server is only a meeting point (docs/ROOMS.md §8 decision 3): no city holds the death here, so it
-	// goes with the survivor to their own town, where MP-21's choice is made
+	// the public server has its city, so the death is answered here first (MP-21)
+	check(
+		s.lastNotice(pD)?.why === "dead" && s.notices(pD).every(n => n.k !== "offer"),
+		"a dead survivor on the public server: the choice comes first, no trip and no offer",
+		JSON.stringify(s.lastNotice(pD)),
+	);
+	// as a meeting point (kept switched off) no city holds the death, so it goes with the survivor to their own town
+	W.setPublicHasCity(false);
+	s.run(31);
+	s.ask(pD, { k: "solo" });
 	check(
 		s.lastNotice(pD)?.s === "start" && s.notices(pD).every(n => n.k !== "offer"),
 		"a dead survivor on the meeting point: Play solo takes the death to their own town, and never offered",
 		JSON.stringify(s.lastNotice(pD)),
 	);
+	W.setPublicHasCity(true);
 
 	// a teleport that keeps failing
 	const unlucky = newUser();

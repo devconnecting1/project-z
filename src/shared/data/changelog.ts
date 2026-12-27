@@ -85,10 +85,10 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "new",
 				title: "Rooms",
 				items: [
-					"Rooms live on the Survivor screen. The server you join first is where survivors meet: there is no town on it, so Rooms is the main button there. Create a room (public, friends only or private with a code) or join one: a room holds up to 4 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server.",
+					"Rooms live on the Survivor screen. The server you join first has a town of its own: enter the city there to fight and level up, or open a room. Create one (public, friends only or private with a code) or join one: a room holds up to 4 survivors. The list is global: it shows the public rooms of every server.",
 					"The Rooms window shows how many survivors are playing right now across the whole game, and where: in lobbies, in public rooms and in private ones (friends, private rooms and towns of your own).",
 					"When the countdown ends, the whole room travels together to a new town on a server of its own, at day 1 with a new life for everyone, and everybody starts at the same spot. Nobody else can join that town while you play, except a survivor of the room who dropped and comes back.",
-					"A room of one takes you to a town of your own on the day your life has reached; this replaces the Play solo button. In a town of your own or a room's town, the Survivor screen shows Enter the city. On a private server Rooms sits beside Home and Enter the city.",
+					"A room of one takes you to a town of your own on the day your life has reached; this replaces the Play solo button. In a town of your own or a room's town, the Survivor screen shows Enter the city. On the first server and on a private one, Rooms sits beside Home and Enter the city. A town holds six survivors at once.",
 					"Rooms are open to everyone. The Rooms plate and Restart town left the main menu; the Servers list stays there to find your friends.",
 				],
 			},

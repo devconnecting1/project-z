@@ -100,6 +100,11 @@ export interface SurvivorState {
 	meeting?: boolean;
 	/** the survivor is in a room (client/net/roomsClient.ts): on the meeting point the note says so */
 	inRoom?: boolean;
+	/**
+	 * The city already holds every body it can (MAX_PLAYERS): a public server may hold more players than its city, and
+	 * whoever entered now would stand in it without a body
+	 */
+	cityFull?: boolean;
 }
 
 export interface SurvivorHandlers {
@@ -179,7 +184,7 @@ const SLOT_KEYS = ["WEAPON", "CLOTHES", "HAND", "GUN", "OUTFIT", "PET"];
 
 const HELP_TEXT = [
 	"Your survivor as everyone sees them, how long this life has lasted and what you carry.",
-	"The server you join first is where survivors meet: open a room or join one to play.",
+	"The server you join first has its own town: fight there to level up, or open a room to gather a group.",
 	"Rooms: alone, you go to a town of your own on the day this life has reached. With others, a new life begins at day 1 for the whole group.",
 	"In a town, Enter the city to play. The town keeps its own day, shared by everyone on its server.",
 	"When a run is over: Rebirth wakes you now for coins, waiting for daybreak is free and keeps this life, and New game starts a new life at day 1.",
@@ -239,6 +244,8 @@ export class SurvivorScreen {
 	private readonly rebirth: TextButton;
 	/** the MP-21 row as it is laid out now: 2 (New game | Rebirth) or 3 buttons (with Wait); 0 = not yet */
 	private rowCount = 0;
+	/** Enter the city says why instead of entering (SurvivorState.cityFull) */
+	private cityFull = false;
 	private state: SurvivorState = { run: "fresh", hosted: false };
 
 	constructor(parent: Instance, ctx: GameContext, handlers: SurvivorHandlers) {
@@ -516,6 +523,10 @@ export class SurvivorScreen {
 		const ctx = this.ctx;
 		const tr = this.tr;
 		const handlers = this.handlers;
+		if (this.cityFull) {
+			toast(ctx, tr("The city is full right now. Try again soon, or make a room."), "error");
+			return;
+		}
 		if (!ctx.save.tutorialDone && !ctx.save.runOver) {
 			popup(ctx, tr("How to play"), nl(tr("Do you want to#watch the tutorial?")), [
 				{
@@ -653,6 +664,8 @@ export class SurvivorScreen {
 		setVisible(this.newGame, over);
 		setVisible(this.wait, canWait);
 		setVisible(this.rebirth, over);
+		// a suspended run already has its place
+		this.cityFull = state.cityFull === true && state.run !== "suspended";
 		const lines: Array<string> = [];
 		if (over) {
 			this.layoutRow(canWait ? 3 : 2);
@@ -683,6 +696,7 @@ export class SurvivorScreen {
 			if (last.size() > 0) lines.push(last.join("  ·  "));
 		} else {
 			const day = state.worldDay ?? save.day;
+			if (this.cityFull) lines.push(tr("The city is full right now. Try again soon, or make a room."));
 			if (state.run === "newLife") {
 				this.enter.Text = tr("Enter the city");
 				lines.push(

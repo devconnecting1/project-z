@@ -58,11 +58,20 @@ export function playSoloFrom(kind: ServerKind | undefined): boolean {
 }
 
 /**
- * A city is entered on this server (docs/ROOMS.md §8 decision 3, the owner's rule of 16 Dec 2026): everywhere but the
- * public server, which is only a meeting point where groups form. Unknown (offline, an older server): yes.
+ * The public server is a town of its own again (the owner, 27 Dec 2026: "aquela cidade é melhor como lobby", with
+ * enemies to level up on; docs/ROOMS.md §8 decision 3). Off, it is the meeting point of 16 Dec 2026 -- no city entered
+ * there, Rooms the main action -- which is kept, and tested, for when the owner wants it back.
  */
+let publicHasCity = true;
+
+/** tools and tests only: false plays the meeting point */
+export function setPublicHasCity(on: boolean): void {
+	publicHasCity = on;
+}
+
+/** A city is entered on this server: everywhere, unless the public server is only a meeting point. Unknown: yes. */
 export function cityFrom(kind: ServerKind | undefined): boolean {
-	return kind !== "public";
+	return publicHasCity || kind !== "public";
 }
 
 /**

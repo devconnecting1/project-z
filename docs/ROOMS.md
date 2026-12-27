@@ -141,6 +141,12 @@ Game Settings → Places) é **32** (o lobby; uma partida de sala nunca recebe m
    menu, para achar os amigos. As salas abrem para todos (`features.ts` `rooms: true`). Fica para depois: o servidor
    ainda admite `EnterWorld` no público (os testes de integração usam o público como cidade) e a oferta de cidade nova
    continua no fio, só que o cliente não a mostra no ponto de encontro.
+   **Mudou em 2026-12-27 (dono: "aquela cidade é melhor como lobby", com inimigos para subir de nível):** o servidor
+   público volta a ter a cidade. A tela Survivor mostra Enter the city com Rooms ao lado, como num servidor privado, e um
+   morto responde à MP-21 ali antes de viajar. O ponto de encontro fica guardado, desligado
+   (`shared/match/matchWire.ts` `setPublicHasCity`). A cidade admite 6 corpos (§6): para todo mundo do servidor caber
+   nela, o **MaxPlayers do place** precisa ser 6, e só o dono muda isso no Creator Hub; enquanto for maior, quem chega com
+   a cidade cheia é avisado e fica no menu.
 4. **Quanto esperar.** **90 s por padrão**, escolha do anfitrião 30–120 s; sala de amigos e privada podem esperar mais
    (até 5 min) porque o anfitrião convida por fora.
 5. **Um segundo place?** **Não** (§2).

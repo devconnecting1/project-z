@@ -1704,6 +1704,20 @@ check(
 	"Rooms: sem o tipo do servidor publicado (um servidor antigo), nenhum botao, e o Enter fica",
 	roomsBtn() !== undefined && !shown(roomsBtn()) && shown(actionBtn("Enter")),
 );
+// the public server has its city again (27 Dec 2026): Enter the city and the rooms, like a private server
+const Wire = require(join(SRC, "shared/match/matchWire.ts"));
+Workspace.SetAttribute("pz_server_kind", "public");
+flush();
+lobby.refresh(status({ hosted: true }));
+check(
+	"no servidor publico: Enter the city e Rooms em ferro",
+	shown(actionBtn("Enter")) && shown(roomsBtn()) && variantOf(roomsBtn()) === "secondary",
+);
+Workspace.SetAttribute("pz_server_kind", undefined);
+flush();
+lobby.refresh(status({ hosted: true }));
+// the meeting point of 16 Dec 2026, kept switched off
+Wire.setPublicHasCity(false);
 r = measure(() => {
 	Workspace.SetAttribute("pz_server_kind", "public");
 	flush();
@@ -1749,6 +1763,7 @@ check("...e o mesmo com uma vida nova esperando", shown(roomsBtn()) && !shown(ac
 save.runOver = false;
 lobby.refresh(status({ hosted: false }));
 check("offline (sem servidor): sem Rooms, com Enter", !shown(roomsBtn()) && shown(actionBtn("Enter")));
+Wire.setPublicHasCity(true);
 for (const kind of ["solo", "room"]) {
 	Workspace.SetAttribute("pz_server_kind", kind);
 	flush();
@@ -2015,6 +2030,7 @@ for (const [w, h, inset, label] of SCREENS) {
 	setScreen(w, h, inset);
 	for (const [page, st, keeper, kind] of LAYOUT_STATES) {
 		service("Players").LocalPlayer.SetAttribute("pz_town_keeper", keeper === true ? true : undefined);
+		Wire.setPublicHasCity(!page.includes("ponto de encontro"));
 		Workspace.SetAttribute("pz_server_kind", kind ?? "private");
 		flush();
 		save.runOver = st.run === "over";
@@ -2042,6 +2058,7 @@ for (const [w, h, inset, label] of SCREENS) {
 	}
 }
 setScreen(1120, 630);
+Wire.setPublicHasCity(true);
 service("Players").LocalPlayer.SetAttribute("pz_town_keeper", undefined);
 Workspace.SetAttribute("pz_server_kind", "private");
 flush();
