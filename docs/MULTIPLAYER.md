@@ -1,7 +1,7 @@
 # Last Town — Arquitetura multiplayer nativo
 
 > Status (2026-09-24): **implementado em boa parte** — F0 a F3 e quase toda a F4 estão no jogo (`MP_PHASE` = `WORLD_SERVER_PHASE` = 2: o servidor simula jogadores, horda, relógio, combate, itens, mochila, vida e morte), e da F5 estão o Play solo e a oferta de cidade nova (§7.4, `server/match/*`, MP-25). **Ainda não:** Espectar (D11), o canal `Self` (a carteira empurrada o substitui, §6.7), convidar amigos para a cidade própria (§7.4) e a cidade persistente do servidor privado (§7.5). Onde uma seção descreve o que o código faz, ela diz **Implementado**; o resto é o plano original (base: HEAD `9797780`).
-> Escopo: transformar o jogo (hoje, cada cliente simula o próprio mundo) em **mundo compartilhado por servidor, com simulação autoritativa no servidor**, até 6 jogadores, co-op sem PvP.
+> Escopo: transformar o jogo (hoje, cada cliente simula o próprio mundo) em **mundo compartilhado por servidor, com simulação autoritativa no servidor**, até 4 jogadores por cidade (eram 6 até 2026-12-27; os orçamentos abaixo foram medidos com 6), co-op sem PvP.
 > Regra de ouro herdada da bíblia (`docs/DESIGN_RULES.md`, P2): **sempre melhor que o original e fazendo sentido**. Em MP isso vira: _jogar sozinho continua exatamente como hoje_, e jogar em grupo acrescenta sem tirar nada.
 
 ---

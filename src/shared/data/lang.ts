@@ -995,14 +995,13 @@ export const LANG_TABLE: Array<string> = [
 	"Your new life wakes at first light",
 	"Delivered when you enter the city",
 	"The town keeps its own day. This life and your record count yours.",
-	"The city is full right now. Try again soon, or make a room.",
 	// the danger zones' notices (shared/data/zones.ts ZONE_NOTICES)
 	"Zone 1: the centre of town",
 	"Zone 2: the dead are stronger here",
 	"Zone 3: the dead are much stronger here",
 	"Zone 4: dangerous dead ahead",
 	"Zone 5: the deadliest part of town",
-	"Your survivor as everyone sees them, how long this life has lasted and what you carry.#The server you join first has its own town: fight there to level up, or open a room to gather a group.#Rooms: alone, you go to a town of your own on the day this life has reached. With others, a new life begins at day 1 for the whole group.#In a town, Enter the city to play. The town keeps its own day, shared by everyone on its server.#When a run is over: Rebirth wakes you now for coins, waiting for daybreak is free and keeps this life, and New game starts a new life at day 1.#Outfits and pets are in the Wardrobe. Everyone sees them, and they change nothing else.",
+	"Your survivor as everyone sees them, how long this life has lasted and what you carry.#The server you join first is where survivors meet: open a room or join one to play.#Rooms: alone, you go to a town of your own on the day this life has reached. With others, a new life begins at day 1 for the whole group.#In a town, Enter the city to play. The town keeps its own day, shared by everyone on its server.#When a run is over: Rebirth wakes you now for coins, waiting for daybreak is free and keeps this life, and New game starts a new life at day 1.#Outfits and pets are in the Wardrobe. Everyone sees them, and they change nothing else.",
 	// MP-21's three ways out on the Survivor screen: Rebirth now, the free wait (the same life), New game
 	"Wait for daybreak",
 	"Rebirth wakes you now, for coins. Waiting for daybreak is free and keeps this life.#New game starts a new life at day 1, woken at first light. Level, skills, coins and packs are kept.",

@@ -1192,11 +1192,11 @@ section("5b) the world its dead walked out of: it ends with somebody here, and W
 
 // ================================================================ 6: kills and the backpack
 
-section("6) 6 survivors x 400 killing blows: no event per kill, one SessionKills each on leaving", () => {
+section("6) 4 survivors x 400 killing blows: no event per kill, one SessionKills each on leaving", () => {
 	const s = bootServer();
 	const A = s.A;
 	const ps = [];
-	for (let i = 0; i < 6; i++) {
+	for (let i = 0; i < 4; i++) {
 		const pl = s.join(newUser(), `k${i}`);
 		s.immortal.add(pl);
 		ps.push(pl);
@@ -1225,13 +1225,13 @@ section("6) 6 survivors x 400 killing blows: no event per kill, one SessionKills
 	}
 	const phase2 = s.log.slice(n1);
 	const names = phase1.map(r => r.name);
-	info(`phase 1 (600 kills): ${phase1.length} events: ${names.filter((v, i) => names.indexOf(v) === i).join(", ")}`);
+	info(`phase 1 (400 kills): ${phase1.length} events: ${names.filter((v, i) => names.indexOf(v) === i).join(", ")}`);
 	check(
-		phase1.length <= 12 &&
+		phase1.length <= 8 &&
 			phase1.every(r => r.name === "First kill" || (r.kind === "custom" && r.name === A.EVENT.TitleEarned)),
-		"the first 600 kills: only each new player's First kill and each Horde Breaker title (≤ 2 per player)",
+		"the first 400 kills: only each new player's First kill and each Horde Breaker title (≤ 2 per player)",
 	);
-	check(phase2.length === 0, "the next 1800 kills: not one event", `${phase2.length}`);
+	check(phase2.length === 0, "the next 1200 kills: not one event", `${phase2.length}`);
 	// the backpack's decisions, through the simulation's own hook (server/main.server.ts wires it)
 	const sp0 = s.body(ps[0]);
 	const n2 = s.log.length;
@@ -1246,7 +1246,7 @@ section("6) 6 survivors x 400 killing blows: no event per kill, one SessionKills
 	s.run(2);
 	const kills = s.log.filter(r => r.kind === "custom" && r.name === A.EVENT.SessionKills);
 	check(
-		kills.length === 6 && kills.every(r => r.value === 400 && r.fields.CustomField01 === "Kills - 200+"),
+		kills.length === 4 && kills.every(r => r.value === 400 && r.fields.CustomField01 === "Kills - 200+"),
 		"leaving: one SessionKills per session, value 400, bucket 200+",
 		JSON.stringify(kills.map(r => r.value)),
 	);
@@ -1273,7 +1273,7 @@ section("6) 6 survivors x 400 killing blows: no event per kill, one SessionKills
 	);
 	const ended = s.log.filter(r => r.kind === "custom" && r.name === A.EVENT.SessionEnded);
 	check(
-		ended.length === 6 &&
+		ended.length === 4 &&
 			ended.every(
 				r =>
 					r.fields.CustomField01 === "Where - City" &&

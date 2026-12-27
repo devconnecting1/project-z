@@ -623,7 +623,7 @@ export interface SelfSnap {
 }
 
 /** (VEI-05) slot byte of another survivor: the slot below RIDE_SLOT_SCALE, the vehicle kind times it above */
-const RIDE_SLOT_SCALE = 32;
+const RIDE_SLOT_SCALE = 16;
 /**
  * (ITM-06, decision 20) the `weapon` byte of another survivor whose weapon is put away: empty hands. A value no WEAPONS
  * id takes, in the byte every record already had.
@@ -951,7 +951,7 @@ export function encodeSnapshot(snap: Snapshot): SnapshotEncodeResult {
 		if (own !== undefined && withSelf) writeSelf(w, own);
 		for (let i = 0; i < np; i++) writePlayer(w, players[i]);
 		for (let i = 0; i < nb; i++) writeBoss(w, bosses[i]);
-		// the fixed content is ≤ 352 B (24 survivors); only a tiny SNAP_MAX_BYTES could overflow it (nothing is sent then)
+		// the fixed content is ≤ 124 B; only a tiny SNAP_MAX_BYTES could overflow it (nothing is sent then)
 		if (w.failed()) {
 			return { parts: new Array<buffer>(), partZombies, dropped: players.size() + bosses.size() + nz };
 		}

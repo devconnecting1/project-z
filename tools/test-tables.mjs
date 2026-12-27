@@ -1000,20 +1000,9 @@ const roster = [
 		displayName: "Ana",
 		level: 5,
 		title: 0,
-		lifeDay: 5,
-		kills: 12,
-		life: LifeState.Dead,
-		you: false,
-	},
-	{
-		slot: 4,
-		userId: 23,
-		displayName: "NewOne",
-		level: 1,
-		title: 0,
 		lifeDay: 0,
 		kills: -1,
-		life: LifeState.Up,
+		life: LifeState.Dead,
 		you: false,
 	},
 ];
@@ -1107,7 +1096,7 @@ check(
 	"ordem padrao: dia desta vida, o maior primeiro",
 	rowsNow()
 		.map(b => cellText(b, "name"))
-		.join(",") === "Marta,Ana,Tester,Joao,NewOne",
+		.join(",") === "Marta,Tester,Joao,Ana",
 	rowsNow()
 		.map(b => cellText(b, "name"))
 		.join(","),
@@ -1142,13 +1131,13 @@ check(
 	const town = TOWNS.townNameOf(NET.netTownSeed());
 	check(
 		"o titulo da janela diz a cidade (o nome dela, da semente) e conta quem esta nela",
-		deep(board.panel, "Title").Text === `${town} · Survivors · 5 / ${MAX_PLAYERS}`,
+		deep(board.panel, "Title").Text === `${town} · Survivors · 4 / ${MAX_PLAYERS}`,
 		deep(board.panel, "Title").Text,
 	);
 }
 check(
 	"sem PlayerTally ainda: um traco, nunca 0",
-	cellText(byName("NewOne"), "lifeDay") === "–" && cellText(byName("NewOne"), "kills") === "–",
+	cellText(byName("Ana"), "lifeDay") === "–" && cellText(byName("Ana"), "kills") === "–",
 );
 check(
 	"a sua linha usa o anel claro (marcada), as outras o fio",
@@ -1238,7 +1227,7 @@ check(
 	"D-pad -> ordena por nivel",
 	board.table.sort().column === "level" &&
 		rowsNow()[0].FindFirstChild("Cname").Text === "Marta" &&
-		rowsNow().at(-1).FindFirstChild("Cname").Text === "NewOne",
+		rowsNow().at(-1).FindFirstChild("Cname").Text === "Joao",
 );
 deep(board.table.frame, "Headkills").Activated.Fire();
 flush();
@@ -1261,24 +1250,15 @@ const cycles = phase("placar: 50 aberturas e fechamentos", () => {
 });
 check("abrir e fechar nao cria nem destroi Instance", zero(cycles), cost(cycles));
 input.keyScoreboard = true;
+let left;
 const live = phase("placar aberto: 600 quadros com o roster mudando (abates, vidas, entradas e saidas)", () => {
 	for (let f = 0; f < 600; f++) {
 		setClock(7000 + f / 60);
 		roster[1].kills += f % 2;
 		roster[2].life = f % 120 < 60 ? LifeState.Downed : LifeState.Up;
-		if (f === 200)
-			roster.push({
-				slot: 5,
-				userId: 25,
-				displayName: "Late",
-				level: 2,
-				title: 0,
-				lifeDay: 1,
-				kills: 0,
-				life: LifeState.Up,
-				you: false,
-			});
-		if (f === 400) roster.pop();
+		// somebody leaves and comes back (a town holds MAX_PLAYERS, so nobody more can come)
+		if (f === 200) left = roster.pop();
+		if (f === 400) roster.push(left);
 		hud.update(hudState);
 	}
 });

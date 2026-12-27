@@ -921,14 +921,13 @@ Pick an item to try it on in the preview, then buy or wear it."
 ,,,Your new life wakes at first light
 ,,,Delivered when you enter the city
 ,,,The town keeps its own day. This life and your record count yours.
-,,,"The city is full right now. Try again soon, or make a room."
 ,,,Zone 1: the centre of town
 ,,,Zone 2: the dead are stronger here
 ,,,Zone 3: the dead are much stronger here
 ,,,Zone 4: dangerous dead ahead
 ,,,Zone 5: the deadliest part of town
 ,,,"Your survivor as everyone sees them, how long this life has lasted and what you carry.
-The server you join first has its own town: fight there to level up, or open a room to gather a group.
+The server you join first is where survivors meet: open a room or join one to play.
 Rooms: alone, you go to a town of your own on the day this life has reached. With others, a new life begins at day 1 for the whole group.
 In a town, Enter the city to play. The town keeps its own day, shared by everyone on its server.
 When a run is over: Rebirth wakes you now for coins, waiting for daybreak is free and keeps this life, and New game starts a new life at day 1.
@@ -1356,7 +1355,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,Constructions you built in the city.
 ,,,Medicines used.
 ,,,Beta 0.1.0
-,,,"The first Beta of Last Town: Zombie Survival, a top-down co-op zombie survival game for up to 24 survivors. Everything the game does is listed here: the town twice its first size, the full-screen map and the minimap, rooms, spectating, boss health bars, trees and cars that run out, a horde of people in the clothes they died in, statistics and a leaderboard, and what the game already had: the town, the zombies, survival, co-op and progress."
+,,,"The first Beta of Last Town: Zombie Survival, a top-down co-op zombie survival game for up to four survivors. Everything the game does is listed here: the town twice its first size, the full-screen map and the minimap, rooms, spectating, boss health bars, trees and cars that run out, a horde of people in the clothes they died in, statistics and a leaderboard, and what the game already had: the town, the zombies, survival, co-op and progress."
 ,,,A town twice the size
 ,,,"The map is 30,080 x 24,320 units (about 547 x 442 metres), up from 22,400 x 16,640: 1.96 times the area, with the same size of block, the same street widths and the same scale. Every new world is generated at the new size, in the lobby's flyover too."
 ,,,"15 blocks across and 12 down: 180 blocks, with 14 north-south roads and 11 east-west roads, and the two avenues still crossing downtown. A typical town has about 300 to 330 buildings, 240 to 280 of them houses, about 1,700 trees and about 350 to 410 cars."
@@ -1375,10 +1374,10 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"The map fills the whole screen, like a big-city map, at one fixed zoom that shows the streets around you: drag to look at other parts of the town, and the Center button brings you back. There is no zoom in or out. A Legend button opens and closes the legend."
 ,,,"The map shows only what a survivor already knows: never zombies, never what is inside a building. The town keeps running behind it. M, the X, Esc or B close it."
 ,,,"A minimap sits in the top-left corner of the HUD, with the streets and buildings and no trees, so it stays easy to read. It glides smoothly as you move, and your allies' dots move every frame too. Tap it to open the world map. A Minimap switch in Settings and in the world map brings it back after hiding it, and with the minimap hidden a small MAP plate in its corner opens the world map."
-,,,"Rooms live on the Survivor screen. The server you join first has a town of its own: enter the city there to fight and level up, or open a room. Create one (public, friends only or private with a code) or join one: a room holds up to 4 survivors. The list is global: it shows the public rooms of every server."
+,,,"Rooms live on the Survivor screen. The server you join first is where survivors meet: there is no town on it, so Rooms is the main button there. Create a room (public, friends only or private with a code) or join one: a room holds up to 4 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server."
 ,,,"The Rooms window shows how many survivors are playing right now across the whole game, and where: in lobbies, in public rooms and in private ones (friends, private rooms and towns of your own)."
 ,,,"When the countdown ends, the whole room travels together to a new town on a server of its own, at day 1 with a new life for everyone, and everybody starts at the same spot. Nobody else can join that town while you play, except a survivor of the room who dropped and comes back."
-,,,"A room of one takes you to a town of your own on the day your life has reached; this replaces the Play solo button. In a town of your own or a room's town, the Survivor screen shows Enter the city. On the first server and on a private one, Rooms sits beside Home and Enter the city. A town holds 24 survivors at once, and a room takes four."
+,,,"A room of one takes you to a town of your own on the day your life has reached; this replaces the Play solo button. In a town of your own or a room's town, the Survivor screen shows Enter the city. On a private server Rooms sits beside Home and Enter the city."
 ,,,Rooms are open to everyone. The Rooms plate and Restart town left the main menu; the Servers list stays there to find your friends.
 ,,,The horde was people
 ,,,"Walkers used to be people: they now wear the clothes they died in, such as office shirts, hospital scrubs, police and firefighter gear, aprons, hoodies, coveralls and T-shirts, so no two hordes look like copies. Big walkers wear them too."
@@ -1480,7 +1479,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"The Wardrobe is open to everyone: wear and buy costumes and pets there. The Shop, the Achievements and the earned titles are still being built, so they read In development for now and open to everyone when they are ready."
 ,,,What a bigger map means for a night
 ,,,"The horde and the loose items still follow the survivors, so how many zombies you meet near you is the same on any map size: the town is bigger, not more crowded around you."
-,,,"Crossing the town on foot takes about 140 seconds, up from about 100, so the bicycle and the motorcycle are worth much more. A group of six is farther apart: stay together, or use the map to find each other."
+,,,"Crossing the town on foot takes about 140 seconds, up from about 100, so the bicycle and the motorcycle are worth much more. A group is farther apart: stay together, or use the map to find each other."
 ,,,"There are about twice as many buildings to search, and the shops that matter (pharmacies, gun shops, supermarkets) are about twice as many too, so the contest for them is no worse than before."
 ,,,Fixes
 ,,,"The title screen is now the loading screen: it stays until the art and sounds, your save and the lobby's town are ready, with a thin bar and a line saying what it waits for, never less than a second and a half and never more than twelve seconds. A second, white copy of the name LAST TOWN no longer shows through the red letters."
@@ -1532,7 +1531,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"Hunger, health that only comes back after a while without damage, a compass and a GPS machine that show the way to your camp."
 ,,,"The Bag shows your items as pixel-art icons, and heal and eat plates let you use the best medicine or food without opening it."
 ,,,Co-op
-,,,"Up to 24 survivors per server, with no player-versus-player damage: bullets go through allies."
+,,,"Up to four survivors per town, with no player-versus-player damage: bullets go through allies."
 ,,,Revive a fallen ally by holding E next to them. A fallen survivor crawls and bleeds for 30 seconds.
 ,,,"Proximity chat (you hear whoever is close to you), a scoreboard on Q, name plates, a servers list in the lobby and rooms, where a room of one takes you to a town of your own."
 ,,,"The server is in charge of everything that matters: positions, damage, items, coins and building. Moving, aiming and shooting are predicted on your screen so they feel instant."

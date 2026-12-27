@@ -1252,7 +1252,7 @@ section("(f) a malicious payload is refused, never thrown, never moved (§8.1, �
 
 // ---------------------------------------------------------------- (g) cost per tick (§3.2, §12.2)
 
-section(`(g) cost of a full tick with ${CFG.MAX_PLAYERS} players (§3.2 budget: avg ≤ 3 ms, p95 ≤ 6 ms)`);
+section("(g) cost of a full tick with 6 players (§3.2 budget: avg ≤ 3 ms, p95 ≤ 6 ms)");
 
 {
 	const server = newServer();

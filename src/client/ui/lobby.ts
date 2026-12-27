@@ -829,7 +829,6 @@ export function showLobby(
 			rooms: status.hosted && roomsFrom(serverKind()),
 			meeting: status.hosted && !cityFrom(serverKind()),
 			inRoom: roomsClient().inRoom(),
-			cityFull: status.hosted && (numberAttr(IN_WORLD_ATTR) ?? 0) >= MAX_PLAYERS,
 		};
 	};
 	let handle: LobbyHandle;

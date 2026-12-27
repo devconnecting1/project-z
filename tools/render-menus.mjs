@@ -379,20 +379,6 @@ const SCREENS = [
 		},
 	},
 	{
-		// the public server's Survivor screen (docs/ROOMS.md §8): Enter the city, with the rooms beside Home
-		name: "survivor-public",
-		open: () => {
-			const Workspace = service("Workspace");
-			Workspace.SetAttribute("pz_server_kind", "public");
-			const lobby = showLobby(ctx, lobbyHandlers, { ...lobbyStatus, hosted: true }, "survivor");
-			flush();
-			return () => {
-				lobby.close();
-				Workspace.SetAttribute("pz_server_kind", undefined);
-			};
-		},
-	},
-	{
 		// the Updates window (UI-16): the lobby's Updates plate opens the patch notes, the newest entry chosen
 		name: "updates",
 		wrapText: true,
