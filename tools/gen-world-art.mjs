@@ -70,6 +70,7 @@ import { bloodArt, bloodAtlasModule, bloodSheet } from "./blood-art.mjs";
 import { treeArt, treeAtlasModule, treeSheet } from "./tree-art.mjs";
 import { townPropArt, townPropAtlasModule, townPropSheet } from "./town-prop-art.mjs";
 import { entranceArt, entranceAtlasModule, entranceSheet, SHEET_STYLES } from "./entrance-art.mjs";
+import { hubArt, hubAtlasModule } from "./hub-art.mjs";
 import { dilate, layoutText, TITLE_H } from "./title-font.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -86,6 +87,7 @@ const TOWN_PROP_TS_OUT = join(ROOT, "src", "client", "view", "townPropAtlas.ts")
 const TOWN_PROP_SHEET = join(ROOT, "docs", "art", "town-props-sheet.png");
 const ENTRANCE_TS_OUT = join(ROOT, "src", "client", "view", "entranceAtlas.ts");
 const ENTRANCE_SHEET = join(ROOT, "docs", "art", "entrances-sheet.png");
+const HUB_TS_OUT = join(ROOT, "src", "client", "view", "hubAtlas.ts");
 const SHEET = join(ROOT, "docs", "art", "world-art-sheet.png");
 /** world units per texel */
 const WORLD_TEXEL = 4;
@@ -2972,6 +2974,16 @@ function build() {
 		`the buildings' entrances: ${entrances.report.cells} cells of stoops, door leaves, frames and lintels, each side baked on its own (client/view/entranceArt.ts)`,
 		{ entrances },
 	);
+	// the lobby of a public server (DESIGN_RULES HUB-02): the gates, the stalls, the trunks, the plaza, and its two tiles
+	const hub = hubArt(Tex);
+	for (const [name, tex, description] of hub.tiles) add_(name, "tile", tex, description);
+	add_(
+		"hub",
+		"atlas",
+		hub.atlas,
+		`the lobby: ${hub.report.cells} cells of gates, stalls, trunks, plaza and pads (client/view/hubView.ts)`,
+		{ hub },
+	);
 	// the game's name (UI-10): the lobby's title and the splash, not the town -- uploaded with it all the same
 	const mark = wordmark();
 	add_(
@@ -3200,6 +3212,13 @@ function writeEntranceModule() {
 	console.log(`wrote ${ENTRANCE_SHEET} (${sheet.w}x${sheet.h})`);
 }
 
+/** src/client/view/hubAtlas.ts */
+function writeHubModule() {
+	const t = textures.find(x => x.hub !== undefined);
+	writeFileSync(HUB_TS_OUT, hubAtlasModule(t.hub, t.name));
+	console.log(`wrote ${HUB_TS_OUT} (${t.hub.report.cells} cells, atlas ${t.tex.w} x ${t.tex.h})`);
+}
+
 /** every texture magnified on one page, labelled, tiles shown 2 x 2 so the seams can be checked */
 function contactSheet() {
 	const zoom = 4;
@@ -3216,7 +3235,8 @@ function contactSheet() {
 				t.blood === undefined &&
 				t.trees === undefined &&
 				t.townProps === undefined &&
-				t.entrances === undefined,
+				t.entrances === undefined &&
+				t.hub === undefined,
 		)
 		.map(t => {
 			const reps = t.kind === "tile" || t.kind === "tileTint" ? 2 : 1;
@@ -3300,6 +3320,7 @@ if (!process.argv.includes("--assets")) {
 	writeTreeModule();
 	writeTownPropModule();
 	writeEntranceModule();
+	writeHubModule();
 	console.log(`world-art: ${textures.length} textures in ${OUT_DIR} (${(bytes / 1024).toFixed(1)} kB)`);
 	if (!process.argv.includes("--no-sheet")) contactSheet();
 }

@@ -8,6 +8,8 @@ import {
 	enforceSaveInvariants,
 	packPetOwned,
 	PlayerSaveData,
+	outfitLookOf,
+	petLookOf,
 	robuxPaid,
 	SAVE_LIMITS,
 	sanitizeClientReport,
@@ -69,6 +71,7 @@ import { grantWelcomePack } from "./config/experiments";
 import { MatchHost, readKind, startMatch } from "./match/matchHost";
 import { fallSendsHome } from "shared/match/matchWire";
 import { activeRooms, startRooms } from "./rooms/roomsHost";
+import { startHub } from "./hub/hubHost";
 import { soloWorldLog } from "./match/soloWorldLog";
 import { startLeaderboards } from "./board/boardServices";
 
@@ -2261,6 +2264,23 @@ if (mpHost !== undefined) {
  * plugs itself into both hosts, and owns everything else in its own modules.
  */
 startRooms({ match, host: () => mpHost, floodDrop: (player, malformed) => floodDrop(player, malformed) });
+
+// HUB-04: the square a public server's players walk in (who stands where, what gathers on each pad)
+if (match.kind === "public") {
+	startHub({
+		looksOf: player => {
+			const s = sessions.get(player);
+			if (s === undefined || s.closed || !s.loaded) return undefined;
+			return {
+				name: player.DisplayName,
+				outfit: outfitLookOf(s.save),
+				pet: petLookOf(s.save),
+				level: s.save.level,
+			};
+		},
+		floodDrop: (player, malformed) => floodDrop(player, malformed),
+	});
+}
 
 /*
  * MP-30 (the owner, 2026-12-18): every live server says how many are on it and what kind of place it is; a public
