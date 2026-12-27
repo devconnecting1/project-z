@@ -1213,7 +1213,9 @@ section("3) the real server: attributes, the offer, New town and Play solo, refu
 		JSON.stringify(s.lastNotice(pD)),
 	);
 	// as a meeting point (kept switched off) no city holds the death, so it goes with the survivor to their own town
-	W.setPublicHasCity(false);
+	// (the server was booted on a fresh module cache: its own instance of the wire module is the one to switch)
+	const Wire = require(join(SRC, "shared/match/matchWire.ts"));
+	Wire.setPublicHasCity(false);
 	s.run(31);
 	s.ask(pD, { k: "solo" });
 	check(
@@ -1221,7 +1223,7 @@ section("3) the real server: attributes, the offer, New town and Play solo, refu
 		"a dead survivor on the meeting point: Play solo takes the death to their own town, and never offered",
 		JSON.stringify(s.lastNotice(pD)),
 	);
-	W.setPublicHasCity(true);
+	Wire.setPublicHasCity(true);
 
 	// a teleport that keeps failing
 	const unlucky = newUser();

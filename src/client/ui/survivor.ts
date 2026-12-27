@@ -717,7 +717,9 @@ export class SurvivorScreen {
 				}
 			}
 		}
-		const text = lines.join("\n");
+		// in a room, that is the one thing to say: the room leaves on its own clock, whatever the city does
+		const waiting = state.inRoom === true && state.rooms === true && !over;
+		const text = waiting ? tr("You are in a room. Rooms shows who is in it and when it leaves.") : lines.join("\n");
 		this.write(this.note, text);
 	}
 
