@@ -94,9 +94,9 @@ servidor)}`. Toda mudança é um `UpdateAsync` cuja função é pura (`server/ro
 
 ## 6. Capacidade: 4 por sala (o servidor foi medido para 6)
 
-**Lobby: 32 jogadores** (pedido do dono, 2026-12-10: MaxPlayers do place = 32 no Creator Hub, `LOBBY_MAX`). **Atenção:
-a cidade de um servidor admite só `MAX_PLAYERS` = 6 corpos de uma vez** (`shared/net/mpConfig.ts`: slots, máscaras e o
-snapshot do protocolo): num lobby de 32, os outros esperam no lobby. Uma sala abre com
+**Lobby: 24 jogadores** (dono, 2026-12-27: "o lobby seria 20+ jogadores"; era 32 desde 2026-12-10, com a cidade
+admitindo só 6). **A cidade de um servidor admite `MAX_PLAYERS` = 24 corpos de uma vez** (`shared/net/mpConfig.ts`), e o
+MaxPlayers do place no Creator Hub deve ser o mesmo número: quem passar dele fica no menu sem corpo. Uma sala abre com
 `ROOM_SEATS = min(ROOM_MAX_SAFE, MAX_PLAYERS)` = **4 lugares** (`server/rooms/roomLogic.ts`; eram 6 enquanto a sala
 pedia 8: um 7º e um 8º membro nunca entrariam na cidade da partida).
 
@@ -144,9 +144,9 @@ Game Settings → Places) é **32** (o lobby; uma partida de sala nunca recebe m
    **Mudou em 2026-12-27 (dono: "aquela cidade é melhor como lobby", com inimigos para subir de nível):** o servidor
    público volta a ter a cidade. A tela Survivor mostra Enter the city com Rooms ao lado, como num servidor privado, e um
    morto responde à MP-21 ali antes de viajar. O ponto de encontro fica guardado, desligado
-   (`shared/match/matchWire.ts` `setPublicHasCity`). A cidade admite 6 corpos (§6): para todo mundo do servidor caber
-   nela, o **MaxPlayers do place** precisa ser 6, e só o dono muda isso no Creator Hub; enquanto for maior, quem chega com
-   a cidade cheia é avisado e fica no menu.
+   (`shared/match/matchWire.ts` `setPublicHasCity`). A cidade admite 24 corpos (§6): o **MaxPlayers do place** deve
+   ser 24, e só o dono muda isso no Creator Hub; enquanto for maior, quem chega com a cidade cheia é avisado e fica no
+   menu.
 4. **Quanto esperar.** **90 s por padrão**, escolha do anfitrião 30–120 s; sala de amigos e privada podem esperar mais
    (até 5 min) porque o anfitrião convida por fora.
 5. **Um segundo place?** **Não** (§2).

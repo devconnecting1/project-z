@@ -29,7 +29,7 @@ funcionava antes do surto.
 - **Interest management:** o cliente só recebe o que poderia ver (sem zumbi no escuro, sem interior com telhado fechado,
   sem conteúdo de loot): anti-wallhack (MP-07).
 - **A cidade é do servidor** (MP-26): uma semente, a mesma cidade para todos (0 byte de mapa na rede); gerada em fatias.
-- População por aglomerado: `S(k) = 1 + 0,5·(k − 1)`, teto de **150 zumbis + 2 chefes** (MP-09).
+- População por aglomerado: `S(k) = 1 + 0,5·(k − 1)`, teto de **150 zumbis + 2 chefes** (MP-09), repartido por cabeça quando há mais de 6 de pé.
 - Co-op sem PvP (MP-01): tiros atravessam aliados (exceção: explosão do zumbi-bomba, 50%); jogadores não colidem (MP-02).
   Derrubado: rasteja a 20%, sangra 30 s, aliado a ≤ 70 u segura E por 4 s (MP-03). Chat por proximidade (MP-17).
 - **Dia do mundo × dia da vida** (MP-20): o relógio é do servidor. Morreu: paga o Rebirth ou espera o amanhecer (MP-21).
@@ -82,7 +82,7 @@ Guardas de bem-estar (§15) vêm antes de qualquer experimento de retenção.
   badges, encomendas, desafios diários, espectar (P1-7), convidar amigos, ranking.
 - **Servidor × cliente e escala:** a divisão já está certa; chunks como sistema **não**; mapa maior pode, mas não agora.
   Pendentes: `SaveRequest` por lista de permissão, ritmar a geração da cidade, farol de aliado distante, prever o E.
-- **Servidores e dados:** `Players.MaxPlayers = 6` no dashboard, place de teste como experiência separada, Studio Access
+- **Servidores e dados:** `Players.MaxPlayers = 24` no dashboard, place de teste como experiência separada, Studio Access
   desligado na produção, `GetNetworkPing` para a rebobinagem.
 - **Desempenho:** o gargalo é o custo de desenho de milhares de `Frame`s; sem Luau paralelo; medir no MicroProfiler antes de mexer.
 - **UI, input, áudio, engine-apis:** auditorias com veredito por item (escala, 9-slice, gamepad, API de áudio nova, `buffer`).

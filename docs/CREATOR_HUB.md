@@ -1,7 +1,7 @@
 # Creator Hub: o que configurar, e por quê
 
 Decisões de configuração da experiência no Creator Hub, ancoradas no que o jogo **é**: **Last Town**, sobrevivência
-zumbi co-op 2D top-down, servidor autoritativo, **6 jogadores** por servidor (MP-01), sem pay-to-win, ainda privado.
+zumbi co-op 2D top-down, servidor autoritativo, **24 jogadores** por servidor (MP-01), sem pay-to-win, ainda privado.
 
 **Nomes de armazenamento: continuam "ProjectZ" — nunca renomeie.** O jogo se chamou **Project Z** até 2026-09-24
 e os identificadores guardados nasceram com esse nome. Eles **ficam** assim, de propósito, mesmo com o jogo chamado
@@ -32,7 +32,7 @@ O que o Open Cloud consegue mudar está marcado `[api]` — o resto é mão no p
 
 | Campo | Era | É | Por quê |
 | --- | --- | --- | --- |
-| `serverSize` | **50** | **6** | O host tem 6 vagas (`MAX_PLAYERS`). Com 50, do 7º jogador em diante a pessoa entra, fica no lobby e **nunca recebe corpo no mundo** — o servidor não tem slot. Era a configuração mais errada do painel. |
+| `serverSize` | **50** | **24** | O host tem 24 vagas (`MAX_PLAYERS`). Com 50, do 25º jogador em diante a pessoa entra, fica no lobby e **nunca recebe corpo no mundo** — o servidor não tem slot. Era a configuração mais errada do painel. |
 | `vrEnabled` | true | **false** | O jogo é desenhado em `ScreenGui` 2D. Em VR não há o que renderizar: o jogador entraria numa experiência quebrada. |
 
 Estado atual confirmado: `ageRating AGE_RATING_13_PLUS`, `voiceChatEnabled false`, `visibility PRIVATE`,
@@ -68,7 +68,7 @@ desktop/mobile/tablet/console habilitados.
 
 ### Places — **feito**
 
-`serverSize` = 6. Não mexa para cima sem mudar `MAX_PLAYERS` no código junto: os dois números **são o mesmo
+`serverSize` = 24. Não mexa para cima sem mudar `MAX_PLAYERS` no código junto: os dois números **são o mesmo
 número**, e se divergirem o sintoma é um jogador fantasma no lobby.
 
 ### Custom matchmaking — **só os dois atributos, sem sinal de dia por enquanto** (MP-25)
@@ -188,9 +188,8 @@ de exclusão**: com eles, o Roblox apaga sozinho as chaves de quem pediu.
       membros, e `u_<UserId>` → a sala, TTL de 5 a 15 min, renovado só enquanto a sala ou a partida existem). Dado
       efêmero que expira sozinho em minutos, nunca um data store: fica de fora do RTBF (o pedido diário chega depois que
       ele já sumiu).
-- [ ] **MaxPlayers do place = 32** (Game Settings → Places; pedido do dono de 2026-12-10, `LOBBY_MAX`): o lobby público
-      recebe até 32; a cidade de um servidor admite 6 corpos de cada vez (`MAX_PLAYERS`), e uma partida de sala só os
-      membros dela.
+- [ ] **MaxPlayers do place = 24** (Game Settings → Places; dono, 2026-12-27: "o lobby seria 20+ jogadores"): é o
+      número de corpos que a cidade admite (`MAX_PLAYERS`); uma partida de sala só recebe os membros dela (até 4).
 - [ ] **Uma chave de Open Cloud só para isto:** crie uma chave com **apenas** as permissões de data store —
       ler, listar, atualizar e apagar **entradas** — para o universo do jogo, restrita ao seu IP, e ponha no `.env`
       como `ROBLOX_ERASE_API_KEY`. É separada da `ROBLOX_API_KEY` do `publish` / `upload-art`: a chave que apaga
