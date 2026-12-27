@@ -18,6 +18,7 @@
  */
 import { MAP } from "shared/engine/mapColors";
 import { MapModel } from "shared/game/mapModel";
+import { MAX_PLAYERS } from "shared/net/mpConfig";
 import { WorldData } from "shared/game/world";
 import { MAX_LEVEL, MapCam, MapSpace, clampCam, dragBy, focusOn, scaleAt, worldRect, zoomAbout } from "./mapCamera";
 import { CHIPS, TownLayers, drawTown, makeTownLayers } from "./mapDraw";
@@ -49,7 +50,7 @@ interface Marks {
 	allies: Array<Frame>;
 }
 
-export const MAX_ALLIES = 5;
+export const MAX_ALLIES = MAX_PLAYERS - 1;
 
 function clampPx(v: number, lo: number, hi: number): number {
 	return math.clamp(math.round(v), lo, hi);

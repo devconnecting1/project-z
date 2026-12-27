@@ -2230,7 +2230,9 @@ section("(c2) the mid ring arrives at half the near ring's rate (§4.3 'em rodí
 
 // ================================================================ (d) bandwidth (§4.7, §12.2)
 
-section(`(d) bandwidth per client: 6 survivors, night, the horde at its ceiling, ${SECONDS} s of game`);
+section(
+	`(d) bandwidth per client: ${CFG.MAX_PLAYERS} survivors, night, the horde at its ceiling, ${SECONDS} s of game`,
+);
 {
 	const server = newWorldServer();
 	const cx = world.width / 2;

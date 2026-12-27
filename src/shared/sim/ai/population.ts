@@ -54,6 +54,8 @@ export const MP09_ZOMBIE_CAP = MAX_ZOMBIES;
 const DIRECTOR_TICK = 0.25;
 /** however hot the director runs, the ambient quota never drops under this (the town is never empty) */
 const AMBIENT_FLOOR = 3;
+/** past this many standing survivors the horde's ceiling is shared by head count, so no group goes without */
+const SHARE_FROM = 6;
 /** §3.5: survivors closer than this to each other are one cluster */
 export const CLUSTER_RADIUS = 1500;
 /** §3.5: a zombie counts against the cluster of the survivor it is nearest to, within this */
@@ -213,6 +215,8 @@ export class Population {
 	 * more — which, on a server that owns the horde, is a crash a player can cause by walking out.
 	 */
 	private clusterRoster = -1;
+	/** survivors standing at the last grouping (the head count the horde is shared by) */
+	private standing = 0;
 	private clusters: Array<Cluster> = [];
 	private readonly states = new Map<number, ClusterState>();
 
@@ -339,8 +343,10 @@ export class Population {
 		}
 		this.clusters.clear();
 		const byRoot = new Map<number, number>();
+		this.standing = 0;
 		for (let i = 0; i < n; i++) {
 			if (players[i].dead) continue;
+			this.standing += 1;
 			const root = find(i);
 			let idx = byRoot.get(root);
 			if (idx === undefined) {
@@ -416,11 +422,20 @@ export class Population {
 		return true;
 	}
 
+	/**
+	 * The most walkers this cluster may hold: the server's whole ceiling, or, in a crowded town (past SHARE_FROM
+	 * standing survivors), its members' share of it -- else the first groups fill MP-09 and the rest meet nobody.
+	 */
+	private share(c: Cluster): number {
+		if (this.standing <= SHARE_FROM) return MP09_ZOMBIE_CAP;
+		return math.max(AMBIENT_FLOOR, math.floor((MP09_ZOMBIE_CAP * c.members.size()) / this.standing));
+	}
+
 	/** the day's ambient quota for this cluster, after the director's adjustment and S(k) */
 	private ambientQuota(base: number, c: Cluster, dir: Dir.PaceDirector): number {
 		if (base <= 0) return 0;
 		const scaled = math.floor(base * c.scale * dir.ambientScale + 0.5);
-		return math.clamp(scaled, math.min(AMBIENT_FLOOR, base), MP09_ZOMBIE_CAP);
+		return math.clamp(scaled, math.min(AMBIENT_FLOOR, base), this.share(c));
 	}
 
 	private spawnAmbient(refs: Ctx.AiRefs, c: Cluster, st: ClusterState, dir: Dir.PaceDirector): void {
@@ -465,8 +480,8 @@ export class Population {
 	}
 
 	private spawnWave(refs: Ctx.AiRefs, c: Cluster, st: ClusterState): void {
-		// §3.5: the cluster's ceiling of walkers on the tide is 40·S(k)
-		if (c.walkers >= DESIGN.ZOMBIE_NUMBER_MAX * c.scale) return;
+		// §3.5: the cluster's ceiling of walkers on the tide is 40·S(k), within its share of a crowded town
+		if (c.walkers >= math.min(DESIGN.ZOMBIE_NUMBER_MAX * c.scale, this.share(c))) return;
 		const queues = refs.clock.waveQueues;
 		const i = this.activeWave(refs, queues);
 		if (i < 0) return;

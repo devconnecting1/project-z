@@ -38,6 +38,7 @@ import { buildingLift, isCivicType } from "shared/game/mapModel";
 import { TOWN } from "shared/engine/constants";
 import type { PlayerSaveData } from "shared/game/save";
 import { querySolids, Solid, WorldData } from "shared/game/world";
+import { MAX_PLAYERS } from "shared/net/mpConfig";
 import { allyMarks, netActive } from "../net/netClient";
 import { GAME, SURFACE, TEXT, THEME } from "./theme";
 import * as W from "./widgets";
@@ -93,7 +94,7 @@ const MAX_SPECIALS = 18;
 const MAX_LOTS = 24;
 /** the relief: a building's shadow is its height x the scale x this, to the lower right (the world map's, UI-15) */
 
-const MAX_ALLIES = 5;
+const MAX_ALLIES = MAX_PLAYERS - 1;
 const MARK = 7;
 
 /** the nearest camp solid (see CAMP_TAGS) to (x, y) anywhere in town, or undefined */

@@ -260,8 +260,11 @@ function tableHeight(rows: number): number {
 	return HEAD_H + 3 + 6 * 2 + rows * ROW_H + math.max(0, rows - 1) * 3;
 }
 
-/** the panel's height for MAX_PLAYERS rows */
-export const SCOREBOARD_H = cardHeaderHeight(TITLE_SIZE) + BAR_H + 6 + tableHeight(MAX_PLAYERS) + PAD;
+/** rows the panel shows at once: a town holds up to MAX_PLAYERS, and past these the list scrolls */
+export const VISIBLE_ROWS = math.min(MAX_PLAYERS, 6);
+
+/** the panel's height for VISIBLE_ROWS rows */
+export const SCOREBOARD_H = cardHeaderHeight(TITLE_SIZE) + BAR_H + 6 + tableHeight(VISIBLE_ROWS) + PAD;
 
 /** the pixel side a touch target may never go under (shared/engine/input.ts MIN_TOUCH_PX) */
 const MIN_TOUCH = 44;
@@ -413,7 +416,7 @@ export class Scoreboard {
 			x: PAD,
 			y: tableY,
 			w: TABLE_W,
-			h: tableHeight(MAX_PLAYERS),
+			h: tableHeight(VISIBLE_ROWS),
 			columns: SCORE_COLUMNS.map(c => ({ ...c, header: tr(c.header) })),
 			rowH: ROW_H,
 			headerH: HEAD_H,
@@ -429,8 +432,8 @@ export class Scoreboard {
 			empty: tr("Waiting for the town's list..."),
 			zIndex: z,
 		});
-		// a full town always fits (MAX_PLAYERS rows): the list never scrolls, and so it takes no touch or drag -- a
-		// thumb landing on the open board still reaches the stick and the aim pad under it
+		// a list that fits does not scroll, and so takes no touch or drag -- a thumb landing on the open board still
+		// reaches the stick and the aim pad under it. Past VISIBLE_ROWS survivors it scrolls (refresh turns it on)
 		this.table.list.frame.ScrollingEnabled = false;
 		this.table.list.frame.Active = false;
 		const options: Array<SortOption> = SORTS.map(([label, column, descending]) => ({
@@ -652,6 +655,13 @@ export class Scoreboard {
 		this.opts.source(this.entries);
 		this.writeCount();
 		this.table.setItems(this.entries);
+		// more survivors than rows: the list scrolls (and only then takes the touch)
+		const scrolls = this.entries.size() > VISIBLE_ROWS;
+		const list = this.table.list.frame;
+		if (list.ScrollingEnabled !== scrolls) {
+			list.ScrollingEnabled = scrolls;
+			list.Active = scrolls;
+		}
 	}
 
 	private apply(): void {

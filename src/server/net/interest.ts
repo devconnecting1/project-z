@@ -75,8 +75,8 @@ export interface InterestEntry {
 }
 
 /**
- * Remembers the ring of every (viewer, SURVIVOR) pair so `ringOf` can apply its hysteresis. With MAX_PLAYERS = 6
- * that is at most 36 entries, so a flat map keyed by viewer × MAX_PLAYERS + target is the cheapest thing that
+ * Remembers the ring of every (viewer, SURVIVOR) pair so `ringOf` can apply its hysteresis. With MAX_PLAYERS = 24
+ * that is at most 576 entries, so a flat map keyed by viewer × MAX_PLAYERS + target is the cheapest thing that
  * works.
  *
  * That key is only collision-free while the target is a SLOT (< MAX_PLAYERS). Zombies and bosses are addressed

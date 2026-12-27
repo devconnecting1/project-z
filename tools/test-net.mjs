@@ -465,7 +465,7 @@ test("mpConfig: values match the doc and the game data", () => {
 	eq("MP_PHASE", CFG.MP_PHASE, 2);
 	eq("SIM_HZ", CFG.SIM_HZ, 60);
 	near("TICK_DT", CFG.TICK_DT, 1 / 60, 1e-12);
-	eq("MAX_PLAYERS", CFG.MAX_PLAYERS, 6);
+	eq("MAX_PLAYERS", CFG.MAX_PLAYERS, 24);
 	eq("MAX_ZOMBIES", CFG.MAX_ZOMBIES, 150);
 	eq("MAX_BOSSES", CFG.MAX_BOSSES, 2);
 	eq("INPUT_MAX_BYTES", CFG.INPUT_MAX_BYTES, 28);
@@ -898,9 +898,9 @@ test("Snap: worst case of the doc fits 900 B per packet", () => {
 	}
 	eq("and the rest is what was dropped", flood.zombies.length - from, floodRes.dropped);
 	// players/bosses above the caps are dropped and counted too
-	const many = randSnapshot(9, 0, 5, true, false);
+	const many = randSnapshot(CFG.MAX_PLAYERS + 3, 0, 5, true, false);
 	const manyRes = P.encodeSnapshot(many);
-	eq("extra players and bosses dropped", manyRes.dropped, 9 - CFG.MAX_PLAYERS + (5 - CFG.MAX_BOSSES));
+	eq("extra players and bosses dropped", manyRes.dropped, 3 + (5 - CFG.MAX_BOSSES));
 	rnd = mulberry32(SEED);
 });
 

@@ -118,8 +118,12 @@ export const FX_FLUSH_EVERY_TICKS = SNAP_NEAR_EVERY_TICKS;
 
 // ---------------------------------------------------------------- players and caps (§0 D7, §3.5, §4.4)
 
-/** players per server (§0, Players.MaxPlayers is set by hand in the Creator Dashboard, §1.1) */
-export const MAX_PLAYERS = 6;
+/**
+ * Bodies one town holds (§0, MP-01): the public server's city is the lobby and takes 24; a room's match only ever
+ * receives its members (ROOM_MAX = 4, shared/rooms/roomWire.ts). Players.MaxPlayers is set by hand in the Creator
+ * Dashboard (§1.1) and should be this number: whoever joins past it has no body and waits on the menu.
+ */
+export const MAX_PLAYERS = 24;
 /** player slots are 0..MAX_PLAYERS-1, stable during the session (§4.4); this value means "no player" */
 export const SLOT_NONE = 255;
 /** hard server cap of live zombies (§3.5) and the admin override (§10: an admin's spawns may go past it, up to it) */

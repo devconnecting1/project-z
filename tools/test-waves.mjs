@@ -1727,6 +1727,50 @@ section(
 	);
 }
 
+// ================================================================ a crowded town (MAX_PLAYERS, MP-09)
+
+{
+	section(`a crowded town: ${CFG.MAX_PLAYERS} survivors apart, the horde's ceiling shared by head count`);
+	const host = newHost("alive", { seed: 7 });
+	const sim = host.sim;
+	const spots = [];
+	for (let i = 0; i < CFG.MAX_PLAYERS; i++) {
+		const sp = enter(host, `p${i}`);
+		host.immortal.add(sp.slot);
+		// a 6-wide grid over the town: everyone a group of one
+		sp.state.x = DESIGN.WORLD_W * (0.1 + 0.16 * (i % 6));
+		sp.state.y = DESIGN.WORLD_H * (0.14 + 0.24 * Math.floor(i / 6));
+		spots.push(sp);
+	}
+	sim.clock.day = 20;
+	sim.clock.setClock(17.9);
+	runUntil(host, 20, 20);
+	const near = spots.map(() => 0);
+	for (const z of sim.horde.zombies) {
+		let best = 0;
+		let bestD = Infinity;
+		spots.forEach((sp, i) => {
+			const d = Math.hypot(sp.state.x - z.x, sp.state.y - z.y);
+			if (d < bestD) {
+				bestD = d;
+				best = i;
+			}
+		});
+		near[best] += 1;
+	}
+	check(sim.horde.zombies.length <= CFG.MAX_ZOMBIES, `MP-09 holds (${sim.horde.zombies.length} zombies)`);
+	check(Math.min(...near) >= 1, `every survivor has dead around them (${near.join(" ")})`);
+	const serverPop = sim.horde.population;
+	const pop = serverPop.population ?? serverPop;
+	const lone = { members: [0] };
+	check(
+		pop.share(lone) === Math.floor(CFG.MAX_ZOMBIES / CFG.MAX_PLAYERS),
+		`a lone survivor's ceiling is their share (${pop.share(lone)})`,
+	);
+	pop.standing = 6;
+	check(pop.share(lone) === CFG.MAX_ZOMBIES, "six or fewer: the ceiling is the whole server's, as before");
+}
+
 // ---------------------------------------------------------------- verdict
 
 console.log(`\n${((Date.now() - started) / 1000).toFixed(1)} s`);
