@@ -231,7 +231,7 @@
  *     every client's build ghost asks whose house it stands in. The furniture a claim takes apart goes out as the
  *     SolidRemove of each piece -- static ids, which the mirror already resolves -- and a newcomer's WorldInit carries
  *     those SolidRemoves first, then one BuildingOwner per claimed house (server/sim/claims.ts `initAll`).
- * 30. (MP-32, allies on the map) One more world event, `PlayerPin{slot u8, x pos, y pos}`, 6 B with the tag: where a
+ * 30. (MP-32, allies on the map) One more world event, `PlayerPin{slot u8, x pos, y pos}`, 8 B with the tag: where a
  *     survivor stands, broadcast for every survivor once a second (server/net/replication.ts PIN_EVERY_TICKS), so a
  *     friend past the interest ring (§4.3, ~1,650 u) is still a mark on the minimap's edge and on the world map. Only
  *     the position: the body, its look and its shots stay inside the ring. Not a world state: a newcomer waits a
@@ -518,11 +518,11 @@ export function decodeInput(payload: unknown): InputPacket | undefined {
 
 export const SNAP_HEADER_BYTES = 8;
 export const SNAP_SELF_BYTES = 28;
-export const SNAP_PLAYER_BYTES = 12;
-export const SNAP_ZOMBIE_BYTES = 9;
+export const SNAP_PLAYER_BYTES = 14;
+export const SNAP_ZOMBIE_BYTES = 11;
 /** a zombie with `extra` (jump height, spitter head recoil) takes one more byte */
 export const SNAP_ZOMBIE_EXTRA_BYTES = 1;
-export const SNAP_BOSS_BYTES = 14;
+export const SNAP_BOSS_BYTES = 16;
 
 /** header `flags` */
 export const SnapFlag = {
@@ -951,7 +951,7 @@ export function encodeSnapshot(snap: Snapshot): SnapshotEncodeResult {
 		if (own !== undefined && withSelf) writeSelf(w, own);
 		for (let i = 0; i < np; i++) writePlayer(w, players[i]);
 		for (let i = 0; i < nb; i++) writeBoss(w, bosses[i]);
-		// the fixed content is ≤ 124 B; only a tiny SNAP_MAX_BYTES could overflow it (nothing is sent then)
+		// the fixed content is ≤ 156 B; only a tiny SNAP_MAX_BYTES could overflow it (nothing is sent then)
 		if (w.failed()) {
 			return { parts: new Array<buffer>(), partZombies, dropped: players.size() + bosses.size() + nz };
 		}
@@ -1716,7 +1716,7 @@ export const CLAIM_AWAY_WIRE = 254;
 
 /**
  * (MP-32) Where a survivor stands, for the minimap and the world map: broadcast for everyone once a second, so a
- * friend far beyond the interest ring is still on the maps. 6 B.
+ * friend far beyond the interest ring is still on the maps. 8 B.
  */
 export interface WPlayerPin {
 	t: typeof WorldEv.PlayerPin;

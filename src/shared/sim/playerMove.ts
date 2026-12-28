@@ -12,8 +12,8 @@
  * the wait before healing after a hit (shared/sim/vitals.ts, `stepVitals`).
  */
 import { DESIGN, TOWN } from "shared/engine/constants";
-import { clamp } from "shared/engine/vec2";
 import { moveActor, PLAYER_RADIUS } from "shared/game/physics";
+import { clampGround } from "shared/game/forest";
 import { maxHpOf, PlayerState, recalcMoveSpeed } from "shared/game/player";
 import { PlayerSaveData } from "shared/game/save";
 import { WorldData } from "shared/game/world";
@@ -21,13 +21,12 @@ import { aimOf, InputCommand, moveDirX, moveDirY, SPEED_SCALE } from "./types";
 import { stepRide } from "./vehicle";
 import { stepVitals } from "./vitals";
 
-/** the survivor never leaves [MARGIN, size − MARGIN] of the world */
+/** in a world with no forest (a test's), the survivor never leaves [MARGIN, size − MARGIN] */
 export const WORLD_MARGIN = 40;
 /**
- * How close to the world's edge a survivor may stand. An admin's noclip (docs/MULTIPLAYER.md §10) goes through walls,
- * never out of the town: the border forest is scenery nobody should stand in, and the clamp of everybody else
- * (WORLD_MARGIN) let a noclip body walk into it (the review of 8f50bc5, L4). A world too small for the border (a
- * test's) keeps the plain margin.
+ * How close to the edge of a world that HAS an edge a survivor may stand (a generated town has none: the forest goes
+ * on, MP-33, `clampGround`). An admin's noclip (docs/MULTIPLAYER.md §10) keeps to the border strip's inner line there
+ * (the review of 8f50bc5, L4); a world too small for the border (a test's) keeps the plain margin.
  */
 function edgeOf(world: WorldData, p: PlayerState): number {
 	if (p.noclip !== true) return WORLD_MARGIN;
@@ -91,8 +90,8 @@ export function stepPlayer(
 		const y0 = p.y;
 		crash = stepRide(world, p, save, cmd, dt);
 		const edge = edgeOf(world, p);
-		p.x = clamp(p.x, edge, world.width - edge);
-		p.y = clamp(p.y, edge, world.height - edge);
+		p.x = clampGround(world, p.x, world.width, edge);
+		p.y = clampGround(world, p.y, world.height, edge);
 		moved = math.sqrt((p.x - x0) * (p.x - x0) + (p.y - y0) * (p.y - y0));
 		walking = false;
 	} else {
@@ -122,8 +121,8 @@ export function stepPlayer(
 				: moveActor(world, p.x, p.y, PLAYER_RADIUS, mvx * dt, mvy * dt);
 		moved = math.sqrt((res.x - p.x) * (res.x - p.x) + (res.y - p.y) * (res.y - p.y));
 		const edge = edgeOf(world, p);
-		p.x = clamp(res.x, edge, world.width - edge);
-		p.y = clamp(res.y, edge, world.height - edge);
+		p.x = clampGround(world, res.x, world.width, edge);
+		p.y = clampGround(world, res.y, world.height, edge);
 		walking = moved > WALK_EPSILON && (wdx !== 0 || wdy !== 0);
 	}
 

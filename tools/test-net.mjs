@@ -339,16 +339,17 @@ test("codec: modular tick comparison (u16 wrap)", () => {
 });
 
 test("codec: quantization ranges and clamping", () => {
-	ok(WORLD_X * codec.POS_SCALE <= 65535, `world width ${WORLD_X} must fit u16 at 0.5 u`);
-	ok(WORLD_Y * codec.POS_SCALE <= 65535, `world height ${WORLD_Y} must fit u16 at 0.5 u`);
-	eq("quantPos(-5)", codec.quantPos(-5), 0);
-	eq("quantPos(1e9)", codec.quantPos(1e9), 65535);
-	eq("quantPos(NaN)", codec.quantPos(NaN), 0);
+	ok(WORLD_X <= codec.POS_MAX && WORLD_Y <= codec.POS_MAX, `a town of ${WORLD_X} x ${WORLD_Y} must travel`);
+	ok(codec.POS_MAX >= 4000000 && codec.POS_MIN <= -4000000, "the forest round the town travels too (MP-33)");
+	eq("a position behind the town's origin keeps its sign", codec.dequantPos(codec.quantPos(-5)), -5);
+	eq("quantPos(1e9) stops at the far end", codec.dequantPos(codec.quantPos(1e9)), codec.POS_MAX);
+	eq("quantPos(-1e9) stops at the near end", codec.dequantPos(codec.quantPos(-1e9)), codec.POS_MIN);
+	eq("quantPos(NaN) reads as 0", codec.dequantPos(codec.quantPos(NaN)), 0);
 	eq("quantAngle8(NaN)", codec.quantAngle8(NaN), 0);
 	eq("quantFrac8(-1)", codec.quantFrac8(-1), 0);
 	eq("quantFrac8(5)", codec.quantFrac8(5), 255);
 	for (let i = 0; i < 20000; i++) {
-		const x = rfloat(0, WORLD_X);
+		const x = rfloat(-WORLD_X * 4, WORLD_X * 4);
 		near("pos", codec.dequantPos(codec.quantPos(x)), x, POS_TOL);
 		const a = rfloat(-20, 20);
 		angNear("angle8", codec.dequantAngle8(codec.quantAngle8(a)), a, ANG8_TOL);
@@ -367,7 +368,7 @@ test("codec: quantization ranges and clamping", () => {
 	}
 	// quantized values survive a second round trip unchanged (decode → encode is stable)
 	for (let i = 0; i < 5000; i++) {
-		const q = rint(0, 65535);
+		const q = rint(0, 16777215);
 		eq("pos requant", codec.quantPos(codec.dequantPos(q)), q);
 		const q8 = rint(0, 255);
 		eq("angle8 requant", codec.quantAngle8(codec.dequantAngle8(q8)), q8);
@@ -810,7 +811,7 @@ function compareSnapshot(sent, got) {
 
 test("Snap: round trip, parts and quantization", () => {
 	for (let i = 0; i < 400; i++) {
-		const sent = randSnapshot(rint(0, 5), rint(0, 120), rint(0, 2), rbool());
+		const sent = randSnapshot(rint(0, CFG.MAX_PLAYERS - 1), rint(0, 120), rint(0, 2), rbool());
 		const res = P.encodeSnapshot(sent);
 		eq("nothing dropped", res.dropped, 0);
 		ok(res.parts.length >= 1 && res.parts.length <= CFG.SNAP_MAX_PARTS, "part count out of range");
@@ -830,9 +831,9 @@ test("Snap: round trip, parts and quantization", () => {
 });
 
 test("Snap: worst case of the doc fits 900 B per packet", () => {
-	// §4.2: 6 players (self + 5), 60 near zombies + 30 of the mid ring, 2 bosses ≈ 934 B → 2 parts
+	// §4.2: 4 players (self + 3), 60 near zombies + 30 of the mid ring, 2 bosses ≈ 1100 B → 2 parts
 	rnd = mulberry32(SEED + 1);
-	const worst = randSnapshot(5, 90, 2, true, true);
+	const worst = randSnapshot(CFG.MAX_PLAYERS - 1, 90, 2, true, true);
 	const res = P.encodeSnapshot(worst);
 	eq("nothing dropped in the worst case", res.dropped, 0);
 	eq("parts in the worst case", res.parts.length, 2);
@@ -845,18 +846,22 @@ test("Snap: worst case of the doc fits 900 B per packet", () => {
 	const got = decodeParts(res.parts);
 	compareSnapshot(worst, got);
 	sizes.push([
-		"Snap worst case (self + 5 players + 90 zombies + 2 bosses, 9 extras)",
+		"Snap worst case (self + 3 players + 90 zombies + 2 bosses, 9 extras)",
 		`${total} B in ${res.parts.length} parts (${res.parts.map(p => buffer.len(p)).join(" + ")})`,
-		"≈934 B + 8 B of the 2nd header (§4.2)",
+		"≈1100 B + 8 B of the 2nd header (§4.2)",
 	]);
 	// no extras: exactly the doc's number plus the extra header
-	const plain = randSnapshot(5, 90, 2, true, false);
+	const plain = randSnapshot(CFG.MAX_PLAYERS - 1, 90, 2, true, false);
 	for (const z of plain.zombies) delete z.extra;
 	const plainRes = P.encodeSnapshot(plain);
 	let plainTotal = 0;
 	for (const p of plainRes.parts) plainTotal += buffer.len(p);
-	eq("worst case without extras", plainTotal, 934 + P.SNAP_HEADER_BYTES);
-	sizes.push(["Snap worst case without extras", `${plainTotal} B in ${plainRes.parts.length} parts`, "934 B (§4.2)"]);
+	eq("worst case without extras", plainTotal, 1100 + P.SNAP_HEADER_BYTES);
+	sizes.push([
+		"Snap worst case without extras",
+		`${plainTotal} B in ${plainRes.parts.length} parts`,
+		"1100 B (§4.2)",
+	]);
 	// typical case (§4.7): day, 3 players, 25 visible zombies
 	const typical = randSnapshot(2, 25, 0, true, false);
 	for (const z of typical.zombies) delete z.extra;
@@ -865,10 +870,10 @@ test("Snap: worst case of the doc fits 900 B per packet", () => {
 	sizes.push([
 		"Snap typical (self + 2 players + 25 zombies)",
 		`${buffer.len(typRes.parts[0])} B`,
-		"8 + 28 + 24 + 225 = 285 B",
+		"8 + 28 + 28 + 275 = 339 B",
 	]);
 	// the admin cap (250 zombies) still fits in the 4 parts
-	const admin = randSnapshot(5, CFG.MAX_ZOMBIES_ADMIN, 2, true, false);
+	const admin = randSnapshot(CFG.MAX_PLAYERS - 1, CFG.MAX_ZOMBIES_ADMIN, 2, true, false);
 	const adminRes = P.encodeSnapshot(admin);
 	let adminTotal = 0;
 	for (const p of adminRes.parts) {
@@ -881,7 +886,7 @@ test("Snap: worst case of the doc fits 900 B per packet", () => {
 		"4 parts max (§4.2, decision 1)",
 	]);
 	// beyond that the extra entities are dropped, never truncated mid-packet
-	const flood = randSnapshot(5, 500, 2, true, false);
+	const flood = randSnapshot(CFG.MAX_PLAYERS - 1, 500, 2, true, false);
 	const floodRes = P.encodeSnapshot(flood);
 	eq("parts capped", floodRes.parts.length, CFG.SNAP_MAX_PARTS);
 	ok(floodRes.dropped > 0, "zombies past the last part must be counted as dropped");
@@ -906,7 +911,7 @@ test("Snap: worst case of the doc fits 900 B per packet", () => {
 
 test("Snap: snapshotBytes() matches the encoder", () => {
 	for (let i = 0; i < 200; i++) {
-		const nPlayers = rint(0, 5);
+		const nPlayers = rint(0, CFG.MAX_PLAYERS - 1);
 		const nZombies = rint(0, 150);
 		const nBosses = rint(0, 2);
 		const withSelf = rbool();
@@ -930,7 +935,7 @@ test("Snap: snapshotBytes() matches the encoder", () => {
 test("Snap: the ride fields (VEI-05) round-trip exactly and refuse what no vehicle can be", () => {
 	const moto = VEH.packRide({ kind: 2, heading: 12345, speed: 255 });
 	const self = { ...randSelf(), ride: moto };
-	const other = { ...randPlayer(5), ride: 1 };
+	const other = { ...randPlayer(3), ride: 1 };
 	const snap = { tick: 9, self, players: [other], zombies: [], bosses: [] };
 	const bytes = bytesOf(P.encodeSnapshot(snap).parts[0]);
 	eq(
@@ -941,7 +946,7 @@ test("Snap: the ride fields (VEI-05) round-trip exactly and refuse what no vehic
 	const d = P.decodeSnapshotPart(bufOf(bytes));
 	eq("self ride back", d?.self?.ride, moto);
 	eq("other's vehicle kind back", d?.players[0]?.ride, 1);
-	eq("other's slot back", d?.players[0]?.slot, 5);
+	eq("other's slot back", d?.players[0]?.slot, 3);
 	// the three bytes that were reserved: u16 (kind · 16384 + heading) then u8 speed
 	const at = P.SNAP_HEADER_BYTES + P.SNAP_SELF_BYTES - 3;
 	eq("ride u16 low byte", bytes[at], Math.floor(moto / 256) % 256);
@@ -970,9 +975,9 @@ test("Snap: the ride fields (VEI-05) round-trip exactly and refuse what no vehic
 		return P.decodeSnapshotPart(bufOf(b));
 	};
 	eq("slot byte 48 (kind 3) refused", withSlot(48), undefined);
-	eq("slot byte 38 (slot 6 on a motorcycle) refused", withSlot(38), undefined);
-	eq("slot byte 37 = slot 5 on a motorcycle", withSlot(37)?.players[0]?.ride, 2);
-	eq("slot byte 5 = slot 5 on foot", withSlot(5)?.players[0]?.ride, 0);
+	eq("slot byte 36 (slot 4 on a motorcycle) refused", withSlot(36), undefined);
+	eq("slot byte 35 = slot 3 on a motorcycle", withSlot(35)?.players[0]?.ride, 2);
+	eq("slot byte 3 = slot 3 on foot", withSlot(3)?.players[0]?.ride, 0);
 	// the encoder never writes a key the decoder would refuse
 	const bad = P.encodeSnapshot({ ...snap, self: { ...self, ride: 3 * VEH.HEADING_STEPS * 256 } });
 	eq("an invalid key is sent as on foot", P.decodeSnapshotPart(bad.parts[0])?.self?.ride, 0);
@@ -1070,14 +1075,19 @@ function randFxEvent() {
 		const hits = [];
 		const n = rint(0, 5);
 		for (let i = 0; i < n; i++) hits.push({ x: rx(), y: ry(), hit: rint(0, 4) });
-		return { t: P.FxType.Shot, slot: rbool() ? rint(0, 5) : CFG.SLOT_NONE, weapon: rint(0, 29), hits };
+		return {
+			t: P.FxType.Shot,
+			slot: rbool() ? rint(0, CFG.MAX_PLAYERS - 1) : CFG.SLOT_NONE,
+			weapon: rint(0, 29),
+			hits,
+		};
 	}
 	if (kind === P.FxType.ProjSpawn) {
 		return {
 			t: P.FxType.ProjSpawn,
 			projId: rint(0, 65535),
 			kind: rint(1, 5),
-			owner: rbool() ? rint(0, 5) : CFG.SLOT_NONE,
+			owner: rbool() ? rint(0, CFG.MAX_PLAYERS - 1) : CFG.SLOT_NONE,
 			x: rx(),
 			y: ry(),
 			angle: rang(),
@@ -1312,7 +1322,7 @@ function randWorldEvent(kind = rint(1, 19)) {
 				rot: rint(0, 3),
 				hp: rnd(),
 				state: rint(0, 7),
-				owner: rbool() ? rint(0, 5) : CFG.SLOT_NONE,
+				owner: rbool() ? rint(0, CFG.MAX_PLAYERS - 1) : CFG.SLOT_NONE,
 			};
 		case P.WorldEv.SolidRemove:
 			return { t: kind, id: rint(1, 2000000) };
@@ -1328,7 +1338,12 @@ function randWorldEvent(kind = rint(1, 19)) {
 		case P.WorldEv.PowerSet: {
 			// ELE-01..08: working, a level 0..3, a drone in the air -- which alone names the survivor it escorts
 			const state = rint(0, POW.POWER_STATE_MASK);
-			return { t: kind, id: dynId(), state, pilot: POW.powerFlying(state) ? rint(0, 5) : CFG.SLOT_NONE };
+			return {
+				t: kind,
+				id: dynId(),
+				state,
+				pilot: POW.powerFlying(state) ? rint(0, CFG.MAX_PLAYERS - 1) : CFG.SLOT_NONE,
+			};
 		}
 		case P.WorldEv.ItemAdd:
 			return {
@@ -1370,7 +1385,7 @@ function randWorldEvent(kind = rint(1, 19)) {
 		case P.WorldEv.PlayerJoined:
 			return {
 				t: kind,
-				slot: rint(0, 5),
+				slot: rint(0, CFG.MAX_PLAYERS - 1),
 				userId: rbool() ? rint(1, 9000000000) : -rint(1, 8),
 				name: pick(["Builder", "Zé do Caixão", "🧟 survivor", "", "x".repeat(40)]),
 				level: rint(1, 999),
@@ -1381,22 +1396,27 @@ function randWorldEvent(kind = rint(1, 19)) {
 		case P.WorldEv.PlayerProfile:
 			return {
 				t: kind,
-				slot: rint(0, 5),
+				slot: rint(0, CFG.MAX_PLAYERS - 1),
 				level: rint(1, 999),
 				outfit: rint(0, COS.OUTFIT_LOOK_MAX),
 				pet: rint(0, COS.PET_LOOK_MAX),
 				title: rint(0, TIT.TITLE_WIRE_MAX),
 			};
 		case P.WorldEv.PlayerLeft:
-			return { t: kind, slot: rint(0, 5) };
+			return { t: kind, slot: rint(0, CFG.MAX_PLAYERS - 1) };
 		case P.WorldEv.PlayerPin:
 			// MP-32: where a survivor stands, for the maps past the interest ring
-			return { t: kind, slot: rint(0, 5), x: rx(), y: ry() };
+			return { t: kind, slot: rint(0, CFG.MAX_PLAYERS - 1), x: rx(), y: ry() };
 		case P.WorldEv.PlayerTally:
 			// MP-23: the scoreboard's numbers -- this life's day (u16) and the zombies put down (u32, the save's ceiling)
-			return { t: kind, slot: rint(0, 5), lifeDay: rint(1, P.TALLY_DAY_MAX), kills: rint(0, P.TALLY_KILLS_MAX) };
+			return {
+				t: kind,
+				slot: rint(0, CFG.MAX_PLAYERS - 1),
+				lifeDay: rint(1, P.TALLY_DAY_MAX),
+				kills: rint(0, P.TALLY_KILLS_MAX),
+			};
 		case P.WorldEv.PlayerLife:
-			return { t: kind, slot: rint(0, 5), state: rint(0, 3) };
+			return { t: kind, slot: rint(0, CFG.MAX_PLAYERS - 1), state: rint(0, 3) };
 		case P.WorldEv.WorldReset: {
 			// MP-22: the new town's seed, the day the old one fell on, and the lives the server reset — each with the
 			// runRev its save is on now (the client takes it, never its own + 1)
@@ -1780,7 +1800,7 @@ test("World: the roster carries the title under the name, and nothing but a real
 	eq("other Announce kinds are untouched", boss?.events[0].arg, 900);
 });
 
-test("World: PlayerPin carries where a survivor stands, 6 B, and refuses a slot no server has (MP-32)", () => {
+test("World: PlayerPin carries where a survivor stands, 8 B, and refuses a slot no server has (MP-32)", () => {
 	for (let i = 0; i < 200; i++) {
 		const a = randWorldEvent(P.WorldEv.PlayerPin);
 		const d = P.decodeWorld(P.encodeWorld({ tick: 3, events: [a] }).packets[0]);
@@ -1789,7 +1809,7 @@ test("World: PlayerPin carries where a survivor stands, 6 B, and refuses a slot 
 	}
 	const pkt = P.encodeWorld({ tick: 3, events: [{ t: P.WorldEv.PlayerPin, slot: 2, x: 15000, y: 9000.5 }] })
 		.packets[0];
-	eq("PlayerPin size", buffer.len(pkt), 5 + 6);
+	eq("PlayerPin size", buffer.len(pkt), 5 + 8);
 	sizes.push(["World PlayerPin", `${buffer.len(pkt) - 5} B`, "slot, x, y: a friend on the maps (MP-32)"]);
 	const raw = bytesOf(pkt);
 	const badSlot = raw.slice();
@@ -2563,12 +2583,12 @@ test("Spectate (MP-28, note 27): versioned, 2 B ask / 3 B state, no slot C→S, 
 	eq("a state of another version", SW.decodeSpectateState(bufOf([SW.SPECTATE_KIND * 16 + 2, 1, 0])), undefined);
 	eq("encode a fraction", SW.encodeSpectateState({ target: 1.5, why: 0 }), undefined);
 	// the cycle: slot order, both ways, never the viewer, SLOT_NONE when nobody is eligible
-	const up = new Set([0, 2, 5]);
+	const up = new Set([0, 2, 3]);
 	const el = s => up.has(s);
-	eq("Next from nobody starts after the viewer's slot", SW.nextSpectateTarget(3, CFG.SLOT_NONE, 1, el), 5);
-	eq("…and wraps", SW.nextSpectateTarget(3, 5, 1, el), 0);
-	eq("Previous from nobody starts before the viewer's slot", SW.nextSpectateTarget(3, CFG.SLOT_NONE, -1, el), 2);
-	eq("…and wraps the other way", SW.nextSpectateTarget(3, 0, -1, el), 5);
+	eq("Next from nobody starts after the viewer's slot", SW.nextSpectateTarget(1, CFG.SLOT_NONE, 1, el), 2);
+	eq("…and wraps", SW.nextSpectateTarget(1, 3, 1, el), 0);
+	eq("Previous from nobody starts before the viewer's slot", SW.nextSpectateTarget(1, CFG.SLOT_NONE, -1, el), 0);
+	eq("…and wraps the other way", SW.nextSpectateTarget(1, 0, -1, el), 3);
 	eq(
 		"the viewer is never a target",
 		SW.nextSpectateTarget(2, 0, 1, s => s === 2),
@@ -2576,7 +2596,7 @@ test("Spectate (MP-28, note 27): versioned, 2 B ask / 3 B state, no slot C→S, 
 	);
 	eq(
 		"one standing: Next lands on it again",
-		SW.nextSpectateTarget(4, 1, 1, s => s === 1),
+		SW.nextSpectateTarget(3, 1, 1, s => s === 1),
 		1,
 	);
 	eq(
@@ -2587,7 +2607,7 @@ test("Spectate (MP-28, note 27): versioned, 2 B ask / 3 B state, no slot C→S, 
 	const order = [];
 	let at = CFG.SLOT_NONE;
 	for (let i = 0; i < 6; i++) order.push((at = SW.nextSpectateTarget(1, at, 1, el)));
-	eq("the cycle is stable (the same order every lap)", order.join(","), "2,5,0,2,5,0");
+	eq("the cycle is stable (the same order every lap)", order.join(","), "2,3,0,2,3,0");
 	// the rate the server keeps per player: a thumb's pace passes, a script does not
 	ok(SW.SPECTATE_RATE >= 2 && SW.SPECTATE_RATE <= 10, `SPECTATE_RATE ${SW.SPECTATE_RATE}/s`);
 	ok(SW.SPECTATE_BURST >= SW.SPECTATE_RATE, "the burst holds a second's presses");
@@ -2837,7 +2857,7 @@ test("stability: decode → encode → decode gives the same content", () => {
 
 test("bandwidth: measured sizes vs the estimates of §4.7", () => {
 	rnd = mulberry32(SEED + 2);
-	const worst = randSnapshot(5, 90, 2, true, true);
+	const worst = randSnapshot(CFG.MAX_PLAYERS - 1, 90, 2, true, true);
 	const worstBytes = P.encodeSnapshot(worst).parts.reduce((a, p) => a + buffer.len(p), 0);
 	const snapBps = worstBytes * CFG.SNAP_NEAR_HZ;
 	const docSnapBps = 720 + 1200 + 10800 + 5400 + 180 + 560; // §4.7 rows without Fx/deltas/overhead
@@ -2849,7 +2869,7 @@ test("bandwidth: measured sizes vs the estimates of §4.7", () => {
 	ok(snapBps < CFG.BANDWIDTH_WORST_BPS, `snapshots alone (${snapBps} B/s) must stay under the worst-case budget`);
 	// what the server ACTUALLY sends from F2 on: the replicator sorts by distance and cuts at SNAP_ZOMBIE_CAP,
 	// which is the knob that keeps a 150-strong horde inside two packets and inside the §4.7 budget
-	const capped = randSnapshot(5, CFG.SNAP_ZOMBIE_CAP, 2, true, true);
+	const capped = randSnapshot(CFG.MAX_PLAYERS - 1, CFG.SNAP_ZOMBIE_CAP, 2, true, true);
 	const cappedRes = P.encodeSnapshot(capped);
 	const cappedBytes = cappedRes.parts.reduce((a, p) => a + buffer.len(p), 0);
 	eq("nothing is dropped at the replicator's own cap", cappedRes.dropped, 0);
@@ -2874,7 +2894,7 @@ test("bandwidth: measured sizes vs the estimates of §4.7", () => {
 		"≈3 kB/s with the overhead (§4.7)",
 	]);
 	// the mid-ring-at-5-Hz lever of §4.7: half the mid zombies per snapshot
-	const lever = randSnapshot(5, 75, 2, true, true);
+	const lever = randSnapshot(CFG.MAX_PLAYERS - 1, 75, 2, true, true);
 	const leverBytes = P.encodeSnapshot(lever).parts.reduce((a, p) => a + buffer.len(p), 0);
 	sizes.push([
 		"Same case with the mid ring at 5 Hz (lever of §4.7)",
@@ -2885,7 +2905,7 @@ test("bandwidth: measured sizes vs the estimates of §4.7", () => {
 });
 
 test("throughput: encode/decode cost (indicative only — Node JIT, not Luau)", () => {
-	const snap = randSnapshot(5, 90, 2, true, true);
+	const snap = randSnapshot(CFG.MAX_PLAYERS - 1, 90, 2, true, true);
 	const rounds = 2000;
 	let t0 = process.hrtime.bigint();
 	let parts;

@@ -1944,7 +1944,9 @@ section("14) an admin reset drops the body the keeper held (BUG-1): no old hp, d
 	);
 	verify("...and nobody is waiting on a daybreak for them", t.s.host.lives.daybreakIn(d.UserId) === undefined);
 
-	// out of the world: the kept body is dropped too
+	// out of the world: the kept body is dropped too (a server holds four, MP-01: the first one leaves)
+	t.s.quit(alive);
+	t.s.run(6);
 	const k = t.s.join(newUser(), "kept");
 	armPistol(t.s.save(k), 30);
 	const spK = t.s.enter(k);
@@ -2596,7 +2598,7 @@ section("23) review L3: an audit line keeps what it says, and a stored line is n
 });
 
 section(
-	"24) review L4: noclip stays inside the town, and ending it deep inside a building always frees the body",
+	"24) review L4: noclip walks on into the forest, and ending it deep inside a building always frees the body",
 	() => {
 		const t = town();
 		const { TOWN } = require(join(SRC, "shared/engine/constants.ts"));
@@ -2609,8 +2611,8 @@ section(
 		}
 		const x = t.s.body(t.admin).state.x;
 		verify(
-			"P11: walking west with noclip for 6 s: held at the town's edge, out of the border forest",
-			x >= TOWN.BORDER + PLAYER_RADIUS - 1e-6,
+			"P11: walking west with noclip for 6 s: past the old edge and on into the forest (MP-33)",
+			x < TOWN.BORDER,
 			`x ${x.toFixed(0)} border ${TOWN.BORDER}`,
 		);
 		// no free ground within UNSTICK_SEARCH (a very big building): the body goes to a spawn point, never stays stuck

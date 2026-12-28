@@ -65,7 +65,8 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "new",
 				title: "Danger zones",
 				items: [
-					"The farther you go from the centre of town, the tougher the dead: more health, harder hits and more XP for each. Five zones, out to the corners. The messages tell you when you cross into one.",
+					"The farther you go from the centre of town, the tougher the dead: more health, harder hits and more XP for each. Five zones out to the town's corners, and past them it never stops. The messages tell you when you cross into one.",
+					"The town has no edge: an endless forest goes on in every direction, the same for everybody on your server. The two avenues carry on out of town as dirt trails, so you can find your way back.",
 				],
 			},
 			{

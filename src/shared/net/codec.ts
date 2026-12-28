@@ -36,8 +36,14 @@ const F32_MAX = 3.4028234663852886e38;
 
 /** position quantization: 2 steps per world unit (0.5 u) */
 export const POS_SCALE = 2;
-/** largest position that fits a u16 at 0.5 u */
-export const POS_MAX = 65535 / POS_SCALE;
+/**
+ * A position is a u24 at 0.5 u around this offset, so it can be negative: the forest round the town goes on in every
+ * direction (MP-33), and the u16 it used to be ended at 32 767 u.
+ */
+const POS_BIAS = 8388608;
+/** the farthest positions that travel */
+export const POS_MIN = -POS_BIAS / POS_SCALE;
+export const POS_MAX = (POS_BIAS - 1) / POS_SCALE;
 
 // ---------------------------------------------------------------- numbers
 
@@ -91,11 +97,12 @@ export function unwrapTick(wire: number, reference: number): number {
 // ---------------------------------------------------------------- quantization
 
 export function quantPos(v: number): number {
-	return roundClamp(v * POS_SCALE, 0, 65535);
+	// NaN reads as 0, the value of nothing in particular, not as the far end of the range
+	return roundClamp((v === v ? v : 0) * POS_SCALE, -POS_BIAS, POS_BIAS - 1) + POS_BIAS;
 }
 
 export function dequantPos(q: number): number {
-	return q / POS_SCALE;
+	return (q - POS_BIAS) / POS_SCALE;
 }
 
 /** absolute angle → u8 (256 steps; 45° = 32 steps, so the 8 keyboard directions are exact) */
@@ -289,8 +296,11 @@ export class NetWriter {
 		this.u16(wrapU16(v));
 	}
 
+	/** 3 bytes: the low 16 bits, then the high 8 */
 	pos(v: number): void {
-		this.u16(quantPos(v));
+		const q = quantPos(v);
+		this.u16(q % 65536);
+		this.u8(math.floor(q / 65536));
 	}
 
 	angle8(rad: number): void {
@@ -449,7 +459,8 @@ export class NetReader {
 	}
 
 	pos(): number {
-		return dequantPos(this.u16());
+		const low = this.u16();
+		return dequantPos(this.u8() * 65536 + low);
 	}
 
 	angle8(): number {

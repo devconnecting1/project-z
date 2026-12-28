@@ -1715,6 +1715,11 @@ section(
 			Z.zoneDamage(1) === 1 &&
 			Z.zoneExp(1) === 1,
 	);
+	check(
+		"past the town the zones go on without end (MP-33), and the town itself stops at its last",
+		at(10 * Z.ZONE_STEP, 0) === 11 && at(1e6, 0) > 100 && at(-W0 / 2, -H0 / 2) === Z.ZONE_MAX,
+		`${at(10 * Z.ZONE_STEP, 0)} ${at(1e6, 0)} ${at(-W0 / 2, -H0 / 2)}`,
+	);
 	const watch = new Z.ZoneWatch();
 	const far = W0 / 2 + Z.ZONE_STEP + 50;
 	const quick = watch.step(far, H0 / 2, W0, H0, 0.5);

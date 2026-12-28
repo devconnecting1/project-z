@@ -33,6 +33,8 @@ import type { TownProfile } from "./townProfile";
 import * as TL from "./townLots";
 import { furnishSquares } from "./townSquares";
 import { growFlora } from "./flora";
+import { newForest, onGround, removeForestSolid, FOREST_ID_BASE } from "./forest";
+import type { Forest } from "./forest";
 import { gridInsert, gridOf, gridRemove, newGrid, pointInSolid, querySolids, rectOverlap } from "./solidGrid";
 import { GLASS_HITS } from "./windows";
 import * as TD from "./townDoors";
@@ -454,6 +456,11 @@ export interface WorldData {
 	height: number;
 	roads: Array<Road>;
 	lots: Array<Lot>;
+	/**
+	 * The endless forest round a generated town (MP-33, ./forest.ts): its trees are grown where somebody gets near and
+	 * live there, never in `solids`. Undefined in a hand-made world, which ends at its edges.
+	 */
+	forest?: Forest;
 	/** road × road overlap boxes */
 	junctions: Array<Rect>;
 	crossings: Array<Crossing>;
@@ -565,9 +572,14 @@ export function addSolid(w: WorldData, s: Omit<Solid, "id">): Solid {
 
 /** Remove a solid (destroyed structure, etc.). Always go through here so spatial indexes stay in sync. */
 export function removeSolid(w: WorldData, s: Solid): void {
-	const i = w.solids.indexOf(s);
-	if (i >= 0) w.solids.remove(i);
-	gridRemove(gridOf(w, s), s);
+	if (s.id >= FOREST_ID_BASE && w.forest !== undefined) {
+		// a tree of the forest round the town (MP-33) is in its chunk, not in the town's lists
+		removeForestSolid(w.forest, s);
+	} else {
+		const i = w.solids.indexOf(s);
+		if (i >= 0) w.solids.remove(i);
+		gridRemove(gridOf(w, s), s);
+	}
 	s.removed = true;
 	if (w.onSolidRemove !== undefined) w.onSolidRemove(w, s);
 }
@@ -1935,11 +1947,25 @@ function freeLook(w: WorldData, cx: number, cy: number, sp: number): number {
  * (TOWN.TREE_TRUNK), whatever grows on it.
  */
 function addTree(w: WorldData, cx: number, cy: number, site: TreeSite, species?: number): Solid {
-	const t = TOWN.TREE_TRUNK;
 	const sp = species ?? pickSpecies(TREE_SITE_MIX[site], treeHash(cx, cy, 1));
+	return addSolid(w, treeSolid(cx, cy, sp, freeLook(w, cx, cy, sp)));
+}
+
+/**
+ * A tree of the endless forest (MP-33, ./forest.ts): a pure function of where it stands and two numbers drawn for its
+ * slot. It asks no neighbour for its look (`freeLook` would depend on which chunk grew first).
+ */
+function forestTree(cx: number, cy: number, h: number, k: number): Omit<Solid, "id"> {
+	const sp = pickSpecies(TREE_SITE_MIX.forest, h);
+	return treeSolid(cx, cy, sp, math.floor(k * TREE_SPECIES[sp].looks));
+}
+
+/** the solid of a tree of species `sp` and look `look` centred at (cx, cy) */
+function treeSolid(cx: number, cy: number, sp: number, look: number): Omit<Solid, "id"> {
+	const t = TOWN.TREE_TRUNK;
 	const def = TREE_SPECIES[sp];
 	const k = def.tints[math.min(def.tints.size() - 1, math.floor(treeHash(cx, cy, 4) * def.tints.size()))];
-	return addSolid(w, {
+	return {
 		kind: "tree",
 		x: cx - t / 2,
 		y: cy - t / 2,
@@ -1952,8 +1978,8 @@ function addTree(w: WorldData, cx: number, cy: number, site: TreeSite, species?:
 		canopyR: def.rMin + math.floor(treeHash(cx, cy, 3) * (def.rMax - def.rMin + 1)),
 		canopyAlpha: 1,
 		tint: paletteColor(k[0]).Lerp(paletteColor(k[1]), k[2]),
-		variant: sp * TREE_LOOKS_MAX + freeLook(w, cx, cy, sp),
-	});
+		variant: sp * TREE_LOOKS_MAX + look,
+	};
 }
 
 /** tree trunk centred at (cx, cy) with `pad` of walkable space around it */
@@ -3764,6 +3790,11 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 	// --- what grows on its own (VEG-07): flat ground from an exact hash of where it lies, after everything stands ---
 	growFlora(kit);
 
+	// --- the town has no edge (MP-33): the forest goes on in every direction, and the old edge walls are walked
+	// through. Made passable only now, so nothing above was placed any differently ---
+	for (const s of w.solids) if (s.tags === "border") s.passable = true;
+	w.forest = newForest(w, townSeed, treeHash, forestTree);
+
 	return w;
 }
 
@@ -3944,7 +3975,7 @@ export function updateGroundItems(w: WorldData, dt: number): void {
 			it.vx = 0;
 			it.vy = 0;
 		}
-		if (it.x < 0 || it.y < 0 || it.x > w.width || it.y > w.height) {
+		if (!onGround(w, it.x, it.y)) {
 			removeGroundItemAt(w, i);
 			continue;
 		}

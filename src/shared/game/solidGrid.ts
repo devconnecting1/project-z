@@ -1,4 +1,5 @@
 //!native
+import { queryForest } from "./forest";
 import type { Solid, SolidGrid, WorldData } from "./world";
 
 /*
@@ -104,13 +105,14 @@ export function querySolids(
 	const stamp = w.grid.stamp;
 	queryGrid(w.grid, stamp, x0, y0, x1, y1, out);
 	queryGrid(w.fine, stamp, x0, y0, x1, y1, out);
+	// the trees of the forest round the town (MP-33) are in neither grid
+	if (w.forest !== undefined) queryForest(w.forest, x0, y0, x1, y1, out);
 	return out;
 }
 
 /**
- * `querySolids` without the buildings' own walls, windows and furniture (the coarse grid alone): the town as seen
- * from above with every roof on -- the building records, trees, cars, constructions. Same order as the first part
- * of a `querySolids` answer.
+ * `querySolids` without the buildings' own walls, windows and furniture: the town as seen from above with every roof
+ * on -- the building records, trees (the forest's too), cars, constructions.
  */
 export function queryTown(
 	w: WorldData,
@@ -122,6 +124,7 @@ export function queryTown(
 ): Array<Solid> {
 	w.grid.stamp++;
 	queryGrid(w.grid, w.grid.stamp, x0, y0, x1, y1, out);
+	if (w.forest !== undefined) queryForest(w.forest, x0, y0, x1, y1, out);
 	return out;
 }
 
@@ -190,6 +193,7 @@ export function querySegment(
 	const ly = math.min(y0, y1) - 1;
 	const hy = math.max(y0, y1) + 1;
 	queryGrid(w.grid, stamp, lx, ly, hx, hy, out);
+	if (w.forest !== undefined) queryForest(w.forest, lx, ly, hx, hy, out);
 	const g = w.fine;
 	if (g.count === 0) return out;
 	const c0 = cellCol(g, lx);
@@ -224,7 +228,22 @@ export function querySegment(
 
 /** First blocking solid containing the point (± pad). Bullets, line of sight, spawn checks. */
 export function pointInSolid(w: WorldData, x: number, y: number, pad = 0): Solid | undefined {
-	return pointInGrid(w.grid, x, y, pad) ?? pointInGrid(w.fine, x, y, pad);
+	return pointInGrid(w.grid, x, y, pad) ?? pointInGrid(w.fine, x, y, pad) ?? pointInForest(w, x, y, pad);
+}
+
+/** scratch of the two "first solid" tests below (never held across a call) */
+const forestScratch: Array<Solid> = [];
+
+function pointInForest(w: WorldData, x: number, y: number, pad: number): Solid | undefined {
+	if (w.forest === undefined) return undefined;
+	forestScratch.clear();
+	// one unit wider than the point's box: a point exactly on a trunk's edge counts, as in the grid's test
+	queryForest(w.forest, x - pad - 1, y - pad - 1, x + pad + 1, y + pad + 1, forestScratch);
+	for (const s of forestScratch) {
+		if (!isBlocking(s)) continue;
+		if (x >= s.x - pad && x <= s.x + s.w + pad && y >= s.y - pad && y <= s.y + s.h + pad) return s;
+	}
+	return undefined;
 }
 
 function pointInGrid(g: SolidGrid, x: number, y: number, pad: number): Solid | undefined {
@@ -250,7 +269,19 @@ function pointInGrid(g: SolidGrid, x: number, y: number, pad: number): Solid | u
 export function rectHitsSolid(w: WorldData, x: number, y: number, rw: number, rh: number): Solid | undefined {
 	const left = x - rw / 2;
 	const top = y - rh / 2;
-	return rectInGrid(w.grid, left, top, rw, rh) ?? rectInGrid(w.fine, left, top, rw, rh);
+	return (
+		rectInGrid(w.grid, left, top, rw, rh) ??
+		rectInGrid(w.fine, left, top, rw, rh) ??
+		rectInForest(w, left, top, rw, rh)
+	);
+}
+
+function rectInForest(w: WorldData, left: number, top: number, rw: number, rh: number): Solid | undefined {
+	if (w.forest === undefined) return undefined;
+	forestScratch.clear();
+	queryForest(w.forest, left, top, left + rw, top + rh, forestScratch);
+	for (const s of forestScratch) if (isBlocking(s)) return s;
+	return undefined;
 }
 
 function rectInGrid(g: SolidGrid, left: number, top: number, rw: number, rh: number): Solid | undefined {

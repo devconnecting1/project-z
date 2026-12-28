@@ -91,6 +91,7 @@ import {
 	packEdges,
 } from "shared/net/protocol";
 import { PLAYER_RADIUS, circleBlocked } from "shared/game/physics";
+import { onGround } from "shared/game/forest";
 import { PlayerState, createPlayer } from "shared/game/player";
 import { PlayerSaveData, outfitLookOf, petLookOf, titleWireOf } from "shared/game/save";
 import { WorldData, buildingAt, isOnRoad, randomOpenPoint, randomRingPoint, rectHitsSolid } from "shared/game/world";
@@ -729,9 +730,7 @@ export const SPAWN_CLEAR_BOX = 80;
 const SPAWN_ATTEMPTS = 200;
 
 function inBounds(world: WorldData, x: number, y: number): boolean {
-	return (
-		x >= WORLD_MARGIN && y >= WORLD_MARGIN && x <= world.width - WORLD_MARGIN && y <= world.height - WORLD_MARGIN
-	);
+	return onGround(world, x, y, WORLD_MARGIN);
 }
 
 /** MP-04: outside any building, on free ground, and far enough from every zombie */

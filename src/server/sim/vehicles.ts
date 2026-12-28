@@ -31,6 +31,7 @@
  */
 import { VehicleDef, vehicleDef, VehicleKind } from "shared/data/buildings";
 import { PLAYER_RADIUS, circleBlocked, moveActor, segmentClear } from "shared/game/physics";
+import { clampGround, onGround } from "shared/game/forest";
 import { PlayerState, applyPlayerDamage } from "shared/game/player";
 import { ZombieState, zombieRadius } from "shared/game/entities";
 import { Solid, WorldData, addSolid, isBlocking, removeSolid } from "shared/game/world";
@@ -379,8 +380,8 @@ export class ServerVehicles {
 		this.cooldown.set(sp.slot, MOUNT_COOLDOWN_S);
 		if (pdef !== undefined) {
 			const r = parkedRect(rec.def, p.x, p.y, rot);
-			r.x = math.clamp(r.x, 0, math.max(0, this.world.width - r.w - 1));
-			r.y = math.clamp(r.y, 0, math.max(0, this.world.height - r.h - 1));
+			r.x = clampGround(this.world, r.x, math.max(0, this.world.width - r.w - 1), 0);
+			r.y = clampGround(this.world, r.y, math.max(0, this.world.height - r.h - 1), 0);
 			addSolid(this.world, {
 				...placedSolid(pdef, r, rot),
 				hp: rec.hp,
@@ -416,8 +417,7 @@ export class ServerVehicles {
 		for (const [f, l] of tries) {
 			const x = p.x + ca * f - sa * l;
 			const y = p.y + sa * f + ca * l;
-			if (x < WORLD_MARGIN || y < WORLD_MARGIN) continue;
-			if (x > this.world.width - WORLD_MARGIN || y > this.world.height - WORLD_MARGIN) continue;
+			if (!onGround(this.world, x, y, WORLD_MARGIN)) continue;
 			if (circleBlocked(this.world, x, y, PLAYER_RADIUS) !== undefined) continue;
 			const walk = moveActor(this.world, p.x, p.y, PLAYER_RADIUS, x - p.x, y - p.y);
 			if (math.abs(walk.x - x) > STEP_ASIDE_EPS || math.abs(walk.y - y) > STEP_ASIDE_EPS) continue;

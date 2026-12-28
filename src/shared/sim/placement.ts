@@ -472,7 +472,11 @@ export function placementBlocker(
 	const gy = r.y;
 	const w = r.w;
 	const h = r.h;
-	if (!(gx >= 0 && gy >= 0 && gx + w < world.width && gy + h < world.height)) return "edge";
+	// building stays in town: the forest round it (MP-33) is for walking and fighting
+	const ground = world.forest?.town ?? { x: 0, y: 0, w: world.width, h: world.height };
+	if (!(gx >= ground.x && gy >= ground.y && gx + w < ground.x + ground.w && gy + h < ground.y + ground.h)) {
+		return "edge";
+	}
 	// EDI-34: somebody else's house is theirs to build in -- the first thing said, whatever else is in the way there
 	if (claimBlocks(world, r, slot)) return "owned";
 	// EDI-34: a solar panel indoors goes on the roof of one's own house, or nowhere: the rooms below do not matter
