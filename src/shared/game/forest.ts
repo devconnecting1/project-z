@@ -56,6 +56,8 @@ const NONE: Array<Solid> = [];
 
 /** width of the dirt trail each avenue goes on as, out of town: the way back (MP-33) */
 const TRAIL_W = 128;
+/** no trunk this close to the town's ground: two bodies pass between a tree and anything in town (EDI-11) */
+const TOWN_CLEAR = 88;
 /** chunks held before the ones nobody has touched are let go (they grow back identical) */
 const MAX_CHUNKS = 2048;
 
@@ -153,7 +155,7 @@ function grow(f: Forest, cx: number, cy: number): Array<Solid> {
 			const px = math.floor(x0 + (i + 0.5) * cell + jx);
 			const py = math.floor(y0 + (j + 0.5) * cell + jy);
 			const s = f.tree(px, py, f.hash(gx, gy, salt + 4), f.hash(gx, gy, salt + 5)) as Solid;
-			if (overlaps(s.x, s.y, s.w, s.h, t)) continue;
+			if (overlaps(s.x - TOWN_CLEAR, s.y - TOWN_CLEAR, s.w + TOWN_CLEAR * 2, s.h + TOWN_CLEAR * 2, t)) continue;
 			let onTrail = false;
 			for (const trail of f.trails) if (overlaps(s.x - 20, s.y - 20, s.w + 40, s.h + 40, trail)) onTrail = true;
 			if (onTrail) continue;
