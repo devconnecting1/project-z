@@ -53,6 +53,7 @@ Ordem de prioridade quando duas regras brigam: **legibilidade de gameplay → l�
 - **CID-03 [auto]** ✅ Faixa de pedestre em cada braço de cruzamento. ❌ Nada estacionado ou plantado a menos de um carro (200 u) da esquina, medido a partir da borda do cruzamento.
 - **CID-04 [revisão]** ✅ Faixa central tracejada só em rua de mão dupla; avenidas podem ter canteiro central arborizado.
 - **CID-05 [auto]** ✅ Toda rua e todo lote são alcançáveis a pé a partir do ponto de nascimento. ❌ Becos sem saída sem motivo.
+- **CID-06 [auto + revisão]** ✅ **Quarteirões de tamanhos diferentes, como numa cidade de verdade** (dono, 2026-12-16: "Isso que eu queria", sobre "quarteirões de tamanhos muito diferentes, pequenos e densos no centro"; docs/TOWN_LAYOUT.md L1, primeiro passo). As ruas ficam perto umas das outras junto das avenidas (quarteirão de ~1.150 u no centro) e se afastam para a periferia (~2.700 u junto da mata), com ±10% de variação por faixa e cidade (`world.ts` `layoutRoads`: `LOT_NEAR`, `LOT_FAR`). O retângulo do mapa e a borda de mata continuam os mesmos. ❌ Grade uniforme de quarteirões iguais. Ruas em T, becos sem saída, superquadras, diagonais, praças e rotatórias são os passos seguintes da L1/L2.
 
 ## 3. Vegetação (VEG)
 
