@@ -540,11 +540,11 @@ export class Scoreboard {
 			if (r[0] < x + w && x < r[2] && r[1] < y + h / 2) y = math.max(y, math.ceil(r[3] + PAD * s));
 		}
 		// a piece in its column BELOW its middle (a crowded layout floats the clock down by the console): the panel rides up
-		// above it when the bar leaves room, so it never lies over the clock either
+		// above it when the bar leaves room, and goes under it otherwise, so it never lies over it either
 		for (const r of this.keepClear) {
 			if (r[0] < x + w && x < r[2] && r[1] >= y + h / 2 && r[1] < y + h) {
 				const up = math.floor(r[1] - PAD * s - h);
-				if (up >= inset) y = up;
+				y = up >= inset ? up : math.ceil(r[3] + PAD * s);
 			}
 		}
 		y = math.min(y, math.max(inset, math.floor(v.Y - h)));

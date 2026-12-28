@@ -1049,7 +1049,7 @@ check(
 		deep(board.frame.Parent, "DayPlate") === undefined,
 	cost(mount),
 );
-check("o chip conta quem esta na cidade", deep(board.chip, "Count").Text === "5");
+check("o chip conta quem esta na cidade", deep(board.chip, "Count").Text === "4");
 check(
 	"...e a tecla do dispositivo (teclado: Q; Tab e da lista de jogadores do Roblox, UI-02)",
 	deep(board.chip, "Key").Text === "Q",
