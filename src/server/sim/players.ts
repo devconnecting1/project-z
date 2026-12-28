@@ -91,7 +91,7 @@ import {
 	packEdges,
 } from "shared/net/protocol";
 import { PLAYER_RADIUS, circleBlocked } from "shared/game/physics";
-import { onGround } from "shared/game/forest";
+import { onGround } from "shared/game/sprawl";
 import { PlayerState, createPlayer } from "shared/game/player";
 import { PlayerSaveData, outfitLookOf, petLookOf, titleWireOf } from "shared/game/save";
 import { WorldData, buildingAt, isOnRoad, randomOpenPoint, randomRingPoint, rectHitsSolid } from "shared/game/world";

@@ -6,7 +6,7 @@
  * (client/ui/worldMap.ts) and the HUD's minimap (client/ui/hudNav.ts) draw the same town, and `npm run test:worldmap`
  * can check it in Node without a screen.
  */
-import { WorldData } from "./world";
+import { Lot, Solid, WorldData } from "./world";
 
 /** the civic buildings the maps name with a chip: the letter on it and the word in the legend are the UI's */
 export type MapLandmarkKind = "hospital" | "school" | "bank" | "townhall" | "fire" | "police" | "college" | "gas";
@@ -36,7 +36,7 @@ export interface MapBuilding {
 }
 
 /** what worldView paints on a lot besides its grass, which the maps keep: parking, a forecourt, a school yard, bare earth */
-export type MapSpecialKind = "parking" | "apron" | "playground" | "waste" | "bed";
+export type MapSpecialKind = "parking" | "apron" | "playground" | "waste" | "bed" | "water" | "lawn";
 
 export interface MapSpecial extends MapRect {
 	kind: MapSpecialKind;
@@ -57,6 +57,9 @@ export interface MapDistrict {
 }
 
 export interface MapModel {
+	/** the world point of the map's top-left corner: (0, 0) on the town, else the window round the survivor (MP-33) */
+	x0: number;
+	y0: number;
 	width: number;
 	height: number;
 	buildings: Array<MapBuilding>;
@@ -137,10 +140,18 @@ export const DISTRICT_NAMES: ReadonlyArray<string> = [
 ];
 export const DOWNTOWN_NAME = "Downtown";
 
+/**
+ * Is it the town's? The maps show the town: the blocks of the city round it (MP-33) are laid and let go as survivors
+ * walk, and a map drawn off them would change under them
+ */
+export function onMap(w: WorldData, r: { x: number; y: number; w: number; h: number }): boolean {
+	return r.x >= 0 && r.y >= 0 && r.x + r.w <= w.width && r.y + r.h <= w.height;
+}
+
 /** a stable number out of the town's own streets (the same on the server and on every client: it reads the generated roads) */
 function townSalt(w: WorldData): number {
 	let n = w.width + w.height * 3;
-	for (const r of w.roads) n += math.floor(r.x) * 7 + math.floor(r.y) * 13;
+	for (const r of w.roads) if (onMap(w, r)) n += math.floor(r.x) * 7 + math.floor(r.y) * 13;
 	return n % 100003;
 }
 
@@ -168,35 +179,120 @@ export function downtownPoint(w: WorldData): [number, number] {
 	let cx = w.width / 2;
 	let cy = w.height / 2;
 	for (const r of w.roads) {
-		if (!r.avenue) continue;
+		if (!r.avenue || !onMap(w, r)) continue;
 		if (r.vertical) cx = r.x + r.w / 2;
 		else cy = r.y + r.h / 2;
 	}
 	return [cx, cy];
 }
 
-export function buildMapModel(w: WorldData): MapModel {
-	const buildings: Array<MapBuilding> = [];
-	const landmarks: Array<MapLandmark> = [];
-	for (const s of w.solids) {
-		if (s.kind !== "building" || s.removed === true || s.buildingType === undefined) continue;
-		const t = s.buildingType;
-		const lift = buildingLift(t);
-		const parts: Array<MapRect> = [];
-		if (s.parts !== undefined && s.parts.size() > 0) {
-			for (const p of s.parts) parts.push({ x: p.x, y: p.y, w: p.w, h: p.h });
-		} else {
-			parts.push({ x: s.x, y: s.y, w: s.w, h: s.h });
-		}
-		buildings.push({ x: s.x, y: s.y, w: s.w, h: s.h, type: t, lift, parts, roof: s.roofColor });
-		const kind = LANDMARK_OF[t];
-		if (kind !== undefined) landmarks.push({ kind, x: s.x + s.w / 2, y: s.y + s.h / 2 });
+/** is the rect on the map's ground, any part of it? */
+export function inMap(model: MapModel, r: MapRect): boolean {
+	return (
+		r.x < model.x0 + model.width &&
+		r.y < model.y0 + model.height &&
+		r.x + r.w > model.x0 &&
+		r.y + r.h > model.y0
+	);
+}
+
+/** the building `s` as the map draws it, with its chip when it is a civic one */
+function addBuilding(model: MapModel, s: Solid): void {
+	if (s.removed === true || s.buildingType === undefined || !inMap(model, s)) return;
+	const t = s.buildingType;
+	const lift = buildingLift(t);
+	const parts: Array<MapRect> = [];
+	if (s.parts !== undefined && s.parts.size() > 0) {
+		for (const p of s.parts) parts.push({ x: p.x, y: p.y, w: p.w, h: p.h });
+	} else {
+		parts.push({ x: s.x, y: s.y, w: s.w, h: s.h });
 	}
+	model.buildings.push({ x: s.x, y: s.y, w: s.w, h: s.h, type: t, lift, parts, roof: s.roofColor });
+	const kind = LANDMARK_OF[t];
+	const cx = s.x + s.w / 2;
+	const cy = s.y + s.h / 2;
+	if (kind !== undefined && cx >= model.x0 && cy >= model.y0 && cx <= model.x0 + model.width && cy <= model.y0 + model.height) {
+		model.landmarks.push({ kind, x: cx, y: cy });
+	}
+}
+
+function addTree(model: MapModel, s: Solid): void {
+	if (s.kind !== "tree" || s.removed === true) return;
+	const at = { x: s.x + s.w / 2, y: s.y + s.h / 2 };
+	if (at.x >= model.x0 && at.y >= model.y0 && at.x <= model.x0 + model.width && at.y <= model.y0 + model.height) {
+		model.trees.push(at);
+	}
+}
+
+/** what a lot holds besides grass */
+function addSpecials(model: MapModel, lot: Lot): void {
+	for (const g of lot.ground) {
+		if (
+			(g.kind === "parking" ||
+				g.kind === "apron" ||
+				g.kind === "playground" ||
+				g.kind === "waste" ||
+				g.kind === "bed" ||
+				g.kind === "water" ||
+				g.kind === "lawn") &&
+			inMap(model, g)
+		) {
+			model.specials.push({ kind: g.kind, x: g.x, y: g.y, w: g.w, h: g.h });
+		}
+	}
+}
+
+/**
+ * One block of the city round the town (shared/game/sprawl.ts) added to the model: its buildings, chips, trees and
+ * ground. Answers the model of just that block, on the same window, to be drawn over what is on the map already.
+ */
+export function addCityBlock(model: MapModel, lot: Lot, solids: Array<Solid>): MapModel {
+	const added: MapModel = {
+		x0: model.x0,
+		y0: model.y0,
+		width: model.width,
+		height: model.height,
+		buildings: [],
+		landmarks: [],
+		districts: [],
+		trees: [],
+		specials: [],
+	};
+	for (const s of solids) {
+		if (s.kind === "building") addBuilding(added, s);
+		else addTree(added, s);
+	}
+	addSpecials(added, lot);
+	for (const b of added.buildings) model.buildings.push(b);
+	for (const l of added.landmarks) model.landmarks.push(l);
+	for (const t of added.trees) model.trees.push(t);
+	for (const sp of added.specials) model.specials.push(sp);
+	return added;
+}
+
+/**
+ * The model of the town, or of the window `win` of the endless city round a survivor (MP-33): the town's own part of it
+ * is here; the city's blocks are added as they are laid (`addCityBlock`). The window is the town's size.
+ */
+export function buildMapModel(w: WorldData, win?: MapRect): MapModel {
+	const model: MapModel = {
+		x0: win?.x ?? 0,
+		y0: win?.y ?? 0,
+		width: win?.w ?? w.width,
+		height: win?.h ?? w.height,
+		buildings: [],
+		landmarks: [],
+		districts: [],
+		trees: [],
+		specials: [],
+	};
+	for (const s of w.solids) if (s.kind === "building" && onMap(w, s)) addBuilding(model, s);
 	// the districts: Downtown at the avenues' crossing, the other eight on a 3 x 3 grid of the town round it
 	const [dx, dy] = downtownPoint(w);
 	const names = districtNames(w);
 	// Downtown's label stands above the crossing, not on it: the survivor's marker is usually right there
-	const districts: Array<MapDistrict> = [{ name: DOWNTOWN_NAME, x: dx, y: dy - 1100 }];
+	const districts = model.districts;
+	districts.push({ name: DOWNTOWN_NAME, x: dx, y: dy - 1100 });
 	let n = 0;
 	for (let row = 0; row < 3; row++) {
 		for (let col = 0; col < 3; col++) {
@@ -205,23 +301,7 @@ export function buildMapModel(w: WorldData): MapModel {
 			n++;
 		}
 	}
-	const trees: Array<MapPoint> = [];
-	for (const s of w.solids) {
-		if (s.kind === "tree" && s.removed !== true) trees.push({ x: s.x + s.w / 2, y: s.y + s.h / 2 });
-	}
-	const specials: Array<MapSpecial> = [];
-	for (const lot of w.lots) {
-		for (const g of lot.ground) {
-			if (
-				g.kind === "parking" ||
-				g.kind === "apron" ||
-				g.kind === "playground" ||
-				g.kind === "waste" ||
-				g.kind === "bed"
-			) {
-				specials.push({ kind: g.kind, x: g.x, y: g.y, w: g.w, h: g.h });
-			}
-		}
-	}
-	return { width: w.width, height: w.height, buildings, landmarks, districts, trees, specials };
+	for (const s of w.solids) if (s.kind === "tree" && onMap(w, s)) addTree(model, s);
+	for (const lot of w.lots) if (onMap(w, lot)) addSpecials(model, lot);
+	return model;
 }

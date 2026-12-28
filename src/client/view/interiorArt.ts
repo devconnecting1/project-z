@@ -188,11 +188,14 @@ export class InteriorArt {
 	private readonly walls = new Map<number, Array<Solid>>();
 	/** each wall's fill rect [x0, y0, x1, y1]: in by an outline where it is free, into its neighbour where it joins */
 	private readonly fills = new Map<Solid, Array<number>>();
+	private revision = 0;
 
 	/** the world the next draws are in: every plan of another world is forgotten */
 	useWorld(world: WorldData): void {
-		if (world === this.world) return;
+		// (and again when a block of the city is laid or let go round the town, MP-33: its walls and furniture)
+		if (world === this.world && world.revision === this.revision) return;
 		this.world = world;
+		this.revision = world.revision;
 		this.plans.clear();
 		this.panes.clear();
 		this.shardsOut.clear();

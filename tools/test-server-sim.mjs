@@ -1446,7 +1446,8 @@ section("(i) midnight pays who LIVED through the day: not the dead, the absent o
 	const PH = require(join(SRC, "shared/game/physics.ts"));
 	let wallSpot;
 	for (const s of world.solids) {
-		if (s.w < 40 || s.h < 160) continue;
+		// a house's own wall (the town has no border wall since the city goes on round it, MP-33)
+		if (s.kind !== "wall_v" || s.passable === true || s.h < 160) continue;
 		const x = s.x - PH.PLAYER_RADIUS - 0.5;
 		const y = s.y + s.h / 2;
 		const wall = PH.circleBlocked(world, s.x + 2, y, 1) !== undefined;

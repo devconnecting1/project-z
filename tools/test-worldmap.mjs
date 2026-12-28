@@ -128,7 +128,7 @@ check(
 check(
 	"o modelo nao carrega zumbi, item nem saque: so predios, marcos, bairros, arvores e chao",
 	Object.keys(MM.buildMapModel(worlds[0])).sort().join() ===
-		"buildings,districts,height,landmarks,specials,trees,width",
+		"buildings,districts,height,landmarks,specials,trees,width,x0,y0",
 );
 
 // ---------------------------------------------------------------- 2. legible
@@ -169,6 +169,9 @@ let camp;
 let here = [px, py];
 let closedCalls = 0;
 const feed = { player: () => here, allies: () => allies, camp: () => camp, closed: () => closedCalls++ };
+// (MP-33) the map opens as a window of the town's size round the survivor: its top-left in the world
+const X0 = Math.floor(px - world.width / 2);
+const Y0 = Math.floor(py - world.height / 2);
 const VW = 1120;
 const VH = 630;
 setViewport(VW, VH, 58, 160);
@@ -190,7 +193,7 @@ const levelNow = () => Math.round(rect().w / (CAM.fitScale(space()) * world.widt
 /** the world point under a screen point, read from the container */
 const under = (sx, sy) => {
 	const r = rect();
-	return [((sx - r.x) / r.w) * world.width, ((sy - r.y) / r.h) * world.height];
+	return [X0 + ((sx - r.x) / r.w) * world.width, Y0 + ((sy - r.y) / r.h) * world.height];
 };
 const near = (a, b, e) => Math.abs(a - b) <= e;
 const press = name => find(name)?.Activated.Fire();
@@ -230,9 +233,9 @@ const r0 = rect();
 check(
 	"abre em 2x, centrado em voce (o mapa de GTA: a rua ao redor, nao a cidade de longe)",
 	levelNow() === 1 &&
-		near(r0.x + (px / world.width) * r0.w, VW / 2, 2) &&
-		near(r0.y + (py / world.height) * r0.h, VH / 2, 2),
-	`nivel ${levelNow() + 1}x, voce em ${(r0.x + (px / world.width) * r0.w).toFixed(0)}, ${(r0.y + (py / world.height) * r0.h).toFixed(0)}`,
+		near(r0.x + ((px - X0) / world.width) * r0.w, VW / 2, 2) &&
+		near(r0.y + ((py - Y0) / world.height) * r0.h, VH / 2, 2),
+	`nivel ${levelNow() + 1}x, voce em ${(r0.x + ((px - X0) / world.width) * r0.w).toFixed(0)}, ${(r0.y + ((py - Y0) / world.height) * r0.h).toFixed(0)}`,
 );
 const you = find("You");
 const visible = name => all(name).filter(c => c.Visible);
@@ -240,8 +243,8 @@ check(
 	"voce no meio da tela, onde o alimento diz (um marcador de tamanho fixo, ancorado no centro)",
 	you !== undefined &&
 		you.Visible &&
-		near(you.Position.X.Scale, px / world.width, 0.001) &&
-		near(you.Position.Y.Scale, py / world.height, 0.001) &&
+		near(you.Position.X.Scale, (px - X0) / world.width, 0.001) &&
+		near(you.Position.Y.Scale, (py - Y0) / world.height, 0.001) &&
 		you.AnchorPoint.X === 0.5 &&
 		you.Size.X.Offset >= 14,
 );
@@ -263,8 +266,8 @@ check(
 );
 check(
 	"e voce acompanha o alimento",
-	near(you.Position.X.Scale, (px + 1000) / world.width, 0.001) &&
-		near(you.Position.Y.Scale, (py - 500) / world.height, 0.001),
+	near(you.Position.X.Scale, (px + 1000 - X0) / world.width, 0.001) &&
+		near(you.Position.Y.Scale, (py - 500 - Y0) / world.height, 0.001),
 );
 camp = undefined;
 allies = [];
@@ -597,6 +600,51 @@ console.log("\n3c) os gestos: arrastar, a roda, a pinca, as teclas, o controle, 
 	void GS;
 }
 
+// ---------------------------------------------------------------- 3c'. far out in the endless city (MP-33)
+{
+	ctx.uiLayer.ClearAllChildren();
+	const far = [world.width * 4, -world.height * 2];
+	const solids = world.solids.length;
+	const c = showWorldMap(ctx, world, { ...feed, player: () => far });
+	flush();
+	const fx = Math.floor(far[0] - world.width / 2);
+	const fy = Math.floor(far[1] - world.height / 2);
+	const roads = () => all("Street").length + all("Avenue").length;
+	const r = rect();
+	check(
+		"longe da cidade inicial, o mapa abre em voce, com as ruas de la (nao trava na borda)",
+		near(r.x + ((far[0] - fx) / world.width) * r.w, VW / 2, 2) &&
+			near(r.y + ((far[1] - fy) / world.height) * r.h, VH / 2, 2) &&
+			roads() > 100,
+		`${roads()} ruas`,
+	);
+	for (let i = 0; i < 400; i++) RS.RenderStepped.Fire(0.1);
+	check(
+		"e as quadras em volta aparecem com os predios e as arvores",
+		all("Roof").length > 100 && all("Yard").length > 80 && world.solids.length > solids,
+		`${all("Roof").length} telhados, ${all("Yard").length} quadras`,
+	);
+	const finger = () => ({
+		UserInputType: Enum.UserInputType.Touch,
+		UserInputState: Enum.UserInputState.Begin,
+		Position: V3(300, 300),
+		KeyCode: Enum.KeyCode.Unknown,
+	});
+	const after = measure(() => {
+		for (let i = 0; i < 40; i++) {
+			const t = finger();
+			ctx.uiLayer.GetDescendants().find(d => d.Name === "Surface").InputBegan.Fire(t);
+			t.Position = V3(360, 260);
+			UIS.InputChanged.Fire(t, false);
+			UIS.InputEnded.Fire(t, false);
+			RS.RenderStepped.Fire(0.1);
+		}
+	});
+	check("com tudo desenhado, arrastar nao cria nada", after.created === 0, cost(after));
+	c();
+	flush();
+}
+
 // ---------------------------------------------------------------- 3d. what is drawn at each level
 console.log("\n3d) o que se desenha: as arvores a 2x, nada de sombra no toque, as fichas e nenhum nome de bairro\n");
 {
@@ -606,7 +654,9 @@ console.log("\n3d) o que se desenha: as arvores a 2x, nada de sombra no toque, a
 	flush();
 	const trees = find("Trees");
 	const treeFrames = trees.GetChildren().filter(t => t.Name === "Tree").length;
-	const solidTrees = world.solids.filter(x => x.kind === "tree" && x.removed !== true).length;
+	// the town's trees inside the map's window: the city's blocks are added over the next frames
+	const inWindow = s => s.x + s.w / 2 >= X0 && s.y + s.h / 2 >= Y0 && s.x + s.w / 2 <= X0 + world.width && s.y + s.h / 2 <= Y0 + world.height;
+	const solidTrees = world.solids.filter(x => x.kind === "tree" && x.removed !== true && MM.onMap(world, x) && inWindow(x)).length;
 	check(
 		"a cidade tem as suas arvores desenhadas, todas, na camada delas",
 		treeFrames === solidTrees,
@@ -1027,7 +1077,10 @@ console.log("\n6) o mapa e a cidade: pegadas, cores, arvores, ruas e quadras do 
 	].length;
 	check("e sao muitas cores (cada casa a sua, cada loja a da sua assinatura)", distinct >= 30, `${distinct} cores`);
 	const trees = by("Tree");
-	const solidTrees = w.solids.filter(x => x.kind === "tree" && x.removed !== true);
+	// the town's own (an earlier look at the map laid blocks of the city round it in the same world)
+	const solidTrees = w.solids.filter(x => x.kind === "tree" && x.removed !== true && MM.onMap(w, x));
+	const townRoads = w.roads.filter(r => MM.onMap(w, r));
+	const townLots = w.lots.filter(l => MM.onMap(w, l));
 	check(
 		"toda arvore da cidade esta no mapa, no tronco dela",
 		trees.length === solidTrees.length &&
@@ -1040,8 +1093,8 @@ console.log("\n6) o mapa e a cidade: pegadas, cores, arvores, ruas e quadras do 
 	const roadFrames = [...by("Street"), ...by("Avenue")];
 	check(
 		"toda rua e avenida esta no mapa no retangulo dela",
-		roadFrames.length === w.roads.length &&
-			w.roads.every((r, i) => {
+		roadFrames.length >= townRoads.length &&
+			townRoads.every((r, i) => {
 				const f = rectOf(roadFrames.find((_, j) => j === i) ?? roadFrames[0]);
 				return Number.isFinite(f[0]);
 			}),
@@ -1049,12 +1102,12 @@ console.log("\n6) o mapa e a cidade: pegadas, cores, arvores, ruas e quadras do 
 	const yards = by("Yard");
 	check(
 		"toda quadra tem o quintal no retangulo do jogo",
-		yards.length === w.lots.length &&
-			yards.every((f, i) => near(rectOf(f)[0], w.lots[i].yard.x * s) && near(rectOf(f)[1], w.lots[i].yard.y * s)),
+		yards.length === townLots.length &&
+			yards.every((f, i) => near(rectOf(f)[0], townLots[i].yard.x * s) && near(rectOf(f)[1], townLots[i].yard.y * s)),
 	);
 	const C = require(join(SRC, "shared/engine/colors.ts")).COLORS;
 	const sameC = (a, b) => Math.abs(a.R - b.R) < 1e-6 && Math.abs(a.G - b.G) < 1e-6 && Math.abs(a.B - b.B) < 1e-6;
-	const lotsOf = k => w.lots.map((l, i) => ({ l, f: yards[i] })).filter(({ l }) => k(l));
+	const lotsOf = k => townLots.map((l, i) => ({ l, f: yards[i] })).filter(({ l }) => k(l));
 	check(
 		"o chao e o do jogo: grama, grama de parque, calcada da cidade, asfalto, floresta",
 		lotsOf(l => l.kind === "park").every(({ f }) => sameC(f.BackgroundColor3, C.parkGrass)) &&
@@ -1086,7 +1139,7 @@ console.log("\n6) o mapa e a cidade: pegadas, cores, arvores, ruas e quadras do 
 	const xby = name => xk.filter(k => k.Name === name);
 	const xYards = xby("Yard");
 	const xRoofs = xby("Roof");
-	const xLots = k => w.lots.map((l, i) => ({ l, f: xYards[i] })).filter(({ l }) => k(l));
+	const xLots = k => townLots.map((l, i) => ({ l, f: xYards[i] })).filter(({ l }) => k(l));
 	check(
 		"no Natal o chao do mapa e o da cidade nevada: quintais e parques de neve, o parque um tom mais azul, a floresta nevada",
 		xLots(l => l.kind === "block" && l.zone === "residential").every(({ f }) =>

@@ -20,6 +20,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkCity } from "./city-checks.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = resolve(process.env.PZ_SRC ?? join(ROOT, "src"));
@@ -160,6 +161,12 @@ const TSQ = existsSync(TSQ_FILE) ? require(TSQ_FILE) : undefined;
 /** the campus (EDI-17): its planner, when this checkout has one (an older one, through PZ_SRC, has no campus) */
 const CAMPUS_MODULE = join(SRC, "shared/game/campus.ts");
 const CAMPUS = existsSync(CAMPUS_MODULE) ? require(CAMPUS_MODULE) : undefined;
+
+/** the city round the town (MP-33), when this checkout has one */
+const SPRAWL_MODULE = join(SRC, "shared/game/sprawl.ts");
+const CITY = existsSync(SPRAWL_MODULE)
+	? { W, SP: require(SPRAWL_MODULE), CP: require(join(SRC, "shared/game/cityPlan.ts")) }
+	: undefined;
 
 // ---------------------------------------------------------------- CLI
 
@@ -3108,6 +3115,8 @@ function validate(seed) {
 		bank,
 		everyday,
 	};
+	// MP-33: the city round the town, last -- its blocks are laid into the same world
+	if (CITY !== undefined) stats.city = checkCity(CITY, w, seed, fail);
 	return { fails, stats };
 }
 
@@ -3174,6 +3183,10 @@ for (const seed of seeds) {
 				SQUARE_RUN.towns_with[k] = (SQUARE_RUN.towns_with[k] ?? 0) + 1;
 			}
 		}
+	}
+	if (stats.city !== undefined) {
+		const c = stats.city;
+		console.log(`  city (MP-33): ${c.blocks} blocks round the town (${c.parks} big parks), ${c.solids} solids`);
 	}
 	const it = stats.interior;
 	console.log(

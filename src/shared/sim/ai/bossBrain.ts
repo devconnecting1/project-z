@@ -3,7 +3,7 @@ import { angleDiff } from "shared/engine/vec2";
 import { BOSS1_SEGMENT_RADIUS, bossHitRadius, BossState } from "shared/game/entities";
 import { spawnGroundItem } from "shared/game/world";
 import { circleBlocked, PLAYER_RADIUS } from "shared/game/physics";
-import { clampGround } from "shared/game/forest";
+import { clampGround } from "shared/game/sprawl";
 import { BOSS_TROPHIES, BUILDING_SPAWNS } from "shared/data/spawns";
 import { SPEED_SCALE } from "shared/sim/types";
 import * as Ctx from "shared/sim/ai/context";

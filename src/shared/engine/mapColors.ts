@@ -19,6 +19,9 @@ export const MAP = {
 	sidewalk: COLORS.sidewalk,
 	blockResidential: COLORS.grass,
 	park: COLORS.parkGrass,
+	/** the big park's pond and its open meadow (CID-07) */
+	water: Color3.fromRGB(64, 152, 196),
+	lawn: COLORS.parkGrass.Lerp(COLORS.grassLight, 0.6),
 	plaza: COLORS.sidewalk.Lerp(COLORS.white, 0.1),
 	blockCommercial: COLORS.sidewalk.Lerp(COLORS.white, 0.1),
 	/** the boss plaza and a civic block: paved like downtown */
@@ -75,6 +78,9 @@ export const MAP_WINTER: typeof MAP = {
 	blockResidential: SNOW,
 	// a park a shade bluer than a yard: the one big snowfield still reads as the park
 	park: SNOW.Lerp(SNOW_SHADE, 0.45),
+	// the pond freezes over
+	water: Color3.fromRGB(170, 206, 224),
+	lawn: SNOW_LIT,
 	plaza: COLORS.sidewalk.Lerp(SNOW, 0.45),
 	blockCommercial: COLORS.sidewalk.Lerp(SNOW, 0.45),
 	blockCivic: COLORS.sidewalk.Lerp(SNOW, 0.45),

@@ -2,7 +2,7 @@
  * Danger zones (DESIGN_RULES IA-10; the owner, 27 Dec 2026: "que a cada distância, mais fortes são os inimigos").
  * The town's centre, where survivors arrive (they spawn within 1400 u of it), is zone 1; every ZONE_STEP farther from
  * it the dead the horde spawns there are tougher, hit harder and are worth more XP. The town stops at zone 5; past it
- * the forest goes on without end (MP-33) and so do the zones, one more every ZONE_STEP. Speed does not change: a
+ * the city goes on without end (MP-33) and so do the zones, one more every ZONE_STEP. Speed does not change: a
  * survivor can always run back towards the centre. Pure: the server's horde reads it at spawn, the client to say
  * which zone.
  */
@@ -14,7 +14,7 @@ export const ZONE_MAX = 5;
 
 /**
  * The zone of the point (x, y) for a town of width × height: 1..ZONE_MAX inside its rect, and as far as the distance
- * goes outside it (the forest)
+ * goes outside it (the city round it)
  */
 export function zoneAt(x: number, y: number, width: number, height: number): number {
 	const dx = x - width / 2;
@@ -49,8 +49,8 @@ export const ZONE_NOTICES: ReadonlyArray<string> = [
 ];
 
 /** past the town's last zone the number is not called, only the way it went (each its own lang.ts entry) */
-export const FOREST_DEEPER = "Deeper into the forest: the dead grow stronger";
-export const FOREST_BACK = "Back towards town: the dead grow weaker";
+export const CITY_FARTHER = "Farther out into the city: the dead grow stronger";
+export const CITY_BACK = "Back towards the town centre: the dead grow weaker";
 
 /** how long a survivor must stay across a boundary before it is called (s): walking along it must not spam the feed */
 export const ZONE_SETTLE_S = 1.5;
@@ -78,6 +78,6 @@ export class ZoneWatch {
 		this.zone = now;
 		this.held = 0;
 		if (now <= ZONE_MAX) return ZONE_NOTICES[now - 1];
-		return now > was ? FOREST_DEEPER : FOREST_BACK;
+		return now > was ? CITY_FARTHER : CITY_BACK;
 	}
 }

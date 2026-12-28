@@ -23,7 +23,6 @@
  * Nothing here changes a solid, a collision box or the generator: a car's model, its state (intact, broken into,
  * burnt) and a yard's overgrowth are read off a hash of where it stands, the same on every client.
  */
-import type { Forest } from "shared/game/forest";
 import { COLORS, Z } from "shared/engine/colors";
 import { Camera, ViewRect } from "shared/engine/camera";
 import { TOWN } from "shared/engine/constants";
@@ -194,15 +193,8 @@ const ZEBRA_STEP = 48;
 const PARK_TINT = Color3.fromRGB(228, 246, 231);
 const DRIVE_TINT = Color3.fromRGB(235, 235, 235);
 const PATH_TINT = Color3.fromRGB(211, 198, 172);
-/** the floor of the forest round the town (MP-33): the grass in the crowns' shade, the snow under them at Christmas */
-const WOODS_TINT = Color3.fromRGB(168, 188, 160);
-const WOODS_SNOW_TINT = Color3.fromRGB(214, 224, 234);
-/** ...and the trail's trodden snow */
-const TRAIL_SNOW_TINT = Color3.fromRGB(228, 222, 214);
 /** crown colours kept (`crownTint`) before the cache starts over */
 const MAX_CROWN_TINTS = 6000;
-/** the forest floor's strips, reused frame after frame */
-const WOODS_RECT = { x: 0, y: 0, w: 0, h: 0 };
 /** a cleared lot's earth (MOB-07): the path's dirt, greyer with the concrete dust */
 const WASTE_TINT = Color3.fromRGB(196, 190, 176);
 /** a porch deck is the house's floor boards, weathered */
@@ -496,7 +488,6 @@ export class WorldView {
 		// up across every crossing and the whole street network costs one sprite
 		const asphalt = artId("asphalt");
 		if (asphalt !== undefined) this.drawAsphaltSheet(r, cam, v, world, asphalt);
-		if (world.forest !== undefined) this.drawForestGround(r, cam, v, world.forest);
 		for (const lot of w.lots) {
 			if (!overlaps(lot.x, lot.y, lot.w, lot.h, v)) continue;
 			const y = lot.yard;
@@ -649,6 +640,8 @@ export class WorldView {
 			if (vertical ? j.x !== road.x : j.y !== road.y) continue;
 			const a = vertical ? j.y : j.x;
 			const b = a + (vertical ? j.h : j.w);
+			// (another stretch of the same line has its own junctions: not this road's, CID-06)
+			if (b <= (vertical ? road.y : road.x) || a >= (vertical ? road.y + road.h : road.x + road.w)) continue;
 			if (b <= lo) {
 				if (b > start) {
 					start = b;
@@ -796,7 +789,7 @@ export class WorldView {
 		const y1 = v.maxY + 140;
 		this.seed = world.townSeed ?? 0;
 		const season = townSeason(this.seed);
-		// a long walk in the forest (MP-33) meets trees without end: their tints are not kept for ever
+		// a long walk in the city (MP-33) meets trees without end: their tints are not kept for ever
 		if (this.crownTints.size() > MAX_CROWN_TINTS) this.crownTints.clear();
 		if (season !== this.season) {
 			this.season = season;
@@ -822,8 +815,7 @@ export class WorldView {
 				this.drawSignage(r, cam, v, s);
 				if (!this.interior.roofOpaque(s)) open = true;
 			} else if (s.tags === "border") {
-				// walked through where the forest goes on past it (MP-33): its ground is the forest floor
-				if (world.forest === undefined && !this.drawBorderArt(r, cam, s, v)) this.drawBorder(r, cam, s, v);
+				if (!this.drawBorderArt(r, cam, s, v)) this.drawBorder(r, cam, s, v);
 			} else if (s.kind === "tree") {
 				if (!this.drawTreeArt(r, cam, s, v)) this.drawTree(r, cam, s, v);
 			} else if (s.kind === "canopy") {
@@ -1778,57 +1770,18 @@ export class WorldView {
 		const size = artSize("asphalt");
 		const p = size.w * WORLD_TEXEL;
 		// anchored on the world's own tile grid, so every street's grain lines up with its neighbours'
-		// with a forest round the town, the roads end at the town's edge (MP-33)
-		const t = world.forest?.town;
-		const x0 = math.max(t?.x ?? 0, math.floor(v.minX / p) * p);
-		const y0 = math.max(t?.y ?? 0, math.floor(v.minY / p) * p);
-		const x1 = math.min(t !== undefined ? t.x + t.w : world.width, v.maxX);
-		const y1 = math.min(t !== undefined ? t.y + t.h : world.height, v.maxY);
+		// with the city going on round the town (MP-33) the streets go on past the world's own rect
+		const endless = world.sprawl !== undefined;
+		const x0 = endless ? math.floor(v.minX / p) * p : math.max(0, math.floor(v.minX / p) * p);
+		const y0 = endless ? math.floor(v.minY / p) * p : math.max(0, math.floor(v.minY / p) * p);
+		const x1 = endless ? v.maxX : math.min(world.width, v.maxX);
+		const y1 = endless ? v.maxY : math.min(world.height, v.maxY);
 		if (x1 <= x0 || y1 <= y0) return;
 		const o = artOpts(id, x1 - x0, y1 - y0, Z.ground - 1);
 		o.scaleType = "tile";
 		o.tileW = p;
 		o.tileH = size.h * WORLD_TEXEL;
 		r.drawRect(cam, (x0 + x1) / 2, (y0 + y1) / 2, o);
-	}
-
-	/** the ground of the endless forest round the town (MP-33): its floor, and the trails the avenues go on as */
-	private drawForestGround(r: Renderer, cam: Camera, v: ViewRect, forest: Forest): void {
-		const t = forest.town;
-		const x1 = t.x + t.w;
-		const y1 = t.y + t.h;
-		// the usual view, wholly in town, has no forest floor to draw
-		if (v.minX >= t.x && v.minY >= t.y && v.maxX <= x1 && v.maxY <= y1) return;
-		// the four strips of the view that lie outside the town
-		this.woodsFloor(r, cam, v, v.minX, v.minY, v.maxX - v.minX, t.y - v.minY);
-		this.woodsFloor(r, cam, v, v.minX, y1, v.maxX - v.minX, v.maxY - y1);
-		const top = math.max(v.minY, t.y);
-		const tall = math.min(v.maxY, y1) - top;
-		this.woodsFloor(r, cam, v, v.minX, top, t.x - v.minX, tall);
-		this.woodsFloor(r, cam, v, x1, top, v.maxX - x1, tall);
-		const snow = isChristmas();
-		for (const trail of forest.trails) {
-			if (!overlaps(trail.x, trail.y, trail.w, trail.h, v)) continue;
-			if (this.tiled(r, cam, trail, v, "dirt", Z.ground + 2, snow ? TRAIL_SNOW_TINT : PATH_TINT)) continue;
-			drawClipped(r, cam, trail.x, trail.y, trail.w, trail.h, v, {
-				color: COLORS.dirtPath,
-				zIndex: Z.ground + 2,
-			});
-		}
-	}
-
-	private woodsFloor(r: Renderer, cam: Camera, v: ViewRect, x: number, y: number, w: number, h: number): void {
-		if (w <= 0 || h <= 0) return;
-		WOODS_RECT.x = x;
-		WOODS_RECT.y = y;
-		WOODS_RECT.w = w;
-		WOODS_RECT.h = h;
-		const tint = isChristmas() ? WOODS_SNOW_TINT : WOODS_TINT;
-		if (this.tiled(r, cam, WOODS_RECT, v, "grass", Z.ground, tint)) return;
-		drawClipped(r, cam, x, y, w, h, v, {
-			color: forestColor().Lerp(lawnColor(COLORS.grass), 0.55),
-			zIndex: Z.ground,
-		});
 	}
 
 	/** a lot's yard: downtown paving, park lawn, a mowed lawn or (a few) a lawn nobody has mowed since */

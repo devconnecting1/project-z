@@ -2,7 +2,7 @@ import { DESIGN } from "shared/engine/constants";
 import { chance, choose, rndInt } from "shared/engine/rng";
 import { randomRingPoint, removeGroundItemAt, spawnGroundItem, WorldData } from "shared/game/world";
 import { circleBlocked } from "shared/game/physics";
-import { onGround } from "shared/game/forest";
+import { onGround } from "shared/game/sprawl";
 import { createBoss, createZombie, ZombieState, ZombieType } from "shared/game/entities";
 import { BUILDING_SPAWNS, getDayPopulation } from "shared/data/spawns";
 import { zoneAt, zoneDamage, zoneExp, zoneHp } from "shared/data/zones";

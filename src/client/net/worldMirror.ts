@@ -23,7 +23,7 @@
  *
  * Pure module: no Instances, no services. tools/test-items.mjs drives it with the server's own deltas.
  */
-import { DYNAMIC_ID_BASE, SLOT_NONE } from "shared/net/mpConfig";
+import { CITY_ID_BASE, DYNAMIC_ID_BASE, SLOT_NONE } from "shared/net/mpConfig";
 import { SolidState, WorldEv, WorldEvent } from "shared/net/protocol";
 import {
 	addSolid,
@@ -35,7 +35,7 @@ import {
 	spawnGroundItem,
 	WorldData,
 } from "shared/game/world";
-import { eachForestSolid, forestSolid } from "shared/game/forest";
+import { citySolid } from "shared/game/sprawl";
 import { fortifies, openingAt, PLACEABLES, PlaceableDef, placedSolid, PlaceRect } from "shared/sim/placement";
 import { isDoor, isMapItem, isYardContainer } from "shared/sim/interactQuery";
 import { isPortico } from "shared/sim/vault";
@@ -80,13 +80,14 @@ function indexOf(world: WorldData): MirrorIndex {
 }
 
 /**
- * The solid the server names: one of the town's, or a tree of the forest round it (MP-33), whose chunk is grown here
- * if this client has not been near it yet
+ * The solid the server names: one of the world's, or one of a block of the city round the town (MP-33), which is laid
+ * here if this client has not been near it yet
  */
 function solidOf(world: WorldData, ix: MirrorIndex, id: number): Solid | undefined {
 	const s = ix.solids.get(id);
-	if (s !== undefined || world.forest === undefined) return s;
-	return forestSolid(world.forest, id);
+	// (a city block may have been laid, or let go and laid again, since the index was built: ask the city)
+	if (id >= CITY_ID_BASE) return s !== undefined && s.removed !== true && s === citySolid(world, id) ? s : citySolid(world, id);
+	return s;
 }
 
 /** the footprint of a construction from its row and its quarter turns (as shared/sim/placement.ts `ghostRect`) */
@@ -233,7 +234,7 @@ export function resetMirror(world: WorldData): void {
 		// (EDI-34) every house back to the town's: the WorldInit names the ones survivors own. Furniture a claim took
 		// apart stays gone -- the server never puts it back -- and the WorldInit's SolidRemoves for it change nothing.
 		if (s.kind === "building") s.claimOwner = undefined;
-		if (s.id >= DYNAMIC_ID_BASE || s.placeable !== undefined) built.push(s);
+		if ((s.id >= DYNAMIC_ID_BASE && s.id < CITY_ID_BASE) || s.placeable !== undefined) built.push(s);
 		else if (isDoor(s)) s.open = false;
 		// a bank's alarm bell (EDI-24): silent until the WorldInit says it rings
 		else if (isPortico(s)) s.powered = undefined;
@@ -242,12 +243,6 @@ export function resetMirror(world: WorldData): void {
 		else if ((s.kind === "building" || isYardContainer(s)) && s.lootItems !== undefined) s.lootItems = [];
 		// every tree, car and bin back as the seed made it (ITM-10): the WorldInit names the ones the server touched
 		else if (isMapItem(s)) s.spent = undefined;
-	}
-	// ...the forest's trees too (MP-33)
-	if (world.forest !== undefined) {
-		eachForestSolid(world.forest, s => {
-			s.spent = undefined;
-		});
 	}
 	for (const s of built) {
 		ix.solids.delete(s.id);

@@ -3,7 +3,7 @@ import { zombieDef } from "shared/data/zombies";
 import { BossState, ZombieType, bossHitRadius, createBoss, createZombie } from "shared/game/entities";
 import type { PlayerState } from "shared/game/player";
 import { PLAYER_RADIUS, circleBlocked } from "shared/game/physics";
-import { clampGround } from "shared/game/forest";
+import { clampGround } from "shared/game/sprawl";
 import { GroundItem, removeSolid, spawnGroundItem } from "shared/game/world";
 import { MAX_BUILDS_PER_PLAYER, MAX_BUILDS_PER_SERVER, SLOT_NONE } from "shared/net/mpConfig";
 import * as Mind from "shared/sim/ai/memory";

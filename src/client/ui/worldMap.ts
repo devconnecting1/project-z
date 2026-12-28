@@ -62,7 +62,14 @@ let rememberedLegend: boolean | undefined;
 /** the full-screen map over the run; returns what closes it */
 export function showWorldMap(ctx: GameContext, world: WorldData, feed: MapFeed): () => void {
 	const tr = (k: string): string => langGet(k, ctx.save.settings.langType);
-	const model = buildMapModel(world);
+	// with the city going on round the town (MP-33) the map is the window of it round the survivor, the town's size:
+	// standing in the town's middle, that is the town
+	const [at0, at1] = feed.player();
+	const window =
+		world.sprawl === undefined
+			? undefined
+			: { x: math.floor(at0 - world.width / 2), y: math.floor(at1 - world.height / 2), w: world.width, h: world.height };
+	const model = buildMapModel(world, window);
 	// it covers the screen: the HUD (and its touch controls) and the world are not drawn behind it, and take no input
 	const hudWas = ctx.hudGui.Enabled;
 	const worldWas = ctx.screen.Enabled;
@@ -104,8 +111,11 @@ export function showWorldMap(ctx: GameContext, world: WorldData, feed: MapFeed):
 	// the screen is up at once and the town (thousands of Frames) is drawn the frame after: a tap on the minimap answers on
 	// the spot instead of stalling a phone (owner, 2026-12-10: "demora pra abrir"). Everything it draws carries its own
 	// ZIndex, so the later frame lands in the right order
+	let drawn = false;
 	task.defer(() => {
-		if (!closed) stage.draw();
+		if (closed) return;
+		stage.draw();
+		drawn = true;
 	});
 
 	const close = (): void => {
@@ -177,6 +187,7 @@ export function showWorldMap(ctx: GameContext, world: WorldData, feed: MapFeed):
 	// invés de andarem pulando"); updateMarkers writes only what moved
 	conn = game.GetService("RunService").RenderStepped.Connect((dt: number): void => {
 		gestures?.step(dt);
+		if (drawn) stage.grow();
 		stage.updateMarkers(feed.player(), alliesOf(feed), feed.camp());
 	});
 	return close;

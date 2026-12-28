@@ -12,8 +12,8 @@
  */
 import { MAP, mapPalette, mapRoof } from "shared/engine/mapColors";
 import { TOWN } from "shared/engine/constants";
-import { MapBuilding, MapLandmarkKind, MapModel, MapRect, isCivicType } from "shared/game/mapModel";
-import { WorldData } from "shared/game/world";
+import { MapBuilding, MapLandmarkKind, MapModel, MapRect, isCivicType, onMap } from "shared/game/mapModel";
+import { Lot, Road, WorldData } from "shared/game/world";
 import { makeFrame, setDesign } from "./widgets";
 
 /** the crown of a tree on the map, in world units: the middle of the 84 to 200 the tree kinds span (VEG-05, shared/data/trees.ts) */
@@ -59,30 +59,47 @@ function roofTone(b: MapBuilding): Color3 {
 	return b.type <= 2 ? M.house : M.shop;
 }
 
-/** a frame over the world rect (x, y, w, h) at `s` map pixels per world unit, at least one pixel on each side */
+/** the map being drawn on: map pixels per world unit, and the window of the world it shows (MP-33) */
+interface MapPen {
+	s: number;
+	view: MapRect;
+}
+
+/**
+ * A frame over the world rect `r`, at least one pixel on each side, cut at the window's edges; nothing when no part of
+ * it is in the window
+ */
 function worldRect(
 	parent: Frame,
 	name: string,
-	s: number,
+	pen: MapPen,
 	r: MapRect,
 	color: Color3,
 	z: number,
 	transparency?: number,
 	shift = 0,
-): Frame {
-	return makeFrame(
+): number {
+	const v = pen.view;
+	const x0 = math.max(r.x, v.x);
+	const y0 = math.max(r.y, v.y);
+	const x1 = math.min(r.x + r.w, v.x + v.w);
+	const y1 = math.min(r.y + r.h, v.y + v.h);
+	if (x1 <= x0 || y1 <= y0) return 0;
+	const s = pen.s;
+	makeFrame(
 		parent,
 		name,
-		r.x * s + shift,
-		r.y * s + shift,
-		math.max(1, r.w * s),
-		math.max(1, r.h * s),
+		(x0 - v.x) * s + shift,
+		(y0 - v.y) * s + shift,
+		math.max(1, (x1 - x0) * s),
+		math.max(1, (y1 - y0) * s),
 		color,
 		{
 			zIndex: z,
 			transparency,
 		},
 	);
+	return 1;
 }
 
 /** the shadow a building throws on a flat map, in map pixels: a rank of its height, short -- a relief cue, not a measurement */
@@ -107,6 +124,8 @@ function specialTone(kind: string): Color3 {
 	if (kind === "playground") return M.playground;
 	// a pocket park's planted bed: grass in the paving, and the map says so (owner, 2026-12-10: "no minimapa não é gramado")
 	if (kind === "bed") return M.park;
+	if (kind === "water") return M.water;
+	if (kind === "lawn") return M.lawn;
 	return M.waste;
 }
 
@@ -144,6 +163,81 @@ export function makeTownLayers(world: Frame, mapW: number, mapH: number): TownLa
 	};
 }
 
+/** where each kind of piece goes, and its ZIndex: the same for the town and for a block of the city added later */
+interface Sheets {
+	into: Frame;
+	mapW: number;
+	z0: number;
+	detail: boolean;
+	layers?: TownLayers;
+}
+
+const Z_LOT = 3;
+const Z_SPECIAL = 5;
+const Z_ROAD = 6;
+const Z_SHADOW = 8;
+const Z_ROOF = 9;
+const Z_TREE = 10;
+
+function penOf(model: MapModel, mapW: number): MapPen {
+	return { s: mapW / model.width, view: { x: model.x0, y: model.y0, w: model.width, h: model.height } };
+}
+
+function drawLot(at: Sheets, pen: MapPen, lot: Lot): number {
+	const M = mapPalette();
+	const ground = at.layers?.ground ?? at.into;
+	const z = at.z0 + Z_LOT;
+	return (
+		worldRect(ground, "Lot", pen, lot, M.sidewalk, z) +
+		worldRect(ground, "Yard", pen, lot.yard, yardTone(lot.kind, lot.zone), z + 1)
+	);
+}
+
+function drawRoad(at: Sheets, pen: MapPen, road: Road): number {
+	const M = mapPalette();
+	const ground = at.layers?.ground ?? at.into;
+	const z = at.z0 + Z_ROAD;
+	let drawn = worldRect(ground, road.avenue ? "Avenue" : "Street", pen, road, road.avenue ? M.avenue : M.road, z);
+	for (const m of road.medians) drawn += worldRect(ground, "Median", pen, m, M.median, z + 1);
+	return drawn;
+}
+
+/** what the model holds that stands on the ground: the special patches, the buildings over their shadows, the trees */
+function drawContents(at: Sheets, pen: MapPen, model: MapModel): number {
+	const M = mapPalette();
+	const ground = at.layers?.ground ?? at.into;
+	const s = pen.s;
+	let drawn = 0;
+	for (const sp of model.specials) {
+		drawn += worldRect(ground, "Ground", pen, sp, specialTone(sp.kind), at.z0 + Z_SPECIAL);
+	}
+	if (at.detail) {
+		for (const bld of model.buildings) {
+			const tall = bld.lift >= TALL_LIFT;
+			const host = at.layers === undefined ? at.into : tall ? at.layers.shadowTall : at.layers.shadowShort;
+			const d = at.layers === undefined ? shadowPx(bld.lift) : 0;
+			for (const p of bld.parts) drawn += worldRect(host, "Shadow", pen, p, M.shadow, at.z0 + Z_SHADOW, 0.55, d);
+		}
+	}
+	const roofs = at.layers?.roofs ?? at.into;
+	for (const bld of model.buildings) {
+		const tone = roofTone(bld);
+		for (const p of bld.parts) drawn += worldRect(roofs, "Roof", pen, p, tone, at.z0 + Z_ROOF);
+	}
+	if (at.detail) {
+		const trees = at.layers?.trees ?? at.into;
+		// a crown is 84 to 200 world units across (shared/data/trees.ts): its own size on the map, never under 2 px
+		const d = math.max(2, TREE_CROWN * s);
+		for (const tr of model.trees) {
+			const x = (tr.x - pen.view.x) * s - d / 2;
+			const y = (tr.y - pen.view.y) * s - d / 2;
+			makeFrame(trees, "Tree", x, y, d, d, M.tree, { zIndex: at.z0 + Z_TREE });
+			drawn++;
+		}
+	}
+	return drawn;
+}
+
 /**
  * Draws the town into `into` (a frame of `mapW` x `mapH` design units), back to front, from the SAME data the game draws it
  * from: the forest of the border, the blocks (sidewalk, then the yard in the colour worldView paints it), the parking lots,
@@ -153,6 +247,9 @@ export function makeTownLayers(world: Frame, mapW: number, mapH: number): TownLa
  * With `layers` the pieces go into their own layers and the shadows are NOT shifted (the screen shifts the layer);
  * without, everything goes flat into `into` and a shadow carries its own shift. Exported for the Node renders
  * (tools/render-worldmap.mjs, compare-worldmap.mjs) and `npm run test:worldmap`; the full-screen map is its other caller.
+ *
+ * With the city going on round the town (MP-33), `model` may be a window of it: `streets` are the city's streets in the
+ * window (the town's own are read off `world`), and its blocks' contents are added as they are laid (`drawCityBlock`).
  */
 export function drawTown(
 	into: Frame,
@@ -163,71 +260,44 @@ export function drawTown(
 	z0: number,
 	detail = true,
 	layers?: TownLayers,
+	streets: Array<Road> = [],
 ): number {
-	const s = mapW / world.width;
+	const at: Sheets = { into, mapW, z0, detail, layers };
+	const pen = penOf(model, mapW);
 	// the town in the season drawn (TEM-06): under snow at Christmas
 	const M = mapPalette();
 	const ground = layers?.ground ?? into;
-	let z = z0;
 	let drawn = 0;
-	makeFrame(ground, "Sea", 0, 0, mapW, mapH, M.sea, { zIndex: z });
-	makeFrame(ground, "Forest", 0, 0, mapW, mapH, M.forest, { zIndex: z + 1 });
-	const b = TOWN.BORDER * s;
+	makeFrame(ground, "Sea", 0, 0, mapW, mapH, M.sea, { zIndex: z0 });
+	makeFrame(ground, "Forest", 0, 0, mapW, mapH, M.forest, { zIndex: z0 + 1 });
+	// the town has no edge (MP-33): the city goes on off the map; a hand-made world keeps its border of forest
+	const b = world.sprawl !== undefined ? 0 : TOWN.BORDER * pen.s;
 	makeFrame(ground, "ForestEdge", b - 2, b - 2, mapW - b * 2 + 4, mapH - b * 2 + 4, M.forestEdge, {
-		zIndex: z + 1,
+		zIndex: z0 + 1,
 	});
-	makeFrame(ground, "Land", b, b, mapW - b * 2, mapH - b * 2, M.blockResidential, { zIndex: z + 2 });
-	z += 3;
+	makeFrame(ground, "Land", b, b, mapW - b * 2, mapH - b * 2, M.blockResidential, { zIndex: z0 + 2 });
 	drawn += 4;
-	for (const lot of world.lots) {
-		worldRect(ground, "Lot", s, lot, M.sidewalk, z);
-		worldRect(ground, "Yard", s, lot.yard, yardTone(lot.kind, lot.zone), z + 1);
-		drawn += 2;
-	}
-	z += 2;
-	for (const sp of model.specials) {
-		worldRect(ground, "Ground", s, sp, specialTone(sp.kind), z);
-		drawn++;
-	}
-	z += 1;
-	for (const road of world.roads) {
-		worldRect(ground, road.avenue ? "Avenue" : "Street", s, road, road.avenue ? M.avenue : M.road, z);
-		drawn++;
-		for (const m of road.medians) {
-			worldRect(ground, "Median", s, m, M.median, z + 1);
-			drawn++;
-		}
-	}
-	z += 2;
-	if (detail) {
-		for (const bld of model.buildings) {
-			const tall = bld.lift >= TALL_LIFT;
-			const host = layers === undefined ? into : tall ? layers.shadowTall : layers.shadowShort;
-			const d = layers === undefined ? shadowPx(bld.lift) : 0;
-			for (const p of bld.parts) {
-				worldRect(host, "Shadow", s, p, M.shadow, z, 0.55, d);
-				drawn++;
-			}
-		}
-	}
-	z += 1;
-	const roofs = layers?.roofs ?? into;
-	for (const bld of model.buildings) {
-		const tone = roofTone(bld);
-		for (const p of bld.parts) {
-			worldRect(roofs, "Roof", s, p, tone, z);
-			drawn++;
-		}
-	}
-	z += 1;
-	if (detail) {
-		const trees = layers?.trees ?? into;
-		// a crown is 84 to 200 world units across (shared/data/trees.ts): its own size on the map, never under 2 px
-		const d = math.max(2, TREE_CROWN * s);
-		for (const tr of model.trees) {
-			makeFrame(trees, "Tree", tr.x * s - d / 2, tr.y * s - d / 2, d, d, M.tree, { zIndex: z });
-			drawn++;
-		}
-	}
-	return drawn;
+	// the town's own lots and streets: a city block's are drawn with the block
+	for (const lot of world.lots) if (onMap(world, lot)) drawn += drawLot(at, pen, lot);
+	for (const road of world.roads) if (onMap(world, road)) drawn += drawRoad(at, pen, road);
+	for (const road of streets) drawn += drawRoad(at, pen, road);
+	return drawn + drawContents(at, pen, model);
+}
+
+/**
+ * One block of the city added to a map already drawn: `added` is the model of that block alone (`addCityBlock`), on the
+ * same window
+ */
+export function drawCityBlock(
+	into: Frame,
+	lot: Lot,
+	added: MapModel,
+	mapW: number,
+	z0: number,
+	detail: boolean,
+	layers?: TownLayers,
+): number {
+	const at: Sheets = { into, mapW, z0, detail, layers };
+	const pen = penOf(added, mapW);
+	return drawLot(at, pen, lot) + drawContents(at, pen, added);
 }

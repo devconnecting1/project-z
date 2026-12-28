@@ -25,6 +25,7 @@ import { DESIGN } from "shared/engine/constants";
 import { titleToWire } from "shared/data/titles";
 import { quantPos, dequantPos } from "shared/net/codec";
 import {
+	CITY_ID_BASE,
 	INTEREST_EXIT,
 	MAX_BOSSES,
 	MAX_PLAYERS,
@@ -77,7 +78,6 @@ import { BossState, ZombieState } from "shared/game/entities";
 import { WEAPONS } from "shared/data/weapons";
 import { blocksShots, raycast } from "shared/game/physics";
 import { Solid, WorldData, buildingAt } from "shared/game/world";
-import { eachForestSolid } from "shared/game/forest";
 import { hadGlass, windowBroken } from "shared/game/windows";
 import { isDoor, isMapItem } from "shared/sim/interactQuery";
 import { isPortico } from "shared/sim/vault";
@@ -209,8 +209,12 @@ const U32 = 4294967296;
  * exact integer on both sides (Luau and the client share one f64 path, but `%` on fractions is not worth the risk).
  */
 export function mapHashOf(world: WorldData): number {
-	let acc = world.solids.size() % U32;
+	// the town alone: the city's blocks round it (MP-33) are laid where somebody goes, on either side
+	let n = 0;
+	for (const s of world.solids) if (s.id < CITY_ID_BASE) n += 1;
+	let acc = n % U32;
 	for (const s of world.solids) {
+		if (s.id >= CITY_ID_BASE) continue;
 		const coords = math.floor(s.x) + math.floor(s.y) * 7 + math.floor(s.w) * 13 + math.floor(s.h) * 17;
 		acc = (acc + ((s.id * coords) % U32)) % U32;
 	}
@@ -760,17 +764,6 @@ export class Replicator {
 		// broke since the town was generated (EDI-18, protocol.ts note 23): the mirror generated its pane, so it hears the
 		// frame is open -- the same DoorSet, 6 B each, and only those (a pane born broken comes from the seed, one never
 		// broken needs nothing): a town has ~370 panes, so a whole town smashed is ~2.2 KB of one 16 KB batch
-		// (...and the trees of the forest round the town the server touched, MP-33, below)
-		if (this.sim.world.forest !== undefined) {
-			eachForestSolid(this.sim.world.forest, tree => {
-				if (tree.stock === undefined) return;
-				this.queueFor(sp.slot, {
-					t: WorldEv.DoorSet,
-					id: tree.id,
-					state: tree.spent === true ? SolidState.Open : 0,
-				});
-			});
-		}
 		for (const solid of this.sim.world.solids) {
 			if (solid.placeable !== undefined) continue;
 			// ...and a bank's alarm bell that is ringing right now (EDI-24: the LightSet of its portico)

@@ -262,6 +262,7 @@ import {
 	BOSS_NET_ID_MAX,
 	BOSS_TYPE_MAX,
 	CMD_BYTES,
+	CITY_ID_BASE,
 	DYNAMIC_ID_BASE,
 	FX_MAX_BYTES,
 	INPUT_HEADER_BYTES,
@@ -2149,8 +2150,8 @@ function readWorldEvent(r: NetReader): WorldEvent | undefined {
 	} else if (t === WorldEv.BuildingOwner) {
 		const id = r.u32();
 		const owner = r.u8();
-		// a building of the generated map (never a construction), and a real slot or nobody
-		if (id < 1 || id >= DYNAMIC_ID_BASE || !(validSlotOrNone(owner) || owner === CLAIM_AWAY_WIRE)) return undefined;
+		// a building of the generated map or of the city round it (never a construction), and a real slot or nobody
+		if (id < 1 || (id >= DYNAMIC_ID_BASE && id < CITY_ID_BASE) || !(validSlotOrNone(owner) || owner === CLAIM_AWAY_WIRE)) return undefined;
 		return { t: WorldEv.BuildingOwner, id, owner };
 	} else if (t === WorldEv.ItemAdd) {
 		const id = r.u32();

@@ -7,6 +7,7 @@ import { clamp, lerp } from "shared/engine/vec2";
 import { expMaxInit, outfitLookOf, petLookOf, PlayerSaveData, titleWireOf } from "shared/game/save";
 import { PetLook, petFlies } from "shared/data/cosmetics";
 import { ZoneWatch } from "shared/data/zones";
+import { growAround, trim as trimCity } from "shared/game/sprawl";
 import { createPlayer, currentWeapon, PlayerState } from "shared/game/player";
 import { PLAYER_RADIUS } from "shared/game/physics";
 import type { GameContext } from "shared/game/context";
@@ -154,6 +155,9 @@ function ease(perFrame: number, dt: number): number {
  */
 const PUDDLE_O: SpriteOpts = { color: COLORS.acid, stroke: COLORS.acidRim, zIndex: Z.decal + 1 };
 
+/** how often the city's far blocks are let go (MP-33) */
+const CITY_TRIM_S = 5;
+
 export class GameLoop {
 	/** empty placeholder; the town is generated once, in init() */
 	private world: WorldData = createWorld(DESIGN.WORLD_W, DESIGN.WORLD_H);
@@ -177,6 +181,8 @@ export class GameLoop {
 	private daynight: DayNight;
 	/** says it when the survivor walks into a tougher part of town (shared/data/zones.ts) */
 	private readonly zones = new ZoneWatch();
+	/** seconds since the city's far blocks were last let go (MP-33) */
+	private cityTrim = 0;
 	private combat = new Combat();
 	private spawner = new Spawner();
 	private interaction = new Interaction();
@@ -624,6 +630,14 @@ export class GameLoop {
 			ctx.cam.follow(p.x, p.y, math.min(1, dt * 8));
 		}
 		ctx.cam.update(dt);
+		// the city round the town (MP-33) is laid round the survivor and the camera before it is walked into or drawn
+		growAround(this.world, p.x, p.y);
+		growAround(this.world, ctx.cam.x, ctx.cam.y);
+		this.cityTrim += dt;
+		if (this.cityTrim >= CITY_TRIM_S) {
+			this.cityTrim = 0;
+			trimCity(this.world, [p, ctx.cam]);
+		}
 		this.updateWorldFx(ctx.cam, dt);
 		ctx.input.beginFrame();
 	}

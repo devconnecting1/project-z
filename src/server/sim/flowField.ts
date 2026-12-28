@@ -69,7 +69,7 @@ const TILE_CELLS = TILE * TILE;
 export const ACTIVE_RADIUS = 1280;
 /** how far a rasterised solid is inflated, so a body does not clip the corner of a wall cell */
 const INFLATE = 4;
-/** tile keys: this offset and stride keep every key of the town and the forest round it (MP-33) unique and positive */
+/** tile keys: this offset and stride keep every key of the town and the city round it (MP-33) unique and positive */
 const KEY_ORIGIN = 16384;
 const KEY_STRIDE = 32768;
 /** tiles kept before the ones no field uses are let go */
@@ -187,7 +187,7 @@ export class MultiFlowField {
 		return t;
 	}
 
-	/** lets go of the tiles neither field uses: survivors walking the forest (MP-33) would pile them up for ever */
+	/** lets go of the tiles neither field uses: survivors walking the city (MP-33) would pile them up for ever */
 	private dropTiles(gen: number): void {
 		const drop: Array<number> = [];
 		for (const [k, t] of this.tiles) if (t.frontGen !== this.frontGen && t.backGen !== gen) drop.push(k);
@@ -382,9 +382,9 @@ export class MultiFlowField {
 			const cty = math.floor(sy / span);
 			for (let ty = cty - reach; ty <= cty + reach; ty++) {
 				for (let tx = ctx - reach; tx <= ctx + reach; tx++) {
-					// a town has no edge (MP-33): a world without a forest (a test's) keeps its own
+					// a town has no edge (MP-33): a world without a city round it (a test's) keeps its own
 					const offMap = tx < 0 || ty < 0 || tx * span >= world.width || ty * span >= world.height;
-					if (world.forest === undefined && offMap) continue;
+					if (world.sprawl === undefined && offMap) continue;
 					// the tile's NEAREST corner decides: a square of tiles would activate a third more of
 					// them than §3.3 asks for, and every one of them is 256 cells of Dijkstra
 					const nx = math.clamp(sx, tx * span, (tx + 1) * span);

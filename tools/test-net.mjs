@@ -340,7 +340,7 @@ test("codec: modular tick comparison (u16 wrap)", () => {
 
 test("codec: quantization ranges and clamping", () => {
 	ok(WORLD_X <= codec.POS_MAX && WORLD_Y <= codec.POS_MAX, `a town of ${WORLD_X} x ${WORLD_Y} must travel`);
-	ok(codec.POS_MAX >= 4000000 && codec.POS_MIN <= -4000000, "the forest round the town travels too (MP-33)");
+	ok(codec.POS_MAX >= 1300000 && codec.POS_MIN <= -1300000, "the city round the town travels too (MP-33)");
 	eq("a position behind the town's origin keeps its sign", codec.dequantPos(codec.quantPos(-5)), -5);
 	eq("quantPos(1e9) stops at the far end", codec.dequantPos(codec.quantPos(1e9)), codec.POS_MAX);
 	eq("quantPos(-1e9) stops at the near end", codec.dequantPos(codec.quantPos(-1e9)), codec.POS_MIN);
