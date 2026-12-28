@@ -42,6 +42,8 @@ export interface Forest {
 	town: { x: number; y: number; w: number; h: number };
 	trails: Array<Trail>;
 	chunks: Map<number, Array<Solid>>;
+	/** how many chunks `chunks` holds (a Map's size() is not in every Node harness that loads this) */
+	held: number;
 	/** chunks a tree was taken out of: never let go, or it would grow back */
 	pinned: Set<number>;
 	/** an exact 0..1 hash of three integers, the same on every platform (world.ts `treeHash`) */
@@ -78,6 +80,7 @@ export function newForest(w: WorldData, seed: number, hash: Forest["hash"], tree
 		town: { x: t, y: t, w: w.width - t * 2, h: w.height - t * 2 },
 		trails,
 		chunks: new Map(),
+		held: 0,
 		pinned: new Set(),
 		hash,
 		tree,
@@ -110,6 +113,7 @@ function trim(f: Forest): void {
 		if (!touched) drop.push(key);
 	}
 	for (const key of drop) f.chunks.delete(key);
+	f.held -= drop.size();
 }
 
 /** every forest tree grown so far (in no fixed order) */
@@ -166,9 +170,10 @@ export function forestChunk(f: Forest, cx: number, cy: number): Array<Solid> {
 	const key = chunkKey(cx, cy);
 	let list = f.chunks.get(key);
 	if (list === undefined) {
-		if (f.chunks.size() >= MAX_CHUNKS) trim(f);
+		if (f.held >= MAX_CHUNKS) trim(f);
 		list = grow(f, cx, cy);
 		f.chunks.set(key, list);
+		f.held += 1;
 	}
 	return list;
 }
