@@ -22,7 +22,10 @@
  *     and `parts − 1` in bits 0-1 (up to 4 parts). Input has no kind byte (the doc fixes 4 + 8n bytes).
  *  2. Input commands are newest first and consecutive: cmds[i].seq = cmds[0].seq − i (mod 65 536); reserved
  *     `held` bits must be 0; viewFrac is in 1/256 of a tick.
- *  3. Snap body order: self (part 0 only) → players → bosses → zombies. Zombies go last so the encoder fills a
+ *  3. Snap body order: self (part 0 only) → players → bosses → [zombie origin] → zombies. A part with zombies
+ *     opens them with one origin (two positions, 6 B) and each record carries its offset from it (u16 at 0.5 u,
+ *     32 767 u of reach: far past the interest ring), so the endless forest (MP-33) costs no byte per zombie
+ *     (§4.7). Zombies go last so the encoder fills a
  *     part up to 900 B and continues in the next; the caller orders them by priority (near ring first).
  *     Header flags: bit 0 = self block present; bit 1 ("has clock" in the doc) stays reserved because the
  *     clock travels in the reliable Clock delta; unknown flag bits are rejected; the reserved byte is ignored.
@@ -244,11 +247,13 @@ import {
 	dequantAngle16,
 	dequantAngle8,
 	dequantFrac8,
+	dequantPos,
 	getBits,
 	isFiniteNumber,
 	quantAngle16,
 	quantAngle8,
 	quantFrac8,
+	quantPos,
 	roundClamp,
 	unwrapTick,
 	wrapU16,
@@ -519,7 +524,11 @@ export function decodeInput(payload: unknown): InputPacket | undefined {
 export const SNAP_HEADER_BYTES = 8;
 export const SNAP_SELF_BYTES = 28;
 export const SNAP_PLAYER_BYTES = 14;
-export const SNAP_ZOMBIE_BYTES = 11;
+export const SNAP_ZOMBIE_BYTES = 9;
+/** a part with zombies says once where their offsets count from */
+export const SNAP_ORIGIN_BYTES = 6;
+/** the largest offset from that origin, in the 0.5 u steps of `quantPos` */
+const SNAP_OFFSET_MAX = 65535;
 /** a zombie with `extra` (jump height, spitter head recoil) takes one more byte */
 export const SNAP_ZOMBIE_EXTRA_BYTES = 1;
 export const SNAP_BOSS_BYTES = 16;
@@ -736,11 +745,19 @@ export function snapshotBytes(
 	let room = SNAP_MAX_BYTES - total;
 	let left = zombies;
 	let extras = zombieExtras;
+	/** this part has paid for its zombie origin */
+	let origin = false;
 	while (left > 0) {
 		const size = SNAP_ZOMBIE_BYTES + (extras > 0 ? SNAP_ZOMBIE_EXTRA_BYTES : 0);
-		if (size > room) {
+		if (size + (origin ? 0 : SNAP_ORIGIN_BYTES) > room) {
 			total += SNAP_HEADER_BYTES;
 			room = SNAP_MAX_BYTES - SNAP_HEADER_BYTES;
+			origin = false;
+		}
+		if (!origin) {
+			total += SNAP_ORIGIN_BYTES;
+			room -= SNAP_ORIGIN_BYTES;
+			origin = true;
 		}
 		total += size;
 		room -= size;
@@ -846,11 +863,12 @@ function readPlayer(r: NetReader): PlayerSnap | undefined {
 	return { slot, x, y, aim, flags, weapon, swing, hp, revive, moveAng, ride };
 }
 
-function writeZombie(w: NetWriter, z: ZombieSnap): void {
+/** `ox`, `oy`: the part's zombie origin, in the steps of `quantPos` */
+function writeZombie(w: NetWriter, z: ZombieSnap, ox: number, oy: number): void {
 	const extra = z.extra;
 	w.u16(clampInt(z.netId, 1, 65535));
-	w.pos(z.x);
-	w.pos(z.y);
+	w.u16(clampInt(quantPos(z.x) - ox, 0, SNAP_OFFSET_MAX));
+	w.u16(clampInt(quantPos(z.y) - oy, 0, SNAP_OFFSET_MAX));
 	w.angle8(z.angle);
 	w.u8((clampInt(z.flags, 0, 255) & ZOMBIE_FLAGS_MASK) + (extra !== undefined ? ZOMBIE_HAS_EXTRA : 0));
 	w.u8(
@@ -862,10 +880,10 @@ function writeZombie(w: NetWriter, z: ZombieSnap): void {
 	if (extra !== undefined) w.u8(extra);
 }
 
-function readZombie(r: NetReader): ZombieSnap | undefined {
+function readZombie(r: NetReader, ox: number, oy: number): ZombieSnap | undefined {
 	const netId = r.u16();
-	const x = r.pos();
-	const y = r.pos();
+	const x = dequantPos(ox + r.u16());
+	const y = dequantPos(oy + r.u16());
 	const angle = r.angle8();
 	const state = r.u8();
 	const meta = r.u8();
@@ -933,6 +951,15 @@ export function encodeSnapshot(snap: Snapshot): SnapshotEncodeResult {
 	const nPlayers = math.min(players.size(), MAX_PLAYERS);
 	const nBosses = math.min(bosses.size(), MAX_BOSSES);
 	const nz = zombies.size();
+	// one origin for the whole snapshot: the lowest x and y of its zombies, which interest keeps close together
+	let ox = 0;
+	let oy = 0;
+	for (let i = 0; i < nz; i++) {
+		const qx = quantPos(zombies[i].x);
+		const qy = quantPos(zombies[i].y);
+		ox = i === 0 ? qx : math.min(ox, qx);
+		oy = i === 0 ? qy : math.min(oy, qy);
+	}
 	let zi = 0;
 	for (let part = 0; part < SNAP_MAX_PARTS; part++) {
 		if (part > 0 && zi >= nz) break;
@@ -955,10 +982,15 @@ export function encodeSnapshot(snap: Snapshot): SnapshotEncodeResult {
 		if (w.failed()) {
 			return { parts: new Array<buffer>(), partZombies, dropped: players.size() + bosses.size() + nz };
 		}
+		const zombiesAt = w.length();
+		if (zi < nz) {
+			w.pos(dequantPos(ox));
+			w.pos(dequantPos(oy));
+		}
 		let count = 0;
 		while (zi < nz && count < 255) {
 			const mark = w.length();
-			writeZombie(w, zombies[zi]);
+			writeZombie(w, zombies[zi], ox, oy);
 			if (w.failed()) {
 				w.rollback(mark);
 				break;
@@ -966,6 +998,8 @@ export function encodeSnapshot(snap: Snapshot): SnapshotEncodeResult {
 			zi += 1;
 			count += 1;
 		}
+		// no zombie fitted: the part goes without an origin, as the decoder expects
+		if (count === 0) w.rollback(zombiesAt);
 		if (!first && count === 0) break;
 		w.patchU8(4, count);
 		const out = w.finish();
@@ -1007,6 +1041,7 @@ export function decodeSnapshotPart(payload: unknown): SnapshotPart | undefined {
 		(hasSelf ? SNAP_SELF_BYTES : 0) +
 		np * SNAP_PLAYER_BYTES +
 		nb * SNAP_BOSS_BYTES +
+		(nz > 0 ? SNAP_ORIGIN_BYTES : 0) +
 		nz * SNAP_ZOMBIE_BYTES;
 	if (len < minBytes) return undefined;
 	let own: SelfSnap | undefined;
@@ -1026,9 +1061,15 @@ export function decodeSnapshotPart(payload: unknown): SnapshotPart | undefined {
 		if (b === undefined) return undefined;
 		bosses.push(b);
 	}
+	let ox = 0;
+	let oy = 0;
+	if (nz > 0) {
+		ox = quantPos(r.pos());
+		oy = quantPos(r.pos());
+	}
 	const zombies = new Array<ZombieSnap>();
 	for (let i = 0; i < nz; i++) {
-		const z = readZombie(r);
+		const z = readZombie(r, ox, oy);
 		if (z === undefined || !r.ok()) return undefined;
 		zombies.push(z);
 	}

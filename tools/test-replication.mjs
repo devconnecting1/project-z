@@ -2806,7 +2806,11 @@ section("(ia) every client draws the awareness state the SERVER decided (2 bits 
 		zombies: [{ netId: 5, x: 10, y: 10, angle: 0, flags: 0, type: 1, big: false, mid: false, aware: 3 }],
 		bosses: [],
 	});
-	checkEq(buffer.len(one.parts[0]), 8 + 9, "a zombie record is still 9 bytes with its state (header 8 + 9)");
+	checkEq(
+		buffer.len(one.parts[0]),
+		P.SNAP_HEADER_BYTES + P.SNAP_ORIGIN_BYTES + 9,
+		"a zombie record is still 9 bytes with its state (header + the part's origin + 9)",
+	);
 }
 
 // ================================================================ the town's seed (MP-22, MP-26)

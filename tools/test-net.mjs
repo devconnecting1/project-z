@@ -831,7 +831,7 @@ test("Snap: round trip, parts and quantization", () => {
 });
 
 test("Snap: worst case of the doc fits 900 B per packet", () => {
-	// §4.2: 4 players (self + 3), 60 near zombies + 30 of the mid ring, 2 bosses ≈ 1100 B → 2 parts
+	// §4.2: 4 players (self + 3), 60 near zombies + 30 of the mid ring, 2 bosses ≈ 940 B → 2 parts
 	rnd = mulberry32(SEED + 1);
 	const worst = randSnapshot(CFG.MAX_PLAYERS - 1, 90, 2, true, true);
 	const res = P.encodeSnapshot(worst);
@@ -848,7 +848,7 @@ test("Snap: worst case of the doc fits 900 B per packet", () => {
 	sizes.push([
 		"Snap worst case (self + 3 players + 90 zombies + 2 bosses, 9 extras)",
 		`${total} B in ${res.parts.length} parts (${res.parts.map(p => buffer.len(p)).join(" + ")})`,
-		"≈1100 B + 8 B of the 2nd header (§4.2)",
+		"≈940 B with both headers and origins (§4.2)",
 	]);
 	// no extras: exactly the doc's number plus the extra header
 	const plain = randSnapshot(CFG.MAX_PLAYERS - 1, 90, 2, true, false);
@@ -856,11 +856,19 @@ test("Snap: worst case of the doc fits 900 B per packet", () => {
 	const plainRes = P.encodeSnapshot(plain);
 	let plainTotal = 0;
 	for (const p of plainRes.parts) plainTotal += buffer.len(p);
-	eq("worst case without extras", plainTotal, 1100 + P.SNAP_HEADER_BYTES);
+	eq(
+		"worst case without extras",
+		plainTotal,
+		P.SNAP_SELF_BYTES +
+			(CFG.MAX_PLAYERS - 1) * P.SNAP_PLAYER_BYTES +
+			2 * P.SNAP_BOSS_BYTES +
+			90 * P.SNAP_ZOMBIE_BYTES +
+			2 * (P.SNAP_HEADER_BYTES + P.SNAP_ORIGIN_BYTES),
+	);
 	sizes.push([
 		"Snap worst case without extras",
 		`${plainTotal} B in ${plainRes.parts.length} parts`,
-		"1100 B (§4.2)",
+		"≈940 B (§4.2)",
 	]);
 	// typical case (§4.7): day, 3 players, 25 visible zombies
 	const typical = randSnapshot(2, 25, 0, true, false);
@@ -870,7 +878,7 @@ test("Snap: worst case of the doc fits 900 B per packet", () => {
 	sizes.push([
 		"Snap typical (self + 2 players + 25 zombies)",
 		`${buffer.len(typRes.parts[0])} B`,
-		"8 + 28 + 28 + 275 = 339 B",
+		"8 + 28 + 28 + 6 + 225 = 295 B",
 	]);
 	// the admin cap (250 zombies) still fits in the 4 parts
 	const admin = randSnapshot(CFG.MAX_PLAYERS - 1, CFG.MAX_ZOMBIES_ADMIN, 2, true, false);
@@ -1869,7 +1877,7 @@ test("World: PowerSet carries a machine's state, and refuses what the grid never
 		t: P.WorldEv.PowerSet,
 		id: CFG.DYNAMIC_ID_BASE + 8,
 		state: POW.packPowerState(true, 3, true),
-		pilot: 4,
+		pilot: CFG.MAX_PLAYERS - 1,
 	};
 	const pkt = P.encodeWorld({ tick: 3, events: [docked, flying] }).packets[0];
 	// header 5 B + 2 × (tag 1 B + id u32 + state u8 + pilot u8)
@@ -1880,7 +1888,7 @@ test("World: PowerSet carries a machine's state, and refuses what the grid never
 	if (d === undefined) return;
 	eq("docked state", d.events[0].state, docked.state);
 	eq("docked pilot", d.events[0].pilot, CFG.SLOT_NONE);
-	eq("flying pilot", d.events[1].pilot, 4);
+	eq("flying pilot", d.events[1].pilot, CFG.MAX_PLAYERS - 1);
 	ok(POW.powerFlying(d.events[1].state) && POW.powerLevel(d.events[1].state) === 3, "flying, level 3");
 	// the encoder never writes a byte the decoder refuses: a pilot without the Flying bit is dropped, reserved bits masked
 	const fixed = P.decodeWorld(
@@ -2010,7 +2018,8 @@ test("World: malformed deltas are refused", () => {
 	staticId[9] = 0;
 	eq("construction with a static id", P.decodeWorld(bufOf(staticId)), undefined);
 	const badRot = solid.slice();
-	badRot[15] = 9;
+	// tag 1 B, id u32, placeable u8, x and y of 3 B each, then the rotation
+	badRot[17] = 9;
 	eq("rotation above 3", P.decodeWorld(bufOf(badRot)), undefined);
 	const clock = bytesOf(P.encodeWorld({ tick: 1, events: [randWorldEvent(P.WorldEv.Clock)] }).packets[0]);
 	const hour24 = clock.slice();
