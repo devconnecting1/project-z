@@ -134,7 +134,7 @@ function grow(f: Forest, cx: number, cy: number): Array<Solid> {
 	const salt = f.seed % 100003;
 	// now and then a clearing; the rest more or less thick
 	const open = f.hash(cx, cy, salt + 91) < 0.12;
-	const fill = open ? 0.08 : 0.45 + 0.25 * f.hash(cx, cy, salt + 92);
+	const fill = open ? 0.1 : 0.66 + 0.24 * f.hash(cx, cy, salt + 92);
 	const cell = FOREST_CHUNK / SLOTS;
 	const base = FOREST_ID_BASE + chunkKey(cx, cy) * IDS_PER_CHUNK;
 	const out: Array<Solid> = [];
@@ -143,9 +143,9 @@ function grow(f: Forest, cx: number, cy: number): Array<Solid> {
 			const gx = cx * SLOTS + i;
 			const gy = cy * SLOTS + j;
 			if (f.hash(gx, gy, salt + 1) >= fill) continue;
-			// jittered off its slot's centre, never so far that its trunk leaves the chunk
-			const jx = (f.hash(gx, gy, salt + 2) - 0.5) * cell * 0.7;
-			const jy = (f.hash(gx, gy, salt + 3) - 0.5) * cell * 0.7;
+			// jittered off its slot's centre: a body still passes between two neighbours, and no trunk leaves the chunk
+			const jx = (f.hash(gx, gy, salt + 2) - 0.5) * cell * 0.62;
+			const jy = (f.hash(gx, gy, salt + 3) - 0.5) * cell * 0.62;
 			const px = math.floor(x0 + (i + 0.5) * cell + jx);
 			const py = math.floor(y0 + (j + 0.5) * cell + jy);
 			const s = f.tree(px, py, f.hash(gx, gy, salt + 4), f.hash(gx, gy, salt + 5)) as Solid;

@@ -91,6 +91,8 @@ const MAX_ROADS = 24;
 export const MAX_BLOCKS = 150;
 const MAX_SPECIALS = 18;
 /** the blocks of the minimap (a sidewalk and a yard each): the densest window holds 9; and the shadows, one a building */
+/** the forest's trails (MP-33): one each way out of town */
+const MAX_TRAILS = 4;
 const MAX_LOTS = 24;
 /** the relief: a building's shadow is its height x the scale x this, to the lower right (the world map's, UI-15) */
 
@@ -169,6 +171,7 @@ export class HudNav {
 	private readonly lotYards: Array<Frame> = [];
 	private forest: Frame | undefined;
 	private land: Frame | undefined;
+	private readonly trails: Array<Frame> = [];
 	/** the compass's own holder: moved under the minimap when both show (see `placeCompass`) */
 	private compassHolder: Frame | undefined;
 	/** the minimap is showing (the setting, or the GPS in hand) */
@@ -293,6 +296,7 @@ export class HudNav {
 		// the atlas, back to front: the forest of the border and the land inside it (the hill shade), the blocks (a
 		// sidewalk and the yard in it), the streets, the shadows of the buildings, the roofs -- all pooled, on the canvas
 		this.forest = this.poolFrame("Forest", MAP.forest, mz + 1);
+		for (let i = 0; i < MAX_TRAILS; i++) this.trails.push(this.poolFrame("Trail", MAP.playground, mz + 2));
 		this.land = this.poolFrame("Land", MAP.blockResidential, mz + 2);
 		for (let i = 0; i < MAX_LOTS; i++) this.lotSidewalks.push(this.poolFrame("LotWalk", MAP.sidewalk, mz + 3));
 		for (let i = 0; i < MAX_LOTS; i++) this.lotYards.push(this.poolFrame("LotYard", MAP.blockResidential, mz + 4));
@@ -558,9 +562,23 @@ export class HudNav {
 		// the town in the season drawn (TEM-06): under snow at Christmas
 		const M = mapPalette();
 		// the forest of the border and the land inside it
+		const woods = world.forest;
 		if (this.forest !== undefined) {
-			this.placeRect(this.forest, x0, y0, 0, 0, world.width, world.height);
+			// with the endless forest (MP-33) everything round the town is forest; without one the map ends with the world
+			if (woods !== undefined) this.placeRect(this.forest, x0, y0, x0, y0, span, span);
+			else this.placeRect(this.forest, x0, y0, 0, 0, world.width, world.height);
 			if (this.forest.BackgroundColor3 !== M.forest) this.forest.BackgroundColor3 = M.forest;
+		}
+		// the trails the avenues go on as, out of town: the way back
+		for (let i = 0; i < this.trails.size(); i++) {
+			const t = woods?.trails[i];
+			const f = this.trails[i];
+			if (t === undefined) {
+				if (f.Visible) f.Visible = false;
+				continue;
+			}
+			this.placeRect(f, x0, y0, t.x, t.y, t.w, t.h);
+			if (f.BackgroundColor3 !== M.playground) f.BackgroundColor3 = M.playground;
 		}
 		if (this.land !== undefined) {
 			if (this.land.BackgroundColor3 !== M.blockResidential) this.land.BackgroundColor3 = M.blockResidential;

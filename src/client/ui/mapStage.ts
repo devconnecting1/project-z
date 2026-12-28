@@ -333,7 +333,9 @@ export class MapStage {
 		if (!f.Visible) f.Visible = true;
 		if (this.markerPos.get(f) === key) return;
 		this.markerPos.set(f, key);
-		f.Position = UDim2.fromScale(at[0] / this.wd.width, at[1] / this.wd.height);
+		// out in the forest round the town (MP-33) a mark waits on the map's edge, on the side they went
+		const u = math.clamp(at[0] / this.wd.width, 0, 1);
+		f.Position = UDim2.fromScale(u, math.clamp(at[1] / this.wd.height, 0, 1));
 	}
 
 	destroy(): void {
