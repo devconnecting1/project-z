@@ -366,6 +366,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Most doors in town are locked now, in houses, shops and every other building: hold E to kick one in (4 seconds, and the noise draws the horde) or pry it open with a crowbar (2 seconds, quietly). Zombies can bash them down too. A broken door stays open; build a door there to close it again. Windows are still a way in.",
 					"A locked door now looks like its own building's door: a house door in the house's paint (and it falls on the step in that same paint once forced), glass at shops, steel at schools, oak at the town hall. A house door that was already torn off has no lock.",
 					"On phones, the USE button now works when held, so cracking the bank vault, claiming a house and forcing a door no longer need many taps.",
+					"The parts room of an auto repair shop is no longer left empty: a narrow one gets its shelves too.",
 				],
 			},
 			{

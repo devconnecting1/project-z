@@ -1511,6 +1511,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"Most doors in town are locked now, in houses, shops and every other building: hold E to kick one in (4 seconds, and the noise draws the horde) or pry it open with a crowbar (2 seconds, quietly). Zombies can bash them down too. A broken door stays open; build a door there to close it again. Windows are still a way in."
 ,,,"A locked door now looks like its own building's door: a house door in the house's paint (and it falls on the step in that same paint once forced), glass at shops, steel at schools, oak at the town hall. A house door that was already torn off has no lock."
 ,,,"On phones, the USE button now works when held, so cracking the bank vault, claiming a house and forcing a door no longer need many taps."
+,,,The parts room of an auto repair shop is no longer left empty: a narrow one gets its shelves too.
 ,,,Known limits and what comes next
 ,,,"Coming next: the Leaderboard and the Statistics open to everyone; new enemies that are not zombies, with a new boss; bosses that cannot walk through walls; more enemies as more survivors join a server."
 ,,,The world map shows the whole town at once. A map that fills in as you explore is an idea for later.
