@@ -268,7 +268,10 @@ export class MapStage {
 		});
 		f.AnchorPoint = new Vector2(0.5, 0.5);
 		f.Size = UDim2.fromOffset(chip, chip);
-		f.Position = UDim2.fromScale((lm.x - this.model.x0) / this.model.width, (lm.y - this.model.y0) / this.model.height);
+		f.Position = UDim2.fromScale(
+			(lm.x - this.model.x0) / this.model.width,
+			(lm.y - this.model.y0) / this.model.height,
+		);
 		makeLabel(f, "Letter", c.letter, 0, 0, chip, chip, (chip * 0.58) / s, c.ink, { font: "label", zIndex: 4 });
 	}
 

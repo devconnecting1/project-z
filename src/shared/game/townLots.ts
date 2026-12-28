@@ -737,7 +737,10 @@ function meadowFountain(kit: TownKit, m: Rect): void {
 	const cx = snap8(m.x + m.w / 2);
 	const cy = snap8(m.y + m.h / 2);
 	const half = MEADOW_FOUNTAIN / 2;
-	if (fixture(kit, "fountain", { x: cx - half, y: cy - half, w: MEADOW_FOUNTAIN, h: MEADOW_FOUNTAIN }, true) === undefined) {
+	if (
+		fixture(kit, "fountain", { x: cx - half, y: cy - half, w: MEADOW_FOUNTAIN, h: MEADOW_FOUNTAIN }, true) ===
+		undefined
+	) {
 		return;
 	}
 	const off = half + 120;
@@ -810,7 +813,8 @@ export function layCentralPark(kit: TownKit, lot: Lot): void {
 		const c = alongX(e.side) ? px : py;
 		kit.cut(e, c, c + pathW, "walk");
 	}
-	const quarter = (ax: number, bx: number, ay: number, by: number) => grown({ x: ax, y: ay, w: bx - ax, h: by - ay }, -48);
+	const quarter = (ax: number, bx: number, ay: number, by: number) =>
+		grown({ x: ax, y: ay, w: bx - ax, h: by - ay }, -48);
 	const lawns: Array<Rect> = [
 		quarter(x0 + LOOP_W, px, y0 + LOOP_W, py),
 		quarter(px + pathW, x1 - LOOP_W, y0 + LOOP_W, py),

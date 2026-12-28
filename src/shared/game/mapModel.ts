@@ -189,10 +189,7 @@ export function downtownPoint(w: WorldData): [number, number] {
 /** is the rect on the map's ground, any part of it? */
 export function inMap(model: MapModel, r: MapRect): boolean {
 	return (
-		r.x < model.x0 + model.width &&
-		r.y < model.y0 + model.height &&
-		r.x + r.w > model.x0 &&
-		r.y + r.h > model.y0
+		r.x < model.x0 + model.width && r.y < model.y0 + model.height && r.x + r.w > model.x0 && r.y + r.h > model.y0
 	);
 }
 
@@ -211,7 +208,13 @@ function addBuilding(model: MapModel, s: Solid): void {
 	const kind = LANDMARK_OF[t];
 	const cx = s.x + s.w / 2;
 	const cy = s.y + s.h / 2;
-	if (kind !== undefined && cx >= model.x0 && cy >= model.y0 && cx <= model.x0 + model.width && cy <= model.y0 + model.height) {
+	if (
+		kind !== undefined &&
+		cx >= model.x0 &&
+		cy >= model.y0 &&
+		cx <= model.x0 + model.width &&
+		cy <= model.y0 + model.height
+	) {
 		model.landmarks.push({ kind, x: cx, y: cy });
 	}
 }

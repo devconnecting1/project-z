@@ -86,7 +86,9 @@ function indexOf(world: WorldData): MirrorIndex {
 function solidOf(world: WorldData, ix: MirrorIndex, id: number): Solid | undefined {
 	const s = ix.solids.get(id);
 	// (a city block may have been laid, or let go and laid again, since the index was built: ask the city)
-	if (id >= CITY_ID_BASE) return s !== undefined && s.removed !== true && s === citySolid(world, id) ? s : citySolid(world, id);
+	if (id >= CITY_ID_BASE) {
+		return s !== undefined && s.removed !== true && s === citySolid(world, id) ? s : citySolid(world, id);
+	}
 	return s;
 }
 

@@ -68,7 +68,12 @@ export function showWorldMap(ctx: GameContext, world: WorldData, feed: MapFeed):
 	const window =
 		world.sprawl === undefined
 			? undefined
-			: { x: math.floor(at0 - world.width / 2), y: math.floor(at1 - world.height / 2), w: world.width, h: world.height };
+			: {
+					x: math.floor(at0 - world.width / 2),
+					y: math.floor(at1 - world.height / 2),
+					w: world.width,
+					h: world.height,
+				};
 	const model = buildMapModel(world, window);
 	// it covers the screen: the HUD (and its touch controls) and the world are not drawn behind it, and take no input
 	const hudWas = ctx.hudGui.Enabled;

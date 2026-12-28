@@ -754,7 +754,10 @@ if (CITY !== undefined) {
 		"nenhuma quadra nasce em cima da cidade de partida",
 		city.every(
 			s =>
-				s.x + s.w <= f.town.x || s.y + s.h <= f.town.y || s.x >= f.town.x + f.town.w || s.y >= f.town.y + f.town.h,
+				s.x + s.w <= f.town.x ||
+				s.y + s.h <= f.town.y ||
+				s.x >= f.town.x + f.town.w ||
+				s.y >= f.town.y + f.town.h,
 		),
 	);
 	const car = city.find(s => s.kind === "car");
@@ -767,7 +770,11 @@ if (CITY !== undefined) {
 	for (let k = 0; f.held <= SP.MAX_BLOCKS; k++) SP.growArea(w, 40000 + k * 4000, 0, 43000 + k * 4000, 9000);
 	const held = f.held;
 	SP.trim(w, [{ x: 0, y: 0 }]);
-	check("longe de todos, as quadras sem mudanca sao soltas", f.held < held && f.held <= SP.MAX_BLOCKS, `${held} -> ${f.held}`);
+	check(
+		"longe de todos, as quadras sem mudanca sao soltas",
+		f.held < held && f.held <= SP.MAX_BLOCKS,
+		`${held} -> ${f.held}`,
+	);
 	SP.growArea(w, -900000, -900000, -897000, -897000);
 	const after = JSON.stringify(
 		w.solids.filter(s => Math.abs(s.x + 900000) < 6000).map(s => [s.id, s.kind, s.x, s.y, s.w, s.h]),

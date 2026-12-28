@@ -565,8 +565,9 @@ export class HudNav {
 		if (this.land !== undefined) {
 			if (this.land.BackgroundColor3 !== M.blockResidential) this.land.BackgroundColor3 = M.blockResidential;
 			// with the city going on round the town (MP-33) it is all land; without it, the land inside the border
-			if (world.sprawl !== undefined) this.placeRect(this.land, x0, y0, x0, y0, span, span);
-			else {
+			if (world.sprawl !== undefined) {
+				this.placeRect(this.land, x0, y0, x0, y0, span, span);
+			} else {
 				this.placeRect(
 					this.land,
 					x0,

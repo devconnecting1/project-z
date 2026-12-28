@@ -633,7 +633,10 @@ console.log("\n3c) os gestos: arrastar, a roda, a pinca, as teclas, o controle, 
 	const after = measure(() => {
 		for (let i = 0; i < 40; i++) {
 			const t = finger();
-			ctx.uiLayer.GetDescendants().find(d => d.Name === "Surface").InputBegan.Fire(t);
+			ctx.uiLayer
+				.GetDescendants()
+				.find(d => d.Name === "Surface")
+				.InputBegan.Fire(t);
 			t.Position = V3(360, 260);
 			UIS.InputChanged.Fire(t, false);
 			UIS.InputEnded.Fire(t, false);
@@ -655,8 +658,14 @@ console.log("\n3d) o que se desenha: as arvores a 2x, nada de sombra no toque, a
 	const trees = find("Trees");
 	const treeFrames = trees.GetChildren().filter(t => t.Name === "Tree").length;
 	// the town's trees inside the map's window: the city's blocks are added over the next frames
-	const inWindow = s => s.x + s.w / 2 >= X0 && s.y + s.h / 2 >= Y0 && s.x + s.w / 2 <= X0 + world.width && s.y + s.h / 2 <= Y0 + world.height;
-	const solidTrees = world.solids.filter(x => x.kind === "tree" && x.removed !== true && MM.onMap(world, x) && inWindow(x)).length;
+	const inWindow = s =>
+		s.x + s.w / 2 >= X0 &&
+		s.y + s.h / 2 >= Y0 &&
+		s.x + s.w / 2 <= X0 + world.width &&
+		s.y + s.h / 2 <= Y0 + world.height;
+	const solidTrees = world.solids.filter(
+		x => x.kind === "tree" && x.removed !== true && MM.onMap(world, x) && inWindow(x),
+	).length;
 	check(
 		"a cidade tem as suas arvores desenhadas, todas, na camada delas",
 		treeFrames === solidTrees,
@@ -1103,7 +1112,9 @@ console.log("\n6) o mapa e a cidade: pegadas, cores, arvores, ruas e quadras do 
 	check(
 		"toda quadra tem o quintal no retangulo do jogo",
 		yards.length === townLots.length &&
-			yards.every((f, i) => near(rectOf(f)[0], townLots[i].yard.x * s) && near(rectOf(f)[1], townLots[i].yard.y * s)),
+			yards.every(
+				(f, i) => near(rectOf(f)[0], townLots[i].yard.x * s) && near(rectOf(f)[1], townLots[i].yard.y * s),
+			),
 	);
 	const C = require(join(SRC, "shared/engine/colors.ts")).COLORS;
 	const sameC = (a, b) => Math.abs(a.R - b.R) < 1e-6 && Math.abs(a.G - b.G) < 1e-6 && Math.abs(a.B - b.B) < 1e-6;

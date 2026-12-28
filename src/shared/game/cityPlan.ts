@@ -113,9 +113,11 @@ export function cellOf(plan: CityPlan, vertical: boolean, v: number): number {
 	const town = vertical ? plan.xs : plan.ys;
 	const n = town.size() - 1;
 	let c: number;
-	if (v < town[0].at) c = math.floor((v - town[0].at) / PITCH);
-	else if (v >= town[n].at) c = n + math.floor((v - town[n].at) / PITCH);
-	else {
+	if (v < town[0].at) {
+		c = math.floor((v - town[0].at) / PITCH);
+	} else if (v >= town[n].at) {
+		c = n + math.floor((v - town[n].at) / PITCH);
+	} else {
 		c = 0;
 		while (c < n - 1 && town[c + 1].at <= v) c++;
 		return c;
@@ -183,7 +185,9 @@ function districtBlocks(plan: CityPlan, dx: number, dy: number): Array<Block> {
 
 /** the block cell (c, r) is part of */
 export function blockOf(plan: CityPlan, c: number, r: number): Block {
-	const list = inTown(plan, c, r) ? plan.town : districtBlocks(plan, math.floor(c / DISTRICT), math.floor(r / DISTRICT));
+	const list = inTown(plan, c, r)
+		? plan.town
+		: districtBlocks(plan, math.floor(c / DISTRICT), math.floor(r / DISTRICT));
 	for (const b of list) if (c >= b.c0 && c <= b.c1 && r >= b.r0 && r <= b.r1) return b;
 	return { c0: c, r0: r, c1: c, r1: r, park: false };
 }
@@ -227,7 +231,11 @@ export function crossingsAt(plan: CityPlan, k: number, j: number, out: Array<Cro
 }
 
 /** how a street line is planted: one pitch for both its kerbs, whoever lays the block beside it */
-export function lineStyle(plan: CityPlan, vertical: boolean, k: number): { pitch: number; phase: number; treeLined: boolean } {
+export function lineStyle(
+	plan: CityPlan,
+	vertical: boolean,
+	k: number,
+): { pitch: number; phase: number; treeLined: boolean } {
 	const axis = vertical ? 1 : 2;
 	const pitch = snap8(
 		TOWN.TREE_PITCH_MIN + cityHash(plan.seed, k, axis, 12) * (TOWN.TREE_PITCH_MAX - TOWN.TREE_PITCH_MIN),
@@ -297,7 +305,9 @@ export function planTownBlocks(plan: CityPlan, avX: number, avY: number, reach: 
 	const downtown = (c: number, r: number) => {
 		const nearX = c === avX - 1 || c === avX;
 		const nearY = r === avY - 1 || r === avY;
-		return (nearX && r >= avY - 1 - reach && r <= avY + reach) || (nearY && c >= avX - 1 - reach && c <= avX + reach);
+		return (
+			(nearX && r >= avY - 1 - reach && r <= avY + reach) || (nearY && c >= avX - 1 - reach && c <= avX + reach)
+		);
 	};
 	const clear = (b: Block) => {
 		if (b.c0 < 0 || b.r0 < 0 || b.c1 >= nx || b.r1 >= ny || !fits(plan, plan.town, b)) return false;

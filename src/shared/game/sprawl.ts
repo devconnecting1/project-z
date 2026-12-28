@@ -197,7 +197,9 @@ function markOf(solids: Array<Solid>): number {
 
 function changed(block: LoadedBlock): boolean {
 	for (const s of block.data.solids) {
-		if (s.removed === true || s.spent !== undefined || s.stock !== undefined || s.refillAt !== undefined) return true;
+		if (s.removed === true || s.spent !== undefined || s.stock !== undefined || s.refillAt !== undefined) {
+			return true;
+		}
 		if (s.claimOwner !== undefined || s.powered !== undefined) return true;
 	}
 	return markOf(block.data.solids) !== block.mark;
@@ -303,8 +305,12 @@ export function cityStreets(plan: CP.CityPlan, rect: Rect): Array<Road> {
 	const r1 = CP.cellOf(plan, false, rect.y + rect.h) + 1;
 	for (let c = c0; c <= c1; c++) {
 		for (let r = r0; r <= r1; r++) {
-			if (CP.hasV(plan, c, r) && !(r >= 0 && r < ny && c >= 0 && c <= nx)) out.push(CP.roadRun(plan, true, c, r, r));
-			if (CP.hasH(plan, c, r) && !(c >= 0 && c < nx && r >= 0 && r <= ny)) out.push(CP.roadRun(plan, false, r, c, c));
+			if (CP.hasV(plan, c, r) && !(r >= 0 && r < ny && c >= 0 && c <= nx)) {
+				out.push(CP.roadRun(plan, true, c, r, r));
+			}
+			if (CP.hasH(plan, c, r) && !(c >= 0 && c < nx && r >= 0 && r <= ny)) {
+				out.push(CP.roadRun(plan, false, r, c, c));
+			}
 		}
 	}
 	return out;

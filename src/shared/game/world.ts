@@ -1,9 +1,9 @@
 import { COLORS, Z } from "shared/engine/colors";
 import { DESIGN, TOWN } from "shared/engine/constants";
-// one name each for these two, not one per import: a Luau module chunk holds at most 200 locals (check:registers)
+// one name each for these, not one per import: a Luau module chunk holds at most 200 locals (check:registers)
 import * as TR from "shared/data/trees";
 import type { TreeSite } from "shared/data/trees";
-import { BODY_VAN, bodyLength, bodyWidth, paintOf, streetBody } from "shared/data/vehicles";
+import * as BD from "shared/data/vehicles";
 import { chance, rnd, rndInt, rndRange } from "shared/engine/rng";
 import { Vec2, v2 } from "shared/engine/vec2";
 import { DYNAMIC_ID_BASE } from "shared/net/mpConfig";
@@ -19,7 +19,7 @@ import { growFlora } from "./flora";
 import * as CP from "./cityPlan";
 import * as SP from "./sprawl";
 import type { Sprawl } from "./sprawl";
-import { gridInsert, gridOf, gridRemove, newGrid, pointInSolid, querySolids, rectOverlap } from "./solidGrid";
+import * as SG from "./solidGrid";
 import { GLASS_HITS } from "./windows";
 import * as TD from "./townDoors";
 
@@ -547,8 +547,8 @@ export function createWorld(width: number, height: number): WorldData {
 		nextId: 1,
 		nextDynamicId: 0,
 		revision: 0,
-		grid: newGrid(width, height, TOWN.GRID_CELL),
-		fine: newGrid(width, height, FINE_CELL),
+		grid: SG.newGrid(width, height, TOWN.GRID_CELL),
+		fine: SG.newGrid(width, height, FINE_CELL),
 	};
 }
 
@@ -559,7 +559,7 @@ export function createWorld(width: number, height: number): WorldData {
 export function addSolid(w: WorldData, s: Omit<Solid, "id">): Solid {
 	const solid: Solid = { ...s, id: takeId(w) };
 	w.solids.push(solid);
-	gridInsert(gridOf(w, solid), solid);
+	SG.gridInsert(SG.gridOf(w, solid), solid);
 	if (w.onSolidAdd !== undefined) w.onSolidAdd(w, solid);
 	return solid;
 }
@@ -568,7 +568,7 @@ export function addSolid(w: WorldData, s: Omit<Solid, "id">): Solid {
 export function removeSolid(w: WorldData, s: Solid): void {
 	const i = w.solids.indexOf(s);
 	if (i >= 0) w.solids.remove(i);
-	gridRemove(gridOf(w, s), s);
+	SG.gridRemove(SG.gridOf(w, s), s);
 	// taken out of a city block (MP-33): the block is kept, or it would come back
 	SP.keepBlockOf(w, s);
 	s.removed = true;
@@ -605,7 +605,7 @@ export function entrancesOf(s: Solid, out: Array<Opening>): Array<Opening> {
 
 /** Building record whose footprint contains the point (walls included), if any. */
 export function buildingAt(w: WorldData, x: number, y: number): Solid | undefined {
-	for (const s of querySolids(w, x - 1, y - 1, x + 1, y + 1)) {
+	for (const s of SG.querySolids(w, x - 1, y - 1, x + 1, y + 1)) {
 		if (s.kind === "building" && insideBuilding(s, x, y)) {
 			return s;
 		}
@@ -1010,7 +1010,7 @@ class RectIndex {
 		for (let row = r0; row <= r1; row++) {
 			for (let col = c0; col <= c1; col++) {
 				for (const r of this.cells[row * this.cols + col]) {
-					if (rectOverlap(x, y, w, h, r.x, r.y, r.w, r.h)) out.push(r);
+					if (SG.rectOverlap(x, y, w, h, r.x, r.y, r.w, r.h)) out.push(r);
 				}
 			}
 		}
@@ -1025,7 +1025,7 @@ class RectIndex {
 		for (let row = r0; row <= r1; row++) {
 			for (let col = c0; col <= c1; col++) {
 				for (const r of this.cells[row * this.cols + col]) {
-					if (rectOverlap(x, y, w, h, r.x, r.y, r.w, r.h)) return true;
+					if (SG.rectOverlap(x, y, w, h, r.x, r.y, r.w, r.h)) return true;
 				}
 			}
 		}
@@ -1058,14 +1058,14 @@ class Placer {
 		const b = this.bounds;
 		if (x < b.x || y < b.y || x + rw > b.x + b.w || y + rh > b.y + b.h) return false;
 		this.scratch.clear();
-		if (querySolids(w, x - pad, y - pad, x + rw + pad, y + rh + pad, this.scratch).size() > 0) return false;
+		if (SG.querySolids(w, x - pad, y - pad, x + rw + pad, y + rh + pad, this.scratch).size() > 0) return false;
 		if (this.reserved.hits(x, y, rw, rh)) return false;
 		for (const c of this.bossClear) {
 			if (circleHitsRect(c, x, y, rw, rh)) return false;
 		}
 		if (!allowRoad) {
 			for (const r of w.roads) {
-				if (rectOverlap(x, y, rw, rh, r.x, r.y, r.w, r.h)) return false;
+				if (SG.rectOverlap(x, y, rw, rh, r.x, r.y, r.w, r.h)) return false;
 			}
 		}
 		return true;
@@ -1219,8 +1219,16 @@ function teeCuts(g: Gen, plan: CP.CityPlan, block: CP.Block, lot: Lot): void {
 			if (!meets) continue;
 			const line = CP.lineAt(plan, alongX, k);
 			const side = e.side === "top" || e.side === "left" ? e.curb - TOWN.ROAD_W : e.curb;
-			g.tees.push(alongX ? { x: line.at, y: side, w: line.size, h: TOWN.ROAD_W } : { x: side, y: line.at, w: TOWN.ROAD_W, h: line.size });
-			cutsOf(g, e).push({ a: line.at - TOWN.CORNER_CLEAR, b: line.at + line.size + TOWN.CORNER_CLEAR, kind: "walk" });
+			g.tees.push(
+				alongX
+					? { x: line.at, y: side, w: line.size, h: TOWN.ROAD_W }
+					: { x: side, y: line.at, w: TOWN.ROAD_W, h: line.size },
+			);
+			cutsOf(g, e).push({
+				a: line.at - TOWN.CORNER_CLEAR,
+				b: line.at + line.size + TOWN.CORNER_CLEAR,
+				kind: "walk",
+			});
 		}
 	}
 }
@@ -1571,7 +1579,7 @@ function yardGrid(g: Gen, lot: Lot, extra?: Array<Rect>): YardGrid {
 		}
 	};
 	const P = 32;
-	for (const s of querySolids(g.w, y.x - P, y.y - P, y.x + y.w + P, y.y + y.h + P)) {
+	for (const s of SG.querySolids(g.w, y.x - P, y.y - P, y.x + y.w + P, y.y + y.h + P)) {
 		block(s.x - P, s.y - P, s.x + s.w + P, s.y + s.h + P);
 	}
 	for (const r of g.placer.reserved.query(y.x, y.y, y.w, y.h, [])) block(r.x, r.y, r.x + r.w, r.y + r.h);
@@ -1635,7 +1643,7 @@ function freeFrontRect(grid: YardGrid, e: LotEdge, minAlong: number, minDepth: n
 
 function addCar(w: WorldData, x: number, y: number, cw: number, ch: number, heading: number, body?: number): Solid {
 	const q = math.floor(heading / (math.pi / 2) + 0.5);
-	const paint = paintOf(hash01(x, y, 17), body);
+	const paint = BD.paintOf(hash01(x, y, 17), body);
 	return addSolid(w, {
 		kind: "car",
 		x,
@@ -2002,7 +2010,7 @@ function freeLook(w: WorldData, cx: number, cy: number, sp: number): number {
 	const first = math.min(looks - 1, math.floor(treeHash(cx, cy, 2) * looks));
 	const R = TR.TREE_TWIN_CLEAR;
 	twinScratch.clear();
-	querySolids(w, cx - R, cy - R, cx + R, cy + R, twinScratch);
+	SG.querySolids(w, cx - R, cy - R, cx + R, cy + R, twinScratch);
 	const crowd: Array<number> = [];
 	for (let i = 0; i < looks; i++) crowd.push(0);
 	for (const s of twinScratch) {
@@ -2555,7 +2563,7 @@ function sidewalkGround(g: Gen, lot: Lot): void {
 
 function overlapsGround(lot: Lot, r: Rect): boolean {
 	for (const q of lot.ground) {
-		if (rectOverlap(r.x, r.y, r.w, r.h, q.x, q.y, q.w, q.h)) return true;
+		if (SG.rectOverlap(r.x, r.y, r.w, r.h, q.x, q.y, q.w, q.h)) return true;
 	}
 	return false;
 }
@@ -2567,7 +2575,9 @@ function overlapsGround(lot: Lot, r: Rect): boolean {
 function laneSpans(w: WorldData, road: Road, t0: number, t1: number, lo: number, hi: number): Array<Array<number>> {
 	const v = road.vertical;
 	const spans: Array<Array<number>> = [];
-	const q = v ? querySolids(w, road.x, t0, road.x + road.w, t1) : querySolids(w, t0, road.y, t1, road.y + road.h);
+	const q = v
+		? SG.querySolids(w, road.x, t0, road.x + road.w, t1)
+		: SG.querySolids(w, t0, road.y, t1, road.y + road.h);
 	for (const s of q) {
 		if (s.tags !== "car") continue;
 		const a = v ? s.x : s.y;
@@ -2664,9 +2674,9 @@ function parkCars(g: Gen): void {
 					// where it does not fit -- the curb ends, something is in the way -- a car parks instead
 					// (with no room for a bus, a truck may fit, then a van)
 					let placed = false;
-					for (let big = streetBody(treeHash(at, across, 31), road.avenue, shops); big !== undefined;) {
-						const bl = bodyLength(big, L);
-						const bw = bodyWidth(big, W);
+					for (let big = BD.streetBody(treeHash(at, across, 31), road.avenue, shops); big !== undefined;) {
+						const bl = BD.bodyLength(big, L);
+						const bw = BD.bodyWidth(big, W);
 						// near the corner a long body backs up to end where the parking does, never past it
 						const from = math.min(at, hi - bl);
 						const bAcross = high ? across + W - bw : across;
@@ -2680,7 +2690,7 @@ function parkCars(g: Gen): void {
 							placed = true;
 							break;
 						}
-						big = big > BODY_VAN ? big - 1 : undefined;
+						big = big > BD.BODY_VAN ? big - 1 : undefined;
 					}
 					if (placed) continue;
 					const x = v ? across : at;
@@ -2888,7 +2898,9 @@ function medianTrees(g: Gen): void {
 				k++;
 				const cx = road.vertical ? m.x + m.w / 2 : u;
 				const cy = road.vertical ? u : m.y + m.h / 2;
-				if (g.rng.chance(0.9)) tryTree(g, cx, cy, 16, "median", streetSpecies(g, "median", g.line[idx], cx, cy), true);
+				if (g.rng.chance(0.9)) {
+					tryTree(g, cx, cy, 16, "median", streetSpecies(g, "median", g.line[idx], cx, cy), true);
+				}
 			}
 		}
 	}
@@ -2977,7 +2989,7 @@ function townKit(g: Gen): TL.TownKit {
 			}
 			return out;
 		},
-		solidsIn: (x, y, w, h) => querySolids(g.w, x, y, x + w, y + h),
+		solidsIn: (x, y, w, h) => SG.querySolids(g.w, x, y, x + w, y + h),
 		treeLattice: road => ({ pitch: g.pitch[road], phase: g.phase[road] }),
 		tree: (x, y, site) => addTree(g.w, x, y, site),
 		bin: (x, y) => addTrash(g.w, x, y),
@@ -3022,7 +3034,7 @@ function edgeUV(e: LotEdge, x: number, y: number): { u: number; v: number } {
 function treesAtDoor(g: Gen, e: LotEdge, doorU: number): Array<Solid> {
 	const out: Array<Solid> = [];
 	const band = edgeRect(e, doorU - DOOR_TREE_CLEAR, doorU + DOOR_TREE_CLEAR, 0, TOWN.SIDEWALK);
-	for (const s of querySolids(g.w, band.x, band.y, band.x + band.w, band.y + band.h)) {
+	for (const s of SG.querySolids(g.w, band.x, band.y, band.x + band.w, band.y + band.h)) {
 		if (s.kind !== "tree") continue;
 		const c = edgeUV(e, s.x + s.w / 2, s.y + s.h / 2);
 		if (c.v >= 0 && c.v <= TOWN.SIDEWALK && math.abs(c.u - doorU) < DOOR_TREE_CLEAR) out.push(s);
@@ -3142,7 +3154,7 @@ function buildCampus(
 	for (const p of g.placed.get(lot) ?? []) removeSolid(w, p.solid);
 	g.placed.set(lot, []);
 	const gone: Array<Solid> = [];
-	for (const s of querySolids(w, lot.x, lot.y, lot.x + lot.w, lot.y + lot.h)) {
+	for (const s of SG.querySolids(w, lot.x, lot.y, lot.x + lot.w, lot.y + lot.h)) {
 		const cx = s.x + s.w / 2;
 		const cy = s.y + s.h / 2;
 		const inLot = cx >= lot.x && cx <= lot.x + lot.w && cy >= lot.y && cy <= lot.y + lot.h;
@@ -3183,7 +3195,7 @@ function buildCampus(
 	for (const d of doors) {
 		const z = edgeRect(d.e, d.u - 110, d.u + 110, -(TOWN.CURB_GAP + TOWN.CAR_W + 24), 0);
 		const towed: Array<Solid> = [];
-		for (const s of querySolids(w, z.x, z.y, z.x + z.w, z.y + z.h)) if (s.tags === "car") towed.push(s);
+		for (const s of SG.querySolids(w, z.x, z.y, z.x + z.w, z.y + z.h)) if (s.tags === "car") towed.push(s);
 		for (const s of towed) removeSolid(w, s);
 	}
 	// --- the lanes into the quad: a paved walk from the sidewalk, and the verge left open where it meets the street
@@ -3257,7 +3269,7 @@ function campusBins(g: Gen, doors: Array<{ e: LotEdge; u: number }>, rng: Campus
 			if (u - s / 2 < range.a || u + s / 2 > range.b) continue;
 			if (inCut(g, e, u - s / 2, u + s / 2, 8)) continue;
 			const r = edgeRect(e, u - s / 2, u + s / 2, TOWN.VERGE / 2 - s / 2, TOWN.VERGE / 2 + s / 2);
-			if (querySolids(g.w, r.x - 8, r.y - 8, r.x + r.w + 8, r.y + r.h + 8).size() > 0) continue;
+			if (SG.querySolids(g.w, r.x - 8, r.y - 8, r.x + r.w + 8, r.y + r.h + 8).size() > 0) continue;
 			// out of the boss plazas, like every bin `canPlace` lays (INT-01; seed 827849897: a bin in boss 3's)
 			let plaza = false;
 			for (const c of g.placer.bossClear) if (circleHitsRect(c, r.x, r.y, r.w, r.h)) plaza = true;
@@ -3309,10 +3321,14 @@ function campusCurbParking(g: Gen, lot: Lot, doors: Array<{ e: LotEdge; u: numbe
 			for (const j of w.junctions) {
 				const bx = v ? x : x - clear;
 				const by = v ? y - clear : y;
-				if (rectOverlap(bx, by, v ? cw : cw + clear * 2, v ? ch + clear * 2 : ch, j.x, j.y, j.w, j.h)) free = false;
+				if (SG.rectOverlap(bx, by, v ? cw : cw + clear * 2, v ? ch + clear * 2 : ch, j.x, j.y, j.w, j.h)) {
+					free = false;
+				}
 			}
-			for (const s of querySolids(w, x - 44, y - 44, x + cw + 44, y + ch + 44)) {
-				if (s.tags === "car" || rectOverlap(x - 8, y - 8, cw + 16, ch + 16, s.x, s.y, s.w, s.h)) free = false;
+			for (const s of SG.querySolids(w, x - 44, y - 44, x + cw + 44, y + ch + 44)) {
+				if (s.tags === "car" || SG.rectOverlap(x - 8, y - 8, cw + 16, ch + 16, s.x, s.y, s.w, s.h)) {
+					free = false;
+				}
 			}
 			for (const c of g.placer.bossClear) if (circleHitsRect(c, x, y, cw, ch)) free = false;
 			if (!free) continue;
@@ -3359,7 +3375,9 @@ function bankVault(w: WorldData, rec: Solid, plan: BuildingPlan): void {
 	for (const o of plan.openings) {
 		if (o.kind !== "inner") continue;
 		let touches = false;
-		for (const r of vault) if (rectOverlap(o.x - 4, o.y - 4, o.w + 8, o.h + 8, r.x, r.y, r.w, r.h)) touches = true;
+		for (const r of vault) {
+			if (SG.rectOverlap(o.x - 4, o.y - 4, o.w + 8, o.h + 8, r.x, r.y, r.w, r.h)) touches = true;
+		}
 		if (!touches) continue;
 		// the doorway's rect is the wall's thickness across the gap: the door is a slab a little thicker than the wall
 		const alongX = o.w >= o.h;
@@ -3424,11 +3442,11 @@ function planInteriors(g: Gen): void {
 					const b = g.placer.bounds;
 					if (a.x < b.x || a.y < b.y || a.x + a.w > b.x + b.w || a.y + a.h > b.y + b.h) return false;
 					scratch.clear();
-					for (const s of querySolids(w, a.x, a.y, a.x + a.w, a.y + a.h, scratch)) {
+					for (const s of SG.querySolids(w, a.x, a.y, a.x + a.w, a.y + a.h, scratch)) {
 						if (s !== rec) return false;
 					}
 					for (const road of w.roads) {
-						if (rectOverlap(a.x, a.y, a.w, a.h, road.x, road.y, road.w, road.h)) return false;
+						if (SG.rectOverlap(a.x, a.y, a.w, a.h, road.x, road.y, road.w, road.h)) return false;
 					}
 					return true;
 				},
@@ -3498,7 +3516,7 @@ function planInteriors(g: Gen): void {
 				// the grass tufts were laid before the notch existed: none on a porch or a patio
 				for (let i = lot.patches.size() - 1; i >= 0; i--) {
 					const q = lot.patches[i];
-					if (rectOverlap(q.x, q.y, q.w, q.h, y.x, y.y, y.w, y.h)) lot.patches.remove(i);
+					if (SG.rectOverlap(q.x, q.y, q.w, q.h, y.x, y.y, y.w, y.h)) lot.patches.remove(i);
 				}
 			}
 			// between two buildings, and only there: nothing is half-planned while the caller yields
@@ -3613,7 +3631,9 @@ function buildBlock(plan: CP.CityPlan, block: CP.Block): SP.CityBlockData {
 		g.line.push(lineKey(vertical, k));
 		g.pitch.push(style.pitch);
 		g.phase.push(style.phase);
-		const townOwned = vertical ? k >= 0 && k <= nx && block.r0 < ny && block.r1 >= 0 : k >= 0 && k <= ny && block.c0 < nx && block.c1 >= 0;
+		const townOwned = vertical
+			? k >= 0 && k <= nx && block.r0 < ny && block.r1 >= 0
+			: k >= 0 && k <= ny && block.c0 < nx && block.c1 >= 0;
 		if ((i === 0 || i === 2) && !townOwned) (g.block as Set<Road>).add(sides[i]);
 		else sides[i].medians = [];
 	}
@@ -3648,8 +3668,9 @@ function buildBlock(plan: CP.CityPlan, block: CP.Block): SP.CityBlockData {
 	const stock = shuffle(rng, kinds);
 	for (let i = 0; i < BLOCK_STOCK; i++) g.shopDeck.push(stock[i]);
 	const kit = townKit(g);
-	if (lot.program === "central") TL.layCentralPark(kit, lot);
-	else if (lot.kind === "park") {
+	if (lot.program === "central") {
+		TL.layCentralPark(kit, lot);
+	} else if (lot.kind === "park") {
 		parkPaths(g, lot);
 		TL.furnishPark(kit, lot);
 	} else if (lot.kind === "block") {
@@ -3735,7 +3756,6 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 		profile: townProfile(townSeed, SHOP_QUOTA, SHOP_ESSENTIAL),
 		pace,
 	};
-	const SW = TOWN.SIDEWALK;
 	for (const a of w.bossAnchors) {
 		placer.bossClear.push({ x: a.x, y: a.y, r: TOWN.BOSS_CLEAR });
 	}
@@ -4275,7 +4295,7 @@ export function nearestInteractables(
 ): { solid?: Solid; item?: GroundItem } {
 	let bestD = radius;
 	let solid: Solid | undefined;
-	for (const s of querySolids(w, x - radius, y - radius, x + radius, y + radius)) {
+	for (const s of SG.querySolids(w, x - radius, y - radius, x + radius, y + radius)) {
 		const cx = s.x + s.w / 2;
 		const cy = s.y + s.h / 2;
 		const d = math.max(math.abs(cx - x) - s.w / 2, math.abs(cy - y) - s.h / 2);
@@ -4315,7 +4335,7 @@ export function randomOpenPoint(w: WorldData, minX: number, minY: number, maxX: 
 	for (let tries = 0; tries < 60; tries++) {
 		const x = rndRange(minX, maxX);
 		const y = rndRange(minY, maxY);
-		if (!pointInSolid(w, x, y, 40)) {
+		if (!SG.pointInSolid(w, x, y, 40)) {
 			return v2(x, y);
 		}
 	}
@@ -4329,7 +4349,7 @@ export function randomOpenPoint(w: WorldData, minX: number, minY: number, maxX: 
 			const a = (i / n) * math.pi * 2;
 			const x = cx + math.cos(a) * r;
 			const y = cy + math.sin(a) * r;
-			if (!pointInSolid(w, x, y, 40)) return v2(x, y);
+			if (!SG.pointInSolid(w, x, y, 40)) return v2(x, y);
 		}
 	}
 	return v2(cx, cy);

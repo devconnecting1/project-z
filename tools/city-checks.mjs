@@ -141,7 +141,10 @@ export function checkCity({ W, CP, SP }, w, seed, fail) {
 			ids.add(s.id);
 		}
 		// the streets on all four sides and their crossings, laid or not (a neighbour lays the south and east ones)
-		const [c, r] = [Math.floor(slot / (CP.CELL_REACH * 2)) - CP.CELL_REACH, (slot % (CP.CELL_REACH * 2)) - CP.CELL_REACH];
+		const [c, r] = [
+			Math.floor(slot / (CP.CELL_REACH * 2)) - CP.CELL_REACH,
+			(slot % (CP.CELL_REACH * 2)) - CP.CELL_REACH,
+		];
 		const b = CP.blockOf(f.plan, c, r);
 		const roads = [
 			...w.roads,
@@ -174,7 +177,13 @@ export function checkCity({ W, CP, SP }, w, seed, fail) {
 		for (const s of whole) {
 			// cars, trees and fixtures stand clear of every building and of each other
 			for (const b of builds) {
-				if (b.id !== s.doorOf && b.id !== s.bankId && overlap(s, b) && s.kind !== "canopy" && s.doorOf === undefined) {
+				if (
+					b.id !== s.doorOf &&
+					b.id !== s.bankId &&
+					overlap(s, b) &&
+					s.kind !== "canopy" &&
+					s.doorOf === undefined
+				) {
 					bad("COL-02", `${s.kind}/${s.tags} inside ${b.tags} #${b.id}`, s);
 				}
 			}
@@ -195,7 +204,10 @@ export function checkCity({ W, CP, SP }, w, seed, fail) {
 			}
 			if (s.kind === "tree") {
 				for (const j of junctions) {
-					const d = Math.hypot(Math.max(j.x - cx(s), 0, cx(s) - j.x - j.w), Math.max(j.y - cy(s), 0, cy(s) - j.y - j.h));
+					const d = Math.hypot(
+						Math.max(j.x - cx(s), 0, cx(s) - j.x - j.w),
+						Math.max(j.y - cy(s), 0, cy(s) - j.y - j.h),
+					);
 					if (d < CORNER) {
 						bad("VEG-01", `tree ${Math.round(d)} u from a street corner`, s);
 						break;
