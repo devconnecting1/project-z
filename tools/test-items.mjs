@@ -6204,6 +6204,8 @@ section(
 				mirrored === undefined ? "missing" : `(${mirrored.x}, ${mirrored.y}, ${mirrored.w}x${mirrored.h})`,
 			);
 			// and whoever enters later finds it in the WorldInit
+			// a server holds four (MP-01): anybody who left in a fight lingers 5 s in their slot (§7.2), let them go first
+			for (let i = 0; i < 60 * 6; i++) s.beat();
 			s.clearWorldLog();
 			const late = s.join(newUser(), "latecomer");
 			s.immortal.add(late);

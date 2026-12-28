@@ -3,6 +3,7 @@ import { zombieDef } from "shared/data/zombies";
 import { BossState, ZombieType, bossHitRadius, createBoss, createZombie } from "shared/game/entities";
 import type { PlayerState } from "shared/game/player";
 import { PLAYER_RADIUS, circleBlocked } from "shared/game/physics";
+import { clampGround } from "shared/game/forest";
 import { GroundItem, removeSolid, spawnGroundItem } from "shared/game/world";
 import { MAX_BUILDS_PER_PLAYER, MAX_BUILDS_PER_SERVER, SLOT_NONE } from "shared/net/mpConfig";
 import * as Mind from "shared/sim/ai/memory";
@@ -850,8 +851,8 @@ export function startAdminWorld(deps: AdminWorldDeps): AdminWorldTools {
 		}
 		if (sp === undefined) return refuse(op.op, "start a run first: you are not in the world");
 		// inside the world, and never farther than FREECAM_MAX_RANGE from the body (§10): pulled back along the line
-		let x = math.clamp(op.x, 0, s.world.width);
-		let y = math.clamp(op.y, 0, s.world.height);
+		let x = clampGround(s.world, op.x, s.world.width, 0);
+		let y = clampGround(s.world, op.y, s.world.height, 0);
 		const dx = x - sp.state.x;
 		const dy = y - sp.state.y;
 		const d = math.sqrt(dx * dx + dy * dy);

@@ -954,6 +954,10 @@ for (const privateServer of [false, true]) {
 				`day ${saveAlive.day}, hp ${f1(still.state.hp)}`,
 			);
 
+			// a server holds four (MP-01): the living one has said what it had to (a body left in a fight lingers 5 s)
+			s.quit(alive);
+			s.run(6);
+
 			// dead with coins: Rebirth right away — on a public server too, since the owner's rule
 			const rich = s.join(newUser(), "rich");
 			s.enter(rich);
@@ -4079,8 +4083,11 @@ section("33) the first frame of a run is drawn where the server put the survivor
 
 	// (a) a fresh body at the server's safe spawn, (b) a kept one back where it left, (c) a corpse where it fell
 	const cases = [];
+	/** gone before the last case: a server holds four (MP-01) */
+	const done = [];
 	{
 		const a = s.join(newUser(), "fresh");
+		done.push(a);
 		s.immortal.add(a);
 		s.intent(a, s.P.IntentKind.EnterWorld);
 		// the client starts drawing the moment it asks (mountRun): its guess is where the server will NOT put it
@@ -4242,6 +4249,8 @@ section("33) the first frame of a run is drawn where the server put the survivor
 
 	// MP-31 (the owner, 2026-12-21): a daybreak stands the survivor up where they fell, when it is safe there
 	{
+		for (const p of done) s.quit(p);
+		s.run(6);
 		const v = s.join(newUser(), "here");
 		s.enter(v);
 		const body0 = s.body(v);

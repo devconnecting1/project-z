@@ -77,6 +77,7 @@ import { BossState, ZombieState } from "shared/game/entities";
 import { WEAPONS } from "shared/data/weapons";
 import { blocksShots, raycast } from "shared/game/physics";
 import { Solid, WorldData, buildingAt } from "shared/game/world";
+import { eachForestSolid } from "shared/game/forest";
 import { hadGlass, windowBroken } from "shared/game/windows";
 import { isDoor, isMapItem } from "shared/sim/interactQuery";
 import { isPortico } from "shared/sim/vault";
@@ -759,6 +760,17 @@ export class Replicator {
 		// broke since the town was generated (EDI-18, protocol.ts note 23): the mirror generated its pane, so it hears the
 		// frame is open -- the same DoorSet, 6 B each, and only those (a pane born broken comes from the seed, one never
 		// broken needs nothing): a town has ~370 panes, so a whole town smashed is ~2.2 KB of one 16 KB batch
+		// (...and the trees of the forest round the town the server touched, MP-33, below)
+		if (this.sim.world.forest !== undefined) {
+			eachForestSolid(this.sim.world.forest, tree => {
+				if (tree.stock === undefined) return;
+				this.queueFor(sp.slot, {
+					t: WorldEv.DoorSet,
+					id: tree.id,
+					state: tree.spent === true ? SolidState.Open : 0,
+				});
+			});
+		}
 		for (const solid of this.sim.world.solids) {
 			if (solid.placeable !== undefined) continue;
 			// ...and a bank's alarm bell that is ringing right now (EDI-24: the LightSet of its portico)

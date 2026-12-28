@@ -48,7 +48,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 		date: "2026-12-16",
 		title: "Beta 0.1.0",
 		summary:
-			"The first Beta of Last Town: Zombie Survival, a top-down co-op zombie survival game for up to six survivors. Everything the game does is listed here: the town twice its first size, the full-screen map and the minimap, rooms, spectating, boss health bars, trees and cars that run out, a horde of people in the clothes they died in, statistics and a leaderboard, and what the game already had: the town, the zombies, survival, co-op and progress.",
+			"The first Beta of Last Town: Zombie Survival, a top-down co-op zombie survival game for up to four survivors. Everything the game does is listed here: the town twice its first size, the full-screen map and the minimap, rooms, spectating, boss health bars, trees and cars that run out, a horde of people in the clothes they died in, statistics and a leaderboard, and what the game already had: the town, the zombies, survival, co-op and progress.",
 		sections: [
 			{
 				kind: "new",
@@ -59,6 +59,14 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Districts have names. Downtown is where the two avenues cross, and the eight areas around it are named from a list of 16 small-town names that is dealt out differently in every world (Maple Heights, Oak Park, Riverside, Cedar Grove, Elm Hollow, Pine Ridge, Lakeview, Hillcrest, Willow Creek, Brookfield, Fairview, Sunset Park, Harbor Row, Birch Hollow, Redwood Flats, Stone Gate). Everybody on a server sees the same names.",
 					"Parks: 9 to 15, each with a playground and some with a court and picnic tables. Schools: 3 to 5. Hospitals: 3 to 5, on the avenues. Gas stations: 4 to 6. Fire stations: 2 or 3, three blocks apart. Main Street is longer, with room for twice as many shops. Still one per town, because they are landmarks: the bank and its vault, the town hall, the college, the street market, the public parking lot and the construction site.",
 					"The four boss plazas moved in proportion to the bigger map, in the same four corners and with the same bosses and rewards.",
+				],
+			},
+			{
+				kind: "new",
+				title: "Danger zones",
+				items: [
+					"The farther you go from the centre of town, the tougher the dead: more health, harder hits and more XP for each. Five zones out to the town's corners, and past them it never stops. The messages tell you when you cross into one.",
+					"The town has no edge: an endless forest goes on in every direction, the same for everybody on your server. The two avenues carry on out of town as dirt trails, so you can find your way back.",
 				],
 			},
 			{
@@ -324,7 +332,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				title: "What a bigger map means for a night",
 				items: [
 					"The horde and the loose items still follow the survivors, so how many zombies you meet near you is the same on any map size: the town is bigger, not more crowded around you.",
-					"Crossing the town on foot takes about 140 seconds, up from about 100, so the bicycle and the motorcycle are worth much more. A group of six is farther apart: stay together, or use the map to find each other.",
+					"Crossing the town on foot takes about 140 seconds, up from about 100, so the bicycle and the motorcycle are worth much more. A group is farther apart: stay together, or use the map to find each other.",
 					"There are about twice as many buildings to search, and the shops that matter (pharmacies, gun shops, supermarkets) are about twice as many too, so the contest for them is no worse than before.",
 				],
 			},
@@ -407,7 +415,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "new",
 				title: "Co-op",
 				items: [
-					"Up to six survivors per server, with no player-versus-player damage: bullets go through allies.",
+					"Up to four survivors per town, with no player-versus-player damage: bullets go through allies.",
 					"Revive a fallen ally by holding E next to them. A fallen survivor crawls and bleeds for 30 seconds.",
 					"Proximity chat (you hear whoever is close to you), a scoreboard on Q, name plates, a servers list in the lobby and rooms, where a room of one takes you to a town of your own.",
 					"The server is in charge of everything that matters: positions, damage, items, coins and building. Moving, aiming and shooting are predicted on your screen so they feel instant.",

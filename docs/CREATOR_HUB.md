@@ -1,7 +1,7 @@
 # Creator Hub: o que configurar, e por quê
 
 Decisões de configuração da experiência no Creator Hub, ancoradas no que o jogo **é**: **Last Town**, sobrevivência
-zumbi co-op 2D top-down, servidor autoritativo, **6 jogadores** por servidor (MP-01), sem pay-to-win, ainda privado.
+zumbi co-op 2D top-down, servidor autoritativo, **4 jogadores** por cidade (MP-01), sem pay-to-win, ainda privado.
 
 **Nomes de armazenamento: continuam "ProjectZ" — nunca renomeie.** O jogo se chamou **Project Z** até 2026-09-24
 e os identificadores guardados nasceram com esse nome. Eles **ficam** assim, de propósito, mesmo com o jogo chamado
@@ -70,6 +70,9 @@ desktop/mobile/tablet/console habilitados.
 
 `serverSize` = 6. Não mexa para cima sem mudar `MAX_PLAYERS` no código junto: os dois números **são o mesmo
 número**, e se divergirem o sintoma é um jogador fantasma no lobby.
+
+**Desde 2026-12-27** a cidade admite **4** (`MAX_PLAYERS`) e o servidor público é só o ponto de encontro, sem cidade: o
+`MaxPlayers` do place é o do lobby, 32 (`LOBBY_MAX`, abaixo).
 
 ### Custom matchmaking — **só os dois atributos, sem sinal de dia por enquanto** (MP-25)
 
@@ -189,7 +192,7 @@ de exclusão**: com eles, o Roblox apaga sozinho as chaves de quem pediu.
       efêmero que expira sozinho em minutos, nunca um data store: fica de fora do RTBF (o pedido diário chega depois que
       ele já sumiu).
 - [ ] **MaxPlayers do place = 32** (Game Settings → Places; pedido do dono de 2026-12-10, `LOBBY_MAX`): o lobby público
-      recebe até 32; a cidade de um servidor admite 6 corpos de cada vez (`MAX_PLAYERS`), e uma partida de sala só os
+      recebe até 32; a cidade de um servidor admite 4 corpos de cada vez (`MAX_PLAYERS`), e uma partida de sala só os
       membros dela.
 - [ ] **Uma chave de Open Cloud só para isto:** crie uma chave com **apenas** as permissões de data store —
       ler, listar, atualizar e apagar **entradas** — para o universo do jogo, restrita ao seu IP, e ponha no `.env`

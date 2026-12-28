@@ -35,6 +35,7 @@ import {
 	spawnGroundItem,
 	WorldData,
 } from "shared/game/world";
+import { eachForestSolid, forestSolid } from "shared/game/forest";
 import { fortifies, openingAt, PLACEABLES, PlaceableDef, placedSolid, PlaceRect } from "shared/sim/placement";
 import { isDoor, isMapItem, isYardContainer } from "shared/sim/interactQuery";
 import { isPortico } from "shared/sim/vault";
@@ -76,6 +77,16 @@ function indexOf(world: WorldData): MirrorIndex {
 	for (const it of world.items) items.set(it.id, it);
 	index = { world, solids, items };
 	return index;
+}
+
+/**
+ * The solid the server names: one of the town's, or a tree of the forest round it (MP-33), whose chunk is grown here
+ * if this client has not been near it yet
+ */
+function solidOf(world: WorldData, ix: MirrorIndex, id: number): Solid | undefined {
+	const s = ix.solids.get(id);
+	if (s !== undefined || world.forest === undefined) return s;
+	return forestSolid(world.forest, id);
 }
 
 /** the footprint of a construction from its row and its quarter turns (as shared/sim/placement.ts `ghostRect`) */
@@ -122,14 +133,14 @@ export function applyMirrorEvent(world: WorldData, e: WorldEvent): void {
 		return;
 	}
 	if (e.t === WorldEv.SolidRemove) {
-		const s = ix.solids.get(e.id);
+		const s = solidOf(world, ix, e.id);
 		if (s === undefined) return;
 		ix.solids.delete(e.id);
 		if (s.removed !== true) removeSolid(world, s);
 		return;
 	}
 	if (e.t === WorldEv.DoorSet) {
-		const s = ix.solids.get(e.id);
+		const s = solidOf(world, ix, e.id);
 		if (s === undefined) return;
 		if (isWindow(s)) {
 			// EDI-18 (protocol.ts note 23): a window's frame "open" is its glass broken. Glass never comes back in a live
@@ -148,13 +159,13 @@ export function applyMirrorEvent(world: WorldData, e: WorldEvent): void {
 	}
 	if (e.t === WorldEv.SolidHp) {
 		for (const entry of e.entries) {
-			const s = ix.solids.get(entry.id);
+			const s = solidOf(world, ix, entry.id);
 			if (s !== undefined) s.hp = entry.hp * s.hpMax;
 		}
 		return;
 	}
 	if (e.t === WorldEv.LightSet) {
-		const s = ix.solids.get(e.id);
+		const s = solidOf(world, ix, e.id);
 		if (s !== undefined) s.powered = e.powered;
 		return;
 	}
@@ -231,6 +242,12 @@ export function resetMirror(world: WorldData): void {
 		else if ((s.kind === "building" || isYardContainer(s)) && s.lootItems !== undefined) s.lootItems = [];
 		// every tree, car and bin back as the seed made it (ITM-10): the WorldInit names the ones the server touched
 		else if (isMapItem(s)) s.spent = undefined;
+	}
+	// ...the forest's trees too (MP-33)
+	if (world.forest !== undefined) {
+		eachForestSolid(world.forest, s => {
+			s.spent = undefined;
+		});
 	}
 	for (const s of built) {
 		ix.solids.delete(s.id);

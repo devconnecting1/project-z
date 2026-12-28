@@ -4,6 +4,7 @@ import { getDayPopulation } from "shared/data/spawns";
 import { zombieDef } from "shared/data/zombies";
 import { BossState, bossHitRadius, createBoss, createZombie, ZombieType } from "shared/game/entities";
 import { circleBlocked, PLAYER_RADIUS } from "shared/game/physics";
+import { clampGround } from "shared/game/forest";
 import { currentWeapon } from "shared/game/player";
 import { addSolid, querySolids, removeSolid, Solid, spawnGroundItem, WorldData } from "shared/game/world";
 import type { GameContext } from "shared/game/context";
@@ -702,8 +703,8 @@ export class LocalAdminWorld implements AdminWorld {
 		if (!this.freeOn) return;
 		const w = this.world();
 		const cam = this.ctx.cam;
-		cam.x = math.clamp(cam.x + dx, 0, w.width);
-		cam.y = math.clamp(cam.y + dy, 0, w.height);
+		cam.x = clampGround(w, cam.x + dx, w.width, 0);
+		cam.y = clampGround(w, cam.y + dy, w.height, 0);
 	}
 
 	setZoom(zoom: number): void {

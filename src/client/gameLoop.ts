@@ -6,6 +6,7 @@ import { LightMap, LightMapStats, Renderer, SpriteOpts } from "shared/engine/ren
 import { clamp, lerp } from "shared/engine/vec2";
 import { expMaxInit, outfitLookOf, petLookOf, PlayerSaveData, titleWireOf } from "shared/game/save";
 import { PetLook, petFlies } from "shared/data/cosmetics";
+import { ZoneWatch } from "shared/data/zones";
 import { createPlayer, currentWeapon, PlayerState } from "shared/game/player";
 import { PLAYER_RADIUS } from "shared/game/physics";
 import type { GameContext } from "shared/game/context";
@@ -174,6 +175,8 @@ export class GameLoop {
 	/** the particles' blood and chips on screen: the flat drawing, or the pixel art once its atlas is live (ART-15) */
 	private readonly blood = new BloodView();
 	private daynight: DayNight;
+	/** says it when the survivor walks into a tougher part of town (shared/data/zones.ts) */
+	private readonly zones = new ZoneWatch();
 	private combat = new Combat();
 	private spawner = new Spawner();
 	private interaction = new Interaction();
@@ -356,6 +359,7 @@ export class GameLoop {
 		this.player = createPlayer(save, spawn.x, spawn.y);
 		this.players.clear();
 		this.players.push(this.player);
+		this.zones.reset();
 		this.fx.clear();
 		// MP-20: a new map is a new LIFE, never a new world. The clock is the town's, so it is handed over
 		// instead of rebuilt -- otherwise "New game" put this client back at day 1, 07:00 while the server
@@ -570,6 +574,10 @@ export class GameLoop {
 		// system here ages it any more: without this clock the shake never ended (solidFlinch.ts)
 		if (SERVER_ACTORS) ageFlinches(dt);
 		this.daynight.update(dt);
+		if (!p.dead) {
+			const zone = this.zones.step(p.x, p.y, this.world.width, this.world.height, dt);
+			if (zone !== undefined) this.daynight.announce(zone);
+		}
 		// BEM-08: with Reduce Motion the camera never shakes (the kick's cues that do not move stay: the shot's line and
 		// sound, the blow's blood, the bite's flashes); read every frame, so the setting follows live
 		ctx.cam.reduceMotion = reducedMotion();

@@ -15,9 +15,9 @@
 /** cell side in world units: wider than 2 × the biggest body, so a pair can only miss by being in range */
 export const HASH_CELL = 64;
 /** grid origin offset in cells: the town is ~700 × 520 cells, this keeps every key positive */
-const ORIGIN = 4096;
+const ORIGIN = 65536;
 /** stride of the key; comfortably wider than any town */
-const STRIDE = 8192;
+const STRIDE = 131072;
 
 export class SpatialHash {
 	readonly cell: number;

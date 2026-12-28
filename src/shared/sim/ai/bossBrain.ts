@@ -3,6 +3,7 @@ import { angleDiff } from "shared/engine/vec2";
 import { BOSS1_SEGMENT_RADIUS, bossHitRadius, BossState } from "shared/game/entities";
 import { spawnGroundItem } from "shared/game/world";
 import { circleBlocked, PLAYER_RADIUS } from "shared/game/physics";
+import { clampGround } from "shared/game/forest";
 import { BOSS_TROPHIES, BUILDING_SPAWNS } from "shared/data/spawns";
 import { SPEED_SCALE } from "shared/sim/types";
 import * as Ctx from "shared/sim/ai/context";
@@ -107,8 +108,8 @@ function updateSerpent(refs: Ctx.AiRefs, b: BossState, dt: number): void {
 	}
 	b.x += math.cos(b.angle) * b.moveSpeed * SPEED_SCALE * dt;
 	b.y += math.sin(b.angle) * b.moveSpeed * SPEED_SCALE * dt;
-	b.x = math.clamp(b.x, 0, refs.world.width);
-	b.y = math.clamp(b.y, 0, refs.world.height);
+	b.x = clampGround(refs.world, b.x, refs.world.width, 0);
+	b.y = clampGround(refs.world, b.y, refs.world.height, 0);
 	const n = bodyX.size();
 	const spacing = 30;
 	for (let i = 1; i < n; i++) {

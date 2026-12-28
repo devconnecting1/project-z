@@ -1,24 +1,7 @@
 import { COLORS, Z } from "shared/engine/colors";
 import { DESIGN, TOWN } from "shared/engine/constants";
-import {
-	GROVE_COMPANION,
-	GROVE_DEAD,
-	GROVE_EDGE_SHRUB,
-	STREET_DEAD,
-	STREET_OTHER,
-	STREET_YOUNG,
-	TREE_DEAD,
-	TREE_LOOKS_MAX,
-	TREE_PINE,
-	TREE_SHRUB,
-	TREE_SITE_MIX,
-	TREE_SPECIES,
-	TREE_TWIN_CLEAR,
-	TREE_TWIN_NEAR,
-	TREE_YOUNG,
-	treeLook,
-	treeSpecies,
-} from "shared/data/trees";
+// one name each for these two, not one per import: a Luau module chunk holds at most 200 locals (check:registers)
+import * as TR from "shared/data/trees";
 import type { TreeSite } from "shared/data/trees";
 import { BODY_VAN, bodyLength, bodyWidth, paintOf, streetBody } from "shared/data/vehicles";
 import { chance, rnd, rndInt, rndRange } from "shared/engine/rng";
@@ -33,6 +16,8 @@ import type { TownProfile } from "./townProfile";
 import * as TL from "./townLots";
 import { furnishSquares } from "./townSquares";
 import { growFlora } from "./flora";
+import * as FR from "./forest";
+import type { Forest } from "./forest";
 import { gridInsert, gridOf, gridRemove, newGrid, pointInSolid, querySolids, rectOverlap } from "./solidGrid";
 import { GLASS_HITS } from "./windows";
 import * as TD from "./townDoors";
@@ -175,7 +160,7 @@ export interface Solid {
 	 */
 	face?: DoorSide;
 	/**
-	 * furniture, a prop, a car at a pump: see above. A tree: its look, `species * TREE_LOOKS_MAX + look`
+	 * furniture, a prop, a car at a pump: see above. A tree: its look, `species * TR.TREE_LOOKS_MAX + look`
 	 * (shared/data/trees.ts, VEG-06) -- libm-free, the same on the server and every client (MP-26).
 	 */
 	variant?: number;
@@ -454,6 +439,11 @@ export interface WorldData {
 	height: number;
 	roads: Array<Road>;
 	lots: Array<Lot>;
+	/**
+	 * The endless forest round a generated town (MP-33, ./forest.ts): its trees are grown where somebody gets near and
+	 * live there, never in `solids`. Undefined in a hand-made world, which ends at its edges.
+	 */
+	forest?: Forest;
 	/** road × road overlap boxes */
 	junctions: Array<Rect>;
 	crossings: Array<Crossing>;
@@ -565,9 +555,14 @@ export function addSolid(w: WorldData, s: Omit<Solid, "id">): Solid {
 
 /** Remove a solid (destroyed structure, etc.). Always go through here so spatial indexes stay in sync. */
 export function removeSolid(w: WorldData, s: Solid): void {
-	const i = w.solids.indexOf(s);
-	if (i >= 0) w.solids.remove(i);
-	gridRemove(gridOf(w, s), s);
+	if (s.id >= FR.FOREST_ID_BASE && w.forest !== undefined) {
+		// a tree of the forest round the town (MP-33) is in its chunk, not in the town's lists
+		FR.removeForestSolid(w.forest, s);
+	} else {
+		const i = w.solids.indexOf(s);
+		if (i >= 0) w.solids.remove(i);
+		gridRemove(gridOf(w, s), s);
+	}
 	s.removed = true;
 	if (w.onSolidRemove !== undefined) w.onSolidRemove(w, s);
 }
@@ -1877,7 +1872,7 @@ function civicYard(
 // ---- trees (VEG-06, shared/data/trees.ts): what each one is, drawn from where it stands and never from the town's
 // stream -- so choosing them moves nothing else of the town
 
-/** one of `weights` (a TREE_SITE_MIX row), picked by `h` in 0..1 */
+/** one of `weights` (a TR.TREE_SITE_MIX row), picked by `h` in 0..1 */
 function pickSpecies(weights: ReadonlyArray<number>, h: number): number {
 	let total = 0;
 	for (const x of weights) total += x;
@@ -1901,25 +1896,25 @@ const twinScratch: Array<Solid> = [];
 
 /**
  * The look of a new tree of species `sp` at (cx, cy) (VEG-06): never one a tree of its kind already has within
- * TREE_TWIN_NEAR while another look is free there; among those, the one its kind's trees within TREE_TWIN_CLEAR use
+ * TR.TREE_TWIN_NEAR while another look is free there; among those, the one its kind's trees within TR.TREE_TWIN_CLEAR use
  * least (each counting by 1 / its distance squared: under 1/3600 each, so a near twin always weighs more than every far
  * one together), starting from the look its spot hashes to. Exact arithmetic only (no libm, no Map).
  */
 function freeLook(w: WorldData, cx: number, cy: number, sp: number): number {
-	const looks = TREE_SPECIES[sp].looks;
+	const looks = TR.TREE_SPECIES[sp].looks;
 	const first = math.min(looks - 1, math.floor(treeHash(cx, cy, 2) * looks));
-	const R = TREE_TWIN_CLEAR;
+	const R = TR.TREE_TWIN_CLEAR;
 	twinScratch.clear();
 	querySolids(w, cx - R, cy - R, cx + R, cy + R, twinScratch);
 	const crowd: Array<number> = [];
 	for (let i = 0; i < looks; i++) crowd.push(0);
 	for (const s of twinScratch) {
-		if (s.kind !== "tree" || s.variant === undefined || treeSpecies(s.variant) !== sp) continue;
+		if (s.kind !== "tree" || s.variant === undefined || TR.treeSpecies(s.variant) !== sp) continue;
 		const dx = s.x + s.w / 2 - cx;
 		const dy = s.y + s.h / 2 - cy;
 		const d2 = dx * dx + dy * dy;
 		if (d2 > R * R) continue;
-		crowd[treeLook(s.variant)] += (d2 < TREE_TWIN_NEAR * TREE_TWIN_NEAR ? 1 : 0) + 1 / math.max(3600, d2);
+		crowd[TR.treeLook(s.variant)] += (d2 < TR.TREE_TWIN_NEAR * TR.TREE_TWIN_NEAR ? 1 : 0) + 1 / math.max(3600, d2);
 	}
 	let best = first;
 	for (let k = 1; k < looks; k++) {
@@ -1935,11 +1930,25 @@ function freeLook(w: WorldData, cx: number, cy: number, sp: number): number {
  * (TOWN.TREE_TRUNK), whatever grows on it.
  */
 function addTree(w: WorldData, cx: number, cy: number, site: TreeSite, species?: number): Solid {
+	const sp = species ?? pickSpecies(TR.TREE_SITE_MIX[site], treeHash(cx, cy, 1));
+	return addSolid(w, treeSolid(cx, cy, sp, freeLook(w, cx, cy, sp)));
+}
+
+/**
+ * A tree of the endless forest (MP-33, ./forest.ts): a pure function of where it stands and two numbers drawn for its
+ * slot. It asks no neighbour for its look (`freeLook` would depend on which chunk grew first).
+ */
+function forestTree(cx: number, cy: number, h: number, k: number): Omit<Solid, "id"> {
+	const sp = pickSpecies(TR.TREE_SITE_MIX.forest, h);
+	return treeSolid(cx, cy, sp, math.floor(k * TR.TREE_SPECIES[sp].looks));
+}
+
+/** the solid of a tree of species `sp` and look `look` centred at (cx, cy) */
+function treeSolid(cx: number, cy: number, sp: number, look: number): Omit<Solid, "id"> {
 	const t = TOWN.TREE_TRUNK;
-	const sp = species ?? pickSpecies(TREE_SITE_MIX[site], treeHash(cx, cy, 1));
-	const def = TREE_SPECIES[sp];
+	const def = TR.TREE_SPECIES[sp];
 	const k = def.tints[math.min(def.tints.size() - 1, math.floor(treeHash(cx, cy, 4) * def.tints.size()))];
-	return addSolid(w, {
+	return {
 		kind: "tree",
 		x: cx - t / 2,
 		y: cy - t / 2,
@@ -1952,8 +1961,8 @@ function addTree(w: WorldData, cx: number, cy: number, site: TreeSite, species?:
 		canopyR: def.rMin + math.floor(treeHash(cx, cy, 3) * (def.rMax - def.rMin + 1)),
 		canopyAlpha: 1,
 		tint: paletteColor(k[0]).Lerp(paletteColor(k[1]), k[2]),
-		variant: sp * TREE_LOOKS_MAX + freeLook(w, cx, cy, sp),
-	});
+		variant: sp * TR.TREE_LOOKS_MAX + look,
+	};
 }
 
 /** tree trunk centred at (cx, cy) with `pad` of walkable space around it */
@@ -1978,12 +1987,12 @@ function tryTree(
  * rarely one that died (APO-01: a few).
  */
 function streetSpecies(g: Gen, site: TreeSite, road: number, cx: number, cy: number): number {
-	const mix = TREE_SITE_MIX[site];
+	const mix = TR.TREE_SITE_MIX[site];
 	const main = pickSpecies(mix, treeHash(road * 131 + 7, g.townSeed % 1000003, 21));
 	const roll = treeHash(cx, cy, 22);
-	if (roll < STREET_YOUNG) return TREE_YOUNG;
-	if (site !== "pit" && roll < STREET_YOUNG + STREET_DEAD) return TREE_DEAD;
-	if (roll < STREET_YOUNG + STREET_DEAD + STREET_OTHER) return pickSpecies(mix, treeHash(cx, cy, 23));
+	if (roll < TR.STREET_YOUNG) return TR.TREE_YOUNG;
+	if (site !== "pit" && roll < TR.STREET_YOUNG + TR.STREET_DEAD) return TR.TREE_DEAD;
+	if (roll < TR.STREET_YOUNG + TR.STREET_DEAD + TR.STREET_OTHER) return pickSpecies(mix, treeHash(cx, cy, 23));
 	return main;
 }
 
@@ -2237,13 +2246,13 @@ function parkTrees(g: Gen, lot: Lot, n: number, pad: number): void {
 	};
 	// three to five groves, each of a kind the park's other groves are not (while its kinds last): stands that read
 	// apart, not two of one kind side by side that read as one
-	const kinds = [...TREE_SITE_MIX.park];
+	const kinds = [...TR.TREE_SITE_MIX.park];
 	const k = r.int(3, 5);
 	for (let gi = 0; gi < k; gi++) {
 		const rad = r.range(130, 240);
 		let left = 0;
 		for (const x of kinds) left += x;
-		const sp = pickSpecies(left > 0 ? kinds : TREE_SITE_MIX.park, r.next());
+		const sp = pickSpecies(left > 0 ? kinds : TR.TREE_SITE_MIX.park, r.next());
 		kinds[sp] = 0;
 		const keep = r.int(40, 56);
 		let gx = x0;
@@ -2290,10 +2299,10 @@ function parkTrees(g: Gen, lot: Lot, n: number, pad: number): void {
 		const d2 = (cx - home.x) * (cx - home.x) + (cy - home.y) * (cy - home.y);
 		const roll = r.next();
 		let sp = home.sp;
-		if (roll < GROVE_DEAD && !dead) sp = TREE_DEAD;
-		else if (d2 > home.rad * home.rad * 0.3 && roll < GROVE_DEAD + GROVE_EDGE_SHRUB) sp = TREE_SHRUB;
-		else if (roll > 1 - GROVE_COMPANION) sp = pickSpecies(TREE_SITE_MIX.park, r.next());
-		if (sp === TREE_DEAD) dead = true;
+		if (roll < TR.GROVE_DEAD && !dead) sp = TR.TREE_DEAD;
+		else if (d2 > home.rad * home.rad * 0.3 && roll < TR.GROVE_DEAD + TR.GROVE_EDGE_SHRUB) sp = TR.TREE_SHRUB;
+		else if (roll > 1 - TR.GROVE_COMPANION) sp = pickSpecies(TR.TREE_SITE_MIX.park, r.next());
+		if (sp === TR.TREE_DEAD) dead = true;
 		planted.push(addTree(g.w, cx, cy, "park", sp));
 	};
 	/** a spot of the open lawn, anywhere in its cell (on the 8 u grid) */
@@ -2359,7 +2368,7 @@ function parkTrees(g: Gen, lot: Lot, n: number, pad: number): void {
 	for (let tries = 0; tries < count * 20 && planted.size() < count && lawn.size() > 0; tries++) {
 		if (planted.size() - lonersFrom >= loners) break;
 		const [cx, cy] = lawnSpot();
-		const sp = pickSpecies(TREE_SITE_MIX.park, r.next());
+		const sp = pickSpecies(TR.TREE_SITE_MIX.park, r.next());
 		const apart = tries < count * 10;
 		let inCore = false;
 		for (const o of groves) {
@@ -2379,15 +2388,15 @@ function parkTrees(g: Gen, lot: Lot, n: number, pad: number): void {
 	}
 	// the dense spots darker: each crown's green towards the dark by how many trees stand round it
 	for (const s of planted) {
-		const sp = treeSpecies(s.variant ?? 0);
-		if (sp === TREE_DEAD || s.tint === undefined) continue;
+		const sp = TR.treeSpecies(s.variant ?? 0);
+		if (sp === TR.TREE_DEAD || s.tint === undefined) continue;
 		let near = 0;
 		for (const o of planted) {
 			const dx = o.x - s.x;
 			const dy = o.y - s.y;
 			if (o !== s && dx * dx + dy * dy < PARK_DENSE_R * PARK_DENSE_R) near++;
 		}
-		const dark = sp === TREE_PINE ? COLORS.treePineDark : COLORS.treeLeafDark;
+		const dark = sp === TR.TREE_PINE ? COLORS.treePineDark : COLORS.treeLeafDark;
 		s.tint = s.tint.Lerp(dark, math.min(0.4, 0.08 + near * 0.07));
 	}
 }
@@ -3764,6 +3773,11 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 	// --- what grows on its own (VEG-07): flat ground from an exact hash of where it lies, after everything stands ---
 	growFlora(kit);
 
+	// --- the town has no edge (MP-33): the forest goes on in every direction, and the old edge walls are walked
+	// through. Made passable only now, so nothing above was placed any differently ---
+	for (const s of w.solids) if (s.tags === "border") s.passable = true;
+	w.forest = FR.newForest(w, townSeed, treeHash, forestTree);
+
 	return w;
 }
 
@@ -3944,7 +3958,7 @@ export function updateGroundItems(w: WorldData, dt: number): void {
 			it.vx = 0;
 			it.vy = 0;
 		}
-		if (it.x < 0 || it.y < 0 || it.x > w.width || it.y > w.height) {
+		if (!FR.onGround(w, it.x, it.y)) {
 			removeGroundItemAt(w, i);
 			continue;
 		}

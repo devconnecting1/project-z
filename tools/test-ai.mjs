@@ -1967,15 +1967,15 @@ function testServerHorde() {
 // ---------------------------------------------------------------- 11. the §3.2 tick budget
 
 function testTickCost() {
-	console.log("\n[11] cost of a server tick with 150 zombies and 6 survivors (§3.2: p95 <= 6 ms in Luau)");
+	console.log("\n[11] cost of a server tick with 150 zombies and 4 survivors (§3.2: p95 <= 6 ms in Luau)");
 	const runs = [
-		{ label: "6 survivors together (one cluster)", spread: 300 },
-		{ label: "6 survivors spread out (worst case for the field)", spread: 3000 },
+		{ label: "4 survivors together (one cluster)", spread: 300 },
+		{ label: "4 survivors spread out (worst case for the field)", spread: 3000 },
 		// standing survivors never move a source, so the field idles (F2): this is the case that keeps it busy
-		{ label: "6 survivors spread out and WALKING (the field never idles)", spread: 3000, walk: true },
+		{ label: "4 survivors spread out and WALKING (the field never idles)", spread: 3000, walk: true },
 	];
 	for (const run of runs) {
-		const { sim, horde } = serverScene(6, run.spread, 150);
+		const { sim, horde } = serverScene(4, run.spread, 150);
 		const roster = sim.players();
 		let seq = 0;
 		/** one command per survivor per tick, turning a full circle every 10 s (a ~330 u loop, walls permitting) */

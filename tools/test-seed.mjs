@@ -57,7 +57,14 @@ const W = require(join(SRC, "shared/game/world.ts"));
 const Cache = require(join(SRC, "client/boot/townCache.ts"));
 const { mapHashOf } = require(join(SRC, "server/net/replication.ts"));
 const { pickTownSeed } = require(join(SRC, "server/sim/worldReset.ts"));
-const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
+const { DESIGN, TOWN } = require(join(SRC, "shared/engine/constants.ts"));
+// a version from before the forest (PZ_SRC) has none to compare
+let F;
+try {
+	F = require(join(SRC, "shared/game/forest.ts"));
+} catch {
+	F = undefined;
+}
 const CFG = require(join(SRC, "shared/net/mpConfig.ts"));
 flush();
 const RunService = service("RunService");
@@ -104,6 +111,17 @@ function gridOf(g) {
 	return { cell: g.cell, cols: g.cols, rows: g.rows, count: g.count, cells: g.cells.map(c => c.map(s => s.id)) };
 }
 
+/** chunks of the forest round the town that are compared too (MP-33): beside it, across it and far out, both signs */
+const FOREST_SPOTS = [
+	[-3, -3],
+	[-1, 12],
+	[0, 5],
+	[31, 9],
+	[14, -2],
+	[200, 180],
+	[-1000, 7],
+];
+
 /**
  * Every part of a town as one string: the solids (every field but the bookkeeping, and the visual ones unless
  * `visual`), the ground (lots, roads, junctions, crossings), the boss anchors, the items, the id counter and both
@@ -123,6 +141,10 @@ function canon(w, { visual = true } = {}) {
 		junctions: sortedValue(w.junctions, drop),
 		crossings: sortedValue(w.crossings, drop),
 		bossAnchors: sortedValue(w.bossAnchors, drop),
+		forest:
+			w.forest === undefined
+				? null
+				: FOREST_SPOTS.map(([cx, cy]) => F.forestChunk(w.forest, cx, cy).map(s => sortedValue(s, drop))),
 		grid: gridOf(w.grid),
 		fine: gridOf(w.fine),
 	});
@@ -702,6 +724,68 @@ section("5) o nome da cidade (MP-26): da semente, o mesmo no servidor e em todo 
 		"o que nao e semente ganha o nome da semente 1 (um rotulo nunca fica vazio)",
 		odd.every(v => TN.townNameOf(v) === TN.townNameOf(1)),
 		TN.townNameOf(1),
+	);
+}
+
+// ================================================================ 6. the forest round the town
+
+if (F !== undefined) {
+	section("6) a floresta em volta da cidade (MP-33): sem fim, solida, cada arvore achada pelo seu numero");
+	const w = W.generateTown(DESIGN.TOWN_SEED);
+	const f = w.forest;
+	const far = [
+		[-5000, 3000],
+		[w.width + 9000, 12000],
+		[8000, -200000],
+		[-3000000, -3000000],
+	];
+	const seen = new Set();
+	let trees = 0;
+	let found = true;
+	let unique = true;
+	for (const [x, y] of far) {
+		const list = W.querySolids(w, x, y, x + 3000, y + 3000, []);
+		for (const s of list) {
+			if (s.kind !== "tree") continue;
+			trees += 1;
+			if (seen.has(s.id)) unique = false;
+			seen.add(s.id);
+			if (F.forestSolid(f, s.id) !== s) found = false;
+		}
+	}
+	check("ha arvores para todo lado, ate muito longe", trees > 100, `${trees} arvores`);
+	check(
+		"cada uma tem um numero so seu, que cabe no fio (u32), e e achada por ele",
+		unique && found && [...seen].every(id => id >= F.FOREST_ID_BASE && id < 2 ** 32),
+	);
+	const inTown = W.querySolids(w, TOWN.BORDER, TOWN.BORDER, w.width - TOWN.BORDER, w.height - TOWN.BORDER, []);
+	check(
+		"nenhuma nasce dentro da cidade",
+		inTown.every(s => s.id < F.FOREST_ID_BASE),
+	);
+	const trail = f.trails[0];
+	const onTrail = W.querySolids(w, trail.x, -20000, trail.x + trail.w, -10000, []);
+	check(
+		"as avenidas seguem como trilhas limpas para fora (o caminho de volta)",
+		f.trails.length === 4 && onTrail.every(s => s.kind !== "tree"),
+		`${f.trails.length} trilhas`,
+	);
+	const tree = W.querySolids(w, -5000, 3000, -2000, 6000, []).find(s => s.kind === "tree");
+	const tx = tree.x + tree.w / 2;
+	const ty = tree.y + tree.h / 2;
+	check(
+		"o tronco para corpo e tiro",
+		W.rectHitsSolid(w, tx, ty, 20, 20) === tree && W.pointInSolid(w, tx, ty) === tree,
+	);
+	W.removeSolid(w, tree);
+	check(
+		"derrubada, nao nasce de novo",
+		F.forestSolid(f, tree.id) === undefined && W.pointInSolid(w, tx, ty) !== tree,
+	);
+	check(
+		"os muros da borda antiga sao atravessados (a cidade nao tem fim)",
+		w.solids.filter(s => s.tags === "border").length === 4 &&
+			w.solids.every(s => s.tags !== "border" || s.passable === true),
 	);
 }
 

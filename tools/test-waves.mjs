@@ -1691,6 +1691,47 @@ section(
 	);
 }
 
+// ================================================================ the danger zones (shared/data/zones.ts)
+
+{
+	section("danger zones: the farther from the centre of town, the tougher the dead");
+	const Z = require(join(SRC, "shared/data/zones.ts"));
+	const { WORLD_W: W0, WORLD_H: H0 } = DESIGN;
+	const at = (dx, dy) => Z.zoneAt(W0 / 2 + dx, H0 / 2 + dy, W0, H0);
+	check(
+		"the centre, where survivors arrive, is zone 1; the edges and corners are the last",
+		at(0, 0) === 1 && at(1400, 1400) === 1 && at(Z.ZONE_STEP + 1, 0) === 2 && at(W0 / 2, H0 / 2) === Z.ZONE_MAX,
+		`${at(0, 0)} ${at(1400, 1400)} ${at(Z.ZONE_STEP + 1, 0)} ${at(W0 / 2, H0 / 2)}`,
+	);
+	check(
+		"each zone is tougher and worth more: health, damage and XP only ever grow",
+		[2, 3, 4, 5].every(
+			z =>
+				Z.zoneHp(z) > Z.zoneHp(z - 1) &&
+				Z.zoneDamage(z) > Z.zoneDamage(z - 1) &&
+				Z.zoneExp(z) > Z.zoneExp(z - 1),
+		) &&
+			Z.zoneHp(1) === 1 &&
+			Z.zoneDamage(1) === 1 &&
+			Z.zoneExp(1) === 1,
+	);
+	check(
+		"past the town the zones go on without end (MP-33), and the town itself stops at its last",
+		at(10 * Z.ZONE_STEP, 0) === 11 && at(1e6, 0) > 100 && at(-W0 / 2, -H0 / 2) === Z.ZONE_MAX,
+		`${at(10 * Z.ZONE_STEP, 0)} ${at(1e6, 0)} ${at(-W0 / 2, -H0 / 2)}`,
+	);
+	const watch = new Z.ZoneWatch();
+	const far = W0 / 2 + Z.ZONE_STEP + 50;
+	const quick = watch.step(far, H0 / 2, W0, H0, 0.5);
+	const settled = watch.step(far, H0 / 2, W0, H0, Z.ZONE_SETTLE_S);
+	const again = watch.step(far, H0 / 2, W0, H0, 1);
+	check(
+		"a crossing is said once, after the survivor stays across it",
+		quick === undefined && settled === Z.ZONE_NOTICES[1] && again === undefined,
+		`${quick} / ${settled} / ${again}`,
+	);
+}
+
 // ---------------------------------------------------------------- verdict
 
 console.log(`\n${((Date.now() - started) / 1000).toFixed(1)} s`);

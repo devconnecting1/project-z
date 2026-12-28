@@ -95,7 +95,7 @@ servidor)}`. Toda mudança é um `UpdateAsync` cuja função é pura (`server/ro
 ## 6. Capacidade: 4 por sala (o servidor foi medido para 6)
 
 **Lobby: 32 jogadores** (pedido do dono, 2026-12-10: MaxPlayers do place = 32 no Creator Hub, `LOBBY_MAX`). **Atenção:
-a cidade de um servidor admite só `MAX_PLAYERS` = 6 corpos de uma vez** (`shared/net/mpConfig.ts`: slots, máscaras e o
+a cidade de um servidor admite só `MAX_PLAYERS` = 4 corpos de uma vez** (`shared/net/mpConfig.ts`: slots, máscaras e o
 snapshot do protocolo): num lobby de 32, os outros esperam no lobby. Uma sala abre com
 `ROOM_SEATS = min(ROOM_MAX_SAFE, MAX_PLAYERS)` = **4 lugares** (`server/rooms/roomLogic.ts`; eram 6 enquanto a sala
 pedia 8: um 7º e um 8º membro nunca entrariam na cidade da partida).

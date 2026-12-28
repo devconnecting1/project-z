@@ -10,7 +10,7 @@ Os resumos detalhados de cada documento (regra por regra, com recomendações) e
 ## O jogo
 
 **Last Town: Zombie Survival** (codinome Project Z até 2026-09-24): sobrevivência zumbi **co-op** 2D top-down para
-Roblox, **até 6 por servidor**, em pixel art, roblox-ts, desenhado 100% em `ScreenGui` (Frames; sem `Humanoid`). Dia:
+Roblox, **até 4 por cidade**, em pixel art, roblox-ts, desenhado 100% em `ScreenGui` (Frames; sem `Humanoid`). Dia:
 saquear (26 tipos de prédio, 22–25 por cidade), craftar, fortificar. Noite: segurar a horda; todo tiro é barulho.
 Clima (neblina, chuva, trovão) muda o jogo (LUZ-05). Chefes e o banco (caixa-forte + alarme). Quando todos morrem, a cidade
 cai e nasce outra no dia 1 (MP-22). Inspirado no Dead Town; texto, arte e som são nossos (CON-01, CON-05).
@@ -82,7 +82,7 @@ Guardas de bem-estar (§15) vêm antes de qualquer experimento de retenção.
   badges, encomendas, desafios diários, espectar (P1-7), convidar amigos, ranking.
 - **Servidor × cliente e escala:** a divisão já está certa; chunks como sistema **não**; mapa maior pode, mas não agora.
   Pendentes: `SaveRequest` por lista de permissão, ritmar a geração da cidade, farol de aliado distante, prever o E.
-- **Servidores e dados:** `Players.MaxPlayers = 6` no dashboard, place de teste como experiência separada, Studio Access
+- **Servidores e dados:** `Players.MaxPlayers = 32` (o lobby; a cidade admite 4) no dashboard, place de teste como experiência separada, Studio Access
   desligado na produção, `GetNetworkPing` para a rebobinagem.
 - **Desempenho:** o gargalo é o custo de desenho de milhares de `Frame`s; sem Luau paralelo; medir no MicroProfiler antes de mexer.
 - **UI, input, áudio, engine-apis:** auditorias com veredito por item (escala, 9-slice, gamepad, API de áudio nova, `buffer`).

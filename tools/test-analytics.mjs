@@ -689,7 +689,6 @@ section("2) the onboarding funnel: each step once, in the game's order; veterans
 	const lobby = newUser();
 	const veteran = newUser();
 	const returning = newUser();
-	const killer = newUser();
 	// a veteran: an old save (before analytics: titleEpoch 0), level 12, day 4 of a life, a record of day 4
 	const { defaultSave } = require(join(SRC, "shared/game/save.ts"));
 	const vet = defaultSave();
@@ -721,8 +720,8 @@ section("2) the onboarding funnel: each step once, in the game's order; veterans
 	const pO = s.join(lobby, "lobby");
 	const pV = s.join(veteran, "veteran");
 	const pR = s.join(returning, "returning");
-	const pK = s.join(killer, "killer");
-	for (const p of [pD, pL, pO, pV, pR, pK]) s.immortal.add(p);
+	// four enter the city (a server holds four, MP-01): the decliner is also the one who kills 41 times
+	for (const p of [pD, pL, pO, pV, pR]) s.immortal.add(p);
 	check(
 		JSON.stringify(onboardSteps(s, decliner)) === "[1]" && JSON.stringify(onboardSteps(s, lobby)) === "[1]",
 		"a first visit logs Joined at once",
@@ -742,7 +741,7 @@ section("2) the onboarding funnel: each step once, in the game's order; veterans
 		"…and TutorialChoice says Declined",
 		JSON.stringify(dChoice.map(r => r.fields)),
 	);
-	for (const p of [pD, pL, pV, pR, pK]) {
+	for (const p of [pD, pL, pV, pR]) {
 		s.enter(p);
 		s.active.add(p);
 	}
@@ -760,14 +759,11 @@ section("2) the onboarding funnel: each step once, in the game's order; veterans
 		"…its answer arrives later as TutorialChoice Accepted, and step 2 is not sent again",
 		`${JSON.stringify(onboardSteps(s, late))}`,
 	);
-	s.killZombie(pD, 10);
-	s.killZombie(pK, 10);
-	for (let i = 0; i < 40; i++) s.killZombie(pK, 10);
+	for (let i = 0; i < 41; i++) s.killZombie(pD, 10);
 	s.killZombie(pV, 10);
 	s.killZombie(pR, 10);
 	s.run(1.2);
-	check(JSON.stringify(onboardSteps(s, decliner)) === "[1,2,3,4]", "a killing blow: First kill");
-	check(JSON.stringify(onboardSteps(s, killer)) === "[1,2,3,4]", "…once, however many follow (41 here)");
+	check(JSON.stringify(onboardSteps(s, decliner)) === "[1,2,3,4]", "a killing blow: First kill, once for 41 of them");
 	check(onboardSteps(s, veteran).length === 0, "a veteran's first counted kill is not a new player's first kill");
 	check(onboardSteps(s, returning).length === 0, "…nor a second session's kill after the first one");
 	s.log.__beforeNight = s.log.length;
@@ -795,7 +791,7 @@ section("2) the onboarding funnel: each step once, in the game's order; veterans
 		"a new player who answered and stayed in the lobby stops at step 2",
 	);
 	check(
-		[decliner, late, lobby, returning, killer].every(u => increasing(onboardSteps(s, u))),
+		[decliner, late, lobby, returning].every(u => increasing(onboardSteps(s, u))),
 		"every onboarding sequence is strictly increasing: no step twice, none out of order",
 	);
 
@@ -822,7 +818,7 @@ section("2) the onboarding funnel: each step once, in the game's order; veterans
 		"Levels: the level a player has is logged once per session (a one-time funnel: the platform dedupes)",
 		JSON.stringify(levels(veteran).map(r => r.name)),
 	);
-	const kLevels = levels(killer).map(r => r.name);
+	const kLevels = levels(decliner).map(r => r.name);
 	check(
 		kLevels[0] === "Level 1" && kLevels.length >= 2 && distinct(kLevels) === kLevels.length,
 		"…and each threshold crossed afterwards once (41 kills of 10 XP)",
@@ -830,9 +826,7 @@ section("2) the onboarding funnel: each step once, in the game's order; veterans
 	);
 	const dayCoins = u => s.of(u, "economy").filter(r => r.sku === A.SKU.DaySurvived);
 	check(
-		[decliner, late, veteran, returning, killer].every(
-			u => dayCoins(u).length === 1 && dayCoins(u)[0].amount === 3,
-		),
+		[decliner, late, veteran, returning].every(u => dayCoins(u).length === 1 && dayCoins(u)[0].amount === 3),
 		"midnight paid everybody alive and present: one Day survived source of 3 coins each (Gameplay)",
 	);
 	const vMil = s.of(veteran, "economy").filter(r => r.sku === A.SKU.Milestone);
@@ -848,21 +842,21 @@ section("2) the onboarding funnel: each step once, in the game's order; veterans
 	check(
 		s.log.filter(
 			r => r.kind === "custom" && r.name === A.EVENT.TitleEarned && r.fields.CustomField01 === "Title - Survivor",
-		).length === 5,
-		"…once for each of the five who lived the night",
+		).length === 4,
+		"…once for each of the four who lived the night",
 	);
 	const perMinute = maxPerMinute(s.log);
 	check(
 		perMinute <= s.core.limitNow() && perMinute < s.core.capNow(),
-		"six players, a night of play: no 60 s window near the cap",
+		"five players, a night of play: no 60 s window near the cap",
 		`max ${perMinute} events in a minute; limit ${s.core.limitNow()}, cap ${s.core.capNow()}`,
 	);
-	info(`the whole night logged ${s.log.length - s.log.__beforeNight} events for 6 players`);
+	info(`the whole night logged ${s.log.length - s.log.__beforeNight} events for 5 players`);
 	globalThis.__night = {
 		s,
-		p: { decliner: pD, late: pL, lobby: pO, veteran: pV, returning: pR, killer: pK },
+		p: { decliner: pD, late: pL, lobby: pO, veteran: pV, returning: pR },
 		/** the coins each had before this server moved any (a new save: 0, and the gift is its first source) */
-		start: { [decliner]: 0, [late]: 0, [lobby]: 0, [killer]: 0, [veteran]: VET_START, [returning]: 26 },
+		start: { [decliner]: 0, [late]: 0, [lobby]: 0, [veteran]: VET_START, [returning]: 26 },
 	};
 });
 
@@ -942,7 +936,7 @@ section("4) every coin the server moved is one economy event, and they add up to
 	);
 	// a boss, two in the fight
 	const n2 = s.log.length;
-	s.killBoss([p.killer, p.late]);
+	s.killBoss([p.decliner, p.late]);
 	const boss = s.log.slice(n2).filter(r => r.kind === "economy");
 	check(
 		boss.length === 2 && boss.every(r => r.sku === A.SKU.Boss && r.amount === 8 && r.tx === "Gameplay"),
@@ -1192,11 +1186,11 @@ section("5b) the world its dead walked out of: it ends with somebody here, and W
 
 // ================================================================ 6: kills and the backpack
 
-section("6) 6 survivors x 400 killing blows: no event per kill, one SessionKills each on leaving", () => {
+section("6) 4 survivors x 400 killing blows: no event per kill, one SessionKills each on leaving", () => {
 	const s = bootServer();
 	const A = s.A;
 	const ps = [];
-	for (let i = 0; i < 6; i++) {
+	for (let i = 0; i < 4; i++) {
 		const pl = s.join(newUser(), `k${i}`);
 		s.immortal.add(pl);
 		ps.push(pl);
@@ -1225,13 +1219,13 @@ section("6) 6 survivors x 400 killing blows: no event per kill, one SessionKills
 	}
 	const phase2 = s.log.slice(n1);
 	const names = phase1.map(r => r.name);
-	info(`phase 1 (600 kills): ${phase1.length} events: ${names.filter((v, i) => names.indexOf(v) === i).join(", ")}`);
+	info(`phase 1 (400 kills): ${phase1.length} events: ${names.filter((v, i) => names.indexOf(v) === i).join(", ")}`);
 	check(
-		phase1.length <= 12 &&
+		phase1.length <= 8 &&
 			phase1.every(r => r.name === "First kill" || (r.kind === "custom" && r.name === A.EVENT.TitleEarned)),
-		"the first 600 kills: only each new player's First kill and each Horde Breaker title (≤ 2 per player)",
+		"the first 400 kills: only each new player's First kill and each Horde Breaker title (≤ 2 per player)",
 	);
-	check(phase2.length === 0, "the next 1800 kills: not one event", `${phase2.length}`);
+	check(phase2.length === 0, "the next 1200 kills: not one event", `${phase2.length}`);
 	// the backpack's decisions, through the simulation's own hook (server/main.server.ts wires it)
 	const sp0 = s.body(ps[0]);
 	const n2 = s.log.length;
@@ -1246,7 +1240,7 @@ section("6) 6 survivors x 400 killing blows: no event per kill, one SessionKills
 	s.run(2);
 	const kills = s.log.filter(r => r.kind === "custom" && r.name === A.EVENT.SessionKills);
 	check(
-		kills.length === 6 && kills.every(r => r.value === 400 && r.fields.CustomField01 === "Kills - 200+"),
+		kills.length === 4 && kills.every(r => r.value === 400 && r.fields.CustomField01 === "Kills - 200+"),
 		"leaving: one SessionKills per session, value 400, bucket 200+",
 		JSON.stringify(kills.map(r => r.value)),
 	);
@@ -1273,7 +1267,7 @@ section("6) 6 survivors x 400 killing blows: no event per kill, one SessionKills
 	);
 	const ended = s.log.filter(r => r.kind === "custom" && r.name === A.EVENT.SessionEnded);
 	check(
-		ended.length === 6 &&
+		ended.length === 4 &&
 			ended.every(
 				r =>
 					r.fields.CustomField01 === "Where - City" &&

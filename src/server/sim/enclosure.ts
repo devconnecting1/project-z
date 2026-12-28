@@ -30,6 +30,7 @@
  * Pure module: no Instances, no services.
  */
 import { PLAYER_RADIUS } from "shared/game/physics";
+import { onGround } from "shared/game/forest";
 import type { PlayerState } from "shared/game/player";
 import { isBlocking, querySolids, Solid, WorldData } from "shared/game/world";
 import { isWindow } from "shared/game/windows";
@@ -66,7 +67,7 @@ for (let i = 0; i < SIDE * SIDE; i++) {
 /** a body at (x, y) touches something a survivor cannot walk through (a door is a way out; so is `extra` absent) */
 function bodyBlocked(world: WorldData, x: number, y: number, extra: PlaceRect | undefined): boolean {
 	if (extra !== undefined && rectCircleOverlap(extra.x, extra.y, extra.w, extra.h, x, y, BODY)) return true;
-	if (x < BODY || y < BODY || x > world.width - BODY || y > world.height - BODY) return true;
+	if (!onGround(world, x, y, BODY)) return true;
 	scratch.clear();
 	querySolids(world, x - BODY, y - BODY, x + BODY, y + BODY, scratch);
 	for (const s of scratch) {
@@ -128,6 +129,7 @@ function touchesAnything(world: WorldData, r: PlaceRect): boolean {
 		}
 	}
 	scratch.clear();
+	if (world.forest !== undefined) return false;
 	return r.x < pad || r.y < pad || r.x + r.w > world.width - pad || r.y + r.h > world.height - pad;
 }
 

@@ -2,8 +2,10 @@ import { DESIGN } from "shared/engine/constants";
 import { chance, choose, rndInt } from "shared/engine/rng";
 import { randomRingPoint, removeGroundItemAt, spawnGroundItem, WorldData } from "shared/game/world";
 import { circleBlocked } from "shared/game/physics";
+import { onGround } from "shared/game/forest";
 import { createBoss, createZombie, ZombieState, ZombieType } from "shared/game/entities";
 import { BUILDING_SPAWNS, getDayPopulation } from "shared/data/spawns";
+import { zoneAt, zoneDamage, zoneExp, zoneHp } from "shared/data/zones";
 import { MAX_BOSSES, MAX_ZOMBIES } from "shared/net/mpConfig";
 import * as Ctx from "shared/sim/ai/context";
 import * as Dir from "shared/sim/ai/director";
@@ -290,7 +292,7 @@ export class Population {
 		for (let i = 0; i < 12; i++) {
 			let p = randomRingPoint(cx, cy, minR, maxR);
 			if (hidden) p = pushOffScreen(cx, cy, p, maxR);
-			if (p.x < 0 || p.y < 0 || p.x > world.width || p.y > world.height) continue;
+			if (!onGround(world, p.x, p.y)) continue;
 			if (circleBlocked(world, p.x, p.y, SPAWN_CLEARANCE) !== undefined) continue;
 			// never inside a bank's vault (EDI-24): shut, it is sealed -- a zombie there could never come out, an item
 			// never be reached -- and cracked, it is still a strongroom, not a street
@@ -392,6 +394,12 @@ export class Population {
 		const pos = this.ringOpen(refs, p.x, p.y, DESIGN.ZOMBIE_SPAWN_MIN, DESIGN.ZOMBIE_SPAWN_MAX, true);
 		if (pos === undefined) return false;
 		const z = createZombie(zType, pos.x, pos.y, refs.clock.day, wave);
+		// farther from the town's centre, a tougher body worth more XP (shared/data/zones.ts)
+		const zone = zoneAt(pos.x, pos.y, refs.world.width, refs.world.height);
+		z.hp = math.floor(z.hp * zoneHp(zone));
+		z.hpMax = z.hp;
+		z.damage = math.floor(z.damage * zoneDamage(zone));
+		z.exp = math.floor(z.exp * zoneExp(zone));
 		// anti-ESP (§4.3, §9.1): born at the alpha the light at (pos.x, pos.y) already gives it, not always
 		// alpha 1 -- see zombieBrain.ts `spawnAlpha` for why a hardcoded 1 leaked every dark spawn's position.
 		z.alpha = spawnAlpha(refs, pos.x, pos.y);

@@ -234,6 +234,8 @@ export type TreeSite =
 	| "civic"
 	/** a planter in a downtown yard */
 	| "shop"
+	/** the endless forest round the town (MP-33) */
+	| "forest"
 	/** the campus quad (EDI-17) */
 	| "quad";
 
@@ -252,6 +254,7 @@ export const TREE_SITE_MIX: Record<TreeSite, ReadonlyArray<number>> = {
 	civic: [25, 20, 15, 10, 10, 0, 20, 0, 0],
 	shop: [30, 0, 0, 40, 0, 20, 10, 0, 0],
 	quad: [35, 45, 0, 20, 0, 0, 0, 0, 0],
+	forest: [22, 18, 12, 6, 24, 8, 6, 4, 0],
 };
 
 /**

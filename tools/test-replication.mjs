@@ -60,7 +60,7 @@
  *  sp. THE SPECTATOR (MP-28). A dead survivor watching an ally is sent that ally's interest: B's street and not the
  *      corpse's, every zombie it gets one B gets, the dark heard with B's ears, the roof of B's building, the drops at
  *      B's feet; the follow moves on by itself when B falls or stands idle, ends when A stands up, and is never used
- *      for a living viewer. sb: three spectators among six survivors cost the tick nothing and carry their target's bytes.
+ *      for a living viewer. sb: two spectators among four survivors cost the tick nothing and carry their target's bytes.
  *  lw. THE LIGHTNING'S REVEAL (LUZ-05, the weather review's M1). A storm night, walkers in the dark 400 u out: nothing
  *      on the wire before the strike; while the screen -- drawing the flash at the render time -- shows the strike
  *      lighting the town, the walkers it lights are drawn ≥ 0.6 visible (the client's `reveal`), none drops out while
@@ -2806,7 +2806,11 @@ section("(ia) every client draws the awareness state the SERVER decided (2 bits 
 		zombies: [{ netId: 5, x: 10, y: 10, angle: 0, flags: 0, type: 1, big: false, mid: false, aware: 3 }],
 		bosses: [],
 	});
-	checkEq(buffer.len(one.parts[0]), 8 + 9, "a zombie record is still 9 bytes with its state (header 8 + 9)");
+	checkEq(
+		buffer.len(one.parts[0]),
+		P.SNAP_HEADER_BYTES + P.SNAP_ORIGIN_BYTES + 9,
+		"a zombie record is still 9 bytes with its state (header + the part's origin + 9)",
+	);
 }
 
 // ================================================================ the town's seed (MP-22, MP-26)
@@ -3414,9 +3418,7 @@ section(
 
 // ================================================================ (sb) what a spectator costs (MP-28)
 
-section(
-	"(sb) six survivors and 150 zombies, three of them dead watching the other three: the same tick, the same bytes",
-);
+section("(sb) four survivors and 150 zombies, two of them dead watching the other two: the same tick, the same bytes");
 {
 	const measure = watching => {
 		const server = newWorldServer();
@@ -3433,14 +3435,12 @@ section(
 		server.sim.clock.setClock(22);
 		seedHorde(server, CFG.MAX_ZOMBIES, cx, cy, 1300);
 		if (watching) {
-			for (const slot of [3, 4, 5]) {
+			for (const slot of [2, 3]) {
 				bodies[slot].state.dead = true;
 				bodies[slot].state.hp = 0;
 			}
-			// two watch the same ally, one another: the cheap case and the common one
-			server.replicator.follow(3, 0);
-			server.replicator.follow(4, 0);
-			server.replicator.follow(5, 1);
+			server.replicator.follow(2, 0);
+			server.replicator.follow(3, 1);
 		}
 		const samples = [];
 		const perSecond = new Map();
@@ -3448,7 +3448,7 @@ section(
 		const ticks = 6 * CFG.SIM_HZ;
 		for (let i = 0; i < ticks; i++) {
 			for (const z of server.sim.horde.zombies) z.alpha = 1;
-			samples.push(tickServer(server, { shooters: [0, 1, 2], edges: P.packEdges(1, 0, 0, 0) }));
+			samples.push(tickServer(server, { shooters: [0, 1], edges: P.packEdges(1, 0, 0, 0) }));
 			if ((i + 1) % CFG.SIM_HZ === 0) {
 				for (const slot of perSecond.keys()) {
 					perSecond.set(slot, Math.max(perSecond.get(slot), server.replicator.takeBytes(slot)));
@@ -3468,10 +3468,10 @@ section(
 	const base = measure(false);
 	const spect = measure(true);
 	info(
-		`tick (simulation + replication): avg ${base.avg.toFixed(3)} ms / p95 ${base.p95.toFixed(3)} ms with six alive`,
+		`tick (simulation + replication): avg ${base.avg.toFixed(3)} ms / p95 ${base.p95.toFixed(3)} ms with four alive`,
 	);
 	info(
-		`                                  avg ${spect.avg.toFixed(3)} ms / p95 ${spect.p95.toFixed(3)} ms with three watching`,
+		`                                  avg ${spect.avg.toFixed(3)} ms / p95 ${spect.p95.toFixed(3)} ms with two watching`,
 	);
 	check(
 		spect.avg <= base.avg * 1.25 + 0.05,
@@ -3479,9 +3479,8 @@ section(
 	);
 	checkEq(spect.parts <= base.parts + 30, true, `nor the snapshot parts (${spect.parts} vs ${base.parts})`);
 	for (const [viewer, followed] of [
-		[3, 0],
-		[4, 0],
-		[5, 1],
+		[2, 0],
+		[3, 1],
 	]) {
 		const got = spect.bytes.get(viewer);
 		const want = spect.bytes.get(followed);

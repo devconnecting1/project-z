@@ -31,8 +31,8 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT = path.join(ROOT, "out");
 const BENCH = path.join(ROOT, "tools", "bench-town");
 const CACHE = path.join(ROOT, ".cache", "bench-town");
-/** codec.ts POS_MAX: a position is a u16 at 0.5 u on the wire */
-const POS_MAX = 65535 / 2;
+/** codec.ts POS_MAX: a position is a u24 at 0.5 u around 0 on the wire */
+const POS_MAX = (2 ** 23 - 1) / 2;
 
 function arg(name, fallback) {
 	const i = process.argv.indexOf(name);
@@ -154,7 +154,7 @@ async function main() {
 		const mods = rel.startsWith(".") ? rel : `./${rel}`;
 		console.log(`\n== ${s} x the area: ${w} x ${h} u`);
 		if (w > POS_MAX || h > POS_MAX) {
-			console.log(`  !! past the wire: codec.ts POS_MAX is ${POS_MAX} u (u16 at 0.5 u); positions would clamp`);
+			console.log(`  !! past the wire: codec.ts POS_MAX is ${POS_MAX} u (u24 at 0.5 u); positions would clamp`);
 		}
 		console.log(run(luau, ["-O2"], "town.luau", [mods, seed, reps]));
 		console.log(run(luau, ["-O2", "--codegen"], "field.luau", [mods, seed]));
