@@ -1,35 +1,35 @@
 {
 	"note": "draw-call digests of each building type's first building seen from inside with no world art (tools/test-world-art.mjs --golden-interiors); noTrees: the same with the trees' drawing stubbed out (the town round the building, VEG-06), in the town without its downtown squares; noSquares: the town without its downtown squares (MOB-07), drawn whole",
-	"recordedFrom": "the src it was run on",
+	"recordedFrom": "MP-33 (the endless forest replaces the border wall)",
 	"scenes": {
 		"type1": {
 			"building": 106,
 			"x": 656,
 			"y": 3356,
-			"count": 1197,
-			"sha1": "38b187679545f5451baba294da1f644ceeb1e3f5",
+			"count": 1554,
+			"sha1": "54666bead19d8bc763619613e1afd4bb2af72c64",
 			"noTrees": {
-				"count": 1085,
-				"sha1": "bc0ea8a15f90151b2b20f18b0a1f79fe6c0c8b82"
+				"count": 1078,
+				"sha1": "b56652b13cc5784a1e9ae9db553bc07b2c0d7d1e"
 			},
 			"noSquares": {
-				"count": 1197,
-				"sha1": "38b187679545f5451baba294da1f644ceeb1e3f5"
+				"count": 1554,
+				"sha1": "54666bead19d8bc763619613e1afd4bb2af72c64"
 			}
 		},
 		"type2": {
 			"building": 125,
 			"x": 656,
 			"y": 12800,
-			"count": 1156,
-			"sha1": "510c56287f99c5dcbc12487898a368c5c6e1d715",
+			"count": 1385,
+			"sha1": "86087163db385d1930935b4dc03c341bf0343083",
 			"noTrees": {
-				"count": 908,
-				"sha1": "b4e95c1e2c3941ca30b31f2f0ba7bfa7d86c0234"
+				"count": 901,
+				"sha1": "d5e54b0090f23472c012d55dfcc482da3b3e9763"
 			},
 			"noSquares": {
-				"count": 1156,
-				"sha1": "510c56287f99c5dcbc12487898a368c5c6e1d715"
+				"count": 1385,
+				"sha1": "86087163db385d1930935b4dc03c341bf0343083"
 			}
 		},
 		"type3": {
@@ -336,15 +336,15 @@
 			"building": 105,
 			"x": 648,
 			"y": 1188,
-			"count": 1410,
-			"sha1": "aa842b3d5ad62c67c5bcf2e76bf9e886983572db",
+			"count": 1695,
+			"sha1": "4cd306ff3df876560344dffefc5d7a9e8cca1227",
 			"noTrees": {
-				"count": 1258,
-				"sha1": "74c83f48230aaa4e92cd1465229cbe59db5a8487"
+				"count": 1251,
+				"sha1": "41c1f3253460cc9fd0d45167e8fb02fd7fa22bd7"
 			},
 			"noSquares": {
-				"count": 1410,
-				"sha1": "aa842b3d5ad62c67c5bcf2e76bf9e886983572db"
+				"count": 1695,
+				"sha1": "4cd306ff3df876560344dffefc5d7a9e8cca1227"
 			}
 		},
 		"type24": {
