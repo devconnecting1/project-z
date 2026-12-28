@@ -4311,8 +4311,9 @@ function furnish(pl: Planner, ctx: RoomCtx, bt: number): void {
 		const second = pl.againstWall(ctx, "rack", 112, 44) || pl.againstWall(ctx, "rack", 80, 40);
 		// a narrow stockroom with a doorway at each end (an auto repair's parts room, 172 u wide): the side margins of
 		// the two leave 76 u of wall, short of the smallest rack. Then one goes in clear of the openings themselves
-		// (EDI-08, the rack is what says what the room is; seed 413274210, issue #139)
-		if (!main && !second && !pl.againstWall(ctx, "rack", 112, 40, undefined, false, true)) {
+		// (EDI-08, the rack is what says what the room is; seed 413274210, issue #139). The sizes are ones the racks
+		// already have: a new one would be a new cell in the furniture atlas, and a new upload
+		if (!main && !second && !pl.againstWall(ctx, "rack", 112, 44, undefined, false, true)) {
 			pl.againstWall(ctx, "rack", 80, 40, undefined, false, true);
 		}
 	} else if (k === "cold") {
