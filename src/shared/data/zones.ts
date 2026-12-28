@@ -1,5 +1,5 @@
 /*
- * Danger zones (DESIGN_RULES WAV-ZONE; the owner, 27 Dec 2026: "que a cada distância, mais fortes são os inimigos").
+ * Danger zones (DESIGN_RULES IA-10; the owner, 27 Dec 2026: "que a cada distância, mais fortes são os inimigos").
  * The town's centre, where survivors arrive (they spawn within 1400 u of it), is zone 1; every ZONE_STEP farther from
  * it the dead the horde spawns there are tougher, hit harder and are worth more XP. The town stops at zone 5; past it
  * the forest goes on without end (MP-33) and so do the zones, one more every ZONE_STEP. Speed does not change: a

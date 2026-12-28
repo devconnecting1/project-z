@@ -90,9 +90,9 @@ const MAX_ROADS = 24;
 /** the parts of the buildings of the densest canvas (a building is 1 to 4 rectangles) and their shadows */
 export const MAX_BLOCKS = 150;
 const MAX_SPECIALS = 18;
-/** the blocks of the minimap (a sidewalk and a yard each): the densest window holds 9; and the shadows, one a building */
 /** the forest's trails (MP-33): one each way out of town */
 const MAX_TRAILS = 4;
+/** the blocks of the minimap (a sidewalk and a yard each): the densest window holds 9; and the shadows, one a building */
 const MAX_LOTS = 24;
 /** the relief: a building's shadow is its height x the scale x this, to the lower right (the world map's, UI-15) */
 
