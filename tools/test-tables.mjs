@@ -948,9 +948,11 @@ check(
 	"e a janela da UI-07: titulo Statistics e o X vermelho",
 	deep(recRoot, "Title")?.Text === "Statistics" && deep(recRoot, "Close")?.GetAttribute("Variant") === "destructive",
 );
-const lobbySrc = readFileSync(join(SRC, "client/ui/lobby.ts"), "utf8");
+const lobbySrc = ["client/ui/lobby.ts", "client/ui/lobbyHome.ts"]
+	.map(rel => readFileSync(join(SRC, rel), "utf8"))
+	.join("\n");
 check(
-	"o lobby nao tem mais Records: a chapa Statistics abre esta janela",
+	"o lobby nao tem mais Records: a entrada STATISTICS abre esta janela",
 	/showStatistics\(ctx\)/.test(lobbySrc) && !/from "\.\/records"/.test(lobbySrc) && !lobbySrc.includes("showRecords"),
 );
 const closeRecords = statsWin.close;

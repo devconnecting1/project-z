@@ -1335,7 +1335,7 @@ section("9) em desenvolvimento: o publico ve a placa e um aviso; o desenvolvedor
 		layer
 			.FindFirstChild("Lobby")
 			?.GetDescendants()
-			.find(d => /^Nav\d+$/.test(d.Name) && d.FindFirstChild("Title")?.Text === "Leaderboard");
+			.find(d => /^Nav\d+$/.test(d.Name) && d.FindFirstChild("Title")?.Text === "LEADERBOARD");
 	player.SetAttribute("PZAdmin", false);
 	try {
 		const lobby = showLobby(ctx, handlers, status, "menu");
@@ -1347,8 +1347,8 @@ section("9) em desenvolvimento: o publico ve a placa e um aviso; o desenvolvedor
 				.FindFirstChild("Lobby")
 				.GetDescendants()
 				.find(d => /^Nav\d+$/.test(d.Name) && d.FindFirstChild("Title")?.Text === title);
-		const ach = navOf("Achievements");
-		const stats = navOf("Statistics");
+		const ach = navOf("ACHIEVEMENTS");
+		const stats = navOf("STATISTICS");
 		check(
 			"a placa Leaderboard vem logo depois de Achievements, e Statistics logo depois dela",
 			plate !== undefined &&

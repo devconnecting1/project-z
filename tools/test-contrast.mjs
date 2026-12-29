@@ -1056,6 +1056,17 @@ const backdrop = T.get("backdrop");
 	);
 }
 
+{
+	// the title screen (UI-10) shows the town clearer (`menuTown`) and shades it again behind its column of words
+	// (`menuShade`): where the words are, the town may show no more than it does behind any other menu
+	const through = (T.get("menuTown") ?? 1) * (T.get("menuShade") ?? 1);
+	check(
+		"UI-10: atras das palavras do menu, a cidade (menuTown x menuShade) nao aparece mais que o backdrop",
+		backdrop !== undefined && through > 0 && through <= backdrop,
+		`menuTown x menuShade = ${through.toFixed(3)} (backdrop ${backdrop})`,
+	);
+}
+
 /** the screens that open OVER a run, and must dim the street rather than hide it (Settings: from the in-run menu) */
 const OVER_RUN = [
 	"client/ui/backpack.ts",

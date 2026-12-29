@@ -235,21 +235,6 @@ function runUi(inPath, outPath) {
 		out.rebirth.push({ deaths: d, survivorButton, survivorNote, deathPrice });
 	}
 
-	// ---- the lobby's Wardrobe plate: the collection count
-	const lobbyCount = save => {
-		use(save);
-		ctx.phase = "lobby";
-		const handlers = new Proxy({}, { get: () => noop });
-		const lobby = showLobby(ctx, handlers, { loading: false, run: "fresh", hosted: false, seed: 7331 }, "menu");
-		flush();
-		const text = deep(deep(layer.FindFirstChild("Lobby"), "Nav1"), "Sub")?.Text;
-		lobby.close();
-		flush();
-		return text;
-	};
-	out.lobbyFresh = lobbyCount(input.fresh);
-	out.lobbyOwned = lobbyCount(input.owned);
-
 	// ---- the toasts: a new save's greeting, and what the server's pushed wallets said was earned
 	out.welcome = SHOP.welcomeText(0);
 	out.earned = input.acks.map(a => SHOP.earnedText(a, 0));
@@ -1989,12 +1974,6 @@ function main() {
 				counts[1] === `${inSlot(SOLD, 5)} / ${inSlot(shownList, 5)}`,
 			"…its counts are every outfit and pet on sale, of all that are listed",
 			counts.join(", "),
-		);
-		check(
-			shown.lobbyOwned === `${SOLD.length} / ${shownList.length}` &&
-				shown.lobbyFresh === `0 / ${shownList.length}`,
-			"the lobby's Wardrobe plate counts the collection: 0 before, everything on sale after",
-			`${shown.lobbyFresh} -> ${shown.lobbyOwned}`,
 		);
 		const petCards = SHOP_PACKS.filter(p => SHOP.petOfPack(p) >= 0).map(p => shown.shopOwned.cards[p.id]);
 		check(

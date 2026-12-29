@@ -97,7 +97,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"The Rooms window shows how many survivors are playing right now across the whole game, and where: in lobbies, in public rooms and in private ones (friends, private rooms and towns of your own).",
 					"When the countdown ends, the whole room travels together to a new town on a server of its own, at day 1 with a new life for everyone, and everybody starts at the same spot. Nobody else can join that town while you play, except a survivor of the room who dropped and comes back.",
 					"A room of one takes you to a town of your own on the day your life has reached; this replaces the Play solo button. In a town of your own or a room's town, the Survivor screen shows Enter the city. On a private server Rooms sits beside Home and Enter the city.",
-					"Rooms are open to everyone. The Rooms plate and Restart town left the main menu; the Servers list stays there to find your friends.",
+					"Rooms are open to everyone. Rooms and Restart town left the main menu; the Servers list is under More, to find your friends.",
 				],
 			},
 			{
@@ -274,7 +274,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "new",
 				title: "Leaderboard",
 				items: [
-					"A new Leaderboard plate in the lobby, after Achievements: the 100 best survivors of every server, on three boards: best day, level and bosses defeated.",
+					"A new Leaderboard under Records in the lobby: the 100 best survivors of every server, on three boards: best day, level and bosses defeated.",
 					"Tap a row to open that survivor's profile: their place on each board (or not in the top 100), best day, level, bosses, zombies put down, title and look.",
 					"Your own row is marked, and under the list you see your best and your place. The boards refresh about once a minute and the window says how old they are. Only what you earn in your own run counts.",
 					"The Leaderboard is still being built, so the lobby shows it as In development for now.",
@@ -316,7 +316,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"The touch controls were redrawn: about a fifth smaller (no button under the 44 pixel thumb size), the move stick a dark disc with a light ring, the fire button a ring with a red core. The Bag, Menu and Use buttons carry a word instead of a drawing. The thumbs keep the bottom of the screen: the move stick on the left, the fire pad on the right, Use straight above the fire pad, Menu and Bag in the top-right corner. Left-handed mode mirrors them.",
 					"There is no Reload button on a phone any more: the weapon reloads by itself, at once when the magazine is empty, after a second of rest when it is half empty and always for a shotgun.",
 					"Opening the Roblox menu or chat while walking no longer leaves the stick stuck, and a finger the game never heard lift is let go on the next frame. Closing the world map with its X no longer leaves the survivor unable to move or shoot. The map opens at once and the town is drawn right after, with no trees or shadows on a phone.",
-					"The title-screen menu is a grid of tiles, two across: each one has its name, big and centred, a short note under it where there is something to say, and a red square in the corner when something new waits behind it (a pack, an update). New key: M opens and closes the world map.",
+					"The title screen is new and simple, in pixel art: the name, a short list of words over the town and snow at Christmas. Records keeps Achievements, the Leaderboard and Statistics, and More keeps How to play, Updates, Credits and the Servers list. A red square marks something new (a pack, an update). New key: M opens and closes the world map.",
 				],
 			},
 			{
@@ -360,7 +360,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"New: window bars, made at the desk with 6 Steel. They stop the horde at a window, but you can still see and shoot through them.",
 					"Your own house can take up to 4 solar panels on its roof: aim one inside your house and it goes up top. A roof panel makes 75% of the power of one in the open, and it never blocks the rooms below. Inside any other building a solar panel has no sun and cannot be built.",
 					"When you get back up, at daybreak or with a Rebirth, you stand up where you fell, as long as no zombie is near your body. If the horde is still there, you stand up at the nearest safe spot instead.",
-					"The main menu shows how many play Last Town right now, above your name: in lobbies and in rooms, on every server, updated twice a minute. The Lobby box now counts up to the lobby's real size, not a town's.",
+					"The main menu shows how many play Last Town right now, in its top right corner: in lobbies and in rooms, on every server, updated twice a minute. In the lobby, the count of players there goes up to the lobby's real size, not a town's.",
 					"A school on a tight block is a little smaller now, one row of classrooms less, so its yard is a real playground instead of a strip in a corner.",
 					"The thin bars beside many doorways are gone: they were the buildings' old doors drawn open against the wall, and they looked like something you could not walk through.",
 					"Most doors in town are locked now, in houses, shops and every other building: hold E to kick one in (4 seconds, and the noise draws the horde) or pry it open with a crowbar (2 seconds, quietly). Zombies can bash them down too. A broken door stays open; build a door there to close it again. Windows are still a way in.",
