@@ -28,7 +28,8 @@ const fanCounters = new Map<number, number>();
  * a shot, a blade, an arrow, a flame, a turret -- starts the wait over, and no damage path has to remember to.
  */
 function recover(b: BossState, dt: number): void {
-	if (b.hpSeen !== undefined && b.hp < b.hpSeen) b.sinceHurt = 0;
+	// a boss not stepped yet had its full health: a blow landed before its first step counts like any other
+	if (b.hp < (b.hpSeen ?? b.hpMax)) b.sinceHurt = 0;
 	else b.sinceHurt = (b.sinceHurt ?? BOSS_REGEN_DELAY_S) + dt;
 	if (b.sinceHurt >= BOSS_REGEN_DELAY_S) b.hp = math.min(b.hpMax, b.hp + b.hpRecover * dt);
 	b.hpSeen = b.hp;
