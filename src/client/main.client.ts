@@ -1385,7 +1385,12 @@ function begin(): void {
 		ctx.uiLayer,
 		() => {
 			Boot.showChat();
-			goLobby();
+			// MP-34: a room's match waits for its members and counts down in place of the title screen
+			Match.arrive(goLobby, playPressed, () => {
+				if (loadInfo === undefined) return net.netUnavailable() ? "ready" : "loading";
+				if (loadInfo.status === "error") return "failed";
+				return ctx.save.runOver ? "over" : "ready";
+			});
 		},
 		Boot.loadState,
 	);

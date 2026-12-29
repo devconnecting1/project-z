@@ -1,10 +1,12 @@
 /*
  * Where a survivor plays, the client's side (docs/MULTIPLAYER.md §7.4, docs/DESIGN_RULES.md MP-25): the Survivor
- * screen's Play solo (P0-2), the lobby card of the fresh-town offer (P0-1) and what a trip says while it travels.
+ * screen's Play solo (P0-2), the lobby card of the fresh-town offer (P0-1), what a trip says while it travels and the
+ * start of a room's match (MP-34, `arrive`).
  *
  * The client asks and shows; the SERVER decides everything (server/match/*): it reserves the town, keeps the access
  * code, picks the place, and refuses a request that cannot be honoured with a reason this file puts in words. A request
- * says only "solo" or yes / no to an offer the server made (shared/match/matchWire.ts): no day, no seed, no target.
+ * says only "solo", yes / no to an offer the server made, or "ready" (shared/match/matchWire.ts): no day, no seed, no
+ * target.
  *
  * NEVER WITHOUT CONSENT: nothing here sends a request the player did not press -- Play solo asks first ("A town of
  * your own, on the day this life has reached"), the offer is a card with Stay and New town, and B / Backspace closes
@@ -19,6 +21,9 @@ import { GameContext } from "shared/game/context";
 import { langGet } from "shared/data/lang";
 import { NET_FOLDER } from "shared/net/net";
 import {
+	GATHER_WAIT_S,
+	MATCH_COUNTDOWN_S,
+	MATCH_START_ATTRIBUTE,
 	MatchNotice,
 	MatchRequest,
 	REMOTE_MATCH,
@@ -27,8 +32,10 @@ import {
 	TripRefusal,
 	cityFrom,
 	readMatchNotice,
+	readMatchStart,
 	readServerKind,
 } from "shared/match/matchWire";
+import { showMatchStart } from "../ui/matchStart";
 import { popup, toast } from "../ui/popup";
 import { nl } from "../ui/widgets";
 
@@ -41,6 +48,11 @@ const OFFER_WAIT_S = 600;
  * after this long (s): past the server's own give-up (server/match/travel.ts ARRIVE_TIMEOUT_S, 45 s) and its retries.
  */
 const PENDING_S = 90;
+/** a room's match that never starts (a server that stopped saying) gives the title screen back after this long (s) */
+export const MATCH_START_GIVE_UP_S = GATHER_WAIT_S + MATCH_COUNTDOWN_S + 20;
+
+/** this survivor's save, as the start of a match needs to know it ("over": read, and the run it holds has ended) */
+export type ArriveSave = "loading" | "ready" | "over" | "failed";
 
 /** one table (main.client.luau counts its locals; this module keeps its own few together) */
 const state: {
@@ -269,4 +281,69 @@ export function startMatchClient(ctx: GameContext): void {
 		const remote = folder?.WaitForChild(REMOTE_MATCH, REMOTE_WAIT_S);
 		if (remote !== undefined && remote.IsA("RemoteEvent")) useMatchRemote(remote);
 	});
+}
+
+/**
+ * The end of the loading screen (client/main.client.ts `begin`). A survivor arriving from a room (MP-34: the server
+ * publishes MATCH_START_ATTRIBUTE) is held on client/ui/matchStart.ts instead of the title screen and `enter`s the town:
+ * in a room's match, after waiting for the members and counting down, when the server says so; in the town of a room of
+ * one, after this client's own countdown (a life that has ended goes straight to its choice). Everywhere else, `home` at
+ * once: the title screen, which also comes back if the server stops saying, if the save cannot be read (it has the
+ * retry), or if nothing starts within MATCH_START_GIVE_UP_S.
+ */
+export function arrive(home: () => void, enter: () => void, save: () => ArriveSave): void {
+	const ctx = state.ctx;
+	const Workspace = game.GetService("Workspace");
+	if (ctx === undefined || Workspace.GetAttribute(MATCH_START_ATTRIBUTE) === undefined) {
+		home();
+		return;
+	}
+	const view = showMatchStart(ctx);
+	const t0 = os.clock();
+	let said = false;
+	/** os.clock() a town of one's own starts at, from the moment this client first counts */
+	let soloAt: number | undefined;
+	let watch: RBXScriptConnection | undefined;
+	const leave = (next?: () => void): void => {
+		watch?.Disconnect();
+		view.destroy();
+		next?.();
+	};
+	const frame = (): void => {
+		// something else took the screen (an admin's reset): it is not this one's any more
+		if (ctx.phase !== "boot") {
+			leave();
+			return;
+		}
+		const raw = Workspace.GetAttribute(MATCH_START_ATTRIBUTE);
+		const loaded = save();
+		if (raw === undefined || loaded === "failed" || os.clock() - t0 > MATCH_START_GIVE_UP_S) {
+			leave(home);
+			return;
+		}
+		const played = loaded !== "loading";
+		if (!said && played && state.remote !== undefined) {
+			state.remote.FireServer({ k: "ready" });
+			said = true;
+		}
+		const s = readMatchStart(raw);
+		let left = 0;
+		if (s?.phase === "solo") {
+			if (played && soloAt === undefined) soloAt = os.clock() + MATCH_COUNTDOWN_S;
+			left = soloAt !== undefined ? soloAt - os.clock() : MATCH_COUNTDOWN_S;
+			if (loaded === "over" || (played && left <= 0)) {
+				leave(enter);
+				return;
+			}
+		} else if (s !== undefined) {
+			if (s.phase === "go" && played) {
+				leave(enter);
+				return;
+			}
+			left = math.max(0, s.at - Workspace.GetServerTimeNow());
+		}
+		view.show(s, left);
+	};
+	watch = game.GetService("RunService").Heartbeat.Connect(frame);
+	frame();
 }
