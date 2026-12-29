@@ -2977,6 +2977,12 @@ class Planner {
 	 * go). A small one of its kind goes back wherever a wall takes it without closing another pocket.
 	 */
 	private reseat(walls: Array<Rect>, own: boolean, seedX: number, seedY: number): void {
+		// the windows cut after the furniture have no keep-clear zone of their own (EDI-12)
+		const panes: Array<LR> = [];
+		for (const o of this.openings) {
+			if (o.kind !== "window") continue;
+			for (const z of this.zonesOf(o, 36, 0)) panes.push(z);
+		}
 		for (let id = 0; id < this.kinds.size(); id++) {
 			const kind = this.kinds[id];
 			const back = ROOM_RESEAT[kind];
@@ -2984,6 +2990,8 @@ class Planner {
 			if (back === undefined || want === undefined) continue;
 			if (this.pieces.some(q => q.room === id && want.includes(q.kind))) continue;
 			const clear = () => {
+				const put = this.pieces[this.pieces.size() - 1];
+				for (const z of panes) if (overlapLR(put, z)) return false;
 				const pieces: Array<Rect> = [];
 				for (const p of this.pieces) pieces.push(this.f.rect(p));
 				for (const g of own ? [this.town, this.own] : [this.town]) {
@@ -3602,6 +3610,7 @@ const ROOM_DEFINED_BY: Partial<Record<RoomKind, ReadonlyArray<FurnitureKind>>> =
 const ROOM_RESEAT: Partial<Record<RoomKind, { kind: FurnitureKind; len: number; depth: number }>> = {
 	living: { kind: "armchair", len: 52, depth: 52 },
 	kitchen: { kind: "fridge", len: 48, depth: 44 },
+	lobby: { kind: "bench", len: 64, depth: 32 },
 };
 
 /** grows a scratch grid to `n` cells with zeros (older than any generation); a grid is never shrunk */

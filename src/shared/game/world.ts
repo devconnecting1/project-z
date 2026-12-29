@@ -1894,8 +1894,19 @@ function placeCivic(g: Gen, lot: Lot, def: BuildingDef, edges: Array<LotEdge>): 
 			if (roomy !== undefined) return roomy;
 		}
 	}
-	for (const yard of [288, 0]) {
-		const placed = placeCivicOn(g, lot, def, edges, yard);
+	// the smallest yard on the drawn side of a face; then (-1) either side of any face, the full building first and a
+	// compact school next; only then (0) any face at all (EDI-02: seeds 18326732, 183093132, 279615406)
+	const passes: Array<[BuildingDef, number]> = [
+		[def, 288],
+		[def, -1],
+	];
+	if (def === SCHOOL_DEF) {
+		passes.push([{ ...def, w: 920 }, -1]);
+		passes.push([{ ...def, w: 960, h: 740 }, -1]);
+	}
+	passes.push([def, 0]);
+	for (const [d, yard] of passes) {
+		const placed = placeCivicOn(g, lot, d, edges, yard);
 		if (placed !== undefined) return placed;
 	}
 	return false;
@@ -1903,7 +1914,8 @@ function placeCivic(g: Gen, lot: Lot, def: BuildingDef, edges: Array<LotEdge>): 
 
 /**
  * `placeCivic` over the faces, keeping to those that leave a free stretch for a yard `yard` wide along the street (416
- * or 288, the depth 96 or 64 less; 0: any face); undefined: none took it
+ * or 288, the depth 96 or 64 less, on the side drawn; -1: the smallest yard on either side; 0: any face); undefined:
+ * none took it
  */
 function placeCivicOn(g: Gen, lot: Lot, def: BuildingDef, edges: Array<LotEdge>, yard: number): boolean | undefined {
 	for (const e of edges) {
@@ -1911,8 +1923,14 @@ function placeCivicOn(g: Gen, lot: Lot, def: BuildingDef, edges: Array<LotEdge>,
 		const len = span.b - span.a;
 		if (def.w > len - TOWN.SIDE_YARD * 2) continue;
 		// off-centre towards one corner, leaving the widest free strip on the other side
-		const u = snap8(g.rng.chance(0.5) ? span.a + TOWN.SIDE_YARD : span.b - TOWN.SIDE_YARD - def.w);
+		const low = snap8(span.a + TOWN.SIDE_YARD);
+		const high = snap8(span.b - TOWN.SIDE_YARD - def.w);
+		let u = g.rng.chance(0.5) ? low : high;
 		if (yard > 0 && civicYard(g, lot, e, def, u, yard, yard > 288 ? yard - 96 : yard - 64) === undefined) continue;
+		if (yard < 0 && civicYard(g, lot, e, def, u, 288, 224) === undefined) {
+			u = u === low ? high : low;
+			if (civicYard(g, lot, e, def, u, 288, 224) === undefined) continue;
+		}
 		if (tryFront(g, lot, e, def, u, TOWN.SETBACK + 16, true, 0) === undefined) continue;
 		layCivicYard(g, lot, def);
 		return true;
@@ -2119,6 +2137,25 @@ function streetSpecies(g: Gen, site: TreeSite, line: number, cx: number, cy: num
 	return main;
 }
 
+/**
+ * Plants one tree of a planted street through `plant`, keeping the street to one kind (VEG-06): a second tree of another
+ * kind only after five grown ones. `tally` counts the grown trees (not young, not dead) and those of another kind.
+ */
+function plantStreetTree(
+	g: Gen,
+	tally: { grown: number; others: number },
+	site: TreeSite,
+	line: number,
+	cx: number,
+	cy: number,
+	plant: (species: number) => boolean,
+): void {
+	const sp = streetSpecies(g, site, line, cx, cy, tally.others * 5 <= tally.grown);
+	if (!plant(sp) || sp === TR.TREE_YOUNG || sp === TR.TREE_DEAD) return;
+	tally.grown++;
+	if (sp !== streetSpecies(g, site, line, cx, cy, false)) tally.others++;
+}
+
 /** usable [u0,u1] of an edge's service strip: one car length (+ the trunk) clear of each street corner */
 function stripRange(e: LotEdge, clear: number): { a: number; b: number } {
 	return { a: e.cornerA ? e.a + clear : e.a + 64, b: e.cornerB ? e.b - clear : e.b - 64 };
@@ -2200,9 +2237,7 @@ function streetTrees(g: Gen, lot: Lot): void {
 		const half = TOWN.TREE_TRUNK / 2;
 		const range = stripRange(e, TOWN.CORNER_CLEAR + half + 8);
 		let k = math.ceil((range.a - phase) / pitch);
-		// trees of another kind than the street's along this edge: one at most among the first five, however long it is
-		let planted = 0;
-		let others = 0;
+		const tally = { grown: 0, others: 0 };
 		while (phase + k * pitch <= range.b) {
 			const u = phase + k * pitch;
 			k++;
@@ -2215,11 +2250,10 @@ function streetTrees(g: Gen, lot: Lot): void {
 			}
 			if (g.rng.chance(pits ? 0.55 : 0.85)) {
 				const site: TreeSite = pits ? "pit" : "street";
-				const odd = others * 5 <= planted;
-				const sp = streetSpecies(g, site, g.line[e.road], c.x, c.y, odd);
-				if (sp !== streetSpecies(g, site, g.line[e.road], c.x, c.y, false)) others++;
-				planted++;
-				addTree(g.w, c.x, c.y, site, sp);
+				plantStreetTree(g, tally, site, g.line[e.road], c.x, c.y, sp => {
+					addTree(g.w, c.x, c.y, site, sp);
+					return true;
+				});
 			}
 		}
 	}
@@ -2903,6 +2937,7 @@ function medianTrees(g: Gen): void {
 			const a1 = road.vertical ? m.y + m.h : m.x + m.w;
 			const lo = a0 + (a0 > (road.vertical ? road.y : road.x) ? 96 : 64);
 			const hi = a1 - (a1 < (road.vertical ? road.y + road.h : road.x + road.w) ? 96 : 64);
+			const tally = { grown: 0, others: 0 };
 			let k = math.ceil((lo - phase) / pitch);
 			while (phase + k * pitch <= hi) {
 				const u = phase + k * pitch;
@@ -2910,7 +2945,9 @@ function medianTrees(g: Gen): void {
 				const cx = road.vertical ? m.x + m.w / 2 : u;
 				const cy = road.vertical ? u : m.y + m.h / 2;
 				if (g.rng.chance(0.9)) {
-					tryTree(g, cx, cy, 16, "median", streetSpecies(g, "median", g.line[idx], cx, cy), true);
+					plantStreetTree(g, tally, "median", g.line[idx], cx, cy, sp =>
+						tryTree(g, cx, cy, 16, "median", sp, true),
+					);
 				}
 			}
 		}
@@ -4354,12 +4391,17 @@ export function randomOpenPoint(w: WorldData, minX: number, minY: number, maxX: 
 	const cx = (minX + maxX) / 2;
 	const cy = (minY + maxY) / 2;
 	const reach = math.max(maxX - minX, maxY - minY) / 2;
-	for (let r = 0; r <= reach; r += 48) {
+	// past the box only when nothing in it is open (seed 1862470539: it answered a point inside a solid, COL-03)
+	for (let r = 0; r <= reach * 3; r += 48) {
 		const n = math.max(1, math.floor((r * math.pi * 2) / 48));
 		for (let i = 0; i < n; i++) {
 			const a = (i / n) * math.pi * 2;
-			const x = cx + math.cos(a) * r;
-			const y = cy + math.sin(a) * r;
+			let x = cx + math.cos(a) * r;
+			let y = cy + math.sin(a) * r;
+			if (r > reach) {
+				x = math.clamp(x, 40, w.width - 40);
+				y = math.clamp(y, 40, w.height - 40);
+			}
 			if (!SG.pointInSolid(w, x, y, 40)) return v2(x, y);
 		}
 	}

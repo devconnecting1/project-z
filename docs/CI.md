@@ -41,7 +41,8 @@ em 5.000 sementes diferentes (`tools/seed-sweep.mjs`: um fluxo único, sem repet
 parte que trava ou quebra é refeita semente por semente, para o resumo dizer qual foi). Leva cerca de 12 min de
 máquina por parte, as 8 ao mesmo tempo (sobram 12 das 20 máquinas da conta para a CI dos PRs); o repositório é público, então não gasta minutos pagos. **Quando rodar:** antes
 de publicar uma mudança no gerador (Actions → Seed sweep → Run workflow), ou pondo o label `seed-sweep` no PR. Falhou:
-o resumo dá a regra mais frequente e a semente que a repete (`npm run validate:world -- <semente>`).
+o resumo dá a regra mais frequente e a semente que a repete (`npm run validate:world -- <semente>`). O job `known` roda de novo as
+sementes que já falharam, e o log dele diz o que quebrou em cerca de 2 minutos.
 
 ## Configurar a publicação (pelo navegador do celular)
 

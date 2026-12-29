@@ -970,7 +970,12 @@ function interiorChecks(w, buildings, kidsOf, reach, fail, stats) {
 			const px = (k % ras.cols) * ras.C + ras.x0 + ras.C / 2;
 			const py = Math.floor(k / ras.cols) * ras.C + ras.y0 + ras.C / 2;
 			if (!field.near(px, py)) {
-				fail("EDI-11", `${b.tags} #${b.id}: the horde's flow field reaches nothing near this spot`, px, py);
+				// what stands round the spot, so the run's log says why without running the seed again
+				const round = W.querySolids(w, px - 96, py - 96, px + 96, py + 96)
+					.filter(s => W.isBlocking(s) || s.kind === "window")
+					.map(s => `${s.tags ?? s.kind}[${s.x - px},${s.y - py},${s.w}x${s.h}]`);
+				const what = `${b.tags} #${b.id}: the horde's flow field reaches nothing near this spot`;
+				fail("EDI-11", `${what}; round it: ${round.join(" ")}`, px, py);
 				break;
 			}
 		}

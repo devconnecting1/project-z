@@ -947,7 +947,14 @@ function barrierSomewhere(sq: Sq): boolean {
  * A piece `l` by `d` wherever it fits in the square (`stand`): every spot on an 8 u grid 16 u in from its edges, lying
  * along x and turned, from a spot the square's stream picks. False when there is none.
  */
-function somewhere(sq: Sq, tags: string, l: number, d: number, extra: (turn: boolean) => Partial<Solid>): boolean {
+function somewhere(
+	sq: Sq,
+	tags: string,
+	l: number,
+	d: number,
+	extra: (turn: boolean) => Partial<Solid>,
+	low = true,
+): boolean {
 	const s = sq.s;
 	const first = sq.rng.chance(0.5);
 	const start = sq.rng.next();
@@ -963,7 +970,7 @@ function somewhere(sq: Sq, tags: string, l: number, d: number, extra: (turn: boo
 			const k = (k0 + i) % n;
 			const x = snap8(s.x + 16) + (k % nx) * 8;
 			const y = snap8(s.y + 16) + math.floor(k / nx) * 8;
-			if (stand(sq, tags, { x, y, w, h }, true, extra(turn)) !== undefined) return true;
+			if (stand(sq, tags, { x, y, w, h }, low, extra(turn)) !== undefined) return true;
 		}
 	}
 	return false;
@@ -1021,6 +1028,10 @@ function fill(sq: Sq): void {
 			binAt(sq, snap8(x), snap8(y));
 		}
 	}
+	// still short: lamp posts wherever one fits (MOB-07: seeds 1036480371, 1451140099, 910674957 had three pieces)
+	for (let i = 0; i < SQUARE_PIECES_MIN && sq.pieces < SQUARE_PIECES_MIN; i++) {
+		if (!somewhere(sq, "lamppost", LAMPPOST, LAMPPOST, () => ({}), false)) break;
+	}
 }
 
 /** the floor every square has: a drain, cracked and sunken slabs, weeds in the joints, leaves, paper */
@@ -1077,6 +1088,20 @@ function ensurePattern(sq: Sq, cx: number, cy: number): void {
 	]) {
 		if (sq.pits >= 2) return;
 		treeAt(sq, snap8(cx + sx * d), snap8(cy + sy * d), "pit", true);
+	}
+	if (sq.pits >= 2) return;
+	// anywhere at all, as a last resort (seeds 1228368885, 508110893, 597282682): the small mosaic, else two trees
+	const small = MEDALLION_SIZES[2];
+	for (let y = s.y; y + small <= s.y + s.h; y += 8) {
+		for (let x = s.x; x + small <= s.x + s.w; x += 8) {
+			if (floor(sq, "medallion", { x, y, w: small, h: small }, sq.look % ART_LOOKS)) return;
+		}
+	}
+	for (let y = s.y + 24; y <= s.y + s.h - 24; y += 16) {
+		for (let x = s.x + 24; x <= s.x + s.w - 24; x += 16) {
+			if (sq.pits >= 2) return;
+			treeAt(sq, x, y, "pit", true);
+		}
 	}
 }
 

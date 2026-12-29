@@ -87,6 +87,29 @@ jobs:
           retention-days: 30
           if-no-files-found: ignore
 
+  # the seeds earlier sweeps found a broken rule on: every message, a couple of minutes after the label
+  known:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'seed-sweep'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: World design rules over the seeds that once failed
+        run: >-
+          node tools/validate-world.mjs --all
+          18326732 183093132 212902381 215498545 279615406 287263570 387007664 508110893 597282682 843143294 910674957
+          923272608 1036480371 1106986841 1228368885 1324958728 1388647508 1451140099 1836163886 1844414999 1862470539
+          1872279731 1911423881 1976259508
+
   report:
     needs: [plan, sweep]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
