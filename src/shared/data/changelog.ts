@@ -112,6 +112,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				items: [
 					"Walkers used to be people: they now wear the clothes they died in, such as office shirts, hospital scrubs, police and firefighter gear, aprons, hoodies, coveralls and T-shirts, so no two hordes look like copies. Big walkers wear them too.",
 					"Each zombie is a little different in shade and size, even in the same clothes, and it looks the same to everybody on the server.",
+					"The Wardrobe's outfits walk among the dead too: firefighters, cowboys, soldiers, farmers and more, torn and bloodied, with no backpack, so they never pass for a survivor. Zombie Santas, elves and holiday sweaters only come out at Christmas.",
 					"Spitters, exploders, chargers and jumpers look exactly as before, so you still know what is coming at a glance.",
 				],
 			},

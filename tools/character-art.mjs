@@ -1,6 +1,6 @@
 /*
  * The characters' pixel art: survivors (each outfit, each grip, walking, swinging and downed, arms baked in), the
- * weapons in their hands, zombies (each type, and the walker's eight looks: ART-18) and pets, rasterised from tools/character-model.mjs into the sprite
+ * weapons in their hands, zombies (each type, and the walker's looks: ART-18, ART-22) and pets, rasterised from tools/character-model.mjs into the sprite
  * sheets laid out by src/client/view/charSheets.ts. Called by tools/gen-world-art.mjs, so the sheets go through the
  * town's pipeline: design/world-art/*.png, the manifest, `npm run cloud -- upload-art`, worldArtAssets.ts.
  *
@@ -204,7 +204,7 @@ function cleanUp(owner, cell, list, at) {
 function fitSilhouette(owner, cell, like) {
 	for (let k = 0; k < owner.length; k++) if (owner[k] >= 0 && like[k] !== 1) owner[k] = -1;
 	const counts = new Map();
-	for (let again = true; again; ) {
+	for (let again = true; again;) {
 		again = false;
 		for (let j = 0; j < cell; j++) {
 			for (let i = 0; i < cell; i++) {
@@ -429,9 +429,11 @@ export function sheetSpecs() {
 			plain.set(key, rasterCell(M.zombieParts(1, step), S.dirHeading(col), S.ZOMBIE_CELL, {}).mask);
 		return plain.get(key);
 	};
-	const walkers = [];
+	// one sheet per WALKER_SHEET_NAMES: the ex-people, then the Wardrobe's outfits (ART-22); walkerRow is the row order
+	const walkers = S.WALKER_SHEET_NAMES.map(() => []);
 	for (let look = 0; look < S.WALKER_LOOKS; look++) {
-		for (const s of steps) walkers.push({ parts: M.walkerParts(look, s), like: walkerLike(s) });
+		for (const s of steps)
+			walkers[S.walkerSheet(look)].push({ parts: M.walkerParts(look, s), like: walkerLike(s) });
 	}
 
 	// two outfits per sheet (survivorsA: plain, Santa; survivorsB: Zombie, Cowboy; C..K: the outfits of 2026-12-16)
@@ -479,7 +481,7 @@ export function sheetSpecs() {
 		if (rows.length !== want) throw new Error(`${name}: ${rows.length} rows, charSheets.ts says ${want}`);
 	};
 	check("zombies", zombies, S.ZOMBIE_ROWS);
-	check("walkers", walkers, S.WALKER_ROWS);
+	walkers.forEach((rows, i) => check(S.WALKER_SHEET_NAMES[i], rows, S.WALKER_SHEET_LOOKS[i] * S.STEPS));
 	survivorSheets.forEach((rows, i) => check(`survivors ${i}`, rows, S.SURVIVOR_ROWS));
 	check("weapons", weapons, S.WEAPON_ROWS);
 	check("dogs", dogs, S.DOG_ROWS);
@@ -493,7 +495,7 @@ export function sheetSpecs() {
 		})),
 		{ name: "weapons", cell: S.WEAPON_CELL, rows: weapons, outline: "drop" },
 		{ name: "zombies", cell: S.ZOMBIE_CELL, rows: zombies, masks: true },
-		{ name: "zombiesB", cell: S.ZOMBIE_CELL, rows: walkers },
+		...walkers.map((rows, i) => ({ name: S.WALKER_SHEET_NAMES[i], cell: S.ZOMBIE_CELL, rows })),
 		{ name: "dogs", cell: S.DOG_CELL, rows: dogs },
 		{ name: "birds", cell: S.BIRD_CELL, rows: birds },
 	];
@@ -551,6 +553,10 @@ const DESCRIPTIONS = {
 		"zombies: walker, spitter, exploder, charger, jumper x 3 strides; spitter wind-ups, jumper in the air, charger charging (ART-10)",
 	zombiesB:
 		"walkers, the ex-people: 8 looks (office worker, nurse, police officer, firefighter, cook, hoodie, mechanic, t-shirt) x 3 strides, the plain walker's silhouette cell by cell, so zombiesFill / zombiesRim rows 0-2 are their masks (ART-18)",
+	zombiesC:
+		"walkers in the Wardrobe's outfits, zombified (Santa to Lumberjack): 14 looks x 3 strides, the plain walker's silhouette cell by cell (ART-22)",
+	zombiesD:
+		"walkers in the Wardrobe's outfits, zombified (Mail carrier to Holiday sweater): 8 looks x 3 strides, the plain walker's silhouette cell by cell (ART-22)",
 	zombiesFill: "zombies: white silhouettes of the same cells (tint: hit flash, lit fuse)",
 	zombiesRim: "zombies: white outlines of the same cells (tint: the hit outline, the lit fuse's yellow)",
 	dogs: "pets: Carolina, Malamute, Doberman x 3 trot strides + 3 tail wags (ART-11)",

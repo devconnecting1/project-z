@@ -15,12 +15,17 @@
  * whole sprite) and a size (+-SIZE_JITTER), so that two people in the same clothes still do not stand in a row of
  * copies.
  *
+ * The survivors' Wardrobe walks too (ART-22): OUTFIT_SHARE of the walkers wear one of its outfits, zombified -- the same
+ * walker silhouette and grey-green skin, no backpack, so a zombie firefighter is never taken for a friend (P3, LEG-03).
+ *
  * The table below is read by both sides: tools/character-model.mjs bakes the `zombiesB` sheet from it (through the
  * generator's shims, like charSheets.ts), and client/view/humanoidView.ts draws the flat reserve from it (no asset id:
  * ART-01 -- the same shirt, hair and skin in Frames, so the variety exists before the textures are approved). Only
  * `humanoidView.drawZombie` and `charArt.drawZombieArt` use it at run time; nothing here allocates.
  */
-import { WALKER_LOOKS } from "./charSheets";
+import { OutfitLook } from "shared/data/cosmetics";
+import { isChristmas } from "shared/data/theme";
+import { WALKER_PEOPLE } from "./charSheets";
 
 /** a colour as the generator and the flat drawing both read it: [r, g, b], 0..255 */
 export type Rgb = readonly [number, number, number];
@@ -52,10 +57,14 @@ export interface WalkerLook {
 	hair: Rgb;
 	/** a Hair value */
 	cut: number;
+	/** a Wardrobe outfit zombified (OutfitLook, ART-22); absent on the eight ex-people */
+	outfit?: number;
+	/** an outfit of the season: its walkers only walk while the map is in its Christmas look (TEM-01, TEM-05) */
+	christmas?: boolean;
 }
 
 /**
- * The ex-people. The cloth is the colour the person wore, dirtied (mixed towards the walker's grime, so that
+ * The ex-people, then the Wardrobe's outfits. The cloth is the colour the person wore, dirtied (mixed towards the walker's grime, so that
  * a horde stays one horde); no blue and no white among them, and none is the colour of another zombie TYPE's skin
  * (the spitter's lilac, the exploder's red-orange, the charger's ochre, the jumper's teal): the type has to read at a
  * glance, and these are only people (tools/test-world-art.mjs §10g measures all of it).
@@ -125,6 +134,209 @@ export const WALKER_LOOK_TABLE: ReadonlyArray<WalkerLook> = [
 		hair: [176, 150, 98],
 		cut: Hair.Long,
 	},
+	// the Wardrobe's outfits on the dead (ART-22): the survivor's own clothes and hat, dirtied (tools/character-model.mjs
+	// `zombify`); `cloth` is the torso and the sleeves, `hair` the hat (or the hair) -- both what the flat reserve draws
+	{
+		name: "Santa skin",
+		outfit: OutfitLook.Santa,
+		christmas: true,
+		skin: [108, 142, 100],
+		head: [140, 166, 124],
+		cloth: [150, 36, 52],
+		hair: [150, 36, 52],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Cowboy skin",
+		outfit: OutfitLook.Cowboy,
+		skin: [116, 156, 104],
+		head: [146, 174, 130],
+		cloth: [166, 156, 136],
+		hair: [167, 131, 81],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Firefighter skin",
+		outfit: OutfitLook.Firefighter,
+		skin: [94, 132, 88],
+		head: [128, 156, 112],
+		cloth: [120, 86, 58],
+		hair: [168, 166, 157],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Police officer skin",
+		outfit: OutfitLook.Police,
+		skin: [96, 130, 82],
+		head: [130, 154, 110],
+		cloth: [46, 54, 74],
+		hair: [44, 50, 72],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Medic skin",
+		outfit: OutfitLook.Medic,
+		skin: [114, 152, 98],
+		head: [146, 170, 128],
+		cloth: [168, 105, 130],
+		hair: [168, 119, 136],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Mechanic skin",
+		outfit: OutfitLook.Mechanic,
+		skin: [106, 140, 98],
+		head: [138, 162, 122],
+		cloth: [168, 164, 128],
+		hair: [44, 52, 72],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Soldier skin",
+		outfit: OutfitLook.Soldier,
+		skin: [98, 134, 84],
+		head: [130, 154, 110],
+		cloth: [140, 143, 132],
+		hair: [120, 124, 114],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Hazmat skin",
+		outfit: OutfitLook.Hazmat,
+		skin: [112, 148, 104],
+		head: [144, 168, 128],
+		cloth: [166, 160, 54],
+		hair: [168, 148, 50],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Hunter skin",
+		outfit: OutfitLook.Hunter,
+		skin: [108, 142, 100],
+		head: [140, 166, 124],
+		cloth: [104, 102, 72],
+		hair: [168, 101, 41],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Builder skin",
+		outfit: OutfitLook.Builder,
+		skin: [116, 156, 104],
+		head: [146, 174, 130],
+		cloth: [115, 117, 117],
+		hair: [168, 142, 41],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Chef skin",
+		outfit: OutfitLook.Chef,
+		skin: [94, 132, 88],
+		head: [128, 156, 112],
+		cloth: [168, 166, 158],
+		hair: [168, 168, 161],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Biker skin",
+		outfit: OutfitLook.Biker,
+		skin: [96, 130, 82],
+		head: [130, 154, 110],
+		cloth: [55, 53, 51],
+		hair: [168, 166, 157],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Scientist skin",
+		outfit: OutfitLook.Scientist,
+		skin: [114, 152, 98],
+		head: [146, 170, 128],
+		cloth: [166, 168, 166],
+		hair: [69, 56, 45],
+		cut: Hair.Crop,
+	},
+	{
+		name: "Farmer skin",
+		outfit: OutfitLook.Farmer,
+		skin: [106, 140, 98],
+		head: [138, 162, 122],
+		cloth: [168, 165, 153],
+		hair: [168, 147, 89],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Lumberjack skin",
+		outfit: OutfitLook.Lumberjack,
+		skin: [98, 134, 84],
+		head: [130, 154, 110],
+		cloth: [146, 140, 30],
+		hair: [168, 130, 53],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Mail carrier skin",
+		outfit: OutfitLook.MailCarrier,
+		skin: [112, 148, 104],
+		head: [144, 168, 128],
+		cloth: [160, 161, 149],
+		hair: [40, 50, 72],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Prisoner skin",
+		outfit: OutfitLook.Prisoner,
+		skin: [108, 142, 100],
+		head: [140, 166, 124],
+		cloth: [168, 104, 44],
+		hair: [95, 82, 65],
+		cut: Hair.Crop,
+	},
+	{
+		name: "Pilot skin",
+		outfit: OutfitLook.Pilot,
+		skin: [116, 156, 104],
+		head: [146, 174, 130],
+		cloth: [108, 79, 51],
+		hair: [92, 70, 47],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Wanderer skin",
+		outfit: OutfitLook.Wanderer,
+		skin: [94, 132, 88],
+		head: [128, 156, 112],
+		cloth: [168, 159, 136],
+		hair: [168, 159, 136],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Veteran skin",
+		outfit: OutfitLook.Veteran,
+		skin: [96, 130, 82],
+		head: [130, 154, 110],
+		cloth: [40, 48, 70],
+		hair: [61, 63, 62],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Elf skin",
+		outfit: OutfitLook.Elf,
+		christmas: true,
+		skin: [114, 152, 98],
+		head: [146, 170, 128],
+		cloth: [44, 117, 76],
+		hair: [37, 96, 64],
+		cut: Hair.Cover,
+	},
+	{
+		name: "Holiday sweater skin",
+		outfit: OutfitLook.HolidaySweater,
+		christmas: true,
+		skin: [106, 140, 98],
+		head: [138, 162, 122],
+		cloth: [148, 40, 56],
+		hair: [51, 107, 67],
+		cut: Hair.Cover,
+	},
 ];
 
 // ---------------------------------------------------------------- who is who
@@ -146,9 +358,24 @@ function unit(id: number, salt: number): number {
 	return s / P;
 }
 
-/** which of the WALKER_LOOKS people a zombie was (0..WALKER_LOOKS - 1) */
+/** the share of walkers that wear a Wardrobe outfit (ART-22); the rest are the eight ex-people, most of a town */
+export const OUTFIT_SHARE = 0.4;
+
+/** the table's outfit rows: all of them, and the ones that walk all year */
+const OUTFIT_ROWS: Array<number> = [];
+const YEAR_ROUND_ROWS: Array<number> = [];
+for (let i = WALKER_PEOPLE; i < WALKER_LOOK_TABLE.size(); i++) {
+	OUTFIT_ROWS.push(i);
+	if (WALKER_LOOK_TABLE[i].christmas !== true) YEAR_ROUND_ROWS.push(i);
+}
+
+/** which row of WALKER_LOOK_TABLE a zombie wears (0..WALKER_LOOKS - 1) */
 export function lookOfZombie(id: number): number {
-	return math.min(WALKER_LOOKS - 1, math.floor(unit(id, 1) * WALKER_LOOKS));
+	if (unit(id, 6) < OUTFIT_SHARE) {
+		const rows = isChristmas() ? OUTFIT_ROWS : YEAR_ROUND_ROWS;
+		return rows[math.min(rows.size() - 1, math.floor(unit(id, 7) * rows.size()))];
+	}
+	return math.min(WALKER_PEOPLE - 1, math.floor(unit(id, 1) * WALKER_PEOPLE));
 }
 
 /** does this walker wear a Santa cap while the map theme is Christmas? (TEM-03: a share of them, by id, like its look) */

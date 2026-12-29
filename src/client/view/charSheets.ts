@@ -1,6 +1,6 @@
 /*
  * Where each pose of each character sits in the characters' sprite sheets (design/world-art: survivorsA / B, weapons,
- * zombies, zombiesB -- the walker's eight looks --, dogs, birds, and the white Fill / Rim masks of the survivors and the
+ * zombies, zombiesB / C / D -- the walker's looks --, dogs, birds, and the white Fill / Rim masks of the survivors and the
  * zombies). tools/character-art.mjs
  * writes the sheets from this layout and client/view/charArt.ts reads them with it, so the two can never point at
  * different cells (docs/DESIGN_RULES.md ART-08). Every sheet stays within 1024 x 1024 texels, the largest image
@@ -226,17 +226,36 @@ export function zombieRow(kind: number, step: number, windup: number, air: boole
 // ---------------------------------------------------------------- the walkers were people (ART-18)
 
 /**
- * The walker, who was a person: WALKER_LOOKS ex-people (client/view/zombieLooks.ts), each three strides, in the
- * `zombiesB` sheet -- the same 24-texel cells, 32 headings across, so the sheet is WALKER_ROWS rows tall. Every look has
- * the walker's own silhouette to the texel (tools/test-world-art.mjs §10g), so the `zombiesFill` / `zombiesRim` cells of
- * the plain walker (rows 0..2 of the zombies sheet) are the masks of every look: a hit flashes the same body.
+ * The walker, who was a person: WALKER_LOOKS of them (client/view/zombieLooks.ts), each three strides -- the eight
+ * ex-people in the `zombiesB` sheet, the Wardrobe's outfits zombified (ART-22) in `zombiesC` and `zombiesD` (a sheet
+ * holds 14 looks within 1024 px). The same 24-texel cells, 32 headings across. Every look has the walker's own silhouette
+ * to the texel (tools/test-world-art.mjs §10g), so the `zombiesFill` / `zombiesRim` cells of the plain walker (rows 0..2
+ * of the zombies sheet) are the masks of every look: a hit flashes the same body.
  */
-export const WALKER_LOOKS = 8;
-export const WALKER_ROWS = WALKER_LOOKS * STEPS;
+export const WALKER_PEOPLE = 8;
+export const WALKER_OUTFITS = 22;
+export const WALKER_LOOKS = WALKER_PEOPLE + WALKER_OUTFITS;
+/** the walker sheets, in the table's order of looks */
+export const WALKER_SHEET_NAMES = ["zombiesB", "zombiesC", "zombiesD"] as const;
+/** how many looks each of those sheets holds */
+export const WALKER_SHEET_LOOKS: ReadonlyArray<number> = [WALKER_PEOPLE, 14, WALKER_OUTFITS - 14];
 
-/** the row of look `look` (0..WALKER_LOOKS - 1) at stride `step` (-1..1) in the zombiesB sheet */
+/** which walker sheet (an index of WALKER_SHEET_NAMES) holds look `look` (0..WALKER_LOOKS - 1) */
+export function walkerSheet(look: number): number {
+	let first = 0;
+	for (let sheet = 0; sheet < WALKER_SHEET_LOOKS.size(); sheet++) {
+		first += WALKER_SHEET_LOOKS[sheet];
+		if (look < first) return sheet;
+	}
+	return 0;
+}
+
+/** the row of look `look` at stride `step` (-1..1) within its sheet (`walkerSheet`) */
 export function walkerRow(look: number, step: number): number {
-	return math.clamp(math.floor(look), 0, WALKER_LOOKS - 1) * STEPS + stepRow(step);
+	let row = math.clamp(math.floor(look), 0, WALKER_LOOKS - 1);
+	const last = walkerSheet(row);
+	for (let sheet = 0; sheet < last; sheet++) row -= WALKER_SHEET_LOOKS[sheet];
+	return row * STEPS + stepRow(step);
 }
 
 // ---------------------------------------------------------------- pets

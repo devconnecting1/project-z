@@ -71,15 +71,17 @@ export const HORDE_ART: ReadonlyArray<PoolLayer> = [[Z.zombie, 40, 0, 0, 40]];
 /**
  * Christmas (TEM-04): a share of the walkers wear a Santa cap over the head (humanoidView). Before the caps' sheet is
  * uploaded it is the flat one (xmasLooks.drawXmasCap), on flat or pixel-art walkers alike -- the crown and its tip at
- * Z.zombie + 4, the pom-pom and the fur band at + 5, all rounded and outlined. Four caps' worth, what the reference fight shows; a heavier night builds the rest once and keeps them.
+ * Z.zombie + 4, the pom-pom and the fur band at + 5, all rounded and outlined. Two caps' worth, about what
+ * the reference fight shows (a walker in a Wardrobe outfit wears none, ART-22); a heavier night builds the rest once
+ * and keeps them.
  */
 export const HORDE_XMAS: ReadonlyArray<PoolLayer> = [
-	[Z.zombie + 4, 8, 8, 8],
-	[Z.zombie + 5, 8, 8, 8],
+	[Z.zombie + 4, 4, 4, 4],
+	[Z.zombie + 5, 4, 4, 4],
 ];
 
-/** the same four caps once the caps' sheet is uploaded (charArt.drawWalkerXmasCap): one cell each, an image */
-export const HORDE_XMAS_ART: ReadonlyArray<PoolLayer> = [[Z.zombie + 4, 4, 0, 0, 4]];
+/** the same two caps once the caps' sheet is uploaded (charArt.drawWalkerXmasCap): one cell each, an image */
+export const HORDE_XMAS_ART: ReadonlyArray<PoolLayer> = [[Z.zombie + 4, 2, 0, 0, 2]];
 
 /** 4 flat survivors (survivorView.drawSurvivor, look.z = Z.player) */
 export const SURVIVORS_FLAT: ReadonlyArray<PoolLayer> = [

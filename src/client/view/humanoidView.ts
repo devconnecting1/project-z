@@ -14,6 +14,7 @@ import { COLORS } from "shared/engine/colors";
 import { Renderer, SpriteOpts } from "shared/engine/renderer";
 import { clamp } from "shared/engine/vec2";
 import { drawWalkerXmasCap, drawZombieArt } from "./charArt";
+import { WALKER_PEOPLE } from "./charSheets";
 import { mix, part, quantize, SIDES } from "./drawKit";
 import {
 	Hair,
@@ -226,7 +227,9 @@ export function drawZombie(
 	}
 	// Christmas (TEM-03): a Santa cap on some of the walkers, never on a special type (their silhouettes are how a
 	// player tells them apart), and not while a hit flashes the body white
-	if (kind === 1 && id !== undefined && flash <= 0 && isChristmas() && wearsXmasCap(id, XMAS_CAP_SHARE)) {
+	// (never over a Wardrobe outfit's hat: that hat is what says which outfit it is, ART-22)
+	const hatted = look >= WALKER_PEOPLE;
+	if (kind === 1 && id !== undefined && !hatted && flash <= 0 && isChristmas() && wearsXmasCap(id, XMAS_CAP_SHARE)) {
 		// baked in pixel art like the head it sits on (tools/xmas-art.mjs); the flat cap only where the art is not live
 		if (!drawWalkerXmasCap(r, cam, x, y, a, scale, z + 4, alpha)) {
 			drawXmasCap(r, cam, x + math.cos(a) * 2 * scale, y + math.sin(a) * 2 * scale, a, 10 * scale, z + 4, alpha);
