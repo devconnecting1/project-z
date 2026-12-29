@@ -304,10 +304,10 @@ export function arrive(home: () => void, enter: () => void, save: () => ArriveSa
 	/** os.clock() a town of one's own starts at, from the moment this client first counts */
 	let soloAt: number | undefined;
 	let watch: RBXScriptConnection | undefined;
-	const leave = (next?: () => void): void => {
+	const leave = (after?: () => void): void => {
 		watch?.Disconnect();
 		view.destroy();
-		next?.();
+		after?.();
 	};
 	const frame = (): void => {
 		// something else took the screen (an admin's reset): it is not this one's any more
