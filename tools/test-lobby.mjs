@@ -1178,9 +1178,13 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 	);
 }
 
-// the title is the LOADING screen (DESIGN_RULES UI-17): it stays until the art, the save and the town are ready
+// the title is the LOADING screen (DESIGN_RULES UI-17): it stays until the art, the save and the town are ready. These
+// checks are of the night screen of 2026-12-22, kept behind LOADING_LOOK; the simple one (2026-12-28) is checked after
 {
 	const { showLogo } = require(join(SRC, "client/ui/logo.ts"));
+	const { LOADING_LOOK } = require(join(SRC, "client/ui/loadingSimple.ts"));
+	const lookWas = LOADING_LOOK.simple;
+	LOADING_LOOK.simple = false;
 	const timers = [];
 	const savedDelay = task.delay;
 	task.delay = (s, fn) => {
@@ -1318,6 +1322,125 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 	flush();
 	advance(2);
 	check("sem a funcao de carregamento o splash e o de antes: o tempo fixo", plain === 1 && logo() === undefined);
+
+	// ---- the simple loading screen (the owner, 2026-12-28): an arc and a line at the bottom left, a bar along the edge
+	LOADING_LOOK.simple = true;
+	check("o jogo usa a tela de carregamento simples (a noturna fica guardada)", lookWas === true);
+	const simple = () => ctx.uiLayer.FindFirstChild("LoadingScreen");
+	const barShare = () => deep(simple(), "Fill")?.Size.X.Scale ?? -1;
+	const lineOf = () => deep(simple(), "Loading")?.Text;
+	const dotsOf = () =>
+		simple()
+			?.GetDescendants()
+			.filter(d => /^Dot\d+$/.test(d.Name)) ?? [];
+	const dotsAt = () =>
+		dotsOf()
+			.map(d => `${d.Position.X.Offset.toFixed(2)},${d.Position.Y.Offset.toFixed(2)}`)
+			.join(" ");
+	const st = { fraction: 0.3, label: "Loading art and sounds", done: false };
+	let went = 0;
+	const aliveStart = alive();
+	showLogo(
+		ctx.uiLayer,
+		() => went++,
+		() => st,
+	);
+	flush();
+	advance(5);
+	check(
+		"tela simples: fundo do tema em tela cheia, sem nome, sem neve e sem porcentagem",
+		simple()?.ClassName === "ScreenGui" &&
+			simple().ScreenInsets === Enum.ScreenInsets.None &&
+			sameColor(simple().FindFirstChild("Back")?.BackgroundColor3, THEME.background) &&
+			logo() === undefined &&
+			texts(simple()).join("|") === "Loading art and sounds" &&
+			simple()
+				.GetDescendants()
+				.every(d => d.ClassName !== "UIStroke" && !/^Drift|LogoTitle|LogoSub|LoadTrack/.test(d.Name)),
+		texts(simple()).join("|"),
+	);
+	check(
+		"...a barra branca fina na borda de baixo segue o que carregou",
+		went === 0 &&
+			barShare() > 0 &&
+			barShare() <= 0.3 + 1e-6 &&
+			sameColor(deep(simple(), "Fill").BackgroundColor3, THEME.foreground) &&
+			deep(simple(), "Bar").Position.Y.Scale === 1 &&
+			deep(simple(), "Bar").AnchorPoint.Y === 1 &&
+			deep(simple(), "Bar").Size.Y.Offset === 4,
+		`barra ${barShare().toFixed(3)}`,
+	);
+	const arc0 = dotsAt();
+	const madeSimple = alive();
+	advance(0.2);
+	check(
+		"...o arco gira sem criar Instance",
+		dotsOf().length === 16 && dotsAt() !== arc0 && alive() === madeSimple,
+		`${dotsOf().length} pontos`,
+	);
+	service("GuiService").ReducedMotionEnabled = true;
+	const still = dotsAt();
+	advance(0.3);
+	check("...e fica parado com Reduzir Movimento", dotsAt() === still);
+	service("GuiService").ReducedMotionEnabled = false;
+	st.fraction = 1;
+	st.label = "Ready";
+	advance(3);
+	check(
+		'...com a barra cheia a linha diz "Loading complete" e o arco apaga',
+		went === 0 &&
+			barShare() >= 0.999 &&
+			lineOf() === "Loading complete" &&
+			dotsOf()[0].BackgroundTransparency > 0.5,
+		`barra ${barShare().toFixed(3)}, "${lineOf()}"`,
+	);
+	st.done = true;
+	advance(2);
+	check(
+		"...e so quando tudo carregou ela sai, abre o lobby uma vez e nao deixa nada",
+		went === 1 && simple() === undefined && alive() === aliveStart,
+		`abriu ${went}x`,
+	);
+	// a fast device: everything in at once, the bar still takes LOADING_MIN_S, and the line does not claim "complete" early
+	let quick = 0;
+	showLogo(
+		ctx.uiLayer,
+		() => quick++,
+		() => ({ fraction: 1, label: "Ready", done: true }),
+	);
+	flush();
+	advance(2.5);
+	const halfShare = barShare();
+	const halfLine = lineOf();
+	advance(2);
+	const open45 = quick === 0 && simple() !== undefined;
+	advance(1.5);
+	check(
+		'aparelho rapido: 5 s, a barra sobe aos poucos, "Loading" ate encher, e depois abre',
+		halfShare >= 0.4 &&
+			halfShare <= 0.6 &&
+			halfLine === "Loading" &&
+			open45 &&
+			quick === 1 &&
+			simple() === undefined,
+		`${halfShare.toFixed(2)} em 2,5 s, "${halfLine}", abriu ${quick}x`,
+	);
+	let cappedSimple = 0;
+	showLogo(
+		ctx.uiLayer,
+		() => cappedSimple++,
+		() => ({ fraction: 0.4, label: "Loading your save", done: false }),
+	);
+	flush();
+	advance(11);
+	const held = cappedSimple === 0 && simple() !== undefined;
+	advance(2);
+	check(
+		"um passo que nunca termina nao trava o jogo: a tela simples tambem sai aos 12 s",
+		held && cappedSimple === 1 && simple() === undefined,
+		`antes do teto ${held}, depois ${cappedSimple}`,
+	);
+	LOADING_LOOK.simple = lookWas;
 	task.delay = savedDelay;
 }
 
@@ -1341,6 +1464,23 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 	const wrong = pairs
 		.filter(([c, t]) => constOf(c) !== rgbOf(t))
 		.map(([c, t]) => `${c} ${constOf(c)} != ${t} ${rgbOf(t)}`);
+	// the simple first screen writes client/ui/loadingSimple.ts out: the same look, colour, arc, line and text size
+	const L = require(join(SRC, "client/ui/loadingSimple.ts"));
+	const { TEXT } = require(join(SRC, "client/ui/theme.ts"));
+	const objOf = name => {
+		const body = (bootSrc.match(new RegExp(`const ${name} = \\{([^}]*)\\}`)) ?? [])[1] ?? "";
+		return Object.fromEntries([...body.matchAll(/(\w+): (-?[\d.]+)/g)].map(m => [m[1], +m[2]]));
+	};
+	const same = (a, b) => Object.keys(b).every(k => a[k] === b[k]) && Object.keys(a).length === Object.keys(b).length;
+	check(
+		"a primeira tela simples e a mesma que assume com a barra: escolha, cor, arco, linha e tamanho do texto",
+		bootSrc.includes(`const SIMPLE = ${L.LOADING_LOOK.simple};`) &&
+			constOf("BACKGROUND") === rgbOf("background") &&
+			same(objOf("SPINNER"), L.SPINNER) &&
+			same(objOf("STATUS"), L.STATUS) &&
+			bootSrc.includes(`const TEXT_SIZE = ${TEXT.sm};`),
+		JSON.stringify(objOf("SPINNER")),
+	);
 	const family = (tokens.match(/sans: "([^"]+)"/) ?? [])[1];
 	check(
 		"a primeira tela (ReplicatedFirst) usa as cores e a fonte do tema, e nao importa nada",

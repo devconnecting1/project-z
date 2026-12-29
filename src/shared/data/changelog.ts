@@ -305,7 +305,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Windows opened from the lobby (Leaderboard, Statistics, Achievements, Rooms, Updates and Servers) no longer darken the screen behind them. Like How to play and Settings, each one stands on its own over the town, and the lobby menu steps aside until you close it.",
 					"The Shop, the Wardrobe, the Leaderboard, Statistics, Achievements, Rooms, Servers, Updates and Settings (from the lobby) fill the whole screen: the title and the close button along the top, the page under it. The Bag, the craft benches, the match menu and the small questions stay windows, so the town stays in sight around them.",
 					"Every piece of the menus is pixel art now: bars fill in blocks, outlined buttons are hollow plates with a thick pixel rim, a button you cannot press lies sunk and grey, and small tags grow to fit their word on a phone.",
-					"A new loading screen: the game's own from the first moment instead of the plain Loading, a bar in blocks with its percentage and the step, and a faint drift of pixel snow behind it (ash outside Christmas) on a dark night-blue sky, and at Christmas the name LAST TOWN wears snow, here and on the menu. The bar follows what really loads, file by file and step by step, and the screen stays at least five seconds so it can be enjoyed. A trip to a Room's town keeps the same screen, and the chat stays out of the way until the lobby opens.",
+					"A new loading screen: the game's own from the first moment instead of the plain Loading, and a simple one: a dark screen with a small turning arc and a line saying what is loading at the bottom left, and a thin white bar along the bottom edge. The bar follows what really loads, file by file and step by step, and the screen stays at least five seconds. A trip to a Room's town keeps the same screen, and the chat stays out of the way until the lobby opens. At Christmas the name LAST TOWN on the menu wears snow.",
 					"Twice as many titles to earn by playing: one for each boss, for the melee, the bow, the flamethrower and running zombies down, for your own house and its solar roof, for forcing locked doors and searching buildings, for long nights alone or with a full room, and a secret one for nights with your pet. The Builder title is now Handyman, so it no longer shares a name with the Builder outfit.",
 				],
 			},
@@ -340,7 +340,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "fixed",
 				title: "Fixes",
 				items: [
-					"The title screen is now the loading screen: it stays until the art and sounds, your save and the lobby's town are ready, with a thin bar and a line saying what it waits for, never less than a second and a half and never more than twelve seconds. A second, white copy of the name LAST TOWN no longer shows through the red letters.",
+					"The loading screen now stays until the art and sounds, your save and the lobby's town are ready, never more than twelve seconds. A second, white copy of the name LAST TOWN no longer shows through the red letters.",
 					"A downtown plaza meant to be a newsstand square always has its kiosk now. Two post offices can no longer face each other across a street, and a town always has a fire station.",
 					"A pocket park's planted lawn is drawn as grass on the minimap and the world map, not as paving.",
 					"The loading bar on the title screen no longer runs past its track on a phone.",

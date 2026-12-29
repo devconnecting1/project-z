@@ -338,11 +338,20 @@ const SCREENS = [
 			);
 			flush();
 			// the bar's own ticks (task.delay does not run in the fake tree): enough of them for it to catch up
-			for (let i = 0; i < 40; i++) for (const fn of timers.splice(0)) fn();
+			// the game's clock goes on between them (8 s in all: the bar is paced by it)
+			for (let i = 0; i < 40; i++) {
+				ui.setClock(ui.getClock() + 0.2);
+				for (const fn of timers.splice(0)) fn();
+			}
 			globalThis.task.delay = realDelay;
 			flush();
-			return () => ctx.uiLayer.FindFirstChild("Logo")?.Destroy();
+			return () => {
+				ctx.uiLayer.FindFirstChild("Logo")?.Destroy();
+				loadingGui()?.Destroy();
+			};
 		},
+		// the simple loading screen (2026-12-28) has a ScreenGui of its own, over the menus'
+		extra: () => loadingGui(),
 	},
 	{
 		// the lobby's menu itself: START and the eight plates under it, the Updates plate (UI-16) with its NEW among them
@@ -672,6 +681,11 @@ if (RoomsUI !== undefined) {
 	);
 }
 
+/** the simple loading screen's ScreenGui, when this checkout draws one (client/ui/loadingSimple.ts) */
+function loadingGui() {
+	return service("Players").LocalPlayer.FindFirstChildOfClass("PlayerGui")?.FindFirstChild("LoadingScreen");
+}
+
 const SIZES = (arg("--sizes") ?? "770x554,1030x560,1920x1080,844x390").split(",").map(s => {
 	const [w, h] = s.split("x").map(Number);
 	// the Roblox bar: 58 px with its buttons over the left 160 px on a desktop, 36 px on a phone (test:screens' cases)
@@ -711,7 +725,9 @@ for (const rich of RICH ? [false, true] : [false]) {
 				layoutGame(ui, ctx, 3);
 			}
 			const view = { x: 0, y: 0, w, h };
-			const list = [...paintList(ctx.screen), ...paintList(ctx.uiGui)];
+			const over = sc.extra?.();
+			if (over !== undefined) layoutGame(ui, { screen: ctx.screen, hudGui: ctx.hudGui, uiGui: over }, 3);
+			const list = [...paintList(ctx.screen), ...paintList(ctx.uiGui), ...(over ? paintList(over) : [])];
 			const img = rasterPaint(list, view, [20, 20, 20], resolve);
 			const file = join(OUT, `${sc.name}${rich ? "-rich" : ""}-${w}x${h}.png`);
 			writeFileSync(file, encodePNG(img, true));

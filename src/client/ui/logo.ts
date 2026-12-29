@@ -2,6 +2,7 @@ import { artId, artSize, onWorldArtChange } from "../view/worldArt";
 import type { WorldArtName } from "../view/worldArtAssets";
 import { motionTween, onLayoutChange, reducedMotion, uiScale } from "./skin";
 import { mapTheme } from "shared/data/theme";
+import { LOADING_LOOK, SimpleLoading } from "./loadingSimple";
 import { GAME, SURFACE, TEXT, THEME, hex } from "./theme";
 import { Progress, designOf, fadeText, makeFrame, makeLabel, makeScreen } from "./widgets";
 
@@ -258,13 +259,60 @@ export interface SplashLoad {
 }
 
 /**
+ * The pace of the loading screen (UI-17), whichever one is drawn: `paint` gets the share the bar shows, what the game is
+ * waiting for and the seconds since the last tick, until everything is loaded (never before LOADING_MIN_S, never after
+ * SPLASH_CAP_S); then `done`, once.
+ */
+function followLoading(
+	loading: () => SplashLoad,
+	paint: (shown: number, state: SplashLoad, dt: number) => void,
+	done: () => void,
+): void {
+	const t0 = os.clock();
+	let last = t0;
+	let shown = 0;
+	let fullAt = -1;
+	const tick = (): void => {
+		const now = os.clock();
+		const waited = now - t0;
+		const dt = now - last;
+		last = now;
+		const s = loading();
+		// the bar only ever moves forward, a step at a time (a smooth catch-up, never a jump back), never past what has
+		// really loaded, and never faster than LOADING_MIN_S from empty to full
+		shown = math.max(shown, math.min(s.fraction, shown + 0.08, waited / LOADING_MIN_S));
+		if (shown >= 0.999 && fullAt < 0) fullAt = waited;
+		paint(shown, s, dt);
+		const ready = s.done && fullAt >= 0 && waited >= LOADING_MIN_S && waited - fullAt >= READY_HOLD_S;
+		if (ready || waited >= SPLASH_CAP_S) {
+			done();
+			return;
+		}
+		task.delay(0.05, tick);
+	};
+	task.delay(0.05, tick);
+}
+
+/**
  * splash: the game's name on the base background, in `layer`, and "Zombie Survival" under it. The two lines fade in
- * through the kit's fade (skin.ts motionTween), so under Reduce Motion they are simply there. With `loading` the
- * splash is the LOADING screen (DESIGN_RULES UI-17): a thin bar and a line under the name follow what the game has
- * loaded, and it goes only when everything is (and never before LOADING_MIN_S, nor after SPLASH_CAP_S); without it, the
- * old fixed time.
+ * through the kit's fade (skin.ts motionTween), so under Reduce Motion they are simply there. With `loading` it is the
+ * LOADING screen instead (DESIGN_RULES UI-17), which goes only when everything is loaded (followLoading): the simple one
+ * (client/ui/loadingSimple.ts), or the night one below with the name, a drift and a block bar. Without it, the old
+ * fixed time.
  */
 export function showLogo(layer: Instance, onDone: () => void, loading?: () => SplashLoad): void {
+	if (loading !== undefined && LOADING_LOOK.simple) {
+		const view = SimpleLoading(layer);
+		followLoading(
+			loading,
+			(shown, s, dt) => view.step(shown, s.label, dt),
+			() => {
+				view.destroy();
+				onDone();
+			},
+		);
+		return;
+	}
 	// the loading screen sits on the night sky (the owner asked for another background, 2026-12-22); the old splash
 	// keeps the base background
 	const { root, body } = makeScreen(layer, "Logo", {
@@ -314,9 +362,9 @@ export function showLogo(layer: Instance, onDone: () => void, loading?: () => Sp
 		return;
 	}
 
-	// ---- the loading screen (UI-17, the owner's "Loading" made better, 2026-12-22): a faint drift of pixels behind the
-	// name (snow while the town wears Christmas, ash the rest of the year), and a block bar that follows what has loaded
-	// with its percentage and the step under it. No town, no moon, no tip (the owner, the same day: only a light effect)
+	// ---- the night loading screen (the owner's "Loading" made better, 2026-12-22; kept, LOADING_LOOK above): a faint drift
+	// of pixels behind the name (snow while the town wears Christmas, ash the rest of the year), and a block bar that
+	// follows what has loaded with its percentage and the step under it. No town, no moon, no tip
 	const drift = makeDrift(body);
 	// the bar's groove is the kit's well (the body's own colour): an iron plate behind it shows where the bar ends
 	makeFrame(body, "LoadPlate", 304, 404, 512, 36, SURFACE.frame, { zIndex: 2 });
@@ -346,35 +394,19 @@ export function showLogo(layer: Instance, onDone: () => void, loading?: () => Sp
 			zIndex: 3,
 		},
 	);
-	const t0 = os.clock();
-	let last = t0;
-	let shown = 0;
-	let fullAt = -1;
-	let finished = false;
-	const tick = (): void => {
-		if (finished) return;
-		const now = os.clock();
-		const waited = now - t0;
-		drift(now - last);
-		last = now;
-		const s = loading();
-		// the bar only ever moves forward, a step at a time (a smooth catch-up, never a jump back), never past what has
-		// really loaded, and never faster than LOADING_MIN_S from empty to full
-		shown = math.max(shown, math.min(s.fraction, shown + 0.08, waited / LOADING_MIN_S));
-		if (shown >= 0.999 && fullAt < 0) fullAt = waited;
-		bar.setRatio(shown);
-		bar.setText(`${math.floor(shown * 100 + 0.5)}%`);
-		if (what.Text !== s.label) what.Text = s.label;
-		const ready = s.done && fullAt >= 0 && waited >= LOADING_MIN_S && waited - fullAt >= READY_HOLD_S;
-		if (ready || waited >= SPLASH_CAP_S) {
-			finished = true;
+	followLoading(
+		loading,
+		(shown, s, dt) => {
+			drift(dt);
+			bar.setRatio(shown);
+			bar.setText(`${math.floor(shown * 100 + 0.5)}%`);
+			if (what.Text !== s.label) what.Text = s.label;
+		},
+		() => {
 			root.Destroy();
 			onDone();
-			return;
-		}
-		task.delay(0.05, tick);
-	};
-	task.delay(0.05, tick);
+		},
+	);
 }
 
 /** the drift behind the loading screen: how many pixels, and how faint (the owner asked for stronger snow: 0.55-0.65) */
