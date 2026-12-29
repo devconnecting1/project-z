@@ -10,7 +10,7 @@ o limite de uso do Claude: uma sessão empurra a branch, o Actions trabalha, e a
 
 | Workflow (arquivo)                   | Quando roda                               | O que faz                                                                                           |
 | ------------------------------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| **CI** (`ci.yml`)                    | PR, push na `main`, Run workflow          | compila, confere o Luau, lint, formato, regras do mundo, arte; as suítes em 4 partes; monta o place |
+| **CI** (`ci.yml`)                    | PR, push na `main`, Run workflow          | compila, confere o Luau, lint, formato, regras do mundo, arte; as suítes em 3 partes; monta o place |
 | **Previews** (`previews.yml`)        | PR que muda `src/`, `design/` ou `tools/` | desenha a cidade, os menus, a HUD e as telas de morte antes e depois, com o código real do jogo     |
 | **Previews comment** (`previews-comment.yml`) | depois do Previews                        | posta (e atualiza) o comentário do PR com as imagens que mudaram                                    |
 | **Publish to Roblox** (`deploy.yml`) | CI verde na `main`; ou Run workflow       | manda o place que a CI montou para o Roblox (Open Cloud) e reinicia os servidores                   |
@@ -20,13 +20,15 @@ o limite de uso do Claude: uma sessão empurra a branch, o Actions trabalha, e a
 ### Os jobs da CI
 
 - **`assets`** (só na `main`): sobe a arte e os sons novos e commita os ids. Detalhes: `docs/CREATOR_HUB.md`, "Open Cloud na CI".
-- **`build`**: typecheck, Luau, lint, formato, regras do mundo (20 cidades), tema, arte, a suíte `assets-ci`, o Rojo e o
-  artefato **place** (`LastTown-ci.rbxl`).
-- **`suites`** (PR e Run workflow, não no push da `main`): as suítes de Node em **4 partes lado a lado**
-  (`tools/ci-suites.mjs`). Eram ~20 minutos num job só; são ~6 minutos de espera. Dentro de uma parte as suítes rodam
-  uma de cada vez (as que medem tempo não podem dividir núcleo) e **nenhuma interrompe as outras**: um run lista todas
-  as suítes vermelhas com o fim da saída de cada uma.
-- **`world-sweep`**: 2 × 60 cidades a mais.
+- **`build`**: typecheck, Luau, lint, formato, tema, arte commitada, o Rojo e o artefato **place** (`LastTown-ci.rbxl`).
+  No push da `main` também as regras do mundo (20 cidades e as sementes de regressão).
+- **`suites`** (PR e Run workflow, não no push da `main`): as suítes de Node em **3 partes lado a lado**
+  (`tools/ci-suites.mjs`). Dentro de uma parte várias rodam ao mesmo tempo (uma por núcleo, menos um); as que medem
+  tempo (`ai`, `server-sim`, `replication`, `input`, `zombie-motion`, `world`, `power`, `save`) rodam depois, uma de
+  cada vez, com a máquina só para elas. A suíte `body`, a mais longa, é dividida em 4 pedaços (`PZ_SUITE_PART`) que
+  juntos rodam todas as seções. **Nenhuma interrompe as outras**: um run lista todas as vermelhas com o fim da saída.
+- **`world-sweep`**: 2 × 60 cidades a mais; cada máquina roda ao lado, num segundo núcleo, uma das checagens de mundo
+  do `build` (as 20 cidades numa, as sementes de regressão na outra).
 - **`ci-ok`**: verde só quando tudo acima passou (ou foi pulado de propósito). **É o único nome que a proteção da
   `main` precisa exigir**, mesmo que as partes mudem.
 
@@ -109,9 +111,10 @@ publicado, no `staging`) mostra.
 
 ## Minutos (repositório privado: ~2.000 grátis por mês)
 
-- Um PR custa ~25–30 minutos de runner (o `build` e as 4 partes de `suites` rodam lado a lado: a espera é ~7 minutos,
-  mas os minutos somam). O push que o mergeia custa ~8 (`assets` + `build` sem suítes). O `previews` soma ~4 por PR
-  que mexe em código.
+- Um PR ocupa 6 máquinas na CI (`build`, 3 de `suites`, 2 de `world-sweep`) e 1 no `previews`. A conta roda cerca de 20
+  ao mesmo tempo, para todos os PRs juntos: passando disso, o job espera na fila. O push que mergeia roda só
+  `assets` + `build`. Se o repositório virar privado, as máquinas têm metade dos núcleos (as suítes rodam uma por vez)
+  e os minutos passam a contar.
 - Um push novo no mesmo PR cancela o run anterior. Só mudança em `docs/ROADMAP.md` não roda nada.
 - O Dependabot foi reduzido a **um PR agrupado por mês** por ecossistema (`.github/dependabot.yml`): um PR por pacote,
   toda semana, consumia um run inteiro cada.

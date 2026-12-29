@@ -6,6 +6,7 @@
  *   npm run test:body                  # everything (exit code 1 on any failure)
  *   node tools/test-body.mjs --verbose # with the server's own print/warn lines
  *   PZ_SRC=path/to/src node tools/test-body.mjs
+ *   PZ_SUITE_PART=2/4 npm run test:body   # one part of four (the CI runs the four side by side)
  *
  * The security review of Sep 2026 found that being in the world was the only thing that made a survivor's body
  * the server's. A dead survivor sent `Intent LeaveWorld` + `Intent EnterWorld` (or reconnected) and came back
@@ -132,8 +133,20 @@ const info = msg => console.log(`        ${msg}`);
 /** a section that throws (an API missing on an older source tree, say) is a failure, not a crash of the suite */
 /** PZ_BODY_ONLY=20 runs only the sections whose title starts with it (a quicker loop while working on one) */
 const ONLY = process.env.PZ_BODY_ONLY;
+/**
+ * PZ_SUITE_PART="k/n" runs the k-th of n parts (every n-th section), so the CI runs the parts side by side
+ * (tools/ci-suites.mjs). The parts together are every section, once; a value that names no part fails.
+ */
+const PART = process.env.PZ_SUITE_PART?.split("/").map(Number);
+if (PART !== undefined && !(PART.length === 2 && PART[0] >= 1 && PART[0] <= PART[1])) {
+	console.log(`FAIL  PZ_SUITE_PART="${process.env.PZ_SUITE_PART}" is not a part ("k/n", 1 <= k <= n)`);
+	process.exit(2);
+}
+let sectionNo = 0;
 function section(title, fn) {
-	if (ONLY !== undefined && !title.startsWith(ONLY)) return;
+	const mine = PART === undefined || sectionNo % PART[1] === PART[0] - 1;
+	sectionNo += 1;
+	if (!mine || (ONLY !== undefined && !title.startsWith(ONLY))) return;
 	console.log(`\n${title}`);
 	try {
 		fn();
