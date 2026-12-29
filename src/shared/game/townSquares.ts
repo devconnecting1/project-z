@@ -1097,8 +1097,14 @@ function ensurePattern(sq: Sq, cx: number, cy: number): void {
 			if (floor(sq, "medallion", { x, y, w: small, h: small }, sq.look % ART_LOOKS)) return;
 		}
 	}
-	for (let y = s.y + 24; y <= s.y + s.h - 24; y += 16) {
-		for (let x = s.x + 24; x <= s.x + s.w - 24; x += 16) {
+	spareTrees(sq);
+}
+
+/** trees in grates wherever they fit, until the square has two (a grove's least, or a paving's pattern) */
+function spareTrees(sq: Sq): void {
+	const s = sq.s;
+	for (let y = s.y + 24; y <= s.y + s.h - 24; y += 8) {
+		for (let x = s.x + 24; x <= s.x + s.w - 24; x += 8) {
 			if (sq.pits >= 2) return;
 			treeAt(sq, x, y, "pit", true);
 		}
@@ -1136,6 +1142,8 @@ function laySquare(kit: TownKit, lot: Lot, s: Rect, town: number, deck: Deck): T
 	else if (program === "cafe") cafeSquare(sq, cx, cy);
 	else if (program === "kiosk") kioskSquare(sq, cx, cy);
 	else clearedSquare(sq);
+	// a grove is its trees (MOB-07: seed 508110893 had one): the second before anything else takes the room
+	if (program === "grove") spareTrees(sq);
 	// a cleared lot tops itself up with its own rubble and barriers (clearedSquare): no park furniture on bare earth
 	if (program !== "cleared") fill(sq);
 	ensurePattern(sq, cx, cy);

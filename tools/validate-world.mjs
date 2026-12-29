@@ -974,8 +974,21 @@ function interiorChecks(w, buildings, kidsOf, reach, fail, stats) {
 				const round = W.querySolids(w, px - 96, py - 96, px + 96, py + 96)
 					.filter(s => W.isBlocking(s) || s.kind === "window")
 					.map(s => `${s.tags ?? s.kind}[${s.x - px},${s.y - py},${s.w}x${s.h}]`);
+				// and what stands by its windows outside: the building's planner sees only the building
+				const about = W.querySolids(w, b.x - 160, b.y - 160, b.x + b.w + 160, b.y + b.h + 160);
+				const panes = about.filter(s => s.kind === "window" && overlap(s, b));
+				const out = about
+					.filter(s => W.isBlocking(s) && s.id !== b.id && s.parentId !== b.id && s.kind !== "window")
+					.filter(s => panes.some(o => rectDist(o, s) < 96))
+					.map(s => `${s.tags ?? s.kind}[${s.x - px},${s.y - py},${s.w}x${s.h}]`);
+				const sills = panes.map(o => `[${o.x - px},${o.y - py},${o.w}x${o.h}]`);
 				const what = `${b.tags} #${b.id}: the horde's flow field reaches nothing near this spot`;
-				fail("EDI-11", `${what}; round it: ${round.join(" ")}`, px, py);
+				fail(
+					"EDI-11",
+					`${what}; round it: ${round.join(" ")}; windows: ${sills.join(" ")}; outside by them: ${out.join(" ")}`,
+					px,
+					py,
+				);
 				break;
 			}
 		}
