@@ -100,6 +100,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Rooms live on the Survivor screen. The server you join first is where survivors meet: there is no town on it, so Rooms is the main button there. Create a room (public, friends only or private with a code) or join one: a room holds up to 4 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server.",
 					"The Rooms window shows how many survivors are playing right now across the whole game, and where: in lobbies, in public rooms and in private ones (friends, private rooms and towns of your own).",
 					"When the countdown ends, the whole room travels together to a new town on a server of its own, at day 1 with a new life for everyone, and everybody starts at the same spot. Nobody else can join that town while you play, except a survivor of the room who dropped and comes back.",
+					"A room's town opens without the title screen: it waits for everyone in the room, counts down 5 seconds and puts you all in together. If somebody never arrives, it starts without them after 45 seconds. A room of one only counts down.",
 					"A room of one takes you to a town of your own on the day your life has reached; this replaces the Play solo button. In a town of your own or a room's town, the Survivor screen shows Enter the city. On a private server Rooms sits beside Home and Enter the city.",
 					"Rooms are open to everyone. Rooms and Restart town left the main menu; the Servers list is under More, to find your friends.",
 				],
