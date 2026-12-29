@@ -532,6 +532,11 @@ export const SNAP_ORIGIN_BYTES = 6;
 const SNAP_OFFSET_MAX = 65535;
 /** a zombie with `extra` (jump height, spitter head recoil) takes one more byte */
 export const SNAP_ZOMBIE_EXTRA_BYTES = 1;
+/** decision 31: one byte for a level above 1 or a hurt body, one more for the hurt body's health */
+export const SNAP_ZOMBIE_LEVEL_BYTES = 1;
+export const SNAP_ZOMBIE_HEALTH_BYTES = 1;
+/** the highest level the wire says */
+export const ZOMBIE_LEVEL_MAX = 127;
 export const SNAP_BOSS_BYTES = 16;
 
 /** header `flags` */
@@ -589,7 +594,10 @@ const ZOMBIE_META_MID = 16;
 /** the awareness state, 2 bits from bit 5 (decision 17) */
 const ZOMBIE_META_AWARE = 32;
 export const ZOMBIE_AWARE_MAX = 3;
-const ZOMBIE_META_MASK = 127;
+/** meta bit 7: a level byte follows (decision 31) */
+const ZOMBIE_META_VITALS = 128;
+/** level byte bit 7: the body is hurt, and its health byte follows */
+const ZOMBIE_HURT = 128;
 
 /** the local player's authoritative state (part 0 only); x/y are f32 for exact reconciliation */
 export interface SelfSnap {
@@ -683,6 +691,10 @@ export interface ZombieSnap {
 	aware: number;
 	/** jump height / spitter head recoil, 0..255 (raw) */
 	extra?: number;
+	/** 1..ZOMBIE_LEVEL_MAX (IA-11); absent = 1 */
+	level?: number;
+	/** 0..1 of its health (decision 31); absent or 1 = unhurt */
+	health?: number;
 }
 
 export interface BossSnap {
@@ -867,6 +879,10 @@ function readPlayer(r: NetReader): PlayerSnap | undefined {
 /** `ox`, `oy`: the part's zombie origin, in the steps of `quantPos` */
 function writeZombie(w: NetWriter, z: ZombieSnap, ox: number, oy: number): void {
 	const extra = z.extra;
+	const level = clampInt(z.level ?? 1, 1, ZOMBIE_LEVEL_MAX);
+	const health = z.health ?? 1;
+	const hurt = health < 1;
+	const vitals = hurt || level > 1;
 	w.u16(clampInt(z.netId, 1, 65535));
 	w.u16(clampInt(quantPos(z.x) - ox, 0, SNAP_OFFSET_MAX));
 	w.u16(clampInt(quantPos(z.y) - oy, 0, SNAP_OFFSET_MAX));
@@ -876,9 +892,14 @@ function writeZombie(w: NetWriter, z: ZombieSnap, ox: number, oy: number): void 
 		clampInt(z.type, 1, ZOMBIE_TYPE_MAX) +
 			(z.big ? ZOMBIE_META_BIG : 0) +
 			(z.mid ? ZOMBIE_META_MID : 0) +
-			clampInt(z.aware ?? 0, 0, ZOMBIE_AWARE_MAX) * ZOMBIE_META_AWARE,
+			clampInt(z.aware ?? 0, 0, ZOMBIE_AWARE_MAX) * ZOMBIE_META_AWARE +
+			(vitals ? ZOMBIE_META_VITALS : 0),
 	);
 	if (extra !== undefined) w.u8(extra);
+	if (!vitals) return;
+	w.u8(level + (hurt ? ZOMBIE_HURT : 0));
+	// never 0 (that body is dead) and never 255 (that one is unhurt)
+	if (hurt) w.u8(clampInt(math.floor(health * 255 + 0.5), 1, 254));
 }
 
 function readZombie(r: NetReader, ox: number, oy: number): ZombieSnap | undefined {
@@ -889,8 +910,15 @@ function readZombie(r: NetReader, ox: number, oy: number): ZombieSnap | undefine
 	const state = r.u8();
 	const meta = r.u8();
 	const extra = state >= ZOMBIE_HAS_EXTRA ? r.u8() : undefined;
+	let level = 1;
+	let health = 1;
+	if (meta >= ZOMBIE_META_VITALS) {
+		const vitals = r.u8();
+		level = vitals % ZOMBIE_HURT;
+		if (vitals >= ZOMBIE_HURT) health = r.u8() / 255;
+	}
 	const zType = meta % 8;
-	if (netId < 1 || meta > ZOMBIE_META_MASK || zType < 1 || zType > ZOMBIE_TYPE_MAX) return undefined;
+	if (netId < 1 || level < 1 || zType < 1 || zType > ZOMBIE_TYPE_MAX) return undefined;
 	return {
 		netId,
 		x,
@@ -902,6 +930,8 @@ function readZombie(r: NetReader, ox: number, oy: number): ZombieSnap | undefine
 		mid: (meta & ZOMBIE_META_MID) !== 0,
 		aware: math.floor(meta / ZOMBIE_META_AWARE) % (ZOMBIE_AWARE_MAX + 1),
 		extra,
+		level,
+		health,
 	};
 }
 

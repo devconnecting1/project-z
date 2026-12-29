@@ -34,9 +34,26 @@ export function zoneDamage(zone: number): number {
 	return 1 + 0.2 * (zone - 1);
 }
 
-/** ...and the XP it is worth */
-export function zoneExp(zone: number): number {
-	return 1 + 0.5 * (zone - 1);
+// ---------------------------------------------------------------- the level of a body (IA-11)
+
+/*
+ * One number says how tough a zombie is and what it pays: the zone it was born in (above) plus LEVEL_DAY_STEP for
+ * each step of the day's difficulty (every 15 days, `difficultyOfDay`: double, then triple the health), plus one for
+ * the big walker (half as much health again). It is shown under the body (client/view/zombieTags.ts) and its XP grows
+ * with it (the owner, 29 Dec 2026: "quanto maior nível, maior recompensa de XP").
+ */
+/** levels one step of the day's difficulty is worth */
+export const LEVEL_DAY_STEP = 3;
+/** what each level above 1 adds to the XP, as a share of the body's own */
+export const LEVEL_EXP_STEP = 0.5;
+
+export function zombieLevel(zone: number, difficulty: number, big: boolean): number {
+	return zone + LEVEL_DAY_STEP * difficulty + (big ? 1 : 0);
+}
+
+/** the XP a body of `base` XP (its type's, shared/data/zombies.ts) is worth at `level` */
+export function levelExp(base: number, level: number): number {
+	return math.floor(base * (1 + LEVEL_EXP_STEP * (level - 1)));
 }
 
 /** what the feed says on crossing into a zone (each its own lang.ts entry) */

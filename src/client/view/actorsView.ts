@@ -189,6 +189,8 @@ export class ActorsView {
 			damage: 0,
 			moveSpeed: 0,
 			exp: 0,
+			level: 1,
+			health: 1,
 			angle: 0,
 			angleSlow: 0,
 			detect: false,
@@ -233,6 +235,9 @@ export class ActorsView {
 		// what the awareness marks draw (client/view/zombieAwareness.ts): the state the server decided, 2 bits of
 		// the record (protocol decision 17)
 		z.aware = rz.aware;
+		// IA-11: what the tags under the body say (client/view/zombieTags.ts)
+		z.level = rz.level;
+		z.health = rz.health;
 		z.stunned = (flags & ZombieFlag.Stunned) !== 0 ? 1 : 0;
 		z.hitFlash = (flags & ZombieFlag.HitFlash) !== 0 ? 1 : 0;
 		const jumping = (flags & ZombieFlag.Jumping) !== 0;
@@ -241,8 +246,8 @@ export class ActorsView {
 		z.rush = (flags & ZombieFlag.Charging) !== 0;
 		z.headX = (flags & ZombieFlag.SpitPrep) !== 0 ? rz.extra / SPIT_EXTRA_SCALE : 0;
 		/*
-		 * A zombie's hp is not on the wire and does not need to be: the client draws bodies, and the only
-		 * thing the drawing asks of hp is "is this one still standing?". The single exception is the lit
+		 * A zombie's hp is not on the wire: the client draws bodies, the drawing only asks hp "is this one
+		 * still standing?", and the bar under a hurt one reads `health`, the share (IA-11). The single exception is the lit
 		 * exploder, which is the one state that is down (hp ≤ 0) and still drawn walking, so FuseLit is
 		 * exactly the bit that answers it. The fuse itself counts down locally, purely so the red blink
 		 * accelerates as it does in the simulation — the server decides WHEN it blows up, not this.

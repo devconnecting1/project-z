@@ -63,7 +63,7 @@ export const NIGHT_MIN = 0.1;
 const around: Array<Solid> = [];
 
 /** is (x, y) under a building's roof that is (mostly) on? (`buildingAt`, without its per-call table) */
-function underRoof(world: WorldData, x: number, y: number): boolean {
+export function underRoof(world: WorldData, x: number, y: number): boolean {
 	around.clear();
 	querySolids(world, x - 1, y - 1, x + 1, y + 1, around);
 	for (const s of around) {
