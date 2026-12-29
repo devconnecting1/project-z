@@ -2664,6 +2664,22 @@ class Planner {
 		return false;
 	}
 
+	/**
+	 * Whether the last piece put down leaves no slot a lone body fits in (SEALED .. PATH) between an end of it and the
+	 * corner of its wall
+	 */
+	noSlot(ctx: RoomCtx): boolean {
+		const p = this.pieces[this.pieces.size() - 1];
+		const alongU = p.u1 - p.u0 >= p.v1 - p.v0;
+		for (const c of ctx.cells) {
+			const r = c.inner;
+			if (p.u0 < r.u0 - 0.5 || p.u1 > r.u1 + 0.5 || p.v0 < r.v0 - 0.5 || p.v1 > r.v1 + 0.5) continue;
+			const ends = alongU ? [p.u0 - r.u0, r.u1 - p.u1] : [p.v0 - r.v0, r.v1 - p.v1];
+			return ends.every(g => g < SEALED || g >= PATH);
+		}
+		return true;
+	}
+
 	/** a free-standing piece near the middle of the room's biggest cell; `alongU` says which way it lies */
 	island(ctx: RoomCtx, kind: FurnitureKind, len: number, depth: number, alongU: boolean, du = 0, dv = 0): boolean {
 		const c = biggest(ctx);
@@ -4420,7 +4436,11 @@ function furnish(pl: Planner, ctx: RoomCtx, bt: number): void {
 		else for (const c of ctx.cells) pl.grid(ctx, "table", 72, 72, true, 4, 3, 0.12, 0.95, PATH, c.inner);
 	} else if (k === "galley") {
 		pl.againstWall(ctx, "stove", 112, 56, "K");
-		pl.againstWall(ctx, "counter", 160, 44);
+		// (EDI-11) no slot one body wide between the long counter and a wall: the horde could only queue at it
+		const open = () => pl.noSlot(ctx);
+		if (!pl.againstWall(ctx, "counter", 160, 44, undefined, false, false, open)) {
+			pl.againstWall(ctx, "counter", 160, 44);
+		}
 		pl.againstWall(ctx, "fridge", 64, 48);
 		pl.island(ctx, "prep", 128, 56, true);
 	} else {
