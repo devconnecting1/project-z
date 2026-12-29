@@ -28,6 +28,7 @@
 import { GAME_NAME } from "shared/module";
 import { langGet } from "shared/data/lang";
 import { langTypeOfLocale } from "shared/data/rules";
+import { MATCH_START_ATTRIBUTE } from "shared/match/matchWire";
 import { NET_FOLDER } from "shared/net/net";
 import { SAVE_VERSION } from "shared/game/save";
 import { REMOTE_ROOMS, RoomTicket, readRoomsRequest } from "shared/rooms/roomWire";
@@ -171,6 +172,7 @@ export function startRooms(options: RoomsHostOptions): RoomsHost {
 	const Players = game.GetService("Players");
 	const RunService = game.GetService("RunService");
 	const HttpService = game.GetService("HttpService");
+	const Workspace = game.GetService("Workspace");
 	const match = options.match;
 	const studio = match.kind === "studio";
 	const reserved = match.kind === "solo";
@@ -208,6 +210,10 @@ export function startRooms(options: RoomsHostOptions): RoomsHost {
 		},
 		wait: seconds => {
 			task.wait(seconds);
+		},
+		serverTime: () => Workspace.GetServerTimeNow(),
+		publish: value => {
+			pcall(() => Workspace.SetAttribute(MATCH_START_ATTRIBUTE, value));
 		},
 		players: () => Players.GetPlayers(),
 		// the stranger's message in their account's language (lang.ts), like every kick of this game
@@ -292,6 +298,12 @@ export function startRooms(options: RoomsHostOptions): RoomsHost {
 		},
 		travelling(player) {
 			return lobby.travelling(player);
+		},
+		gathering() {
+			return roomMatch.gathering();
+		},
+		ready(player) {
+			roomMatch.ready(player);
 		},
 	});
 	// ...and the MP host asks for a member's new life on a room's match (server/net/mpHost.ts `adopt`)
