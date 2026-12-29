@@ -448,6 +448,7 @@ function lobbyStatus(): LobbyStatus {
 function menuScreen(phase: GamePhase): void {
 	clearScreen();
 	setPhase(phase);
+	gameAudio.menus();
 	Flyover.pinFlyover(ctx.backdropLayer, Boot.knownTownSeed());
 }
 
@@ -524,6 +525,7 @@ function goLobby(page: LobbyPage = "menu"): void {
 	}
 	setPhase("lobby");
 	net.requestSave("lobby");
+	gameAudio.menus();
 	const handle = showLobby(
 		ctx,
 		{

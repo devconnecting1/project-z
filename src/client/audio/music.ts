@@ -17,8 +17,11 @@
  *    (COMBAT_HIGH_ENTER) or the survivor under half HP brings the melody in. A living boss near beats all of it, by day
  *    too: a boss wakes at any hour, and a boss fight in silence would read as nothing happening. The day's calm keeps no
  *    music. A track whose bank has no approved id yet is an empty slot: the night bed simply stays.
+ *  - TITLE (SND-09): behind the menus, on channels of its own. It comes in softly with the lobby (after the loading
+ *    screen) and fades out when a run mounts; at Christmas the sleigh bells play with it, in sync (TEM-01).
  */
 import { isSilentSlot, SoundName, soundDef } from "shared/data/sounds";
+import { isChristmas } from "shared/data/theme";
 import { audio, AudioTrack } from "./audio";
 
 /** HP ratio at which each heartbeat level starts */
@@ -90,12 +93,30 @@ export class GameMusic {
 	private calmFor = 0;
 	private highOn = false;
 	private highLevel = 0;
+	/** the title theme and its Christmas bells: the menus' own channels, so leaving a run does not touch them */
+	private title: AudioTrack;
+	private titleBells: AudioTrack;
 
 	constructor() {
 		this.bed = audio.createTrack("bgm", 2.5, 3.5);
 		this.high = audio.createTrack("bgm", 2.5, 3.5);
 		this.dawn = audio.createTrack("bgm", 4, 4);
 		this.heart = audio.createTrack("bgm", 1.2, 1.5);
+		this.title = audio.createTrack("bgm", 3, 1.5);
+		this.titleBells = audio.createTrack("bgm", 3, 1.5);
+	}
+
+	/** a menu is up (the lobby and what opens from it). Calling it again while the theme plays changes nothing. */
+	menus(): void {
+		this.title.set("musicTitle");
+		// set on the same frame as the theme, so the two start together and, being one length, stay in step
+		this.titleBells.set(isChristmas() ? "musicTitleXmas" : undefined);
+	}
+
+	/** a run is mounting: the title theme fades out under it */
+	leaveMenus(): void {
+		this.title.stop();
+		this.titleBells.stop();
 	}
 
 	/** called every frame of a live run */

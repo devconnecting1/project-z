@@ -25,5 +25,24 @@
 		"why": "boss: a galloping saw bass, four on the floor, a falling motif on the tritone (140 bpm)",
 		"lufs": -16.8,
 		"truePeak": -1.05
+	},
+	{
+		"name": "musicTitle",
+		"file": "banks/musicTitle.wav",
+		"seconds": 76.8,
+		"channels": 2,
+		"volume": 0.45,
+		"why": "title screen: harp and music box, then war drums, horns and choir (A minor, 100 bpm, stereo)",
+		"lufs": -16,
+		"truePeak": -1.43
+	},
+	{
+		"name": "musicTitleXmas",
+		"file": "banks/musicTitleXmas.wav",
+		"seconds": 76.8,
+		"volume": 0.45,
+		"why": "title screen at Christmas: the sleigh bells, in sync with the theme (TEM-01)",
+		"lufs": -40.3,
+		"truePeak": -19.91
 	}
 ]
