@@ -2889,12 +2889,18 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 		setArt(TOWN_IDS);
 	}
 
-	// ---- 10g. the walkers were people (ART-18): the looks' sheet, who is who, how they are drawn, that they stand out
+	// ---- 10g. the walkers were people (ART-18, ART-22): the looks' sheets, who is who, how they are drawn, that they stand out
 	{
 		const ZL = require(join(SRC, "client/view/zombieLooks.ts"));
 		const looks = ZL.WALKER_LOOK_TABLE;
 		const N = CS.WALKER_LOOKS;
+		const PEOPLE = CS.WALKER_PEOPLE;
+		const SHEETS = CS.WALKER_SHEET_NAMES;
 		const CELL = CS.ZOMBIE_CELL;
+		const TH = require(join(SRC, "shared/data/theme.ts"));
+		const { OutfitLook } = require(join(SRC, "shared/data/cosmetics.ts"));
+		/** a Christmas outfit only walks while the map is in its Christmas look (TEM-05): set it for that look */
+		const seasonOf = look => TH.setMapTheme(looks[look].christmas === true ? "christmas" : "normal");
 		const hsv = c => {
 			const [r, g, b] = c.map(v => v / 255);
 			const mx = Math.max(r, g, b);
@@ -2916,20 +2922,40 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 		const typeSkin = [1, 2, 3, 4, 5].map(k => rgbOf(COLORS[`zombie${k}`]));
 		const player = rgbOf(COLORS.player);
 
-		// -- the table: six to eight people, each a person of its own
+		// -- the table: the eight ex-people, then every Wardrobe outfit but the retired Zombie costume (ART-22)
 		check(
-			N >= 6 && N <= 8 && looks.length === N && [...new Set(looks.map(l => l.name))].length === N,
-			`${N} ex-people, each with a name of its own (${looks.map(l => l.name).join(", ")})`,
+			PEOPLE === 8 && N === looks.length && new Set(looks.map(l => l.name)).size === N,
+			`${PEOPLE} ex-people and ${N - PEOPLE} outfits, each with a name of its own (${looks.map(l => l.name).join(", ")})`,
 		);
+		const outfitsWorn = looks.slice(PEOPLE).map(l => l.outfit);
+		const wardrobe = Object.values(OutfitLook).filter(o => o !== OutfitLook.None && o !== OutfitLook.Zombie);
 		check(
-			byName.zombiesB !== undefined &&
-				byName.zombiesB.w === CS.CHAR_DIRS * CELL &&
-				byName.zombiesB.h === CS.WALKER_ROWS * CELL &&
-				byName.zombiesB.w <= 1024 &&
-				byName.zombiesB.h <= 1024,
-			"the zombiesB sheet is 32 headings x (looks x 3 strides) cells and fits Roblox's 1024 px",
-			byName.zombiesB === undefined ? "missing" : `${byName.zombiesB.w} x ${byName.zombiesB.h}`,
+			looks.slice(0, PEOPLE).every(l => l.outfit === undefined) &&
+				outfitsWorn.length === wardrobe.length &&
+				wardrobe.every(o => outfitsWorn.includes(o)),
+			"every Wardrobe outfit walks once, zombified; not the plain blue survivor, not the retired Zombie costume",
+			outfitsWorn.join(" "),
 		);
+		const sizes3 = SHEETS.map((name, i) => {
+			const t = byName[name];
+			return (
+				t !== undefined &&
+				t.w === CS.CHAR_DIRS * CELL &&
+				t.h === CS.WALKER_SHEET_LOOKS[i] * CS.STEPS * CELL &&
+				t.w <= 1024 &&
+				t.h <= 1024
+			);
+		});
+		check(
+			sizes3.every(Boolean) && CS.WALKER_SHEET_LOOKS.reduce((a, b) => a + b, 0) === N,
+			"each walker sheet is 32 headings x (its looks x 3 strides) cells and fits Roblox's 1024 px",
+			SHEETS.map(n => (byName[n] === undefined ? `${n} missing` : `${n} ${byName[n].w} x ${byName[n].h}`)).join(
+				", ",
+			),
+		);
+		/** a look's sheet and its row at stride `st` (0..2) */
+		const sheetOf = look => img(SHEETS[CS.walkerSheet(look)]);
+		const rowOf = (look, st) => CS.walkerRow(look, CS.rowStep(st));
 
 		// -- who they are: always the enemy's grey-green skin, never the survivor's blue, never white, never another type
 		const bad = [];
@@ -2961,7 +2987,6 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 
 		// -- the sheet: each look's cell is the plain walker's silhouette to the texel (so zombiesFill / zombiesRim serve
 		// them all), is not the plain walker, and is not another look
-		const walkers = img("zombiesB");
 		const plain = img("zombies");
 		const rim = img("zombiesRim");
 		const at = (im, r, c, x, y) => ((r * CELL + y) * im.w + c * CELL + x) * 4;
@@ -2979,7 +3004,8 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 				for (let c = 0; c < CS.CHAR_DIRS; c++) {
 					for (let y = 0; y < CELL; y++) {
 						for (let x = 0; x < CELL; x++) {
-							const iw = at(walkers, look * CS.STEPS + st, c, x, y);
+							const walkers = sheetOf(look);
+							const iw = at(walkers, rowOf(look, st), c, x, y);
 							const ip = at(plain, st, c, x, y);
 							const a = walkers.data[iw + 3] > 0;
 							if (a !== plain.data[ip + 3] > 0) alphaDiff++;
@@ -3032,14 +3058,16 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 				for (let c = 0; c < CS.CHAR_DIRS; c += 4) {
 					for (let y = 0; y < CELL; y++) {
 						for (let x = 0; x < CELL; x++) {
-							const ia = at(walkers, a * CS.STEPS + 1, c, x, y);
-							const ib = at(walkers, b * CS.STEPS + 1, c, x, y);
-							if (walkers.data[ia + 3] === 0) continue;
+							const wa = sheetOf(a);
+							const wb = sheetOf(b);
+							const ia = at(wa, rowOf(a, 1), c, x, y);
+							const ib = at(wb, rowOf(b, 1), c, x, y);
+							if (wa.data[ia + 3] === 0) continue;
 							n++;
 							if (
-								Math.abs(walkers.data[ia] - walkers.data[ib]) +
-									Math.abs(walkers.data[ia + 1] - walkers.data[ib + 1]) +
-									Math.abs(walkers.data[ia + 2] - walkers.data[ib + 2]) >
+								Math.abs(wa.data[ia] - wb.data[ib]) +
+									Math.abs(wa.data[ia + 1] - wb.data[ib + 1]) +
+									Math.abs(wa.data[ia + 2] - wb.data[ib + 2]) >
 								24
 							)
 								diff++;
@@ -3056,7 +3084,7 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 			`the closest pair differs in ${(leastGap * 100).toFixed(0)} %`,
 		);
 
-		// -- the id: one zombie, one person, on every screen; spread evenly; the size within +-8 %
+		// -- the id: one zombie, one person, on every screen; OUTFIT_SHARE in the Wardrobe; spread evenly; size +-8 %
 		const counts = new Array(N).fill(0);
 		const tones = new Array(ZL.TONES).fill(0);
 		let run = 1;
@@ -3064,7 +3092,8 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 		let sMin = Infinity;
 		let sMax = -Infinity;
 		let sSum = 0;
-		const IDS = 3000;
+		const IDS = 30000;
+		TH.setMapTheme("christmas");
 		for (let id = 1; id <= IDS; id++) {
 			const l = ZL.lookOfZombie(id);
 			counts[l]++;
@@ -3076,11 +3105,29 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 			if (id > 1 && l === ZL.lookOfZombie(id - 1)) longest = Math.max(longest, ++run);
 			else run = 1;
 		}
+		const dressed = counts.slice(PEOPLE).reduce((a, b) => a + b, 0);
+		const even = (list, total) =>
+			list.every(n => n >= (total / list.length) * 0.8 && n <= (total / list.length) * 1.2);
 		check(
-			counts.every(n => n >= (IDS / N) * 0.8 && n <= (IDS / N) * 1.2) &&
-				tones.every(n => n >= (IDS / ZL.TONES) * 0.8 && n <= (IDS / ZL.TONES) * 1.2),
-			`ids 1..${IDS} spread over the ${N} looks and the ${ZL.TONES} tones within 20 % of even`,
-			`looks ${counts.join("/")}, tones ${tones.join("/")}`,
+			Math.abs(dressed / IDS - ZL.OUTFIT_SHARE) < 0.02 &&
+				even(counts.slice(0, PEOPLE), IDS - dressed) &&
+				even(counts.slice(PEOPLE), dressed) &&
+				even(tones, IDS),
+			`ids 1..${IDS}: ${(ZL.OUTFIT_SHARE * 100).toFixed(0)} % wear the Wardrobe; people, outfits and the ${ZL.TONES} tones each spread within 20 % of even`,
+			`dressed ${((dressed / IDS) * 100).toFixed(1)} %, looks ${counts.join("/")}, tones ${tones.join("/")}`,
+		);
+		TH.setMapTheme("normal");
+		let festive = 0;
+		let plainDressed = 0;
+		for (let id = 1; id <= 3000; id++) {
+			const l = looks[ZL.lookOfZombie(id)];
+			if (l.christmas === true) festive++;
+			else if (l.outfit !== undefined) plainDressed++;
+		}
+		check(
+			festive === 0 && Math.abs(plainDressed / 3000 - ZL.OUTFIT_SHARE) < 0.05,
+			"outside Christmas no walker wears Santa, the elf or the holiday sweater; the same share wears the others",
+			`${festive} festive, ${((plainDressed / 3000) * 100).toFixed(1)} % in the others`,
 		);
 		check(
 			longest <= 6,
@@ -3102,6 +3149,7 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 
 		// -- how a walker is drawn
 		const idOf = (look, tone) => {
+			seasonOf(look);
 			for (let id = 1; id < 20000; id++) {
 				if (ZL.lookOfZombie(id) === look && (tone === undefined || ZL.toneOfZombie(id) === tone)) return id;
 			}
@@ -3151,7 +3199,7 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 			}
 			const stride = Math.sin(0.8);
 			if (
-				lb.Image !== ALL.ids.zombiesB ||
+				lb.Image !== ALL.ids[SHEETS[CS.walkerSheet(look)]] ||
 				lb.ImageRectOffset.X !== col * CELL ||
 				lb.ImageRectOffset.Y !== CS.walkerRow(look, stride) * CELL
 			)
@@ -3168,9 +3216,10 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 		}
 		check(
 			wrong.length === 0,
-			"with the zombie's id a walker is ONE sprite: its look's cell in zombiesB, at its heading and stride, tinted with its tone",
+			"with the zombie's id a walker is ONE sprite: its look's cell in its walker sheet, at its heading and stride, tinted with its tone",
 			wrong.slice(0, 3).join("; "),
 		);
+		TH.setMapTheme("normal");
 		// a hit flashes the same body: the masks are the plain walker's cells, whatever the look
 		const hitD = drawOne(ALL.ids, 1, idOf(3), 1);
 		const maskNames = hitD.labels.map(l => nameOf[l.Image]);
@@ -3212,6 +3261,18 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 			"with no id for zombiesB the walker is the plain walker's cell (the horde is not hidden): same silhouette, still one sprite",
 			`${nameOf[noLook.labels[0].Image]}`,
 		);
+		for (const name of SHEETS.slice(1)) {
+			const look = looks.findIndex((l, i) => SHEETS[CS.walkerSheet(i)] === name && l.christmas !== true);
+			const id = idOf(look, 0);
+			const without = { ...ALL.ids };
+			delete without[name];
+			const d = drawOne(without, 1, id);
+			check(
+				d.frames.length === 1 && nameOf[d.labels[0].Image] === "zombies",
+				`with no id for ${name} its walkers are the plain walker's cell`,
+				`${d.frames.length} sprites, ${nameOf[d.labels[0].Image]}`,
+			);
+		}
 		const plainD = drawOne(ALL.ids, 1, undefined);
 		check(
 			nameOf[plainD.labels[0].Image] === "zombies" &&
@@ -3298,7 +3359,7 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 		const worst = { chars: Infinity, flat: Infinity, night: Infinity, ratio: Infinity, dayRatio: Infinity };
 		const worstOf = {};
 		const withoutLooks = { ...ALL.ids };
-		delete withoutLooks.zombiesB;
+		for (const name of SHEETS) delete withoutLooks[name];
 		for (const kind of grounds) {
 			const p = spotOn(kind);
 			if (p === undefined) {
@@ -3318,10 +3379,19 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 				const body = shot(p, "zombie", "chars", lid);
 				const day = silhouette(ground, body);
 				const dusk = silhouette(darken(ground, MAX_DARK / 2), darken(body, MAX_DARK / 2));
+				// a Christmas outfit is seen on the Christmas ground: its plain walker is measured there too
+				let baseDay = plainDay;
+				let baseDusk = plainDusk;
+				if (looks[look].christmas === true) {
+					const g = shot(p, "zombieShadow", "chars", lid, withoutLooks);
+					const b = shot(p, "zombie", "chars", lid, withoutLooks);
+					baseDay = silhouette(g, b);
+					baseDusk = silhouette(darken(g, MAX_DARK / 2), darken(b, MAX_DARK / 2));
+				}
 				worst.chars = Math.min(worst.chars, day);
-				worst.dayRatio = Math.min(worst.dayRatio, day / plainDay);
+				worst.dayRatio = Math.min(worst.dayRatio, day / baseDay);
 				worst.night = Math.min(worst.night, dusk);
-				worst.ratio = Math.min(worst.ratio, dusk / plainDusk);
+				worst.ratio = Math.min(worst.ratio, dusk / baseDusk);
 				worstOf[looks[look].name] = Math.min(worstOf[looks[look].name] ?? Infinity, day);
 				row.push(`${look}: ${day.toFixed(0)}/${dusk.toFixed(0)}`);
 				const fg = shot(p, "zombieShadow", "town", lid);
@@ -3329,6 +3399,7 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 			}
 			console.log(`       ${row.join("  ")}`);
 		}
+		TH.setMapTheme("normal");
 		console.log("       (the plain walker, then each look, in the darkest tone: ΔE by day / at dusk)");
 		check(
 			worst.chars >= 36 && worst.dayRatio >= 0.85,

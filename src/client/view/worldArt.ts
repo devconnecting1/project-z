@@ -78,8 +78,10 @@ function isCharacterSheet(name: WorldArtName): boolean {
 		name === "zombies" ||
 		name === "zombiesFill" ||
 		name === "zombiesRim" ||
-		// the walkers' looks (ART-18): given up on its own, the walkers then wear the plain walker's cell
+		// the walkers' looks (ART-18, ART-22): each sheet given up on its own, its walkers then wear the plain walker's cell
 		name === "zombiesB" ||
+		name === "zombiesC" ||
+		name === "zombiesD" ||
 		name === "dogs" ||
 		name === "birds" ||
 		name.sub(1, 9) === "survivors" ||

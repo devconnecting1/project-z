@@ -1159,14 +1159,14 @@ function withoutCharacterSheets(fn) {
 
 section(
 	"walkers",
-	"the walkers were people (ART-18): the eight looks in eight facings, big, tones and sizes, the flat reserve",
+	"the walkers were people (ART-18, ART-22): every look in eight facings, big, tones and sizes, the flat reserve",
 	() => {
 		if (ZL === undefined) {
 			console.log("  (this checkout has no walker looks)");
 			return;
 		}
 		const N = ZL.WALKER_LOOK_TABLE.length;
-		const sheet = new Sheet("10b-walkers", "Walkers: eight ex-people, 8 facings, big, tones, sizes");
+		const sheet = new Sheet("10b-walkers", "Walkers: ex-people and Wardrobe outfits, 8 facings, big, tones, sizes");
 		const person = j => idOfLook(j);
 		for (const bands of [false, true]) {
 			sheet.add(
@@ -1196,7 +1196,7 @@ section(
 					drawZombieAt(st, { type: 1, big: true, id: person(i), x, y, angle: 0.8, phase: 0.8 }, shadow),
 				colLabel: i => ZL.WALKER_LOOK_TABLE[i].name,
 			}),
-			"big walkers (1.4x): the same eight people",
+			"big walkers (1.4x): the same looks",
 		);
 		// one person in the six tones, and the eight sizes of one tone: no two zombies are copies
 		const tones = [0, 1, 2, 3, 4, 5].map(t => idOfLook(0, t));
@@ -1235,7 +1235,7 @@ section(
 						drawZombieAt(st, { type: 1, id: person(i), x, y, angle: 0.8, phase: 0.8 }, shadow),
 					colLabel: i => ZL.WALKER_LOOK_TABLE[i].name,
 				}),
-				"the flat reserve (no asset id for the sheets): the same eight people in Frames",
+				"the flat reserve (no asset id for the sheets): the same looks in Frames",
 			);
 		});
 		done(sheet);

@@ -646,7 +646,7 @@ export function survivorParts(outfit, hands, step) {
 		p.box(-13, -4, 3.5, 4, COSTUME_TORN, 5, { flat: true, detail: true });
 	} else if (outfit === 3) {
 		// the cowboy: cream shirt, an open leather vest over the shoulders, a bedroll strapped across the back
-		for (const side of SIDES) p.box(-1, side * 8.5, 13, 11, COWBOY_VEST, 3, { round: 3.5, dome: 0.7 });
+		cowboyVest(p);
 		p.box(-11, 0, 8, 26, COWBOY_ROLL, 4, { round: 4, lift: true });
 		for (const side of SIDES) p.box(-11, side * 6, 9, 2.5, COWBOY_STRAP, 5, { flat: true });
 	} else if (MORE[outfit] !== undefined) {
@@ -676,21 +676,34 @@ function arm(p, o, sf, sl, hf, hl) {
 	p.oval(hf, hl, 8, 8, o.hand, 8, { detail: true, lift: true, dome: 0.7 });
 }
 
+/** the Santa's head and the cowboy's hat, and the cowboy's vest: functions, so their zombie versions reuse them */
+function santaHead(p) {
+	// the beard pokes out ahead of the face, a thin fur brim rings the red cap, and the cap's tip droops back
+	// to the pom-pom: the only survivor whose head has a tail (MON-04)
+	p.oval(8, 0, 8, 11, SANTA_FUR, 9, { dome: 0.6 });
+	p.oval(1, 0, 17, 17, SANTA_FUR, 10, { lift: true, dome: 0.8, ring: true });
+	p.oval(0.5, 0, 13, 13, SANTA_RED, 11, { dome: 0.8 });
+	p.limb(-3, 1.5, -10, 5, 5.5, SANTA_RED, 11);
+	p.oval(-12.5, 6, 7, 7, SANTA_FUR, 12, { lift: true, detail: true });
+}
+
+function cowboyHead(p) {
+	// the brim is wider than the head: that width is the silhouette from above (MON-04)
+	p.oval(1, 0, 23, 23, COWBOY_HAT, 10, { lift: true, dome: 0.5, ring: true });
+	p.oval(0.5, 0, 13, 12, COWBOY_BAND, 11, { dome: 0.4 });
+	p.oval(0.5, 0, 9.5, 9, COWBOY_CROWN, 12, { dome: 0.9 });
+}
+
+function cowboyVest(p) {
+	for (const side of SIDES) p.box(-1, side * 8.5, 13, 11, COWBOY_VEST, 3, { round: 3.5, dome: 0.7 });
+}
+
 /** the head seen from above, or the hat on it: over the arms (a hand passes under a brim, never over a face) */
 function head(p, outfit) {
 	if (outfit === 1) {
-		// the beard pokes out ahead of the face, a thin fur brim rings the red cap, and the cap's tip droops back
-		// to the pom-pom: the only survivor whose head has a tail (MON-04)
-		p.oval(8, 0, 8, 11, SANTA_FUR, 9, { dome: 0.6 });
-		p.oval(1, 0, 17, 17, SANTA_FUR, 10, { lift: true, dome: 0.8, ring: true });
-		p.oval(0.5, 0, 13, 13, SANTA_RED, 11, { dome: 0.8 });
-		p.limb(-3, 1.5, -10, 5, 5.5, SANTA_RED, 11);
-		p.oval(-12.5, 6, 7, 7, SANTA_FUR, 12, { lift: true, detail: true });
+		santaHead(p);
 	} else if (outfit === 3) {
-		// the brim is wider than the head: that width is the silhouette from above (MON-04)
-		p.oval(1, 0, 23, 23, COWBOY_HAT, 10, { lift: true, dome: 0.5, ring: true });
-		p.oval(0.5, 0, 13, 12, COWBOY_BAND, 11, { dome: 0.4 });
-		p.oval(0.5, 0, 9.5, 9, COWBOY_CROWN, 12, { dome: 0.9 });
+		cowboyHead(p);
 	} else if (outfit === 2) {
 		// a green-painted face under a shock of dark hair: the costume's head, not a zombie's bare scalp
 		p.oval(1.5, 0, 16, 16, COSTUME_SKIN, 10, { lift: true, ring: true });
@@ -1094,8 +1107,9 @@ const WALKER_DRESS = {
  * checks it texel by texel at every heading.
  */
 export function walkerParts(look, step) {
-	const p = new Parts();
 	const L = walkerLooks().WALKER_LOOK_TABLE[look];
+	if (L.outfit !== undefined) return outfitWalkerParts(L, look, step);
+	const p = new Parts();
 	const dress = WALKER_DRESS[L.name];
 	const skin = rampOf(L.skin);
 	const head = rampOf(L.head);
@@ -1140,6 +1154,162 @@ export function walkerParts(look, step) {
 		for (const side of SIDES) p.oval(1, side * 4.8, 4, 3.2, hair, 6, { detail: true });
 	}
 	p.box(12, 0, 3, 6, BLOOD, 6, { flat: true, detail: true });
+	return p.list;
+}
+
+// ---------------------------------------------------------------- the Wardrobe, zombified (ART-22)
+
+/** grime, what days of lying in the street do to any colour */
+const GRIME = [92, 90, 70];
+/** the brightest channel a zombie's clothes keep: white on a survivor is dirty beige on the dead (LEG-03) */
+const DIRTY_MAX = 168;
+/** and the brightest a blue keeps */
+const NAVY_MAX = 74;
+
+/**
+ * A survivor's colour as the dead wear it: mixed with grime, a blue darkened to navy (a faint one to weathered grey:
+ * bright blue is the survivor's, ART-18) and nothing left near white. Greens, reds, yellows and browns keep their hue,
+ * so the outfit still reads.
+ */
+export function zombify(c) {
+	let [r, g, b] = mixc(c, GRIME, 0.22);
+	const mx = Math.max(r, g, b);
+	const d = mx - Math.min(r, g, b);
+	if (d > 0 && mx > 0 && d / mx > 0.1) {
+		const h = ((mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360;
+		if (h >= 175 && h <= 285) {
+			if (d / mx > 0.3) {
+				// a strong blue (a uniform, denim) goes to a dark navy, too dim to be taken for the survivor's
+				const k = Math.min(1, NAVY_MAX / mx);
+				[r, g, b] = [r * k, g * k, b * k];
+			} else {
+				const lum = 0.3 * r + 0.59 * g + 0.11 * b;
+				[r, g, b] = [lum, lum * 1.01, lum * 0.93];
+			}
+		}
+	}
+	const k = Math.min(1, DIRTY_MAX / Math.max(r, g, b));
+	return [Math.round(r * k), Math.round(g * k), Math.round(b * k)];
+}
+
+const dirtied = new Map();
+const dirtyRamp = ramp => {
+	let out = dirtied.get(ramp);
+	if (out === undefined) dirtied.set(ramp, (out = rampOf(zombify(ramp.base))));
+	return out;
+};
+
+/** what an outfit wears on the chest and shoulders (Santa and the cowboy are drawn inline for the survivors) */
+function wornBody(p, outfit) {
+	if (outfit === 1) {
+		// the fur collar and the black belt with its buckle: the sack stays behind (no zombie carries one)
+		p.box(5, 0, 4, 22, SANTA_FUR, 3, { round: 2, dome: 0.8 });
+		p.box(-2, 0, 3, 28, ELF_BELT, 4, { flat: true });
+		p.box(-2, 0, 3.5, 4, BADGE, 5, { round: 1, flat: true, detail: true });
+	} else if (outfit === 3) {
+		cowboyVest(p);
+	} else {
+		MORE[outfit].body(p);
+	}
+}
+
+/** how far down the arm each outfit's sleeve goes (0..1): a tee's stub to a protective suit's whole arm */
+const ZOMBIE_SLEEVES = {
+	1: 0.74, // Santa
+	3: 0.52, // Cowboy, rolled up
+	4: 0.8, // Firefighter
+	5: 0.45, // Police officer
+	6: 0.28, // Medic
+	7: 0.52, // Mechanic
+	8: 0.62, // Soldier
+	9: 0.85, // Hazmat
+	10: 0.74, // Hunter
+	11: 0.25, // Builder
+	12: 0.6, // Chef
+	13: 0.76, // Biker
+	14: 0.8, // Scientist
+	15: 0.25, // Farmer
+	16: 0.62, // Lumberjack
+	17: 0.45, // Mail carrier
+	18: 0.5, // Prisoner
+	19: 0.76, // Pilot
+	20: 0.7, // Wanderer
+	21: 0.8, // Veteran
+	22: 0.7, // Elf
+	23: 0.76, // Holiday sweater
+};
+/** where the hat ends up on the walker's head, along the heading: pushed back, so the rotting face shows ahead */
+const HAT_F = 0.5;
+/** the widest a hat stays on the dead: the walker's head is 16 x 15 */
+const HAT_MAX = 15.5;
+/** radians the hat sits askew */
+const HAT_ASKEW = 0.22;
+
+/**
+ * A Wardrobe outfit (shared/data/cosmetics.ts OutfitLook) on a walker: the plain walker's silhouette -- arms reaching,
+ * no backpack, the grey-green skin, bloodied hands and mouth -- in the outfit's own clothes and hat, the survivor's own
+ * shapes dirtied (`zombify`), one sleeve ripped, the hat knocked back and askew. `L` is its row of the looks table
+ * (cloth: the torso and the sleeves), `look` picks which side is torn.
+ */
+function outfitWalkerParts(L, look, step) {
+	const o = L.outfit;
+	const wear = OUTFIT[o];
+	const p = new Parts();
+	const skin = rampOf(L.skin);
+	const head = rampOf(L.head);
+	const cloth = rampOf(L.cloth);
+	const lurch = step * 0.1;
+	const torn = look % 2 === 0 ? -1 : 1;
+	for (const side of SIDES) {
+		const sway = step * side;
+		const f1 = 27 - sway * 3;
+		const l1 = side * (10.5 + lurch * 6);
+		p.box(step * 7 * side, side * 7, 9, 7, dirtyRamp(wear.boots), 0, { round: 3, dome: 0.5 });
+		p.limb(1, side * 11.5, f1, l1, 6.5, skin, 6, { dome: 0.7 });
+		const along = t => [1 + (f1 - 1) * t, side * 11.5 + (l1 - side * 11.5) * t];
+		const reach = ZOMBIE_SLEEVES[o] * (side === torn ? 0.45 : 1);
+		const stub = along(reach);
+		p.limb(1, side * 11.5, stub[0], stub[1], 6.5, cloth, 6, { dome: 0.7 });
+		if (wear.cuff !== undefined && side !== torn) {
+			const a = along(reach - 0.14);
+			p.limb(a[0], a[1], stub[0], stub[1], 6.5, dirtyRamp(wear.cuff), 6, { dome: 0.7 });
+		}
+		p.box(29 - sway * 3, side * 10.5, 4, 6.5, BLOOD, 7, { flat: true, detail: true });
+	}
+	p.box(-1, 0, 15, 29, cloth, 2, { round: 7, dome: 0.85, tilt: lurch, main: true });
+	// what it wears in front; what it carried on the back stays behind (P3: no zombie carries a pack)
+	const worn = new Parts();
+	wornBody(worn, o);
+	for (const part of worn.list) {
+		if (part.f > -9) p.list.push({ ...part, f: part.f - 1, ramp: dirtyRamp(part.ramp) });
+	}
+	p.box(-4, -torn * 9, 7, 6, skin, 5, { round: 2, flat: true, detail: true });
+	p.oval(2, torn * 8, 6, 6, BLOOD, 5, { flat: true, detail: true });
+	// the head, then the hat: the survivor's own, shrunk to fit, pushed back and askew
+	p.oval(5, 0, 16, 15, head, 8, { lift: true, ring: true });
+	const hat = new Parts();
+	if (o === 1) santaHead(hat);
+	else if (o === 3) cowboyHead(hat);
+	else MORE[o].head(hat);
+	const k = Math.min(0.85, HAT_MAX / Math.max(...hat.list.map(q => q.w)));
+	const tilt = HAT_ASKEW * torn;
+	const c = Math.cos(tilt);
+	const s = Math.sin(tilt);
+	for (const part of hat.list) {
+		const df = (part.f - 1) * k;
+		const dl = part.l * k;
+		p.list.push({
+			...part,
+			f: HAT_F + df * c - dl * s,
+			l: torn + df * s + dl * c,
+			w: part.w * k,
+			h: part.h * k,
+			round: part.round * k,
+			tilt: part.tilt + tilt,
+			ramp: part.ramp === SKIN ? head : dirtyRamp(part.ramp),
+		});
+	}
+	p.box(12, 0, 3, 6, BLOOD, 14, { flat: true, detail: true });
 	return p.list;
 }
 
