@@ -27,7 +27,9 @@
  *                                forged pointer, a store that cannot be read: solo); only members get in, a stranger is
  *                                kicked; each member's first load is a new life, once; THE GATHERING: every member's
  *                                first body enters beside ONE spawn point, no two overlapping, a return enters by the
- *                                usual rule; the town falls: the room ends and everybody goes home.
+ *                                usual rule; the town falls: the room ends and everybody goes home; THE START (MP-34):
+ *                                nobody enters while the members are waited for (at most GATHER_WAIT_S) and the countdown
+ *                                runs, a room of one only counts down.
  *   5. THE ROBLOX SIDE           server/rooms/roomsHost.ts with fake services: the remote in Net, the flood accounting
  *                                FIRST, malformed counted, the bucket, Studio, the plugs into the match and MP hosts.
  *   6. THE REAL SERVER           server/main.server.ts on a fake Roblox: a member of a room is not let into the city nor
@@ -128,6 +130,8 @@ globalThis.warn = (...a) => {
 	if (VERBOSE) console.log("        [warn]", line);
 };
 globalThis.tostring = v => String(v);
+// Luau's tonumber (the client and the tests read the match start with it, MP-34)
+globalThis.tonumber = v => (Number.isFinite(Number(v)) ? Number(v) : undefined);
 globalThis.pcall = (fn, ...args) => {
 	try {
 		return [true, fn(...args)];
@@ -1275,6 +1279,8 @@ section(
 
 function makeMatch(world, opts = {}) {
 	const out = { kicks: [], notices: [], homes: [], prepared: [], ended: [], lines: [], players: [], waits: 0 };
+	/** what the match published for the clients (MATCH_START_ATTRIBUTE), every change */
+	out.published = [];
 	const store = new S.RoomStore(hashPort(world.hash), sortedPort(world.sorted), () => clockNow);
 	out.seed = 1234;
 	out.match = new RM.RoomMatch({
@@ -1288,6 +1294,8 @@ function makeMatch(world, opts = {}) {
 			out.waits += 1;
 			clockNow += s;
 		},
+		serverTime: () => clockNow,
+		publish: value => out.published.push(value),
 		players: () => out.players,
 		kick: (p, message) => out.kicks.push({ userId: p.UserId, message }),
 		joinData: p => p._join,
@@ -1457,6 +1465,98 @@ section("4) the match server: who it is, who gets in, the new life, THE GATHERIN
 	);
 	void extra;
 
+	// THE START (MP-34): who has arrived, the wait, the countdown
+	const MW = require(join(SRC, "shared/match/matchWire.ts"));
+	const now = s => MW.readMatchStart(s.published.at(-1));
+	const arriving = () => {
+		const s = makeMatch(world, { psid: "PSID-1", townWorld: town });
+		s.players.push({ ...una }, { ...vic });
+		return s;
+	};
+	const s1 = arriving();
+	check(
+		s1.published.at(-1) === "check" && !s1.match.gathering(),
+		'a reserved server says "check" until it knows whether a room started it',
+	);
+	s1.match.resolve();
+	check(
+		now(s1).phase === "wait" && now(s1).ready === 0 && now(s1).members === 2 && s1.match.gathering(),
+		"a room's match: waiting for its 2 members, nobody may enter yet",
+		s1.published.at(-1),
+	);
+	check(
+		Math.abs(now(s1).at - clockNow - MW.GATHER_WAIT_S) < 1e-6,
+		`...at most ${MW.GATHER_WAIT_S} s, on the server's clock`,
+	);
+	s1.match.ready(s1.players[0]);
+	check(now(s1).phase === "wait" && now(s1).ready === 1, "one member loaded: 1 / 2");
+	s1.players.push({ UserId: 999, Name: "Sly", _join: {} });
+	s1.match.ready(s1.players[2]);
+	check(now(s1).phase === "wait" && now(s1).ready === 1, 'a stranger\'s "ready" counts for nothing');
+	s1.match.ready(s1.players[1]);
+	check(
+		now(s1).phase === "count" &&
+			now(s1).ready === 2 &&
+			Math.abs(now(s1).at - clockNow - MW.MATCH_COUNTDOWN_S) < 1e-6,
+		`every member loaded: the countdown of ${MW.MATCH_COUNTDOWN_S} s starts at once`,
+		s1.published.at(-1),
+	);
+	check(s1.match.gathering(), "...nobody enters during the countdown either");
+	run(world, MW.MATCH_COUNTDOWN_S + 0.5);
+	check(
+		s1.published.at(-1) === "go" && !s1.match.gathering(),
+		"at zero the match starts: everybody may enter, and it stays started",
+	);
+	s1.match.playerLeft(s1.players[0]);
+	s1.match.ready(s1.players[0]);
+	check(s1.published.at(-1) === "go", "a member who drops and comes back goes straight in (no second wait)");
+
+	const s2 = arriving();
+	s2.match.resolve();
+	s2.match.ready(s2.players[0]);
+	s2.match.playerLeft(s2.players[0]);
+	check(now(s2).phase === "wait" && now(s2).ready === 0, "a member who drops while waited for is waited for again");
+	s2.match.ready(s2.players[0]);
+	run(world, MW.GATHER_WAIT_S - 1);
+	check(now(s2).phase === "wait", "a member who has not arrived: still waited for just under the limit");
+	run(world, 1.5);
+	check(
+		now(s2).phase === "count" && now(s2).ready === 1,
+		`a member who never arrives: after ${MW.GATHER_WAIT_S} s the countdown starts without them`,
+		s2.published.at(-1),
+	);
+	run(world, MW.MATCH_COUNTDOWN_S + 0.5);
+	check(s2.published.at(-1) === "go" && !s2.match.gathering(), "...and the match starts");
+
+	const oneId = "solo0123456789ABCDEF";
+	const loneRec = { ...rec, id: oneId, psid: "PSID-LONE", members: [rec.members[0]] };
+	world.hash.SetAsync(`r_${oneId}`, loneRec, 300);
+	world.hash.SetAsync("m_PSID-LONE", oneId, 300);
+	const s3 = makeMatch(world, { psid: "PSID-LONE", townWorld: town });
+	s3.players.push({ ...una });
+	s3.match.resolve();
+	s3.match.ready(s3.players[0]);
+	check(
+		now(s3).phase === "count" && now(s3).members === 1,
+		"a room of one: no waiting for anybody, only the countdown",
+		s3.published.at(-1),
+	);
+	check(
+		solo.published.at(-1) === "solo" && !solo.match.gathering(),
+		'a town of one\'s own (where a room of one goes): "solo", and nobody is held',
+	);
+	const lobbyMatch = makeMatch(world, { reserved: false, psid: "" });
+	check(
+		lobbyMatch.published.length === 0 && !lobbyMatch.match.gathering(),
+		"a public server: nothing published (the title screen, as always)",
+	);
+	check(
+		MW.readMatchStart("wait:1") === undefined &&
+			MW.readMatchStart("count:a:2:3") === undefined &&
+			MW.readMatchStart(7) === undefined,
+		"a shape the client does not know is read as nothing",
+	);
+
 	// the end
 	m.seed = 5678;
 	m.match.tick();
@@ -1598,6 +1698,7 @@ section(
 				Players,
 				RunService: { Heartbeat: new Signal() },
 				HttpService: { GenerateGUID: () => guid() },
+				Workspace: Object.assign(new Inst("Workspace"), { GetServerTimeNow: () => clockNow }),
 				TeleportService: {
 					TeleportInitFailed: new Signal(),
 					ReserveServerAsync: () => ["ACCESS-SECRET-X", "PSID-X"],
@@ -1795,7 +1896,6 @@ section(
 				PlaceVersion: 1,
 				BindToClose: () => {},
 			};
-			globalThis.tonumber = v => (Number.isFinite(Number(v)) ? Number(v) : undefined);
 			globalThis.$tuple = (...a) => a[0];
 			globalThis.utf8 = { len: s => [Array.from(String(s)).length], offset: (s, n) => n };
 			globalThis.string = {
@@ -1965,6 +2065,19 @@ section(
 		);
 		const cy = match.join(72002, "Cy");
 		match.run(1);
+		// MP-34: the match starts for both at once, after both have loaded and the countdown
+		const MW = require(join(SRC, "shared/match/matchWire.ts"));
+		const start = () => String(match.Workspace.GetAttribute("pz_match_start"));
+		check(start().startsWith("wait:0:2:"), "the arrivals read: waiting for 2 members", start());
+		match.remote("Match").OnServerEvent.Fire(bo, { k: "ready" });
+		match.run(0.5);
+		check(start().startsWith("wait:1:2:"), "Bo's client has loaded: 1 / 2", start());
+		check(match.enter(bo) === undefined, "nobody is let into the town before the match starts");
+		match.remote("Match").OnServerEvent.Fire(cy, { k: "ready" });
+		match.run(0.5);
+		check(start().startsWith("count:2:2:"), "both loaded: the countdown", start());
+		match.run(MW.MATCH_COUNTDOWN_S + 0.5);
+		check(start() === "go", "the match starts", start());
 		const sbo = match.enter(bo);
 		const scy = match.enter(cy);
 		check(match.host.simulation.clock.day === 1, "the town opens on DAY 1 (never a member's life day)");

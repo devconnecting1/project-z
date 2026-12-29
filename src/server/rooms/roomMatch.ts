@@ -17,6 +17,15 @@
  * a private group". Capacity = the members; a member who dropped may come back (the lobby finds the way through
  * `u_<userId>`); nobody else, ever -- no late join (§8.2).
  *
+ * THE START (MP-34). The match does not begin member by member: from the moment the room is known, the server waits
+ * for every member's client to say it has loaded (`ready`, the Match remote), at most GATHER_WAIT_S -- a member who
+ * never arrives does not hold the others --, then counts MATCH_COUNTDOWN_S down. Until then nobody enters the town
+ * (`gathering`, server/match/matchHost.ts `admits`). The state goes out as one Workspace attribute
+ * (shared/match/matchWire.ts MATCH_START_ATTRIBUTE) with server times, so every client shows the same clock. Once
+ * started, it stays started: a late or returning member goes straight in. A room of ONE never gets here: it takes the
+ * Play solo route to a town of its own (server/rooms/roomLobby.ts `solo`), where there is nobody to wait for and nothing
+ * to hold -- the server only says "solo", and the client counts down by itself.
+ *
  * THE TOWN. New, DAY 1 (server/match/matchHost.ts settles it on day 1 for a room), and each member's first load here is
  * a NEW LIFE (New game: level, skills, coins and packs stay; §8.1) -- `arrivalLife`, asked by server/net/mpHost.ts
  * `adopt` before the LoadAck shows the save.
@@ -28,7 +37,7 @@
  * the public lobby, where the rooms are made, never a new town to restart in).
  */
 import { PlayerSaveData, SAVE_LIMITS } from "shared/game/save";
-import { HOME_TRIP_S } from "shared/match/matchWire";
+import { GATHER_WAIT_S, HOME_TRIP_S, MATCH_COUNTDOWN_S, MatchStart, writeMatchStart } from "shared/match/matchWire";
 import { PLAYER_RADIUS } from "shared/game/physics";
 import type { WorldData } from "shared/game/world";
 import { TripAudit } from "../match/rules";
@@ -78,6 +87,10 @@ export interface RoomMatchHost {
 	delay: (seconds: number, fn: () => void) => void;
 	/** task.wait (it yields in the game; a test's advances its clock) */
 	wait: (seconds: number) => void;
+	/** Workspace:GetServerTimeNow(), the clock the clients share */
+	serverTime: () => number;
+	/** the match start's state for the clients (MATCH_START_ATTRIBUTE); undefined takes it away */
+	publish: (value: string | undefined) => void;
 	players: () => Array<Player>;
 	kick: (player: Player, message: string) => void;
 	/** Player:GetJoinData() (only to log an arrival) */
@@ -118,6 +131,12 @@ export class RoomMatch {
 	private renewAt = -math.huge;
 	private userAt = -math.huge;
 	private over = false;
+	/** MP-34: where the start stands; undefined until this server is known to be a room's match */
+	private phase?: "wait" | "count" | "go";
+	/** members whose client has loaded and is on this server */
+	private readonly loaded = new Set<number>();
+	/** GetServerTimeNow() when the wait gives up, then when the countdown ends */
+	private startAt = 0;
 	/** a solo or private server's town fell and everybody is on the way home (`townFell`) */
 	private homeBound = false;
 	/** strangers kicked, since boot */
@@ -126,7 +145,15 @@ export class RoomMatch {
 	constructor(host: RoomMatchHost) {
 		this.host = host;
 		// not a reserved server, or no store to ask: a solo town (or not a town of anybody's) at once
-		if (!host.reserved || host.store === undefined || host.psid === "") this.answer = "solo";
+		if (!host.reserved) {
+			this.answer = "solo";
+		} else if (host.store === undefined || host.psid === "") {
+			this.answer = "solo";
+			this.publishPhase("solo");
+		} else {
+			// a reserved server still to be told: a survivor arriving waits for the answer, not on the title screen
+			this.publishPhase("check");
+		}
 	}
 
 	/** "room", "solo", or undefined while the record is being read */
@@ -187,7 +214,83 @@ export class RoomMatch {
 	private settle(answer: "room" | "solo", detail: string): void {
 		this.answer = answer;
 		this.host.audit.add({ t: this.host.clock(), userId: 0, route: "room", what: `match ${answer}`, detail });
-		if (answer === "room") this.strangerSweep();
+		if (answer === "room") {
+			this.strangerSweep();
+			this.gather();
+		} else {
+			this.publishPhase("solo");
+		}
+	}
+
+	/** is the room's match still waiting or counting down? (nobody enters the town meanwhile) */
+	gathering(): boolean {
+		return this.answer === "room" && this.phase !== "go";
+	}
+
+	/** `player`'s client has loaded and waits for the start (the Match remote's "ready"; before the room is known too) */
+	ready(player: Player): void {
+		this.loaded.add(player.UserId);
+		this.evaluate();
+	}
+
+	/** the room is known: wait for its members, at most GATHER_WAIT_S */
+	private gather(): void {
+		this.phase = "wait";
+		this.startAt = this.host.serverTime() + GATHER_WAIT_S;
+		this.host.delay(GATHER_WAIT_S, () => this.countDown("the wait ran out"));
+		this.evaluate();
+	}
+
+	/** members here with a loaded client */
+	private readyHere(): number {
+		let n = 0;
+		for (const p of this.host.players()) {
+			if (this.members.has(p.UserId) && this.loaded.has(p.UserId)) n += 1;
+		}
+		return n;
+	}
+
+	/** while waiting: everybody here starts the countdown, else the clients hear how many are */
+	private evaluate(): void {
+		if (this.phase !== "wait") return;
+		if (this.readyHere() >= this.members.size()) this.countDown("every member is here");
+		else this.publishStart();
+	}
+
+	private countDown(why: string): void {
+		if (this.phase !== "wait" || this.over) return;
+		const h = this.host;
+		this.phase = "count";
+		this.startAt = h.serverTime() + MATCH_COUNTDOWN_S;
+		h.audit.add({
+			t: h.clock(),
+			userId: 0,
+			route: "room",
+			what: "countdown",
+			detail: `${this.room!.id} ${this.readyHere()}/${this.members.size()} (${why})`,
+		});
+		this.publishStart();
+		h.delay(MATCH_COUNTDOWN_S, () => {
+			this.phase = "go";
+			h.audit.add({ t: h.clock(), userId: 0, route: "room", what: "match go", detail: this.room!.id });
+			this.publishStart();
+		});
+	}
+
+	/** a state with nothing to count */
+	private publishPhase(phase: "check" | "solo"): void {
+		this.host.publish(writeMatchStart({ phase, ready: 0, members: 0, at: 0 }));
+	}
+
+	private publishStart(): void {
+		if (this.phase === undefined) return;
+		const s: MatchStart = {
+			phase: this.phase,
+			ready: this.readyHere(),
+			members: this.members.size(),
+			at: this.startAt,
+		};
+		this.host.publish(writeMatchStart(s));
 	}
 
 	/**
@@ -292,6 +395,8 @@ export class RoomMatch {
 
 	playerLeft(player: Player): void {
 		this.looked.delete(player);
+		// a member who drops while the others wait is waited for again (their new client says "ready" itself)
+		if (this.loaded.delete(player.UserId) && this.phase === "wait") this.publishStart();
 	}
 
 	/** every second: strangers, the record kept alive, and the town's fall */
