@@ -66,21 +66,24 @@
 			"name": "musicCombat",
 			"file": "banks/musicCombat.wav",
 			"seconds": 45,
-			"sha1": "b9b85a6cc4fd0d2f4b44316a6e003aeb991bf7e4",
+			"sha1": "4b81c0a80e753eb2839477f02d3052e98e9c6523",
+			"channels": 2,
 			"music": true
 		},
 		{
 			"name": "musicCombatHigh",
 			"file": "banks/musicCombatHigh.wav",
 			"seconds": 45,
-			"sha1": "f9f6ad1226b3e1ef4aaa48d808bfe60459d30b49",
+			"sha1": "6e55994cb1a7b76dd6b02186f3589b3ec95fddb8",
+			"channels": 2,
 			"music": true
 		},
 		{
 			"name": "musicBoss",
 			"file": "banks/musicBoss.wav",
-			"seconds": 54.857,
-			"sha1": "360c4ec5ba287a3822f213f12505869111321a4e",
+			"seconds": 51.2,
+			"sha1": "5625aab9e1a6ecb18a198ba64f1b5cf3f3dc6d16",
+			"channels": 2,
 			"music": true
 		},
 		{
@@ -96,6 +99,30 @@
 			"file": "banks/musicTitleXmas.wav",
 			"seconds": 76.8,
 			"sha1": "715ad6cd5c53d9bc58283aaf5b2a6cd8c3425698",
+			"music": true
+		},
+		{
+			"name": "musicNightCalm",
+			"file": "banks/musicNightCalm.wav",
+			"seconds": 64,
+			"sha1": "57cc7fe540ab3e2522eb0492ad3525e18000d7a9",
+			"channels": 2,
+			"music": true
+		},
+		{
+			"name": "musicDawn",
+			"file": "banks/musicDawn.wav",
+			"seconds": 72,
+			"sha1": "f36d06e63c37c6cc220b274c532339b4c19aa83a",
+			"channels": 2,
+			"music": true
+		},
+		{
+			"name": "musicDawnXmas",
+			"file": "banks/musicDawnXmas.wav",
+			"seconds": 57.6,
+			"sha1": "48eb979d62004c35cdb2e82510e6424f46c96d33",
+			"channels": 2,
 			"music": true
 		}
 	],
@@ -1564,7 +1591,7 @@
 			"volume": 0.42,
 			"pitchMin": 1,
 			"pitchMax": 1,
-			"why": "combat, first layer: bass pulse in eighths, kick and hats, a dark pad (A minor, 128 bpm)",
+			"why": "combat, first layer: low strings in eighths, bass, war drums, a dark pad (A minor, 128 bpm)",
 			"takes": [
 				{
 					"startAt": 0,
@@ -1574,8 +1601,8 @@
 			"metrics": [
 				{
 					"seconds": 45,
-					"lufs": -19.8,
-					"truePeak": -2.8
+					"lufs": -19.4,
+					"truePeak": -4.08
 				}
 			],
 			"loopStart": 0,
@@ -1588,7 +1615,7 @@
 			"volume": 0.42,
 			"pitchMin": 1,
 			"pitchMax": 1,
-			"why": "combat, second layer in sync: the melody, the snare and a fast arpeggio",
+			"why": "combat, second layer in sync: snare, running strings, horns and choir",
 			"takes": [
 				{
 					"startAt": 0,
@@ -1598,8 +1625,8 @@
 			"metrics": [
 				{
 					"seconds": 45,
-					"lufs": -22.7,
-					"truePeak": -7.5
+					"lufs": -18.2,
+					"truePeak": -4.63
 				}
 			],
 			"loopStart": 0,
@@ -1612,22 +1639,22 @@
 			"volume": 0.45,
 			"pitchMin": 1,
 			"pitchMax": 1,
-			"why": "boss: a galloping saw bass, four on the floor, a falling motif on the tritone (140 bpm)",
+			"why": "boss: galloping low strings, war drums, horns on the tritone, choir shouts (150 bpm)",
 			"takes": [
 				{
 					"startAt": 0,
-					"maxPlay": 54.857156
+					"maxPlay": 51.2
 				}
 			],
 			"metrics": [
 				{
-					"seconds": 54.857156,
-					"lufs": -16.8,
-					"truePeak": -1.05
+					"seconds": 51.2,
+					"lufs": -16,
+					"truePeak": -1.59
 				}
 			],
 			"loopStart": 0,
-			"loopEnd": 54.857156
+			"loopEnd": 51.2
 		},
 		"musicTitle": {
 			"bank": "musicTitle",
@@ -1676,6 +1703,78 @@
 			],
 			"loopStart": 0,
 			"loopEnd": 76.8
+		},
+		"musicNightCalm": {
+			"bank": "musicNightCalm",
+			"category": "music",
+			"target": -16,
+			"volume": 0.45,
+			"pitchMin": 1,
+			"pitchMax": 1,
+			"why": "quiet night: a low drone, the wind, a far harp and a three-note call (60 bpm, -20 LUFS)",
+			"takes": [
+				{
+					"startAt": 0,
+					"maxPlay": 64
+				}
+			],
+			"metrics": [
+				{
+					"seconds": 64,
+					"lufs": -20,
+					"truePeak": -6.48
+				}
+			],
+			"loopStart": 0,
+			"loopEnd": 64
+		},
+		"musicDawn": {
+			"bank": "musicDawn",
+			"category": "music",
+			"target": -16,
+			"volume": 0.45,
+			"pitchMin": 1,
+			"pitchMax": 1,
+			"why": "dawn: harp, warm strings, a wooden flute and the music box (C major, 80 bpm, -19 LUFS)",
+			"takes": [
+				{
+					"startAt": 0,
+					"maxPlay": 72
+				}
+			],
+			"metrics": [
+				{
+					"seconds": 72,
+					"lufs": -19,
+					"truePeak": -4.05
+				}
+			],
+			"loopStart": 0,
+			"loopEnd": 72
+		},
+		"musicDawnXmas": {
+			"bank": "musicDawnXmas",
+			"category": "music",
+			"target": -16,
+			"volume": 0.32,
+			"pitchMin": 1,
+			"pitchMax": 1,
+			"why": "dawn at Christmas: a waltz on the music box with sleigh bells, horns and choir",
+			"takes": [
+				{
+					"startAt": 0,
+					"maxPlay": 57.6
+				}
+			],
+			"metrics": [
+				{
+					"seconds": 57.6,
+					"lufs": -16,
+					"truePeak": -1.25
+				}
+			],
+			"loopStart": 0,
+			"loopEnd": 57.6
 		}
 	}
 }

@@ -3,28 +3,31 @@
 		"name": "musicCombat",
 		"file": "banks/musicCombat.wav",
 		"seconds": 45,
+		"channels": 2,
 		"volume": 0.42,
-		"why": "combat, first layer: bass pulse in eighths, kick and hats, a dark pad (A minor, 128 bpm)",
-		"lufs": -19.8,
-		"truePeak": -2.8
+		"why": "combat, first layer: low strings in eighths, bass, war drums, a dark pad (A minor, 128 bpm)",
+		"lufs": -19.4,
+		"truePeak": -4.08
 	},
 	{
 		"name": "musicCombatHigh",
 		"file": "banks/musicCombatHigh.wav",
 		"seconds": 45,
+		"channels": 2,
 		"volume": 0.42,
-		"why": "combat, second layer in sync: the melody, the snare and a fast arpeggio",
-		"lufs": -22.7,
-		"truePeak": -7.5
+		"why": "combat, second layer in sync: snare, running strings, horns and choir",
+		"lufs": -18.2,
+		"truePeak": -4.63
 	},
 	{
 		"name": "musicBoss",
 		"file": "banks/musicBoss.wav",
-		"seconds": 54.857156,
+		"seconds": 51.2,
+		"channels": 2,
 		"volume": 0.45,
-		"why": "boss: a galloping saw bass, four on the floor, a falling motif on the tritone (140 bpm)",
-		"lufs": -16.8,
-		"truePeak": -1.05
+		"why": "boss: galloping low strings, war drums, horns on the tritone, choir shouts (150 bpm)",
+		"lufs": -16,
+		"truePeak": -1.59
 	},
 	{
 		"name": "musicTitle",
@@ -44,5 +47,35 @@
 		"why": "title screen at Christmas: the sleigh bells, in sync with the theme (TEM-01)",
 		"lufs": -40.3,
 		"truePeak": -19.91
+	},
+	{
+		"name": "musicNightCalm",
+		"file": "banks/musicNightCalm.wav",
+		"seconds": 64,
+		"channels": 2,
+		"volume": 0.45,
+		"why": "quiet night: a low drone, the wind, a far harp and a three-note call (60 bpm, -20 LUFS)",
+		"lufs": -20,
+		"truePeak": -6.48
+	},
+	{
+		"name": "musicDawn",
+		"file": "banks/musicDawn.wav",
+		"seconds": 72,
+		"channels": 2,
+		"volume": 0.45,
+		"why": "dawn: harp, warm strings, a wooden flute and the music box (C major, 80 bpm, -19 LUFS)",
+		"lufs": -19,
+		"truePeak": -4.05
+	},
+	{
+		"name": "musicDawnXmas",
+		"file": "banks/musicDawnXmas.wav",
+		"seconds": 57.6,
+		"channels": 2,
+		"volume": 0.32,
+		"why": "dawn at Christmas: a waltz on the music box with sleigh bells, horns and choir",
+		"lufs": -16,
+		"truePeak": -1.25
 	}
 ]
