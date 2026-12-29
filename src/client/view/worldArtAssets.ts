@@ -665,9 +665,9 @@ export const WORLD_ART: Record<WorldArtName, WorldArtAsset> = {
 	/** sheet: walkers, the ex-people: 8 looks (office worker, nurse, police officer, firefighter, cook, hoodie, mechanic, t-shirt) x 3 strides, the plain walker's silhouette cell by cell, so zombiesFill / zombiesRim rows 0-2 are their masks (ART-18) */
 	zombiesB: { id: "rbxassetid://137346375264906", w: 768, h: 576 },
 	/** sheet: walkers in the Wardrobe's outfits, zombified (Santa to Lumberjack): 14 looks x 3 strides, the plain walker's silhouette cell by cell (ART-22) */
-	zombiesC: { id: "", w: 768, h: 1008 },
+	zombiesC: { id: "rbxassetid://77718298275487", w: 768, h: 1008 },
 	/** sheet: walkers in the Wardrobe's outfits, zombified (Mail carrier to Holiday sweater): 8 looks x 3 strides, the plain walker's silhouette cell by cell (ART-22) */
-	zombiesD: { id: "", w: 768, h: 576 },
+	zombiesD: { id: "rbxassetid://137026067737653", w: 768, h: 576 },
 	/** sheet: pets: Carolina, Malamute, Doberman x 3 trot strides + 3 tail wags (ART-11) */
 	dogs: { id: "rbxassetid://73455816169773", w: 576, h: 324 },
 	/** sheet: pets: Pigeon, White pigeon, Eagle x landed + 4 wing spreads (ART-11) */
