@@ -184,14 +184,14 @@ jobs:
       - name: World design rules over 60 more towns, and `also` beside them (npm run validate:world)
         env:
           SWEEP_BASE: ${{ matrix.base }}
-          ALSO: ${{ matrix.also }}
+          BUILD_CHECK: ${{ matrix.also }}
         run: |
-          read -ra also <<< "$ALSO"
+          read -ra args <<< "$BUILD_CHECK"
           npm run validate:world -- --sweep 60 --sweep-base "$SWEEP_BASE" > sweep.log 2>&1 &
           sweep=$!
           status=0
-          echo "::group::npm run validate:world -- $ALSO"
-          npm run validate:world -- "${also[@]}" || { status=1; echo "::error::validate:world -- $ALSO failed"; }
+          echo "::group::npm run validate:world -- $BUILD_CHECK"
+          npm run validate:world -- "${args[@]}" || { status=1; echo "::error::validate:world -- $BUILD_CHECK failed"; }
           echo "::endgroup::"
           wait "$sweep" || { status=1; echo "::error::validate:world -- --sweep 60 --sweep-base $SWEEP_BASE failed"; }
           cat sweep.log
