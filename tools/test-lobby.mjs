@@ -1155,8 +1155,8 @@ check("nenhuma faixa opaca cortando a cidade no topo", lobbyRoot().FindFirstChil
 	}
 	setScreen(1120, 630);
 	check(
-		"...cada texel um numero inteiro de pixels de tela, dentro da caixa do titulo, em toda tela (4 no espaco de desenho, 7 a 1080p)",
-		sizes.every(s => s.ok) && sizes[0].unit === 4 && sizes[1].unit === 7,
+		"...cada texel um numero inteiro de pixels de tela, dentro da caixa do titulo, em toda tela (6 no espaco de desenho, 10 a 1080p: o nome e grande na tela inicial)",
+		sizes.every(s => s.ok) && sizes[0].unit === 6 && sizes[1].unit === 10,
 		sizes.map(s => s.px).join("; "),
 	);
 	const back = measure(() => {
@@ -1958,8 +1958,8 @@ lobby.refresh(status());
 	}
 	check(
 		"as tres colunas, com todas as entradas (Nav0..Nav8, SERVERS, BACK), terminam acima das linhas da cidade",
-		lowest <= fellTop + 0.01 && seen.size === 14,
-		`${lowest.toFixed(1)} <= ${fellTop.toFixed(1)}, ${seen.size} entradas`,
+		lowest <= fellTop + 0.01 && seen.size() === 14,
+		`${lowest.toFixed(1)} <= ${fellTop.toFixed(1)}, ${seen.size()} entradas`,
 	);
 	lobby.refresh(status());
 }
@@ -2802,6 +2802,9 @@ const main = read("client/main.client.ts");
 		"client/boot/townCache.ts",
 		"client/view/townFlyover.ts",
 		"client/ui/lobby.ts",
+		"client/ui/lobbyHome.ts",
+		"client/ui/lobbyTiles.ts",
+		"client/ui/lobbyTown.ts",
 	]
 		.map(rel => code(read(rel)))
 		.join("\n");

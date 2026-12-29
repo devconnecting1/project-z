@@ -632,7 +632,8 @@ section("5) o nome da cidade (MP-26): da semente, o mesmo no servidor e em todo 
 	const users = [
 		"server/net/mpHost.ts",
 		"server/match/townServices.ts",
-		"client/ui/lobby.ts",
+		"client/ui/lobbyHome.ts",
+		"client/ui/lobbyTiles.ts",
 		"client/ui/scoreboard.ts",
 		"client/ui/servers.ts",
 		"client/boot/serverTown.ts",
