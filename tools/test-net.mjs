@@ -1043,9 +1043,33 @@ test("Snap: malformed parts are refused", () => {
 	const type6 = zb.slice();
 	type6[metaAt] = CFG.ZOMBIE_TYPE_MAX + 1;
 	eq("zombie type above the data", P.decodeSnapshotPart(bufOf(type6)), undefined);
-	const reserved = zb.slice();
-	reserved[metaAt] = 128 | 1;
-	eq("reserved meta bit (7)", P.decodeSnapshotPart(bufOf(reserved)), undefined);
+	const noLevel = zb.slice();
+	noLevel[metaAt] = 128 | 1;
+	eq("a level announced and not there (meta bit 7)", P.decodeSnapshotPart(bufOf(noLevel)), undefined);
+	eq("level 0", P.decodeSnapshotPart(bufOf(noLevel.concat([0]))), undefined);
+	eq("a hurt body with no health byte", P.decodeSnapshotPart(bufOf(noLevel.concat([128 | 3]))), undefined);
+	// IA-11 (decision 31): a level and a share of health, only where they say something
+	const body = over => ({ netId: 5, x: 10, y: 10, angle: 0, flags: 0, type: 1, big: false, mid: false, ...over });
+	const sent = over => {
+		const res = P.encodeSnapshot({ tick: 1, players: [], zombies: [body(over)], bosses: [] });
+		const z = P.decodeSnapshotPart(res.parts[0]).zombies[0];
+		return { bytes: buffer.len(res.parts[0]) - P.SNAP_HEADER_BYTES - P.SNAP_ORIGIN_BYTES, z };
+	};
+	const plainBody = sent({ level: 1, health: 1 });
+	eq("level 1, unhurt: still 9 bytes", plainBody.bytes, 9);
+	eq("...read as level 1", plainBody.z.level, 1);
+	eq("...and unhurt", plainBody.z.health, 1);
+	const strong = sent({ level: 7 });
+	eq("a level above 1 is one byte", strong.bytes, 10);
+	eq("...and arrives", strong.z.level, 7);
+	const hurt = sent({ level: 1, health: 0.5 });
+	eq("a hurt body says its health too", hurt.bytes, 11);
+	check("...to 1/255", Math.abs(hurt.z.health - 0.5) <= 1 / 255, `${hurt.z.health}`);
+	const scratched = sent({ level: 3, health: 0.9999, extra: 40 });
+	eq("with an extra byte too", scratched.bytes, 12);
+	check("...a scratch is not unhurt", scratched.z.health < 1 && scratched.z.extra === 40 && scratched.z.level === 3);
+	check("...nor is a sliver of life dead", sent({ health: 0.0001 }).z.health > 0);
+	eq("the level is capped", sent({ level: 900 }).z.level, P.ZOMBIE_LEVEL_MAX);
 	// bits 5-6 are the awareness (decision 17): every value of them is a state, none is rejected
 	for (let a = 0; a <= P.ZOMBIE_AWARE_MAX; a++) {
 		const aware = zb.slice();

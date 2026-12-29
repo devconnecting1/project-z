@@ -4016,6 +4016,150 @@ console.log("\n12) a barra do chefe (UI-24): o chefe mais perto, no topo, sem cr
 	flush();
 }
 
+// ---------------------------------------------------------------- 13) the level and health under each zombie (IA-11)
+
+console.log("\n13) nivel e vida dos zumbis (IA-11): embaixo do corpo, a barra so quando leva dano, sem churn\n");
+{
+	const ZT = require(join(SRC, "client/view/zombieTags.ts"));
+	const { Camera } = require(join(SRC, "shared/engine/camera.ts"));
+	const { uiScale } = require(join(SRC, "client/ui/skin.ts"));
+	const { OVER_WORLD } = require(join(SRC, "client/ui/theme.ts"));
+	setViewport(1120, 630, 36, 104);
+	flush();
+	const layer = new Instance("Frame");
+	layer.Size = UDim2.fromScale(1, 1);
+	layer.Parent = ctx.hudLayer;
+	const cam = new Camera();
+	cam.setView(1120, 630);
+	cam.zoom = 1;
+	cam.x = 0;
+	cam.y = 0;
+	const view = cam.viewRect(32);
+	const zed = (id, x, y, over = {}) => ({
+		id,
+		type: 1,
+		x,
+		y,
+		hp: 1,
+		hpMax: 1,
+		health: 1,
+		level: 1,
+		alpha: 1,
+		...over,
+	});
+	const tags = new ZT.ZombieTags(layer, 83);
+	const draw = (list, dt = 1 / 60, avoid = [], night) => tags.draw(cam, view, list, avoid, dt, undefined, night);
+	const holders = () =>
+		layer
+			.FindFirstChild("ZombieTags")
+			.GetChildren()
+			.filter(h => h.Visible === true);
+	const levelOf = h => h.FindFirstChild("Level");
+	const barOf = h => h.FindFirstChild("Health");
+	const written = () => holders().filter(h => levelOf(h).Visible === true);
+
+	const a = zed(1, 100, 0, { level: 3 });
+	draw([a]);
+	cam.project(a.x, a.y);
+	const at = { x: cam.screenX, y: cam.screenY };
+	const h = holders()[0];
+	check(
+		"um zumbi a vista: o nivel escrito embaixo do corpo, sem barra",
+		holders().length === 1 &&
+			levelOf(h).Text === "LV 3" &&
+			levelOf(h).Visible === true &&
+			barOf(h).Visible !== true &&
+			h.Position.X.Offset === Math.round(at.x) &&
+			h.Position.Y.Offset > at.y + 10,
+		`${levelOf(h).Text} em ${h.Position.X.Offset},${h.Position.Y.Offset} (corpo ${Math.round(at.x)},${Math.round(at.y)})`,
+	);
+	check("...em branco abaixo do nivel 4", levelOf(h).TextColor3 === OVER_WORLD.name);
+	a.level = ZT.DANGER_LEVEL;
+	draw([a]);
+	check("...e na cor de aviso do nivel 4 em diante", levelOf(h).TextColor3 === GAME.warning);
+
+	a.health = 0.5;
+	draw([a]);
+	check(
+		"levou dano: a barra aparece, com a vida que sobrou",
+		barOf(h).Visible === true && Math.abs(barOf(h).FindFirstChild("Fill").Size.X.Scale - 0.5) <= 1 / 32,
+		`${barOf(h).FindFirstChild("Fill").Size.X.Scale}`,
+	);
+	draw([a], ZT.HURT_SHOW_S - 0.2);
+	check("...fica quase 3 s depois", barOf(h).Visible === true);
+	draw([a], 0.3);
+	check("...e some depois dos 3 s (o nivel fica)", barOf(h).Visible === false && levelOf(h).Visible === true);
+
+	tags.hide();
+	draw([zed(2, 0, 100, { health: 0.4 })]);
+	check(
+		"um zumbi ja ferido quando aparece nao mostra barra: ninguem o viu apanhar",
+		barOf(holders()[0]).Visible !== true,
+	);
+
+	tags.hide();
+	draw([zed(3, 0, 0, { hp: 0 }), zed(4, 50, 0, { alpha: 0 })]);
+	check("corpo caido ou invisivel: nada", holders().length === 0);
+	draw([zed(5, 0, 0)], 1 / 60, [], { dark: 1, lights: [] });
+	check("no escuro sem luz: nada (a etiqueta nao revela o que a noite esconde)", holders().length === 0);
+
+	tags.hide();
+	const me = { x: 0, y: 30 };
+	draw([zed(6, 2, 0)], 1 / 60, [me]);
+	cam.project(me.x, me.y);
+	const need = (ZT.LABEL_W * uiScale()) / 2 + ZT.TAG_CLEAR;
+	check(
+		"nunca por cima de um sobrevivente: a etiqueta desliza para o lado",
+		Math.abs(holders()[0].Position.X.Offset - cam.screenX) >= need - 1,
+		`${holders()[0].Position.X.Offset} contra ${cam.screenX}`,
+	);
+
+	tags.hide();
+	const pile = [zed(7, 200, 0, { level: 2 }), zed(8, 203, 2, { level: 6 })];
+	draw(pile);
+	check(
+		"dois no mesmo lugar: so um nivel e escrito (legivel)",
+		written().length === 1 && levelOf(written()[0]).Text === "LV 2",
+	);
+	pile[1].health = 0.7;
+	draw(pile);
+	check(
+		"...o do ferido passa na frente, e a barra dele aparece",
+		written().length === 1 && levelOf(written()[0]).Text === "LV 6" && barOf(written()[0]).Visible === true,
+		`${written().map(x => levelOf(x).Text)}`,
+	);
+
+	// churn: a horde walking and being hit, then a new one taking its place
+	tags.hide();
+	const horde = [];
+	for (let i = 0; i < 40; i++) horde.push(zed(100 + i, -450 + (i % 10) * 90, -200 + Math.floor(i / 10) * 100));
+	draw(horde);
+	for (const z of horde) z.health = 0.9;
+	draw(horde);
+	const moving = phase("etiquetas dos zumbis: 600 quadros de uma horda andando e apanhando", () => {
+		for (let f = 0; f < 600; f++) {
+			for (const z of horde) {
+				z.x += Math.sin(f / 30 + z.id);
+				z.health = 0.2 + 0.6 * Math.abs(Math.sin(f / 90 + z.id));
+			}
+			draw(horde);
+		}
+	});
+	check("600 quadros nao criam nem destroem Instance", zero(moving), cost(moving));
+	draw(horde);
+	const still = phase("etiquetas dos zumbis: a horda parada", () => {
+		for (let f = 0; f < 60; f++) draw(horde);
+	});
+	check("uma horda parada nao escreve nada", still.writes === 0 && zero(still), cost(still));
+	const fresh = horde.map(z => zed(z.id + 1000, z.x, z.y));
+	const swap = phase("etiquetas dos zumbis: outra horda no lugar", () => draw(fresh));
+	check("zumbis novos usam as etiquetas dos que sairam", zero(swap) && tags.count() <= 40, cost(swap));
+
+	tags.destroy();
+	layer.Destroy();
+	flush();
+}
+
 // ---------------------------------------------------------------- report
 
 console.log("\nPasso                                                        criadas  destruidas  escritas");
