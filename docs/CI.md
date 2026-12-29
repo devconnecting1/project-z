@@ -16,7 +16,7 @@ o limite de uso do Claude: uma sessão empurra a branch, o Actions trabalha, e a
 | **Publish to Roblox** (`deploy.yml`)          | CI verde na `main`; ou Run workflow       | manda o place que a CI montou para o Roblox (Open Cloud) e reinicia os servidores                   |
 | **Workflow lint** (`actionlint.yml`)          | PR/push que mexe em `.github/workflows/`  | actionlint (e shellcheck) nos workflows: erro de digitação num workflow só apareceria tarde demais  |
 | **World sweep** (`world-sweep.yml`)           | domingo 04:17 UTC; Run workflow           | as regras `[auto]` em 200 cidades novas; se falhar, abre uma issue com as sementes                  |
-| **Seed sweep** (`seed-sweep.yml`)             | Run workflow; label `seed-sweep` no PR    | as regras `[auto]` em mais de 100.000 sementes, em 20 partes; o resumo diz quais falharam           |
+| **Seed sweep** (`seed-sweep.yml`)             | Run workflow; label `seed-sweep` no PR    | as regras `[auto]` em 10.000 sementes, em 16 partes; o resumo diz quais falharam                    |
 
 ### Os jobs da CI
 
@@ -34,12 +34,12 @@ o limite de uso do Claude: uma sessão empurra a branch, o Actions trabalha, e a
 Suíte nova: crie o `test:<nome>` no `package.json` **e** coloque-a numa parte em `tools/ci-suites.mjs` (a de menos
 segundos). O passo `npm run check:suites` do `build` falha se um `test:*` não estiver em nenhuma parte.
 
-## Seed sweep (mais de 100.000 sementes)
+## Seed sweep (10.000 sementes)
 
 Um mundo novo (MP-22) cai em qualquer semente, e a cidade continua sem fim (MP-33). O `seed-sweep` roda `validate:world`
-em 101.000 sementes diferentes (`tools/seed-sweep.mjs`: um fluxo único, sem repetir semente, dividido em 20 partes; uma
-parte que trava ou quebra é refeita semente por semente, para o resumo dizer qual foi). Leva cerca de 1 h 30 min de
-máquina por parte, 16 ao mesmo tempo; o repositório é público, então não gasta minutos pagos. **Quando rodar:** antes
+em 10.000 sementes diferentes (`tools/seed-sweep.mjs`: um fluxo único, sem repetir semente, dividido em 16 partes; uma
+parte que trava ou quebra é refeita semente por semente, para o resumo dizer qual foi). Leva cerca de 12 min de
+máquina por parte, as 16 ao mesmo tempo; o repositório é público, então não gasta minutos pagos. **Quando rodar:** antes
 de publicar uma mudança no gerador (Actions → Seed sweep → Run workflow), ou pondo o label `seed-sweep` no PR. Falhou:
 o resumo dá a regra mais frequente e a semente que a repete (`npm run validate:world -- <semente>`).
 
