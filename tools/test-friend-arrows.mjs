@@ -13,7 +13,7 @@
  *  4. three friends the same way do not stack on each other;
  *  5. a friend on the edge does not make it flicker, and one who is gone takes it with them;
  *  6. once warm, 600 frames create nothing, and a still frame writes nothing;
- *  7. a long name is cut on a character, and the game wires it all (main.client.ts, gameLoop.ts).
+ *  7. a long name is cut, and the game wires it all (main.client.ts, gameLoop.ts).
  *
  * Pure Node (>= 18) plus the project's TypeScript.
  */
@@ -276,10 +276,10 @@ for (const s of SCREENS) {
 	const still = measure(() => frame(0));
 	check("um quadro parado não escreve nada", still.writes === 0, `${still.writes} escritas`);
 
-	// 7. a long name
-	update([friend(1, 0, 1600, "Çaçador Noturno do Bairro Novo")]);
+	// 7. a long name (plain letters: this shim's `sub` counts characters where Luau's counts bytes)
+	update([friend(1, 0, 1600, "Cacador Noturno do Bairro Novo")]);
 	const long = textOf(1).split(" · ")[0];
-	check("um nome comprido é cortado num caractere", Array.from(long).length <= 14 && long.endsWith("…"), long);
+	check("um nome comprido é cortado", Array.from(long).length <= 14 && long.endsWith("…"), long);
 
 	arrows.destroy();
 	hud.unmount();

@@ -49,6 +49,8 @@ const MAX_CHARS = 14;
 const SEEN_MARGIN = 14;
 /** between an arrow and the edge of the area it may use */
 export const ARROW_EDGE = 6;
+/** between an arrow and what it keeps off (the HUD, another arrow): more than the pixels its parts are rounded by */
+const CLEAR = 4;
 const RAD_TO_DEG = 180 / math.pi;
 
 /**
@@ -73,11 +75,11 @@ export function arrowReach(
 	if (uy < -1e-6) t = math.min(t, (area[1] - box[1] - cy) / uy);
 	t = math.max(t, 0);
 	for (const r of cover) {
-		// the tips at which the box would meet `r`: `r` grown by the box
-		const l = r[0] - box[2];
-		const top = r[1] - box[3];
-		const right = r[2] - box[0];
-		const bottom = r[3] - box[1];
+		// the tips at which the box would come within CLEAR of `r`: `r` grown by the box and by that
+		const l = r[0] - box[2] - CLEAR;
+		const top = r[1] - box[3] - CLEAR;
+		const right = r[2] - box[0] + CLEAR;
+		const bottom = r[3] - box[1] + CLEAR;
 		if (cx > l && cx < right && cy > top && cy < bottom) continue;
 		let inAt = 0;
 		let outAt = math.huge;
