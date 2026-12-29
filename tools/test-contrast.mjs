@@ -845,10 +845,10 @@ let sweepFiles = 0;
 let sweepFailures = 0;
 /**
  * The files that draw text straight over the WORLD with no plate behind it -- the only ones allowed the pixel shadow
- * (UI-04 clarification): the nameplate under each survivor. Anything else sits on a plate, a panel or a scrim and is
- * read against it (UI-05).
+ * (UI-04 clarification): the nameplate under each survivor and the level under each zombie (IA-11). Anything else sits
+ * on a plate, a panel or a scrim and is read against it (UI-05).
  */
-const SHADOWED_OVER_WORLD = ["src/client/ui/nameplate.ts"];
+const SHADOWED_OVER_WORLD = ["src/client/ui/nameplate.ts", "src/client/view/zombieTags.ts"];
 let shadowHelpers = 0;
 for (const file of listTsFiles(SRC)) {
 	sweepFiles++;
