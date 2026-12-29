@@ -891,6 +891,8 @@ Object.assign(BANK_IDS, {
 	musicCombat: "rbxassetid://7101",
 	musicCombatHigh: "rbxassetid://7102",
 	musicBoss: "rbxassetid://7103",
+	musicTitle: "rbxassetid://7104",
+	musicTitleXmas: "rbxassetid://7105",
 });
 /** hands every bank an id (as an upload would), or takes them all away */
 function banks(on) {
@@ -1238,6 +1240,20 @@ section(
 		check(near(g.highLevel, 1), "menos de metade da vida: a melodia fica");
 		g.stop();
 		plain.stop();
+		// the title theme: with the menus, gone when a run mounts, and the run's stop() does not touch it
+		const t = new GameMusic();
+		t.menus();
+		check(
+			t.title.playing() === "musicTitle" && t.titleBells.playing() === "musicTitleXmas",
+			"nos menus: o tema da tela inicial, com os guizos no Natal (TEM-01)",
+		);
+		t.stop();
+		check(t.title.playing() === "musicTitle", "sair da partida nao mexe no tema dos menus");
+		t.leaveMenus();
+		check(
+			t.title.playing() === undefined && t.titleBells.playing() === undefined,
+			"a partida montando: o tema sai",
+		);
 		m.stop();
 		advance(3);
 		banks(false);
@@ -1848,6 +1864,11 @@ section(
 			lens.musicCombat === lens.musicCombatHigh,
 			"as duas camadas do combate tem a mesma duracao: tocam juntas e ficam no compasso",
 			`${lens.musicCombat} / ${lens.musicCombatHigh}`,
+		);
+		check(
+			lens.musicTitle === lens.musicTitleXmas,
+			"o tema da tela inicial e os guizos de Natal tem a mesma duracao",
+			`${lens.musicTitle} / ${lens.musicTitleXmas}`,
 		);
 	},
 );
