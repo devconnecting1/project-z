@@ -7,7 +7,7 @@
  *               LV 3         <- always, while the body is seen
  *
  * UNDER the body, so it never fights the awareness mark over the head (IA-05). Text straight on the ground, with the
- * kit's pixel shadow and no contour (UI-04), like the survivors' nameplates; white, and the warning colour from
+ * kit's pixel shadow and no contour (UI-04), like the survivors' nameplates; white, and the danger orange from
  * DANGER_LEVEL up, so a strong one is picked out of a crowd (the number says it too: colour is never the only cue).
  * The bar is the ally's (allyPlate.ts), smaller: `popover` track ringed in `border`, the HP red.
  *
@@ -31,7 +31,7 @@ import { MarkAvoid, MarkNight, NIGHT_FROM, NIGHT_FULL, NIGHT_MIN, underRoof } fr
 
 /** how long the bar stays after the last damage (s): the boss bar's own linger (UI-24) */
 export const HURT_SHOW_S = 3;
-/** from this level the number is written in the warning colour: zone 4 is where the feed says "dangerous dead ahead" */
+/** from this level the number is written in the danger colour: zone 4 is where the feed says "dangerous dead ahead" */
 export const DANGER_LEVEL = 4;
 /** design sizes (screen px before the UI scale) */
 export const TAG_TEXT = TEXT.xs - 2;
@@ -42,6 +42,8 @@ export const LABEL_W = 30;
 export const LABEL_H = 11;
 /** between the body and the bar, and the bar and the level */
 const GAP = 1;
+/** the whole tag, bar + gap + level: the parts are placed as shares of it, so only the holder is ever resized */
+const TAG_H = BAR_H + GAP + LABEL_H;
 /** world units around a survivor's centre that a tag never covers */
 export const TAG_CLEAR = 24;
 /** transparency and bar fill are written in these steps */
@@ -108,6 +110,9 @@ class Tag {
 		label.BackgroundTransparency = 1;
 		label.BorderSizePixel = 0;
 		label.Active = false;
+		// set once, before textShadow: its copy takes the size and the anchor when it is made and keeps them
+		label.Position = UDim2.fromScale(0.5, (BAR_H + GAP) / TAG_H);
+		label.Size = UDim2.fromScale(1, LABEL_H / TAG_H);
 		label.FontFace = fontOf("sans", Enum.FontWeight.Bold);
 		label.TextColor3 = OVER_WORLD.name;
 		label.TextStrokeTransparency = 1;
@@ -130,14 +135,9 @@ class Tag {
 
 	private resize(s: number): void {
 		const px = (v: number): number => math.max(1, math.round(v * s));
-		const barH = px(BAR_H);
-		const labelW = px(LABEL_W);
-		const labelH = px(LABEL_H);
-		this.holder.Size = UDim2.fromOffset(labelW, barH + px(GAP) + labelH);
+		this.holder.Size = UDim2.fromOffset(px(LABEL_W), px(TAG_H));
 		this.track.Position = UDim2.fromScale(0.5, 0);
-		this.track.Size = UDim2.fromOffset(px(BAR_W), barH);
-		this.label.Position = new UDim2(0.5, 0, 0, barH + px(GAP));
-		this.label.Size = UDim2.fromOffset(labelW, labelH);
+		this.track.Size = UDim2.fromOffset(px(BAR_W), px(BAR_H));
 		this.label.TextSize = fixedTextPx(TAG_TEXT);
 		this.trackCorner.CornerRadius = new UDim(0, px(RADIUS.sm));
 		this.fillCorner.CornerRadius = new UDim(0, px(RADIUS.sm));
@@ -166,7 +166,7 @@ class Tag {
 		if (level !== this.lastLevel) {
 			this.lastLevel = level;
 			this.label.Text = `${this.word} ${level}`;
-			this.label.TextColor3 = level >= DANGER_LEVEL ? GAME.warning : OVER_WORLD.name;
+			this.label.TextColor3 = level >= DANGER_LEVEL ? OVER_WORLD.danger : OVER_WORLD.name;
 		}
 		if (bar !== this.barOn) {
 			this.barOn = bar;
@@ -323,7 +323,7 @@ export class ZombieTags {
 		// half a tag's width plus the survivor's clearance, and the tag's own height
 		const clear = TAG_CLEAR * cam.zoom;
 		const halfW = (LABEL_W * s) / 2;
-		const tagH = (BAR_H + GAP + LABEL_H) * s;
+		const tagH = TAG_H * s;
 		for (const z of zombies) {
 			const health = math.clamp(z.health ?? (z.hpMax > 0 ? z.hp / z.hpMax : 1), 0, 1);
 			let b = this.bodies.get(z.id);

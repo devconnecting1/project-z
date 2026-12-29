@@ -328,7 +328,8 @@ export const STAT = {
 };
 
 /**
- * Text drawn straight over the WORLD, where no plate may go: the nameplate under a survivor (client/ui/nameplate.ts).
+ * Text drawn straight over the WORLD, where no plate may go: the nameplate under a survivor (client/ui/nameplate.ts) and
+ * the level under a zombie (client/view/zombieTags.ts, IA-11).
  * DESIGN_RULES UI-04 (clarification, 2026-09-23): the owner asked for the name, level and title with nothing behind
  * them, and text never carries a contour -- so each line lands on the ground with the kit's pixel DROP SHADOW (skin.ts
  * `textShadow`): a copy in `shadow`, one skin pixel down and to the right, at TRANSPARENCY.textShadow. Every colour
@@ -350,6 +351,11 @@ export const OVER_WORLD = {
 	 * white). chart-2 itself would be 3,13:1 there
 	 */
 	level: TOKENS.statLevel,
+	/**
+	 * IA-11: the level of a strong zombie (client/view/zombieTags.ts) -- the effect orange (#F58B4B, 4,9:1 against its
+	 * shadow on white). GAME.warning itself would be 3,3:1 there
+	 */
+	danger: TOKENS.statEffect,
 	/** the shadow every line casts: the page's near-black */
 	shadow: TOKENS.background,
 	/**

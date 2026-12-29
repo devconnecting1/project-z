@@ -1064,11 +1064,11 @@ test("Snap: malformed parts are refused", () => {
 	eq("...and arrives", strong.z.level, 7);
 	const hurt = sent({ level: 1, health: 0.5 });
 	eq("a hurt body says its health too", hurt.bytes, 11);
-	check("...to 1/255", Math.abs(hurt.z.health - 0.5) <= 1 / 255, `${hurt.z.health}`);
+	ok(Math.abs(hurt.z.health - 0.5) <= 1 / 255, `...to 1/255: ${hurt.z.health}`);
 	const scratched = sent({ level: 3, health: 0.9999, extra: 40 });
 	eq("with an extra byte too", scratched.bytes, 12);
-	check("...a scratch is not unhurt", scratched.z.health < 1 && scratched.z.extra === 40 && scratched.z.level === 3);
-	check("...nor is a sliver of life dead", sent({ health: 0.0001 }).z.health > 0);
+	ok(scratched.z.health < 1 && scratched.z.extra === 40 && scratched.z.level === 3, "...a scratch is not unhurt");
+	ok(sent({ health: 0.0001 }).z.health > 0, "...nor is a sliver of life dead");
 	eq("the level is capped", sent({ level: 900 }).z.level, P.ZOMBIE_LEVEL_MAX);
 	// bits 5-6 are the awareness (decision 17): every value of them is a state, none is rejected
 	for (let a = 0; a <= P.ZOMBIE_AWARE_MAX; a++) {

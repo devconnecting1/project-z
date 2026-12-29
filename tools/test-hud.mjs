@@ -4076,7 +4076,13 @@ console.log("\n13) nivel e vida dos zumbis (IA-11): embaixo do corpo, a barra so
 	check("...em branco abaixo do nivel 4", levelOf(h).TextColor3 === OVER_WORLD.name);
 	a.level = ZT.DANGER_LEVEL;
 	draw([a]);
-	check("...e na cor de aviso do nivel 4 em diante", levelOf(h).TextColor3 === GAME.warning);
+	check("...e na cor de perigo do nivel 4 em diante", levelOf(h).TextColor3 === OVER_WORLD.danger);
+	check(
+		"a sombra do nivel ocupa o mesmo espaco que o nivel",
+		h.FindFirstChild("LevelShadow").Size.X.Scale === levelOf(h).Size.X.Scale &&
+			h.FindFirstChild("LevelShadow").Size.Y.Scale === levelOf(h).Size.Y.Scale &&
+			levelOf(h).Size.Y.Scale > 0,
+	);
 
 	a.health = 0.5;
 	draw([a]);
@@ -4146,6 +4152,8 @@ console.log("\n13) nivel e vida dos zumbis (IA-11): embaixo do corpo, a barra so
 		}
 	});
 	check("600 quadros nao criam nem destroem Instance", zero(moving), cost(moving));
+	// every one takes a last blow, so no bar runs out inside the second the horde stands still
+	for (const z of horde) z.health = 0.1;
 	draw(horde);
 	const still = phase("etiquetas dos zumbis: a horda parada", () => {
 		for (let f = 0; f < 60; f++) draw(horde);

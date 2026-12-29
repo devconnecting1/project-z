@@ -2213,6 +2213,8 @@ section("9) the nameplate (UI-04 clarification): every voice with its pixel shad
 	const voices = [
 		["name", TH.OVER_WORLD.name],
 		["level", TH.OVER_WORLD.level],
+		// IA-11: the level of a strong zombie (client/view/zombieTags.ts)
+		["danger", TH.OVER_WORLD.danger],
 		["handle", TH.OVER_WORLD.handle],
 		// MON-07: the Supporter heart before a subscriber's name
 		["supporter", TH.OVER_WORLD.supporter],

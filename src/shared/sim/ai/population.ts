@@ -6,6 +6,7 @@ import { onGround } from "shared/game/sprawl";
 import { createBoss, createZombie, ZombieState, ZombieType } from "shared/game/entities";
 import { BUILDING_SPAWNS, getDayPopulation } from "shared/data/spawns";
 import { levelExp, zoneAt, zoneDamage, zoneHp } from "shared/data/zones";
+import { zombieDef } from "shared/data/zombies";
 import { MAX_BOSSES, MAX_ZOMBIES } from "shared/net/mpConfig";
 import * as Ctx from "shared/sim/ai/context";
 import * as Dir from "shared/sim/ai/director";
