@@ -2202,6 +2202,105 @@ section("(m) VIT-01: next to a walker the body does not heal, whatever it wears 
 	checkNear(spent, healed * VIT.REGEN_FOOD_PER_HP, 1e-6, `…${healed.toFixed(1)} hp healed, paid for in food`);
 }
 
+// ================================================================ (n) IA-12: a boss heals only when left alone
+
+section("(n) IA-12: a boss under fire never gets health back; left alone for 7 s, it does");
+
+{
+	const { createBoss } = require(join(SRC, "shared/game/entities.ts"));
+	const BOSS = require(join(SRC, "shared/sim/ai/bossBrain.ts"));
+	/** the rule's own number: seconds without a blow before the health comes back */
+	const WAIT = 7;
+	/** one pistol shot */
+	const DMG = 60;
+	const NAMES = ["Centipede", "Rafflesia", "Giant", "Hedgehog"];
+	/**
+	 * One boss of the real server and one survivor far from it, through whole ticks. The blows go in by the combat's
+	 * own doors (a projectile's and a turret's: the same `damageBoss` / `machineHitBoss` a bullet and a blade reach),
+	 * the health comes back (or not) in the horde's step. The survivor is kept alive and the walkers out of the way.
+	 */
+	function duel(type) {
+		const sim = new ServerSimulation({ world, zombies: true });
+		const sp = PL.createServerPlayer(
+			{ slot: 0, userId: 9200 + type, name: "boss" },
+			defaultSave(),
+			spawnA.x,
+			spawnA.y,
+			sim.tick,
+			sim.simHz,
+		);
+		sim.add(sp);
+		const boss = createBoss(type, sp.state.x + 1500, sp.state.y);
+		sim.horde.bossRoster.list.push(boss);
+		let rises = 0;
+		const step = () => {
+			sim.horde.zombies.length = 0;
+			sp.state.hp = sp.state.hpMax;
+			const before = boss.hp;
+			sim.step();
+			if (boss.hp > before) rises += 1;
+		};
+		const shoot = () => sim.combat.hitBossWith(sp, boss, DMG, boss.x, boss.y);
+		const turret = () => sim.combat.machineHitBoss(-1, boss.x - 100, boss.y, boss, DMG, boss.x, boss.y);
+		/** `seconds` of ticks with one blow every `every` seconds; how many landed */
+		const fight = (seconds, every, blow = shoot) => {
+			const gap = Math.round(every * sim.simHz);
+			let blows = 0;
+			for (let i = 0; i < Math.round(seconds * sim.simHz); i++) {
+				if (i % gap === 0) {
+					blow();
+					blows += 1;
+				}
+				step();
+			}
+			return blows;
+		};
+		return { sim, boss, step, shoot, turret, fight, rises: () => rises };
+	}
+
+	for (let type = 1; type <= 4; type++) {
+		const d = duel(type);
+		const blows = d.fight(10, 2 / 3);
+		check(
+			d.rises() === 0 && d.boss.hp === d.boss.hpMax - blows * DMG,
+			`${NAMES[type - 1]} under a pistol for 10 s: ${blows} shots took ${blows * DMG} hp and it kept none of it ` +
+				`(hp ${d.boss.hp} of ${d.boss.hpMax}, went up on ${d.rises()} ticks)`,
+		);
+	}
+
+	const giant = duel(3);
+	const slow = giant.fight(20, 5);
+	check(
+		giant.rises() === 0 && giant.boss.hp === giant.boss.hpMax - slow * DMG,
+		`one shot every 5 s is still a fight: ${slow} shots, hp ${giant.boss.hp}, went up on ${giant.rises()} ticks`,
+	);
+
+	giant.shoot();
+	const low = giant.boss.hp;
+	let ticks = 0;
+	while (giant.boss.hp <= low && ticks < 30 * giant.sim.simHz) {
+		giant.step();
+		ticks += 1;
+	}
+	const waited = ticks / giant.sim.simHz;
+	check(
+		waited >= WAIT && waited <= WAIT + 3 / giant.sim.simHz,
+		`left alone, it gets health back ${waited.toFixed(3)} s after the last shot (the wait: ${WAIT} s)`,
+	);
+	checkEq(BOSS.BOSS_REGEN_DELAY_S, WAIT, "the wait is the rule's");
+	const at = giant.boss.hp;
+	for (let i = 0; i < 5 * giant.sim.simHz; i++) giant.step();
+	checkNear(
+		giant.boss.hp - at,
+		giant.boss.hpRecover * 5,
+		(giant.boss.hpRecover * 2) / giant.sim.simHz,
+		"…and then at its own rate, as before",
+	);
+	const rose = giant.rises();
+	const turretBlows = giant.fight(6, 2, giant.turret);
+	check(giant.rises() === rose, `a turret's ${turretBlows} hits start the wait over too: no health back under them`);
+}
+
 // ---------------------------------------------------------------- verdict
 
 console.log("");
