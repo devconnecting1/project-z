@@ -1259,11 +1259,11 @@ section(
 		try {
 			const lobby = showLobby(ctx, handlers, status, "menu");
 			flush();
-			const plate = plateOf("Statistics");
-			const board = plateOf("Leaderboard");
+			const plate = plateOf("STATISTICS");
+			const board = plateOf("LEADERBOARD");
 			const idx = p => Number(p.Name.slice(3));
 			check(
-				"a placa Statistics vem logo depois do Leaderboard, e Records nao existe mais (juntos, o dono 2026-12-22)",
+				"a entrada STATISTICS vem logo depois do LEADERBOARD, e Records nao e uma janela (juntos, o dono 2026-12-22)",
 				plate !== undefined &&
 					board !== undefined &&
 					idx(plate) === idx(board) + 1 &&
@@ -1271,9 +1271,8 @@ section(
 				`${board?.Name} -> ${plate?.Name}`,
 			);
 			check(
-				"a placa ocupa a linha inteira (a largura de duas)",
-				plate !== undefined && board !== undefined && plate.Size.X.Scale > board.Size.X.Scale * 1.9,
-				`${plate?.Size.X.Scale} vs ${board?.Size.X.Scale}`,
+				"as duas moram na coluna RECORDS do menu (UI-10): escondidas ate abri-la",
+				plate !== undefined && board !== undefined && !plate.Visible && !board.Visible,
 			);
 			check(
 				"o publico: a placa mostra o melhor dia, nao 'In development'",
@@ -1289,7 +1288,7 @@ section(
 			setAdmin(true);
 			const dev = showLobby(ctx, handlers, status, "menu");
 			flush();
-			plateOf("Statistics").Activated.Fire();
+			plateOf("STATISTICS").Activated.Fire();
 			flush();
 			check("o desenvolvedor: abre a janela tambem", layer.FindFirstChild("Statistics") !== undefined);
 			layer.FindFirstChild("Statistics")?.Destroy();

@@ -872,6 +872,43 @@ function buildButton(
 	return b;
 }
 
+/**
+ * A button of words alone (UI-10, the minimal title screen, client/ui/lobbyHome.ts): no plate and no skin. The caller
+ * draws its words and marks inside it and repaints them in `paint(hot)`: hot under the pointer, under a finger or with
+ * the pad on it. It is a kit button all the same (the "Variant" mark: the interface audio clicks and blips on it).
+ */
+export function WordButton(
+	parent: Instance,
+	name: string,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	onClick: () => void,
+	paint: (hot: boolean) => void,
+): TextButton {
+	const b = new Instance("TextButton");
+	b.Name = name;
+	place(b, parent, x, y, w, h);
+	b.AutoButtonColor = false;
+	b.BorderSizePixel = 0;
+	b.BackgroundTransparency = 1;
+	b.BackgroundColor3 = THEME.background;
+	b.Text = "";
+	b.TextColor3 = THEME.foreground;
+	b.Selectable = true;
+	b.SetAttribute("Variant", "word");
+	const refresh = (): void => {
+		const state = b.GuiState;
+		paint(isFocused(b) || state === Enum.GuiState.Hover || state === Enum.GuiState.Press);
+	};
+	registerFocus(b, refresh);
+	b.GetPropertyChangedSignal("GuiState").Connect(refresh);
+	b.Activated.Connect(onClick);
+	b.Parent = parent;
+	return b;
+}
+
 /** shadcn Button: variant default | secondary | outline | ghost | destructive, size sm | default | lg | icon */
 export function Button(parent: Instance, name: string, text: string, props: ButtonProps): TextButton {
 	return buildButton(parent, name, text, props, toVariant(props.variant ?? "default"));

@@ -508,11 +508,11 @@ check("a janela some inteira", root() === undefined && total() === before, `${to
 	const plate = layer
 		.FindFirstChild("Lobby")
 		?.GetDescendants()
-		.find(d => /^Nav\d+$/.test(d.Name) && d.FindFirstChild("Title")?.Text === "Updates");
+		.find(d => /^Nav\d+$/.test(d.Name) && d.FindFirstChild("Title")?.Text === "UPDATES");
 	const sub = () => plate?.FindFirstChild("Sub")?.Text;
 	check(
 		"a placa Updates do lobby diz NEW e abre a janela",
-		plate?.FindFirstChild("Title")?.Text === "Updates" && sub() === "NEW",
+		plate?.FindFirstChild("Title")?.Text === "UPDATES" && sub() === "NEW",
 	);
 	plate.Activated.Fire();
 	flush();

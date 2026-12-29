@@ -203,6 +203,14 @@ export const TRANSPARENCY = {
 	 */
 	backdrop: 0.4,
 	/**
+	 * DESIGN_RULES UI-10, the title screen (client/ui/lobbyHome.ts): the town is shown clearer there. The flyover's
+	 * scrim lets 85% of it through at the right, and a stepped shade holds it back behind the words at the left:
+	 * there the town shows at `menuTown` x `menuShade` (38%), still under `backdrop`, so `foreground` reads at 4,5:1.
+	 * Both are the player's Background Transparency times these (0 = the town hidden, as everywhere).
+	 */
+	menuTown: 0.85,
+	menuShade: 0.45,
+	/**
 	 * UI-06: peak of the red flash drawn above every menu when the survivor is hit with one open (the screen
 	 * edge at its strongest, fading to nothing towards the centre, like the HUD's damage vignette). An effect,
 	 * not a background: it is not scaled by the player's Background Transparency, which asks for solid panels

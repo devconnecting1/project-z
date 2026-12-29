@@ -112,6 +112,13 @@ const MAX_VIEW_H = 1080;
 const WARM_STEP = 64;
 /** cells a shot has at most (SHOT_LEN / WARM_STEP, rounded up, and room to spare): the key of a warmed cell */
 const WARM_CELLS = 32;
+/**
+ * The title screen's shade (setHomeLook), as shares of the screen's width: flat behind the words (they end before it
+ * on every screen, the widest included), then stepping away to nothing.
+ */
+const SHADE_WORDS = 0.45;
+const SHADE_END = 0.72;
+const SHADE_STEPS = 6;
 /** the ZIndex layers inside the backdrop */
 const Z_TOWN = 1;
 const Z_NIGHT = 2;
@@ -214,6 +221,10 @@ export class TownFlyover {
 	private readonly town: WorldView;
 	private readonly night: Frame;
 	private readonly fade: Frame;
+	private readonly scrim: Frame;
+	/** the title screen's stepped shade behind its words (setHomeLook) */
+	private readonly shade: Frame;
+	private home = false;
 	private landmarks: Array<Landmark> = [];
 	/**
 	 * The town on screen is being swapped for `want` (MP-22): the page colour rises over it (`swapCover`, 0 → 1 in
@@ -278,8 +289,9 @@ export class TownFlyover {
 		this.night = this.sheet("Night", COLORS.overlayNight, Z_NIGHT);
 		this.night.Visible = false;
 		// between the town and the menus: the page colour, so every label keeps its contrast (UI-10)
-		const scrim = this.sheet("Scrim", THEME.background, Z_SCRIM);
-		setWorldTransparency(scrim, TRANSPARENCY.backdrop);
+		this.scrim = this.sheet("Scrim", THEME.background, Z_SCRIM);
+		setWorldTransparency(this.scrim, TRANSPARENCY.backdrop);
+		this.shade = this.buildShade();
 		// opaque until there is a town to show: the page colour, never a guessed town
 		this.fade = this.sheet("Fade", THEME.background, Z_FADE);
 		this.fade.BackgroundTransparency = 0;
@@ -347,6 +359,51 @@ export class TownFlyover {
 		f.Active = false;
 		f.Parent = this.layer;
 		return f;
+	}
+
+	/**
+	 * The title screen's look (UI-10, client/ui/lobbyHome.ts): the town clearer (`TRANSPARENCY.menuTown`) with a shade
+	 * stepped like pixel art behind the words at the left; every other menu screen keeps the plain scrim
+	 * (`backdrop`). Nothing is written unless it changes, and nothing is made after the flyover is.
+	 */
+	setHomeLook(on: boolean): void {
+		if (this.destroyed || this.home === on) return;
+		this.home = on;
+		setWorldTransparency(this.scrim, on ? TRANSPARENCY.menuTown : TRANSPARENCY.backdrop);
+		this.shade.Visible = on;
+	}
+
+	/** a flat column from the left edge, then SHADE_STEPS narrower ones, each lighter, out to SHADE_END */
+	private buildShade(): Frame {
+		const shade = new Instance("Frame");
+		shade.Name = "Shade";
+		shade.Size = UDim2.fromScale(1, 1);
+		shade.BackgroundTransparency = 1;
+		shade.BackgroundColor3 = THEME.background;
+		shade.BorderSizePixel = 0;
+		shade.ZIndex = Z_SCRIM;
+		shade.Active = false;
+		shade.Visible = false;
+		const column = (name: string, from: number, to: number, transparency: number): void => {
+			const f = new Instance("Frame");
+			f.Name = name;
+			f.Position = UDim2.fromScale(from, 0);
+			f.Size = UDim2.fromScale(to - from, 1);
+			f.BorderSizePixel = 0;
+			f.BackgroundColor3 = THEME.background;
+			f.BackgroundTransparency = transparency;
+			f.Active = false;
+			f.Parent = shade;
+		};
+		const clear = TRANSPARENCY.menuShade;
+		column("Words", 0, SHADE_WORDS, clear);
+		const w = (SHADE_END - SHADE_WORDS) / SHADE_STEPS;
+		for (let i = 0; i < SHADE_STEPS; i++) {
+			const t = clear + ((1 - clear) * (i + 1)) / (SHADE_STEPS + 1);
+			column(`Step${i}`, SHADE_WORDS + i * w, SHADE_WORDS + (i + 1) * w, t);
+		}
+		shade.Parent = this.layer;
+		return shade;
 	}
 
 	/** the view follows the screen: the whole screen, zoomed so a big one does not draw more town */
