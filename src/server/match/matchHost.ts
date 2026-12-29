@@ -94,6 +94,10 @@ export interface RoomsLink {
 	reservedKind(): "room" | "solo" | undefined;
 	/** this player is in a room on this server (waiting for its clock, or its trip under way): no Play solo, no city */
 	holds(player: Player): boolean;
+	/** a room's match is still gathering or counting down (MP-34): nobody enters the town before it starts */
+	gathering(): boolean;
+	/** a member's client is loaded and waits for the match to start (MP-34) */
+	ready(player: Player): void;
 	/** a room's trip of this player is under way (one teleport at a time: the Servers list waits for it too) */
 	travelling(player: Player): boolean;
 }
@@ -444,6 +448,10 @@ export function startMatch(options: MatchHostOptions): MatchHost {
 				travel.request(player, "solo");
 				return;
 			}
+			if (req.k === "ready") {
+				rooms?.ready(player);
+				return;
+			}
 			const offer = offers.get(player);
 			if (offer === undefined || now - offer.at > OFFER_TTL_S) {
 				offers.delete(player);
@@ -540,7 +548,9 @@ export function startMatch(options: MatchHostOptions): MatchHost {
 		travel,
 		admits(player) {
 			// (a room's trip in flight is in `inFlight` too: `TravelHost.elsewhere`)
-			return townSettled && !travel.inFlight(player) && rooms?.holds(player) !== true;
+			return (
+				townSettled && !travel.inFlight(player) && rooms?.holds(player) !== true && rooms?.gathering() !== true
+			);
 		},
 		gates(player) {
 			return baseBlocker(player) ?? (travel.ownTrip(player) ? "busy" : undefined);

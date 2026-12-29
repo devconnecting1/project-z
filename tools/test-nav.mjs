@@ -1224,6 +1224,128 @@ console.log(
 		check("uma recusa sem pergunta (espere um pouco) e um toast, nunca um popup", !popupUp());
 	}
 
+	// MP-34 (client/net/matchClient.ts `arrive`): a room's match waits and counts down in place of the title screen
+	{
+		const Match = require(join(SRC, "client/net/matchClient.ts"));
+		const Workspace = service("Workspace");
+		Workspace.GetServerTimeNow = () => ui.getClock();
+		const sent = [];
+		const remote = { OnClientEvent: new Signal(), FireServer: req => sent.push(JSON.stringify(req)) };
+		const conn = Match.useMatchRemote(remote);
+		// the town behind the card is the menus' flyover, which the run releases: not this screen's connection
+		const Fly = require(join(SRC, "client/view/townFlyover.ts"));
+		const left = () => {
+			Fly.releaseFlyover();
+			flush();
+			return connCount() - beats;
+		};
+		Fly.releaseFlyover();
+		const beats = connCount();
+		const beat = () => {
+			RunService.Heartbeat.Fire(1 / 60);
+			flush();
+		};
+		const screen = () => layer.FindFirstChild("MatchStart");
+		const says = text =>
+			screen()
+				?.GetDescendants()
+				.some(d => d.ClassName === "TextLabel" && String(d.Text).includes(text)) === true;
+		const went = [];
+		let save = "ready";
+		const start = () => {
+			went.length = 0;
+			ctx.phase = "boot";
+			Match.arrive(
+				() => went.push("home"),
+				() => went.push("enter"),
+				() => save,
+			);
+			flush();
+		};
+		const publish = v => {
+			Workspace.SetAttribute("pz_match_start", v);
+			beat();
+		};
+
+		publish(undefined);
+		start();
+		check(
+			"MP-34: num servidor que nao e de sala, a tela inicial na hora, nada mandado",
+			went.join() === "home" && screen() === undefined && sent.length === 0,
+		);
+
+		publish(`wait:1:3:${ui.getClock() + 31.5}`);
+		start();
+		const waiting = says("Waiting for players") && says("1 / 3") && says("Starting anyway in 0:32");
+		beat();
+		check(
+			'MP-34: numa sala, a espera "Waiting for players 1 / 3" no lugar da tela inicial, e {k: ready} uma vez',
+			waiting && went.length === 0 && sent.join() === '{"k":"ready"}',
+			JSON.stringify({ waiting, went, sent }),
+		);
+		publish(`count:3:3:${ui.getClock() + 4.2}`);
+		const counting = says("Starting in") && says("5") && !says("Waiting for players");
+		publish("go");
+		check(
+			"MP-34: todos chegaram, a contagem; no zero entra na cidade e a tela sai, sem conexao deixada",
+			counting && went.join() === "enter" && screen() === undefined && left() === 0,
+			JSON.stringify({ counting, went, left: left() }),
+		);
+
+		publish(`wait:0:1:${ui.getClock() + 45}`);
+		start();
+		check(
+			"MP-34: sozinho na sala, so a contagem (nunca a espera)",
+			says("Starting in") && !says("Waiting for players"),
+		);
+		publish(undefined);
+		check(
+			"MP-34: o servidor que nao e de sala afinal devolve a tela inicial",
+			went.join() === "home" && screen() === undefined,
+		);
+
+		publish("solo");
+		start();
+		const soloCounts = says("Starting in") && says("5") && !says("Waiting for players");
+		ui.setClock(ui.getClock() + 4.2);
+		beat();
+		const still = went.length === 0 && says("1");
+		ui.setClock(ui.getClock() + 1.5);
+		beat();
+		check(
+			"MP-34: a cidade propria (sala de um): a contagem de 5 s do proprio cliente e entra",
+			soloCounts && still && went.join() === "enter" && screen() === undefined && left() === 0,
+			JSON.stringify({ soloCounts, still, went }),
+		);
+		save = "over";
+		start();
+		check(
+			"MP-34: vida que acabou numa cidade propria: direto para a escolha, sem contagem",
+			went.join() === "enter" && screen() === undefined,
+		);
+
+		publish("check");
+		save = "failed";
+		start();
+		check(
+			"MP-34: save que nao carregou: a tela inicial (e o Retry dela), nunca a partida",
+			went.join() === "home" && screen() === undefined,
+		);
+		save = "ready";
+		start();
+		ui.setClock(ui.getClock() + Match.MATCH_START_GIVE_UP_S + 1);
+		beat();
+		check(
+			"MP-34: uma largada que nunca vem devolve a tela inicial, sem conexao deixada",
+			went.join() === "home" && screen() === undefined && left() === 0,
+			JSON.stringify({ went, left: left() }),
+		);
+		publish(undefined);
+		conn.Disconnect();
+		ctx.phase = "lobby";
+		flush();
+	}
+
 	// what B must never close: the lobby's own menu, the end-of-run choice, the daybreak wait, the HUD's scoreboard
 	{
 		ctx.phase = "lobby";

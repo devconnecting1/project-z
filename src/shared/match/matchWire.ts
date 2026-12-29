@@ -9,8 +9,8 @@
  *          { k: "trip", s, why? }             where the trip stands: start, going, retry, failed
  *          { k: "refused", why }              why the request was not even started
  *
- * What the client may say is TWO things, both a yes/no: it never names a place, a server, an access code, a day or a
- * seed -- the server picks the place (its own), reserves the server itself and keeps the access code to itself (MP-00).
+ * What the client may say is THREE things, two of them a yes/no: it never names a place, a server, an access code, a
+ * day or a seed -- the server picks the place (its own), reserves the server itself and keeps the access code to itself (MP-00).
  * A message that is not exactly one of those shapes is dropped and counted (server/match/matchHost.ts).
  */
 
@@ -92,15 +92,72 @@ export const LOBBY_RETURN_S = 10;
 /** the seconds between the town's end and the teleport home (the save is written in between) */
 export const HOME_TRIP_S = 3;
 
+// ---------------------------------------------------------------- a room's match: who has arrived, then the start
+
+/**
+ * MP-34 (the owner, 2026-12-28: "é pra aparecer aguardando jogadores (se todos estao no servidor) e começar a
+ * contagem regressiva ... se o jogador estiver Solo, irá aparecer apenas contagem regressiva"): the Workspace attribute
+ * a reserved server publishes while a room's match gathers. A survivor arriving reads it instead of the title screen.
+ *   "check"                            the server does not know yet whether a room started it
+ *   "wait:<ready>:<members>:<at>"      waiting for the members; at `at` (GetServerTimeNow) it stops waiting
+ *   "count:<ready>:<members>:<at>"     the countdown; the match starts at `at`
+ *   "go"                               the match started: straight into the town (a late or returning member too)
+ *   "solo"                             a town of one's own, where a room of one goes (the Play solo route): nobody to
+ *                                      wait for, the client counts MATCH_COUNTDOWN_S down by itself and enters
+ * No attribute: a server nobody arrives to from a room (public, private, Studio): the title screen, as always.
+ */
+export const MATCH_START_ATTRIBUTE = "pz_match_start";
+
+/**
+ * How long a room's match waits for a member who has not arrived, from the moment the server knows its room (s): the
+ * same as the trip's own give-up (server/match/travel.ts ARRIVE_TIMEOUT_S). Then it starts with who is there.
+ */
+export const GATHER_WAIT_S = 45;
+/** the countdown before a room's match starts (s) */
+export const MATCH_COUNTDOWN_S = 5;
+
+export type MatchStartPhase = "check" | "wait" | "count" | "go" | "solo";
+
+export interface MatchStart {
+	phase: MatchStartPhase;
+	/** members whose client is loaded and here */
+	ready: number;
+	/** members of the room */
+	members: number;
+	/** GetServerTimeNow() when the wait gives up ("wait") or the match starts ("count"); 0 otherwise */
+	at: number;
+}
+
+export function writeMatchStart(s: MatchStart): string {
+	if (s.phase === "check" || s.phase === "go" || s.phase === "solo") return s.phase;
+	return `${s.phase}:${s.ready}:${s.members}:${s.at}`;
+}
+
+/** the attribute as the client reads it; anything else (no attribute, a shape it does not know) is undefined */
+export function readMatchStart(v: unknown): MatchStart | undefined {
+	if (!typeIs(v, "string")) return undefined;
+	if (v === "check" || v === "go" || v === "solo") return { phase: v, ready: 0, members: 0, at: 0 };
+	const parts = v.split(":");
+	if (parts.size() !== 4) return undefined;
+	const phase = parts[0];
+	if (phase !== "wait" && phase !== "count") return undefined;
+	const ready = tonumber(parts[1]);
+	const members = tonumber(parts[2]);
+	const at = tonumber(parts[3]);
+	if (ready === undefined || members === undefined || at === undefined) return undefined;
+	return { phase, ready, members, at };
+}
+
 // ---------------------------------------------------------------- C→S
 
-export type MatchRequest = { k: "solo" } | { k: "offer"; yes: boolean };
+export type MatchRequest = { k: "solo" } | { k: "offer"; yes: boolean } | { k: "ready" };
 
-/** the only two shapes the server reads; anything else is undefined (dropped and counted) */
+/** the only three shapes the server reads; anything else is undefined (dropped and counted) */
 export function readMatchRequest(raw: unknown): MatchRequest | undefined {
 	if (!typeIs(raw, "table")) return undefined;
 	const t = raw as Record<string, unknown>;
 	if (t.k === "solo") return { k: "solo" };
+	if (t.k === "ready") return { k: "ready" };
 	if (t.k === "offer" && typeIs(t.yes, "boolean")) return { k: "offer", yes: t.yes };
 	return undefined;
 }

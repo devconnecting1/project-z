@@ -85,6 +85,13 @@ servidor)}`. Toda mudança é um `UpdateAsync` cuja função é pura (`server/ro
   abre no dia da vida de um membro). **Cada membro entra com uma vida nova** no primeiro carregamento ali (New game:
   `resetRun`, `runRev` novo; nível, skills, moedas e pacotes ficam), antes do `LoadAck` — o cliente já vê a vida nova.
   Capacidade = os membros da sala. As regras de sempre: MP-21 (Rebirth/amanhecer), MP-22 (todos mortos → cidade nova), UI-06.
+- **A largada (MP-34, pedido do dono, 2026-12-28).** A partida não começa membro a membro. Conhecida a sala, o servidor
+  espera o `{k: "ready"}` (remote `Match`) de cada membro — o cliente o manda quando termina de carregar —, no máximo
+  `GATHER_WAIT_S` = 45 s (quem não chega não prende os outros), conta `MATCH_COUNTDOWN_S` = 5 s e só então admite alguém
+  na cidade. O estado sai num atributo do Workspace (`pz_match_start`: `check` enquanto o servidor reservado ainda não
+  sabe se é de uma sala, `wait:<prontos>:<membros>:<até>`, `count:…`, `go`, `solo`), com horas do `GetServerTimeNow`.
+  Depois do `go`, quem chega atrasado ou volta entra direto. **Uma sala de um** não vem para cá: ela pega a rota do Play
+  solo para uma cidade própria, onde o servidor diz `solo`, não segura ninguém e o cliente conta os 5 s sozinho.
 - **Todos nascem juntos** (pedido do dono, 2026-12-10): o primeiro corpo de cada membro entra ao lado de **um** ponto de
   nascimento seguro escolhido uma vez para o grupo (`findSpawnPoint`, ≥ 900 u de zumbi, MP-04), em anéis de 48 u (6 por
   anel: dois corpos nunca se sobrepõem), em vez do nascimento seguro de cada um. Só nos 180 s depois do primeiro; quem volta
@@ -169,6 +176,9 @@ Game Settings → Places) é **32** (o lobby; uma partida de sala nunca recebe m
   servidores do lobby —, com o cabeçalho "Rooms from every server"; nada na janela assume que a sala é local. O lobby público comporta
   `LOBBY_MAX` = 32 (a janela mostrava "n / 32 in the lobby"; desde a MP-30, 2026-12-18, mostra quantos jogam o jogo inteiro, "46 playing now", e sob a lista "Lobbies 12 · Public rooms 26 · Private 8", com a contagem do lobby de volta onde ninguém soma: Studio, antes da primeira soma); uma sala comporta `ROOM_MAX` = 4.
 - **A sala de espera** diz onde todos aparecem ("Everyone starts at the same spot.").
+- **Na partida** (MP-34): depois do carregamento, `client/net/matchClient.ts` `arrive` mostra o cartão
+  `client/ui/matchStart.ts` (**Waiting for players 2 / 3**, **Starting in 5**) no lugar da tela inicial e entra na cidade
+  quando o servidor diz `go`. `npm run test:nav`.
 - **Lacunas do fio que a janela contorna sem inventar** (decisão do dono, se quiser fechá-las): não há pedido "Keep waiting" para a
   pergunta "start solo?" (sem resposta o servidor vai solo em `ROOM_SOLO_ASK_S`; a janela oferece só **Start solo** e **Leave room**) nem
   "Try again" depois de uma viagem que falhou (a janela mostra o motivo e deixa **Leave room**); com `askSolo` ligado a janela entende
@@ -183,6 +193,8 @@ numa experiência de teste com MaxPlayers 32 e 2–3 contas em servidores difere
 2. No zero, um só `ReserveServerAsync` (linha `[PZ-ROOMS] … reserved` só no servidor que decidiu) e todos chegam ao
    mesmo servidor reservado; no destino, `pz_server_kind` = `room`, a linha `match room` e a cidade no dia 1.
 3. Todos nascem lado a lado (a linha `gathering`); cada um com a vida nova (dia 1) e as moedas de antes.
+   Antes disso, ninguém vê a tela inicial: o cartão da largada (MP-34), as linhas `countdown` e `match go`; com uma conta
+   fechando o jogo no caminho, os outros começam em até 45 s.
 4. Um estranho não entra (o Roblox não deixa seguir um amigo para um servidor reservado; se acontecer, o kick com a
    mensagem). Quem cai e volta pelo Join da sala `started` entra de novo, perto de um aliado.
 5. O `MessagingService` perde mensagens: a sala ainda larga (o poll a cada 2–5 s).

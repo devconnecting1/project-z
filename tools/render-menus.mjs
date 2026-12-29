@@ -64,6 +64,13 @@ try {
 	RoomsNet = undefined;
 	RoomsUI = undefined;
 }
+// the start of a room's match (MP-34), only in the versions that have it
+let MatchStartUI;
+try {
+	MatchStartUI = require(join(SRC, "client/ui/matchStart.ts"));
+} catch {
+	MatchStartUI = undefined;
+}
 flush();
 
 // ---------------------------------------------------------------- the images behind the ids
@@ -621,6 +628,20 @@ function demoView(n, asHost, over = {}) {
 		...over,
 	};
 }
+if (MatchStartUI !== undefined) {
+	// what a survivor arriving from a room sees instead of the title screen: the wait, then the countdown
+	const card = (state, left) => () => {
+		const view = MatchStartUI.showMatchStart(ctx);
+		view.show(state, left);
+		flush();
+		return () => view.destroy();
+	};
+	SCREENS.push(
+		{ name: "match-waiting", open: card({ phase: "wait", ready: 2, members: 3, at: 0 }, 32) },
+		{ name: "match-countdown", open: card({ phase: "count", ready: 3, members: 3, at: 0 }, 5) },
+	);
+}
+
 if (RoomsUI !== undefined) {
 	SCREENS.push(
 		{
