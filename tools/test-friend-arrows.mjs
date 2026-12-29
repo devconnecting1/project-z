@@ -8,9 +8,10 @@
  *   PZ_SRC=<another checkout>/src node tools/test-friend-arrows.mjs    (measures that version)
  *
  *  1. a friend on the screen has no arrow, and nothing is built for them;
- *  2. a friend off it has one, all round: on the screen, on the straight line to them, saying their name and how far;
+ *  2. a friend off it has one, all round: on the screen, on the line to them (a little to the side only where the
+ *     line has no room), saying their name and how far;
  *  3. no part of an arrow covers anything of the HUD (the console, the minimap, the thumbs, Bag, Menu, the sky);
- *  4. three friends the same way do not stack on each other;
+ *  4. three friends the same way do not cover each other, nor your own survivor;
  *  5. a friend on the edge does not make it flicker, and one who is gone takes it with them;
  *  6. once warm, 600 frames create nothing, and a still frame writes nothing;
  *  7. a long name is cut, and the game wires it all (main.client.ts, gameLoop.ts).
@@ -27,7 +28,7 @@ const { SRC, require, flush, service, measure, setViewport, setClock, getClock }
 
 const boot = require(join(SRC, "client/bootstrap.ts"));
 const { Hud } = require(join(SRC, "client/ui/hud.ts"));
-const { FriendArrows, ARROW_EDGE } = require(join(SRC, "client/view/friendArrows.ts"));
+const { FriendArrows, ARROW_EDGE, SELF_HALF_W, SELF_UP, SELF_DOWN } = require(join(SRC, "client/view/friendArrows.ts"));
 const { Camera } = require(join(SRC, "shared/engine/camera.ts"));
 const { safeOrigin, safeSize, topInset } = require(join(SRC, "client/ui/device.ts"));
 const { DESIGN } = require(join(SRC, "shared/engine/constants.ts"));
@@ -195,7 +196,11 @@ for (const s of SCREENS) {
 	const lost = [];
 	const covering = [];
 	const outside = [];
+	const onSelf = [];
+	const self = [s.w / 2 - SELF_HALF_W, s.h / 2 - SELF_UP, s.w / 2 + SELF_HALF_W, s.h / 2 + SELF_DOWN];
 	let worstAngle = 0;
+	let onLine = 0;
+	let tried = 0;
 	for (let deg = 0; deg < 360; deg += 3) {
 		update([friend(1, deg, 1600)]);
 		if (!visible(1)) {
@@ -205,6 +210,8 @@ for (const s of SCREENS) {
 		const [hx, hy] = headOf(1);
 		const seen = (Math.atan2(hy - s.h / 2, hx - s.w / 2) * 180) / Math.PI;
 		worstAngle = Math.max(worstAngle, angleGap(seen, deg));
+		tried++;
+		if (angleGap(seen, deg) <= 1) onLine++;
 		const heading = parts(1)[2].Rotation;
 		if (Math.abs(angleGap(heading, deg) - 145) > 1.5) off.push(deg);
 		const area = areaNow();
@@ -214,10 +221,15 @@ for (const s of SCREENS) {
 				outside.push(`${deg}°/${p.Name}`);
 			}
 			if (hudRects.some(r => meets(b, r))) covering.push(`${deg}°/${p.Name}`);
+			if (meets(b, self)) onSelf.push(`${deg}°/${p.Name}`);
 		}
 	}
 	check("um amigo fora da tela tem seta em toda direção", lost.length === 0, lost.slice(0, 6).join(" "));
-	check("ela fica na linha reta até ele", worstAngle <= 1, `pior desvio ${worstAngle.toFixed(2)}°`);
+	check(
+		"ela fica na linha reta até ele (só sai para o lado onde a linha não tem lugar)",
+		onLine >= tried * 0.9 && worstAngle <= 30,
+		`${onLine} / ${tried} na linha, pior desvio ${worstAngle.toFixed(2)}°`,
+	);
 	check("os traços apontam para fora, para ele", off.length === 0, off.slice(0, 6).join(" "));
 	check(
 		"inteira dentro da área segura, abaixo da barra do Roblox",
@@ -225,6 +237,7 @@ for (const s of SCREENS) {
 		outside.slice(0, 5).join(" "),
 	);
 	check("não cobre nada da HUD", covering.length === 0, `${covering.length}: ${covering.slice(0, 5).join(" ")}`);
+	check("não cobre o seu próprio sobrevivente", onSelf.length === 0, onSelf.slice(0, 5).join(" "));
 	update([friend(1, 0, 2750)]);
 	check("diz o nome e a distância (55 u = 1 m)", textOf(1) === "Ana · 50 m", textOf(1));
 
@@ -243,8 +256,17 @@ for (const s of SCREENS) {
 			}
 			if (parts(a).some(p => parts(b).some(q => meets(boxOf(p), boxOf(q))))) piled.push(`${deg}° ${a}x${b}`);
 		}
+		for (const a of [1, 2, 3]) {
+			if (!visible(a)) continue;
+			if (parts(a).some(p => meets(boxOf(p), self))) piled.push(`${deg}° ${a} em você`);
+			if (parts(a).some(p => hudRects.some(r => meets(boxOf(p), r)))) piled.push(`${deg}° ${a} na HUD`);
+		}
 	}
-	check("três amigos na mesma direção não se sobrepõem", piled.length === 0, piled.slice(0, 5).join(" "));
+	check(
+		"três amigos na mesma direção não se sobrepõem, nem a você nem à HUD",
+		piled.length === 0,
+		piled.slice(0, 5).join(" "),
+	);
 
 	// 5. the edge, and gone
 	update([friend(1, 0, s.w / 2 + 6)]);

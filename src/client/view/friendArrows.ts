@@ -8,8 +8,9 @@
  * most three (MP-01). A fallen friend has none: there is nothing to walk to until they wake.
  *
  * It stands in the plates' layer (over the night, so it reads in the dark; under the HUD) and keeps off what the HUD
- * covers: the arrow slides in along its own line until it is clear, so it still points the right way (`arrowReach`).
- * Two arrows the same way stack along that line.
+ * covers: the arrow slides in along its own line until it is clear (`arrowReach`). Where that line has no room left --
+ * it would stand on your own survivor or on another arrow -- it steps to the side, a few degrees at a time, and keeps
+ * pointing at the friend.
  *
  * Nothing is built inside a frame once warm: one arrow per slot, written only where something changed.
  */
@@ -53,6 +54,13 @@ const SEEN_MARGIN = 14;
 export const ARROW_EDGE = 6;
 /** between an arrow and what it keeps off (the HUD, another arrow): more than the pixels its parts are rounded by */
 const CLEAR = 4;
+/** round the middle of the screen, where your survivor and name are: no arrow stands there (half width, up, down) */
+export const SELF_HALF_W = 28;
+export const SELF_UP = 28;
+export const SELF_DOWN = 34;
+/** an arrow with no room on its own line tries these steps to either side (radians), nearest first */
+const SIDE_STEP = (6 * math.pi) / 180;
+const SIDE_STEPS = 30;
 const RAD_TO_DEG = 180 / math.pi;
 
 /**
@@ -118,6 +126,19 @@ function makeBar(parent: GuiObject, name: string, color: Color3, zIndex: number)
 	return f;
 }
 
+/** `box` (relative to a tip) at (`x`, `y`) touches none of `cover` and not your own survivor at (`cx`, `cy`) */
+function clearAt(x: number, y: number, box: PxRect, cx: number, cy: number, cover: ReadonlyArray<PxRect>): boolean {
+	const l = x + box[0];
+	const top = y + box[1];
+	const right = x + box[2];
+	const bottom = y + box[3];
+	if (l < cx + SELF_HALF_W && right > cx - SELF_HALF_W && top < cy + SELF_DOWN && bottom > cy - SELF_UP) return false;
+	for (const r of cover) {
+		if (l < r[2] && right > r[0] && top < r[3] && bottom > r[1]) return false;
+	}
+	return true;
+}
+
 /** a long name cut on a character boundary, never inside a "ç" or an emoji */
 function clip(name: string): string {
 	const [n] = utf8.len(name);
@@ -154,6 +175,8 @@ class Arrow {
 	private lastAngle = math.huge;
 	private tagW = 0;
 	private tagH = 0;
+	/** the step to the side it took last (radians): tried again before looking further, so it does not hop about */
+	private side = 0;
 
 	constructor(parent: GuiObject, zIndex: number, slot: number) {
 		const host = new Instance("Frame");
@@ -233,8 +256,42 @@ class Arrow {
 	}
 
 	/**
-	 * Stands the arrow on the line from (`cx`, `cy`) along (`ux`, `uy`), as far out as `area` and `cover` let it, and
-	 * adds what it took to `cover`, so the next arrow keeps off it.
+	 * Where the tip goes: on the line at `angle` when there is room on it, else the nearest step to the side that has
+	 * (the chevron still points along `angle`). With no room anywhere, the line after all.
+	 */
+	private spot(
+		cx: number,
+		cy: number,
+		angle: number,
+		box: PxRect,
+		area: PxRect,
+		cover: ReadonlyArray<PxRect>,
+	): [number, number] {
+		let lineX = cx;
+		let lineY = cy;
+		// the line, then the step taken last time, then further and further to either side
+		for (let i = 0; i <= SIDE_STEPS * 2 + 1; i++) {
+			const step = i === 0 ? 0 : i === 1 ? this.side : (i % 2 === 0 ? 1 : -1) * math.floor(i / 2) * SIDE_STEP;
+			const ux = math.cos(angle + step);
+			const uy = math.sin(angle + step);
+			const t = arrowReach(cx, cy, ux, uy, box, area, cover);
+			const x = math.round(cx + ux * t);
+			const y = math.round(cy + uy * t);
+			if (i === 0) {
+				lineX = x;
+				lineY = y;
+			}
+			if (clearAt(x, y, box, cx, cy, cover)) {
+				this.side = step;
+				return [x, y];
+			}
+		}
+		return [lineX, lineY];
+	}
+
+	/**
+	 * Stands the arrow on the line from (`cx`, `cy`) along (`ux`, `uy`), as far out as `area` and `cover` let it (see
+	 * `spot`), and adds what it took to `cover`, so the next arrow keeps off it.
 	 */
 	show(
 		cx: number,
@@ -272,9 +329,7 @@ class Arrow {
 			math.max(math.max(0, m1x * 2, m2x * 2) + pad, left + this.tagW),
 			math.max(math.max(0, m1y * 2, m2y * 2) + pad, top + this.tagH),
 		];
-		const t = arrowReach(cx, cy, ux, uy, box, area, cover);
-		const x = math.round(cx + ux * t);
-		const y = math.round(cy + uy * t);
+		const [x, y] = this.spot(cx, cy, angle, box, area, cover);
 		cover.push([x + box[0], y + box[1], x + box[2], y + box[3]]);
 		const deg = math.round(angle * RAD_TO_DEG);
 		if (x !== this.lastX || y !== this.lastY || deg !== this.lastAngle) {
