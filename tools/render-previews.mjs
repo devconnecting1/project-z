@@ -40,6 +40,8 @@ const SET = [
 	["bossbar", "render-bossbar.mjs", []],
 	// the arrows to the friends off the screen (MP-32), round the HUD, over the town
 	["arrows", "render-arrows.mjs", []],
+	// the level under each zombie and a hurt one's health (IA-11), over a street with a horde
+	["enemytags", "render-enemytags.mjs", []],
 	["wellbeing", "render-wellbeing.mjs", []],
 	["ground-items", "render-ground-items.mjs", []],
 	["worldmap", "render-worldmap.mjs", ["--sizes", "1920x1080,844x390"]],

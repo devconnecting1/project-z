@@ -202,6 +202,10 @@ export interface RemoteZombie {
 	big: boolean;
 	/** what the server decided it is doing (0 idle … 3 chasing, protocol decision 17), of the same sample as `flags` */
 	aware: number;
+	/** IA-11, of the same sample as `flags` */
+	level: number;
+	/** 0..1 of its health (protocol decision 31), of the same sample as `flags` */
+	health: number;
 	/** jump height, or the spitter's head recoil — which one is told by the flags */
 	extra: number;
 	/** walk-cycle phase, advanced by the interpolated speed */
@@ -339,6 +343,9 @@ interface ActorSample {
 	big: boolean;
 	/** a zombie's awareness state (0 for a boss) */
 	aware: number;
+	/** a zombie's level and share of health (protocol decision 31); 0 and 1 for a boss */
+	level: number;
+	health: number;
 	extra: number;
 	hp: number;
 	phase: number;
@@ -391,6 +398,8 @@ function zombieSample(tick: number, z: ZombieSnap): ActorSample {
 		type: z.type,
 		big: z.big,
 		aware: z.aware,
+		level: z.level ?? 1,
+		health: z.health ?? 1,
 		extra: z.extra ?? 0,
 		hp: 0,
 		phase: 0,
@@ -407,6 +416,8 @@ function bossSample(tick: number, b: BossSnap): ActorSample {
 		type: b.type,
 		big: false,
 		aware: 0,
+		level: 0,
+		health: 1,
 		extra: b.extra,
 		hp: b.hp,
 		phase: b.phase,
@@ -488,6 +499,8 @@ const SCRATCH: ActorSample = {
 	type: 1,
 	big: false,
 	aware: 0,
+	level: 1,
+	health: 1,
 	extra: 0,
 	hp: 0,
 	phase: 0,
@@ -503,6 +516,8 @@ function copySample(into: ActorSample, from: ActorSample): void {
 	into.type = from.type;
 	into.big = from.big;
 	into.aware = from.aware;
+	into.level = from.level;
+	into.health = from.health;
 	into.extra = from.extra;
 	into.hp = from.hp;
 	into.phase = from.phase;
@@ -1231,6 +1246,8 @@ export class SnapshotBuffer {
 				type: 1,
 				big: false,
 				aware: 0,
+				level: 1,
+				health: 1,
 				extra: 0,
 				feetCycle: 0,
 				speed: 0,
@@ -1248,6 +1265,8 @@ export class SnapshotBuffer {
 		out.type = at.type;
 		out.big = at.big;
 		out.aware = at.aware;
+		out.level = at.level;
+		out.health = at.health;
 		out.extra = at.extra;
 		out.feetCycle = track.feetCycle;
 		out.speed = speed;
