@@ -2697,9 +2697,10 @@ function validate(seed) {
 		const minGap = Math.min(...gaps);
 		const multipleOf = p => gaps.every(gp => Math.abs(gp / p - Math.round(gp / p)) <= 0.03);
 		let pitch;
-		for (let k = 1; k <= 6 && pitch === undefined; k++) {
+		// (a joined block's side is long: an edge can keep only two trees, many empty pits apart)
+		for (let k = 1; minGap / k >= PITCH_MIN && pitch === undefined; k++) {
 			const p = minGap / k;
-			if (p >= PITCH_MIN && p <= PITCH_MAX && multipleOf(p)) pitch = p;
+			if (p <= PITCH_MAX && multipleOf(p)) pitch = p;
 		}
 		if (minGap < PITCH_MIN) {
 			fail("VEG-02", `street trees only ${fmt(minGap)} u apart (< ${PITCH_MIN}) [${key}]`, 0, 0);
