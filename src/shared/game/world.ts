@@ -3599,10 +3599,11 @@ function towFromWindows(g: Gen): void {
 				const first = math.floor((a + 4) / C) + 1;
 				const last = math.floor((a + len - 4) / C) - 1;
 				if (last < first) continue;
-				const x0 = (alongX ? first : row) * C - 4;
-				const y0 = (alongX ? row : first) * C - 4;
-				const x1 = (alongX ? last + 1 : row + 1) * C + 4;
-				const y1 = (alongX ? row + 1 : last + 1) * C + 4;
+				// past the inflation: a car ending exactly 4 u short of the row still covers it, and the query is strict
+				const x0 = (alongX ? first : row) * C - 8;
+				const y0 = (alongX ? row : first) * C - 8;
+				const x1 = (alongX ? last + 1 : row + 1) * C + 8;
+				const y1 = (alongX ? row + 1 : last + 1) * C + 8;
 				found.clear();
 				const cars = SG.querySolids(w, x0, y0, x1, y1, found).filter(s => s.kind === "car");
 				if (cars.size() === 0) continue;
