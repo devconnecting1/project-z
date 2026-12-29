@@ -221,6 +221,8 @@ const SCALE = {
 	sidewalk: 128,
 };
 const TOL = 0.3;
+/** CID-07: a big park's shorter side, at least */
+const BIG_PARK_SIDE = 2000;
 /** VEG-06: at most this share of the town's trees dead (APO-01: a few) */
 const VEG06_DEAD_MAX = 0.05;
 /** VEG-06: a planted street's commonest kind at least this share of its grown trees (young and dead aside) */
@@ -1079,6 +1081,8 @@ function everydayChecks(w, buildings, reach, fail) {
 		(s.kind === "building" || s.passable !== true);
 	const campusLots = new Set(buildings.filter(b => isCampus(b.buildingType)).map(b => lotOf(b)));
 	const parks = w.lots.filter(l => l.kind === "park");
+	// every town has its big park, Central Park's way
+	if (!parks.some(p => Math.min(p.w, p.h) >= BIG_PARK_SIDE)) fail("CID-07", "a town with no big park", 0, 0);
 	const mine = S.filter(
 		s =>
 			s.kind === "prop" &&

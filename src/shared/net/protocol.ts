@@ -24,7 +24,7 @@
  *     `held` bits must be 0; viewFrac is in 1/256 of a tick.
  *  3. Snap body order: self (part 0 only) → players → bosses → [zombie origin] → zombies. A part with zombies
  *     opens them with one origin (two positions, 6 B) and each record carries its offset from it (u16 at 0.5 u,
- *     32 767 u of reach: far past the interest ring), so the endless forest (MP-33) costs no byte per zombie
+ *     32 767 u of reach: far past the interest ring), so the endless city (MP-33) costs no byte per zombie
  *     (§4.7). Zombies go last so the encoder fills a
  *     part up to 900 B and continues in the next; the caller orders them by priority (near ring first).
  *     Header flags: bit 0 = self block present; bit 1 ("has clock" in the doc) stays reserved because the

@@ -15,7 +15,7 @@
  *   that are NaN or ±inf also latch the failure. Nothing here throws on hostile input.
  *
  * Quantization (§4.2)
- *   position u24 at 0.5 u around 0 (±4 194 303 u: the town is 30 080 × 24 320 u and the forest round it has no
+ *   position u24 at 0.5 u around 0 (±4 194 303 u: the town is 30 080 × 24 320 u and the city round it has no
  *   edge, MP-33); a snapshot's zombies go as u16 offsets from one origin a part (protocol.ts, note 3)
  *   angle u8 (256 steps, 1.41°) and u16 (65 536 steps, 0.0055°); relative angle i8 (same step, ±178°)
  *   fraction u8 (0..1 in 1/255) and u16 (1/65535)
@@ -38,7 +38,7 @@ const F32_MAX = 3.4028234663852886e38;
 /** position quantization: 2 steps per world unit (0.5 u) */
 export const POS_SCALE = 2;
 /**
- * A position is a u24 at 0.5 u around this offset, so it can be negative: the forest round the town goes on in every
+ * A position is a u24 at 0.5 u around this offset, so it can be negative: the city round the town goes on in every
  * direction (MP-33), and the u16 it used to be ended at 32 767 u.
  */
 const POS_BIAS = 8388608;
