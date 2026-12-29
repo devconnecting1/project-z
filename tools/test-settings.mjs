@@ -364,7 +364,13 @@ openTab(0);
 	for (let i = 0; i < 240; i++) frame();
 	const tracks = SoundService.FindFirstChild("LastTownAudio")
 		.GetChildren()
-		.filter(c => c.ClassName === "Sound" && c.Name.startsWith("Track") && c.SoundId === soundDef("bgmNight").id);
+		// the night bed is our night theme once its bank has an id, the library's until then (SND-09)
+		.filter(
+			c =>
+				c.ClassName === "Sound" &&
+				c.Name.startsWith("Track") &&
+				c.SoundId === (soundDef("musicNightCalm").id || soundDef("bgmNight").id),
+		);
 	const night = tracks.find(t => t.IsPlaying);
 	check(
 		"a musica da noite toca no grupo bgm (a partida a pede; a Settings so muda o volume dela)",

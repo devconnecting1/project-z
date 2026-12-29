@@ -1,7 +1,7 @@
 /*
  * The characters' pixel art at run time (docs/DESIGN_RULES.md ART-08..ART-11): the survivors, the horde and the pets
- * drawn from the sprite sheets tools/character-art.mjs bakes (design/world-art: survivorsA / B, weapons, zombies, zombiesB
- * -- the walker's eight looks, ART-18 --, dogs, birds and the white Fill / Rim masks), laid out by client/view/charSheets.ts.
+ * drawn from the sprite sheets tools/character-art.mjs bakes (design/world-art: survivorsA / B, weapons, zombies, zombiesB / C / D
+ * -- the walker's looks, ART-18 and ART-22 --, dogs, birds and the white Fill / Rim masks), laid out by client/view/charSheets.ts.
  *
  * WHY SHEETS, AND NOT ROTATED SPRITES. Every pose is baked at CHAR_DIRS (32) screen headings, and a character sprite
  * is always drawn UNROTATED on screen, from the column of its heading (ImageRectOffset). A rotated Pixelated
@@ -32,6 +32,7 @@ import {
 	WEAPON_CELL,
 	ZOMBIE_BAKED_RADIUS,
 	ZOMBIE_CELL,
+	WALKER_SHEET_NAMES,
 	XMAS_CELL,
 	XMAS_POSE_WALKER,
 	birdRow,
@@ -41,6 +42,7 @@ import {
 	dogRow,
 	survivorSheet,
 	walkerRow,
+	walkerSheet,
 	zombieRow,
 } from "./charSheets";
 import { artId } from "./worldArt";
@@ -214,7 +216,7 @@ export function drawSurvivorCell(
  * jumper in flight, `rush` a charger charging, `blink` the lit fuse's red beat (red body, yellow outline).
  *
  * A walker is somebody (ART-18): `look` (0..WALKER_LOOKS - 1, client/view/zombieLooks.ts `lookOfZombie`) dresses it from
- * the zombiesB sheet -- the plain walker's cell, same silhouette, other clothes, hair and skin -- and `tone` (a
+ * its walker sheet (zombiesB, C or D) -- the plain walker's cell, same silhouette, other clothes, hair and skin -- and `tone` (a
  * TONE_TINTS index) tints the cell a shade, so a horde is not a row of copies. Both are -1 for none (the plain walker, as
  * before). A look whose sheet has no id (not uploaded yet, still in moderation, or given up after a failed load) draws the
  * plain walker, tone and all: the horde still varies in shade and size. The masks are the plain walker's whatever the look.
@@ -244,7 +246,7 @@ export function drawZombieArt(
 	const step = math.sin(phase);
 	const row = zombieRow(k, step, windup / 10, air, rush);
 	const col = columnOf(cam, a);
-	const dressed = k === 1 && look >= 0 ? artId("zombiesB") : undefined;
+	const dressed = k === 1 && look >= 0 ? artId(WALKER_SHEET_NAMES[walkerSheet(look)]) : undefined;
 	const tint = k === 1 && tone >= 0 ? TONE_TINTS[tone] : WHITE;
 	if (dressed !== undefined) {
 		drawCell(r, cam, dressed, ZOMBIE_CELL, col, walkerRow(look, step), x, y, scale, z, alpha, tint);

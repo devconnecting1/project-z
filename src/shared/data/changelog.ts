@@ -112,6 +112,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				items: [
 					"Walkers used to be people: they now wear the clothes they died in, such as office shirts, hospital scrubs, police and firefighter gear, aprons, hoodies, coveralls and T-shirts, so no two hordes look like copies. Big walkers wear them too.",
 					"Each zombie is a little different in shade and size, even in the same clothes, and it looks the same to everybody on the server.",
+					"The Wardrobe's outfits walk among the dead too: firefighters, cowboys, soldiers, farmers and more, torn and bloodied, with no backpack, so they never pass for a survivor. Zombie Santas, elves and holiday sweaters only come out at Christmas.",
 					"Spitters, exploders, chargers and jumpers look exactly as before, so you still know what is coming at a glance.",
 				],
 			},
@@ -133,11 +134,12 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
-				title: "Music for the fight",
+				title: "Music for the night and the fight",
 				items: [
-					"Last Town has music of its own now, written for the game in the same 8-bit style as its sounds. When three or more zombies are chasing you at night, the night music turns into a fight theme, and it stays until no zombie has chased you for six seconds, so it does not stop and start in the middle of a fight.",
-					"The fight theme grows with the danger: with eight or more zombies on you, or with less than half of your health, a melody and a heavier beat come in on top, in time with it.",
-					"A boss close by has a theme of its own, by day too, and it plays over the fight theme. The day stays quiet, as before, with only the sounds of the town.",
+					"Last Town has music of its own now, written for the game. A quiet theme plays over the night. When three or more zombies are chasing you, it turns into a fight theme, and it stays until no zombie has chased you for six seconds, so it does not stop and start in the middle of a fight.",
+					"The fight theme grows with the danger: with eight or more zombies on you, or with less than half of your health, horns, a choir and a snare drum come in on top, in time with it.",
+					"A boss close by has a theme of its own, by day too, and it plays over the fight theme.",
+					"When a night ends, a dawn theme plays once, or a waltz at Christmas, and then the day has only the sounds of the town.",
 				],
 			},
 			{

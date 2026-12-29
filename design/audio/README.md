@@ -25,11 +25,14 @@ before (SND-01, like ART-01 for the town's art).
 | `cues`            | `banks/cues.wav`            | 21.52 s | 7     | `cf32467032f7` |
 | `weather`         | `banks/weather.wav`         | 12.73 s | 3     | `e898ce7b5926` |
 | `combat`          | `banks/combat.wav`          | 14.66 s | 14    | `a535fea85cb6` |
-| `musicCombat`     | `banks/musicCombat.wav`     | 45.00 s | 1     | `b9b85a6cc4fd` |
-| `musicCombatHigh` | `banks/musicCombatHigh.wav` | 45.00 s | 1     | `f9f6ad1226b3` |
-| `musicBoss`       | `banks/musicBoss.wav`       | 54.86 s | 1     | `360c4ec5ba28` |
+| `musicCombat`     | `banks/musicCombat.wav`     | 45.00 s | 1     | `4b81c0a80e75` |
+| `musicCombatHigh` | `banks/musicCombatHigh.wav` | 45.00 s | 1     | `6e55994cb1a7` |
+| `musicBoss`       | `banks/musicBoss.wav`       | 51.20 s | 1     | `5625aab9e1a6` |
 | `musicTitle`      | `banks/musicTitle.wav`      | 76.80 s | 1     | `02ea91968db9` |
 | `musicTitleXmas`  | `banks/musicTitleXmas.wav`  | 76.80 s | 1     | `715ad6cd5c53` |
+| `musicNightCalm`  | `banks/musicNightCalm.wav`  | 64.00 s | 1     | `57cc7fe540ab` |
+| `musicDawn`       | `banks/musicDawn.wav`       | 72.00 s | 1     | `f36d06e63c37` |
+| `musicDawnXmas`   | `banks/musicDawnXmas.wav`   | 57.60 s | 1     | `48eb979d6200` |
 
 ## Events
 
@@ -86,11 +89,14 @@ mix level is the loudness plus the catalogue's base volume (in dB) before the Se
 | `zombieDeath`     | combat          | 3     | -17.1 / -17.0 / -17.1         | -1.3        | -25.9     | A wet splat, then the body dropping a beat later (a 70 Hz thud, a low crunch, grit scattering): the zombie falls, no voice. Replaces the engine's 'oof' (SND-01).                       |
 | `debrisGlass`     | combat          | 3     | -17.1 / -17.0 / -17.6         | -1.1        | -28.1     | A sharp crack, then shards: short high partials (2.5 to 7.5 kHz) scattered thinner and thinner over 0.4 s over a falling shimmer. Replaces the engine's glassbreak.wav (SND-01).        |
 | `explosion`       | combat          | 2     | -14.2 / -14.0                 | -1.1        | -19.2     | A crack, a blast whose lowpass closes from 6 kHz to 250 Hz, a 55 Hz boom, a long rumble and debris crackle, in the street's reverb. Replaces the engine's impact_explosion_03 (SND-01). |
-| `musicCombat`     | musicCombat     | 1     | -19.8                         | -2.8        | -27.3     | combat, first layer: bass pulse in eighths, kick and hats, a dark pad (A minor, 128 bpm)                                                                                                |
-| `musicCombatHigh` | musicCombatHigh | 1     | -22.7                         | -7.5        | -30.2     | combat, second layer in sync: the melody, the snare and a fast arpeggio                                                                                                                 |
-| `musicBoss`       | musicBoss       | 1     | -16.8                         | -1.1        | -23.7     | boss: a galloping saw bass, four on the floor, a falling motif on the tritone (140 bpm)                                                                                                 |
+| `musicCombat`     | musicCombat     | 1     | -19.4                         | -4.1        | -26.9     | combat, first layer: low strings in eighths, bass, war drums, a dark pad (A minor, 128 bpm)                                                                                             |
+| `musicCombatHigh` | musicCombatHigh | 1     | -18.2                         | -4.6        | -25.7     | combat, second layer in sync: snare, running strings, horns and choir                                                                                                                   |
+| `musicBoss`       | musicBoss       | 1     | -16.0                         | -1.6        | -22.9     | boss: galloping low strings, war drums, horns on the tritone, choir shouts (150 bpm)                                                                                                    |
 | `musicTitle`      | musicTitle      | 1     | -16.0                         | -1.4        | -22.9     | title screen: harp and music box, then war drums, horns and choir (A minor, 100 bpm, stereo)                                                                                            |
 | `musicTitleXmas`  | musicTitleXmas  | 1     | -40.3                         | -19.9       | -47.2     | title screen at Christmas: the sleigh bells, in sync with the theme (TEM-01)                                                                                                            |
+| `musicNightCalm`  | musicNightCalm  | 1     | -20.0                         | -6.5        | -26.9     | quiet night: a low drone, the wind, a far harp and a three-note call (60 bpm, -20 LUFS)                                                                                                 |
+| `musicDawn`       | musicDawn       | 1     | -19.0                         | -4.0        | -25.9     | dawn: harp, warm strings, a wooden flute and the music box (C major, 80 bpm, -19 LUFS)                                                                                                  |
+| `musicDawnXmas`   | musicDawnXmas   | 1     | -16.0                         | -1.3        | -25.9     | dawn at Christmas: a waltz on the music box with sleigh bells, horns and choir                                                                                                          |
 
 ## What stays on the library, and why
 

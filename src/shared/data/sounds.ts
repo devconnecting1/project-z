@@ -968,8 +968,9 @@ export const SOUNDS = {
 	},
 	/**
 	 * Our soundtrack (tools/gen-music.mjs, DESIGN_RULES SND-09): no library take stands in for these, so the slot is
-	 * empty and client/audio/music.ts keeps the night bed until the track's own bank has an approved id. The combat
-	 * track is two stems of one length started together; the second only changes volume (client/audio/music.ts).
+	 * empty and client/audio/music.ts keeps what it played before until the track's own bank has an approved id (the
+	 * night theme: `bgmNight` above; the dawn themes: the day's ambience). The combat track is two stems of one length
+	 * started together; the second only changes volume (client/audio/music.ts).
 	 */
 	musicCombat: {
 		id: "",
@@ -998,6 +999,41 @@ export const SOUNDS = {
 		bus: "bgm",
 		category: "music",
 		volume: 0.45,
+		pitchMin: 1,
+		pitchMax: 1,
+		voices: 1,
+		priority: 10,
+		loop: true,
+	},
+	/** the quiet night (SND-09): under the dark while nothing chases and no boss is near */
+	musicNightCalm: {
+		id: "",
+		bus: "bgm",
+		category: "music",
+		volume: 0.45,
+		pitchMin: 1,
+		pitchMax: 1,
+		voices: 1,
+		priority: 10,
+		loop: true,
+	},
+	/** once when a night ends; at Christmas the waltz takes its place (TEM-01). Both loop, the game stops them */
+	musicDawn: {
+		id: "",
+		bus: "bgm",
+		category: "music",
+		volume: 0.45,
+		pitchMin: 1,
+		pitchMax: 1,
+		voices: 1,
+		priority: 10,
+		loop: true,
+	},
+	musicDawnXmas: {
+		id: "",
+		bus: "bgm",
+		category: "music",
+		volume: 0.32,
 		pitchMin: 1,
 		pitchMax: 1,
 		voices: 1,
@@ -1033,7 +1069,7 @@ export const SOUNDS = {
 	},
 	/**
 	 * Daytime ambience: a small American town a few days into the outbreak — birds, air, NO traffic
-	 * (DESIGN_RULES §1). By day there is no music, only this.
+	 * (DESIGN_RULES §1). By day there is no music but the dawn theme (once) and a boss's, only this.
 	 */
 	ambDay: {
 		id: PSE_DAY_AMBIENCE,

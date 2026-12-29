@@ -2,10 +2,14 @@
  * Music, ambience and stingers.
  *
  * Shape of the soundtrack (the original's rule, kept and tightened):
- *  - DAY: no music at all. Only a light ambience bed — a small American town a few days into the outbreak:
- *    birds, air, no traffic (DESIGN_RULES §1). Right after dawn an extra bird layer fades in and out.
+ *  - DAY: a light ambience bed — a small American town a few days into the outbreak: birds, air, no traffic
+ *    (DESIGN_RULES §1) — and no music. Right after dawn an extra bird layer fades in and out.
+ *  - DAWN (SND-09): when a night ends the dawn theme takes the bed ONCE, then the day's ambience comes back; while the
+ *    town is drawn for Christmas the waltz plays in its place (TEM-01). A run that starts by day has no dawn to hear;
+ *    death, a boss or the next night end the theme.
  *  - NIGHT: the ambience bed crossfades into the night music when the clock passes 19:00 and back at 06:00.
- *    The crossfade is short (2.5 s in, 3.5 s out) so the change of mood lands with the light change.
+ *    The crossfade is short (2.5 s in, 3.5 s out) so the change of mood lands with the light change. The night music is
+ *    our own quiet theme; until its bank has an approved id, the library bed.
  *  - STINGERS: one hit when each wave is announced (19h / 22h / 1h, lower and heavier every time) and one
  *    at dawn. They ride the BGM bus and are capped well below the music, so nothing ever jumps out.
  *  - HEARTBEAT: below 35% HP, in three levels like the original (35% / 22% / 10%), crossfading between
@@ -15,8 +19,8 @@
  *    two beds at full volume); it goes back only after COMBAT_LEAVE seconds with none chasing, so a fight that breathes
  *    does not flip the music. Its second stem runs in sync from the same frame and only changes volume: a crowd
  *    (COMBAT_HIGH_ENTER) or the survivor under half HP brings the melody in. A living boss near beats all of it, by day
- *    too: a boss wakes at any hour, and a boss fight in silence would read as nothing happening. The day's calm keeps no
- *    music. A track whose bank has no approved id yet is an empty slot: the night bed simply stays.
+ *    too: a boss wakes at any hour, and a boss fight in silence would read as nothing happening. A track whose bank has
+ *    no approved id yet is an empty slot: what was there stays.
  *  - TITLE (SND-09): behind the menus, on channels of its own. It comes in softly with the lobby (after the loading
  *    screen) and fades out when a run mounts; at Christmas the sleigh bells play with it, in sync (TEM-01).
  */
@@ -48,6 +52,12 @@ export const COMBAT_HIGH_FADE = 2.5;
 /** world units around the survivor where a living boss starts the boss music */
 export const BOSS_RANGE = 1400;
 
+/** seconds of night a run must have heard for its end to be a dawn (a clock correction across 06:00 is not one) */
+export const DAWN_AFTER_NIGHT = 3;
+/** the bed's crossfades: the dawn theme gives way BED_FADE_OUT before its last note, so it ends as it fades */
+const BED_FADE_IN = 2.5;
+const BED_FADE_OUT = 3.5;
+
 /** dawn bird layer: full between these hours, faded at the edges */
 const DAWN_FROM = 6;
 const DAWN_PEAK = 7.5;
@@ -73,6 +83,18 @@ function hasTrack(name: SoundName): boolean {
 	return def !== undefined && !isSilentSlot(def);
 }
 
+/** the theme this dawn plays: the waltz while the town is drawn for Christmas (TEM-01), else the dawn theme */
+function dawnTrack(): SoundName | undefined {
+	if (isChristmas() && hasTrack("musicDawnXmas")) return "musicDawnXmas";
+	return hasTrack("musicDawn") ? "musicDawn" : undefined;
+}
+
+/** seconds of one of our tracks, from the region of its bank that loops */
+function trackSeconds(name: SoundName): number {
+	const def = soundDef(name);
+	return def === undefined ? 0 : (def.loopEnd ?? 0) - (def.loopStart ?? 0);
+}
+
 /** 0..1 ramp of the dawn bird layer at this hour */
 function dawnLevel(dayTime: number): number {
 	if (dayTime <= DAWN_FROM || dayTime >= DAWN_TO) return 0;
@@ -93,12 +115,17 @@ export class GameMusic {
 	private calmFor = 0;
 	private highOn = false;
 	private highLevel = 0;
+	/** seconds of night heard since the last day */
+	private nightFor = 0;
+	/** the dawn theme while it plays, and the seconds it has left */
+	private dawnTheme?: SoundName;
+	private dawnLeft = 0;
 	/** the title theme and its Christmas bells: the menus' own channels, so leaving a run does not touch them */
 	private title: AudioTrack;
 	private titleBells: AudioTrack;
 
 	constructor() {
-		this.bed = audio.createTrack("bgm", 2.5, 3.5);
+		this.bed = audio.createTrack("bgm", BED_FADE_IN, BED_FADE_OUT);
 		this.high = audio.createTrack("bgm", 2.5, 3.5);
 		this.dawn = audio.createTrack("bgm", 4, 4);
 		this.heart = audio.createTrack("bgm", 1.2, 1.5);
@@ -140,7 +167,9 @@ export class GameMusic {
 
 	/** what the bed channel plays now: the boss, the combat, or the hour's own bed (SND-09) */
 	pickBed(s: MusicState): SoundName {
-		const base: SoundName = s.isNight ? "bgmNight" : "ambDay";
+		this.updateDawn(s);
+		const night: SoundName = hasTrack("musicNightCalm") ? "musicNightCalm" : "bgmNight";
+		const base: SoundName = s.isNight ? night : (this.dawnTheme ?? "ambDay");
 		if (s.dead) {
 			this.inCombat = false;
 			return base;
@@ -151,9 +180,29 @@ export class GameMusic {
 		if (!s.isNight) this.inCombat = false;
 		else if (chasing >= COMBAT_ENTER) this.inCombat = true;
 		else if (this.calmFor >= COMBAT_LEAVE) this.inCombat = false;
-		if (s.bossNear === true && hasTrack("musicBoss")) return "musicBoss";
+		if (s.bossNear === true && hasTrack("musicBoss")) {
+			this.dawnTheme = undefined;
+			return "musicBoss";
+		}
 		if (this.inCombat && hasTrack("musicCombat")) return "musicCombat";
 		return base;
+	}
+
+	/** the dawn theme: it starts when a night ends with the survivor alive, and it plays once (SND-09) */
+	private updateDawn(s: MusicState): void {
+		const dt = s.dt ?? 0;
+		if (s.isNight) {
+			this.nightFor += dt;
+			if (this.nightFor >= DAWN_AFTER_NIGHT) this.dawnTheme = undefined;
+			return;
+		}
+		if (this.nightFor >= DAWN_AFTER_NIGHT) {
+			this.dawnTheme = dawnTrack();
+			this.dawnLeft = this.dawnTheme === undefined ? 0 : trackSeconds(this.dawnTheme) - BED_FADE_OUT;
+		}
+		this.nightFor = 0;
+		this.dawnLeft -= dt;
+		if (s.dead || this.dawnLeft <= 0) this.dawnTheme = undefined;
 	}
 
 	/**
@@ -219,6 +268,9 @@ export class GameMusic {
 		this.calmFor = 0;
 		this.highOn = false;
 		this.highLevel = 0;
+		this.nightFor = 0;
+		this.dawnTheme = undefined;
+		this.dawnLeft = 0;
 		this.dawn.stop();
 		this.heart.stop();
 		this.heartLevel = 0;

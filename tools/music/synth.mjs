@@ -382,3 +382,36 @@ export function fdn(inL, inR, { decay = 2.6, damp = 4500, pre = 0.025, size = 1 
 	}
 	return [outL, outR];
 }
+
+/** a dry shaker: a breath of bright noise */
+export function shaker(rng, vel = 1) {
+	const len = n(0.09);
+	const nz = new Float64Array(len);
+	for (let i = 0; i < len; i++) nz[i] = rng() * 2 - 1;
+	const out = filt(filt(nz, "hp", 4200, 0.7), "lp", 9500, 0.7);
+	for (let i = 0; i < len; i++) out[i] *= Math.min(1, i / n(0.012)) * Math.exp(-i / SR / 0.022) * vel * 0.5;
+	return out;
+}
+
+/** a wooden flute: a sine with soft overtones, breath and a slow vibrato */
+export function flute(rng, midi, dur, o = {}) {
+	const { a = 0.09, r = 0.3 } = o;
+	const len = n(dur + r), f0 = hz(midi);
+	const nz = new Float64Array(len);
+	for (let i = 0; i < len; i++) nz[i] = rng() * 2 - 1;
+	const breath = filt(nz, "bp", Math.min(f0 * 2, 6000), 3);
+	const out = new Float64Array(len);
+	let ph = 0, f = f0;
+	for (let i = 0; i < len; i++) {
+		const t = i / SR;
+		if ((i & 63) === 0) {
+			const vib = t > 0.25 ? Math.min(1, (t - 0.25) / 0.5) * 9 * Math.sin(TAU * 5.1 * t) : 0;
+			f = f0 * Math.pow(2, (vib - 20 * Math.exp(-t / 0.04)) / 1200);
+		}
+		ph += f / SR;
+		if (ph >= 1) ph -= 1;
+		const tone = Math.sin(TAU * ph) + 0.22 * Math.sin(2 * TAU * ph) + 0.08 * Math.sin(3 * TAU * ph);
+		out[i] = (tone * 0.5 + breath[i] * 0.06) * adsr(t, dur, a, 0.8, 0.85, r);
+	}
+	return out;
+}
