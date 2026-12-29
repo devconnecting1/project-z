@@ -3573,6 +3573,60 @@ function planInteriors(g: Gen): void {
 	}
 }
 
+/**
+ * (EDI-10, EDI-11) The horde climbs in by any window: a car parked so close that it covers every free 32 u cell of the
+ * flow field in front of a pane seals it (seeds 992059628, 1106986841), so that car is towed. Cars alone: the rest
+ * that stands keeps off the walls.
+ */
+function towFromWindows(g: Gen): void {
+	const w = g.w;
+	const C = 32;
+	const found: Array<Solid> = [];
+	for (const lot of w.lots) {
+		for (const p of g.placed.get(lot) ?? []) {
+			const rec = p.solid;
+			for (const o of rec.openings ?? []) {
+				if (o.kind !== "window") continue;
+				const alongX = o.w >= o.h;
+				// outside on the low side of the pane, the first row of cells out there, and the columns clear of the jambs
+				const low = alongX
+					? insideBuilding(rec, o.x + o.w / 2, o.y + o.h + 8)
+					: insideBuilding(rec, o.x + o.w + 8, o.y + o.h / 2);
+				const face = alongX ? (low ? o.y : o.y + o.h) : low ? o.x : o.x + o.w;
+				const row = low ? math.ceil((face - C / 2) / C) - 1 : math.floor((face - C / 2) / C) + 1;
+				const a = alongX ? o.x : o.y;
+				const len = alongX ? o.w : o.h;
+				const first = math.floor((a + 4) / C) + 1;
+				const last = math.floor((a + len - 4) / C) - 1;
+				if (last < first) continue;
+				const x0 = (alongX ? first : row) * C - 4;
+				const y0 = (alongX ? row : first) * C - 4;
+				const x1 = (alongX ? last + 1 : row + 1) * C + 4;
+				const y1 = (alongX ? row + 1 : last + 1) * C + 4;
+				found.clear();
+				const cars = SG.querySolids(w, x0, y0, x1, y1, found).filter(s => s.kind === "car");
+				if (cars.size() === 0) continue;
+				const sealing: Array<Solid> = [];
+				let sealed = true;
+				for (let k = first; k <= last && sealed; k++) {
+					const i = alongX ? k : row;
+					const j = alongX ? row : k;
+					const car = cars.find(
+						s =>
+							i >= math.floor((s.x - 4) / C) &&
+							i <= math.floor((s.x + s.w + 4) / C) &&
+							j >= math.floor((s.y - 4) / C) &&
+							j <= math.floor((s.y + s.h + 4) / C),
+					);
+					if (car === undefined) sealed = false;
+					else if (!sealing.includes(car)) sealing.push(car);
+				}
+				if (sealed) for (const s of sealing) removeSolid(w, s);
+			}
+		}
+	}
+}
+
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -3748,6 +3802,7 @@ function buildBlock(plan: CP.CityPlan, block: CP.Block): SP.CityBlockData {
 	if (lot.kind === "block" && lot.zone === "residential") TL.furnishBackyards(kit, lot);
 	TL.furnishStreets(kit, lot);
 	planInteriors(g);
+	towFromWindows(g);
 	furnishSquares(kit, seed);
 	growFlora(kit);
 	lot.edges.forEach(e => (e.road = -1));
@@ -4124,6 +4179,7 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 
 	// --- the inside of every building, now that nothing else is placed on the blocks round it ---
 	planInteriors(g);
+	towFromWindows(g);
 
 	// --- the downtown squares, last (MOB-07): in the paving the shops left empty, from their own streams -- every other
 	// solid of the town keeps its rect and its id ---
