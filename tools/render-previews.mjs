@@ -38,6 +38,8 @@ const SET = [
 	["gameover", "render-gameover.mjs", []],
 	// the boss bar (UI-24): the HUD's big bar and the thin one over the boss, over the town the game draws
 	["bossbar", "render-bossbar.mjs", []],
+	// the arrows to the friends off the screen (MP-32), round the HUD, over the town
+	["arrows", "render-arrows.mjs", []],
 	["wellbeing", "render-wellbeing.mjs", []],
 	["ground-items", "render-ground-items.mjs", []],
 	["worldmap", "render-worldmap.mjs", ["--sizes", "1920x1080,844x390"]],

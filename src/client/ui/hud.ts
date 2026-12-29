@@ -11,6 +11,7 @@ import {
 	placeTouchChip,
 	placeTouchQuick,
 	placeTouchSky,
+	thumbRects,
 } from "./hudConsole";
 import { HudNav } from "./hudNav";
 import { BOSS_BAR_H, BOSS_BAR_MIN_W, BOSS_BAR_W, BossBar } from "./hudBoss";
@@ -1024,6 +1025,43 @@ export class Hud {
 	setOnMap(f: (() => void) | undefined): void {
 		if (this.nav !== undefined) this.nav.onMap = f;
 		this.mapHandler = f;
+	}
+
+	/**
+	 * What of the screen the HUD covers now, appended to `out` as [left, top, right, bottom] in the pixels of the
+	 * whole-screen layer whose AbsolutePosition is `origin`: whatever is drawn over the world and has to stay in sight
+	 * keeps off these (MP-32, the arrows to the friends: client/view/friendArrows.ts). Reads only; creates nothing.
+	 */
+	covered(out: Array<PxRect>, origin: Vector2): void {
+		if (!this.mounted) return;
+		const add = (g: GuiObject | undefined): void => {
+			if (g === undefined || !g.Visible) return;
+			const at = g.AbsolutePosition;
+			const size = g.AbsoluteSize;
+			if (size.X <= 0 || size.Y <= 0) return;
+			const x = at.X - origin.X;
+			const y = at.Y - origin.Y;
+			out.push([x, y, x + size.X, y + size.Y]);
+		};
+		add(this.console?.frame);
+		add(this.skyFrame);
+		add(this.chipSlot);
+		add(this.quickDeck?.frame);
+		add(this.board?.frame);
+		add(this.hintBox);
+		add(this.nav?.compass);
+		add(this.nav?.map);
+		add(this.nav?.mapPlate);
+		if (this.bossUp) add(this.bossBar?.box);
+		// the thumbs, Bag and Menu: the touch layout's numbers are the safe area's (client/ui/device.ts)
+		if (!this.touch || this.touchLayer?.Visible !== true) return;
+		const L = getTouchLayout();
+		const o = safeOrigin();
+		for (const r of thumbRects(L)) out.push([r[0] + o.X, r[1] + o.Y, r[2] + o.X, r[3] + o.Y]);
+		for (const b of [L.bag, L.pause]) {
+			const r = math.max(b.r, MIN_TOUCH_PX / 2);
+			out.push([b.x - r + o.X, b.y - r + o.Y, b.x + r + o.X, b.y + r + o.Y]);
+		}
 	}
 
 	/** the navigation plate of this mount (E2), for tests */

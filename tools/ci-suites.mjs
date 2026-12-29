@@ -134,6 +134,7 @@ export const SHARDS = {
 		["footsteps", "Footstep cadence (the walk cycle drives the sound)", 1],
 		["smoothness", "Remote smoothing (an ally is drawn continuously, not in snapshot steps)", 2],
 		["chat", "Proximity chat (earshot, presence and the bubble stack)", 1],
+		["arrows", "The arrows to friends off the screen (MP-32: on the line, clear of the HUD, no churn)", 3],
 		["worldmap", "The maps (the world map window, the HUD minimap, the districts; UI-15), without churn", 7],
 		[
 			"changelog",

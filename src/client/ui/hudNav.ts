@@ -137,7 +137,7 @@ export function bearingDeg(dx: number, dy: number): number {
 }
 
 /** "85 m" */
-function metres(d: number): string {
+export function metres(d: number): string {
 	return `${W.fmtInt(math.floor(d / UNITS_PER_METRE + 0.5))} m`;
 }
 
@@ -149,7 +149,7 @@ export class HudNav {
 	readonly compass: Frame;
 	readonly map: Frame;
 	/** the MAP plate shown in the minimap's place while the minimap is hidden */
-	private readonly mapPlate: Frame;
+	readonly mapPlate: Frame;
 	private readonly tr: (key: string) => string;
 	private readonly needle: Frame;
 	private readonly compassTitle: TextLabel;
