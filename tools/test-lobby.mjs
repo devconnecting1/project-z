@@ -14,11 +14,11 @@
  * skin.ts / theme.ts / save.ts / world.ts under Node, over a small fake Instance tree (the one tools/test-backpack.mjs
  * uses, plus attribute signals and the gradient datatypes), and checks:
  *
- *   1. THE MENU        no ticker and no survivor column; START (steel blue, bigger) then Shop, Wardrobe (Rooms
- *                      lives on the Survivor screen now, docs/ROOMS.md §8 decision 3),
- *                      Achievements, Leaderboard (MON-08), Statistics (UI-23, Records joined into it, a whole row), How to play, Updates, Settings and Credits (iron), each its name, big and centred, and a
- *                      subtitle only where it says something; the ten plates fit under the Town section; the stage draws the survivor (from the uploaded
- *                      characters' sheets, and flat without them); the menu counts no bosses (the Survivor's Stats do);
+ *   1. THE MENU        the minimal title screen (2026-12-28): a column of words -- START (bigger), SHOP, WARDROBE,
+ *                      RECORDS, SETTINGS, MORE; RECORDS (Achievements, Leaderboard, Statistics) and MORE (Servers, How
+ *                      to play, Updates, Credits) swap the column in place, BACK / B goes back, nothing made or
+ *                      destroyed; no plate, no survivor panel, no town panel (two lines say the town); the town shown
+ *                      clearer (the flyover's home look); the menu counts no bosses (the Survivor's Stats do);
  *                      the game's name, LAST TOWN (client/ui/logo.ts): the flat text wordmark without the `wordmark`
  *                      texture's id, the pixel wordmark (three theme-tinted layers, whole screen pixels per texel, in
  *                      its box on every screen) once the id is there and its image is in, the text again when the art
@@ -32,8 +32,8 @@
  *   4. LAYOUT          at 1120 x 630, 1360 x 435 and a 844 x 390 phone under a 36 px top bar: no two elements of a
  *                      container overlap, every element stays inside its container, no label is too small for its
  *                      text, and no label floats over the town outside the opaque header band.
- *   5. GAMEPAD         START has the first focus; the Survivor screen focuses the action that works; every plate is
- *                      selectable.
+ *   5. GAMEPAD         START has the first focus, a column opened takes it and gives it back; the Survivor screen focuses
+ *                      the action that works; every plate is selectable.
  *   6. THE FLYOVER     the real town of the seed; after a warm-up over every landmark, 600 frames (and 600 more with
  *                      cuts, and a whole loop at 60 fps) create no Instance; the camera glides at 25-60 u/s and only
  *                      jumps while the page is opaque; the night tint; a phone draws less and pans slower; Reduce Motion is a still frame;
@@ -845,7 +845,7 @@ function alive() {
 // ================================================================ 1. the menu
 
 console.log(`Lobby: fonte ${SRC}\n`);
-console.log("1) o menu: sem ticker, sem coluna do sobrevivente, START e nove chapas\n");
+console.log("1) o menu minimalista: sem ticker, sem paineis, START e uma coluna de palavras\n");
 
 setScreen(1120, 630);
 const renderBefore = RunService.RenderStepped.conns.length;
@@ -881,98 +881,122 @@ check(
 	texts(menuPage()).join(" | "),
 );
 const start = menuPage().FindFirstChild("Start");
-// docs/ROOMS.md §8 decision 3 (16 Dec 2026): the Rooms plate left the menu for the Survivor screen; Shop comes first
+// the minimal title screen (the owner, 2026-12-28): a column of words; RECORDS and MORE swap it in place. Nav0..Nav8
+// keep the order the other suites know them by. docs/ROOMS.md §8 decision 3: no Rooms here (the Survivor screen's)
 const NAV = [
-	"Shop",
-	"Wardrobe",
-	"Achievements",
-	"Leaderboard",
-	"Statistics",
-	"How to play",
-	"Updates",
-	"Settings",
-	"Credits",
+	"SHOP",
+	"WARDROBE",
+	"ACHIEVEMENTS",
+	"LEADERBOARD",
+	"STATISTICS",
+	"HOW TO PLAY",
+	"UPDATES",
+	"SETTINGS",
+	"CREDITS",
 ];
 const nav = NAV.map((_, i) => menuPage().FindFirstChild(`Nav${i}`));
+const entry = name => menuPage().FindFirstChild(name);
+const titleOf = b => b?.FindFirstChild("Title")?.Text;
+/** the words of the column on screen, top to bottom */
+const column = () =>
+	menuPage()
+		.GetChildren()
+		.filter(c => c.ClassName === "TextButton" && c.Name !== "Coins" && c.Visible)
+		.sort((a, b) => a.Position.Y.Scale - b.Position.Y.Scale)
+		.map(titleOf);
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const textSizeOf = b => b?.FindFirstChild("Title")?.FindFirstChildOfClass("UITextSizeConstraint")?.MaxTextSize ?? 0;
 check(
-	'o botao principal virou START (azul-aco, "default")',
-	start?.FindFirstChild("Title")?.Text === "START" && variantOf(start) === "default",
-	start?.FindFirstChild("Title")?.Text,
+	"a primeira coluna, de cima para baixo: START, SHOP, WARDROBE, RECORDS, SETTINGS, MORE (sem Rooms)",
+	same(column(), ["START", "SHOP", "WARDROBE", "RECORDS", "SETTINGS", "MORE"]),
+	column().join(", "),
 );
 check(
-	"...e e maior que as outras chapas (a coluna inteira de largura, mais alto que um ladrilho: o dobro da area, ao menos)",
-	start.Size.Y.Scale > nav[0].Size.Y.Scale &&
-		start.Size.X.Scale * start.Size.Y.Scale > nav[0].Size.X.Scale * nav[0].Size.Y.Scale * 1.8,
-	`${((start.Size.X.Scale * start.Size.Y.Scale) / (nav[0].Size.X.Scale * nav[0].Size.Y.Scale)).toFixed(2)}x`,
+	"START e a primeira palavra e a maior (letra e altura)",
+	start?.FindFirstChild("Title")?.Text === "START" &&
+		textSizeOf(start) > textSizeOf(nav[0]) &&
+		start.Size.Y.Scale > nav[0].Size.Y.Scale,
+	`${textSizeOf(start)} contra ${textSizeOf(nav[0])}`,
 );
 check(
-	"depois dele, em coluna e nesta ordem: Shop, Wardrobe, Achievements, Leaderboard, Statistics, How to play, Updates, Settings, Credits",
-	nav.every((b, i) => b?.FindFirstChild("Title")?.Text === NAV[i]) &&
-		nav.every((b, i) => i === 0 || b.Position.Y.Scale >= nav[i - 1].Position.Y.Scale) &&
-		nav[0].Position.Y.Scale > start.Position.Y.Scale,
-	nav.map(b => b?.FindFirstChild("Title")?.Text).join(", "),
+	"so palavras: nenhuma chapa, moldura de pele ou icone atras delas, o texto alinhado a esquerda",
+	[start, ...nav, entry("Records"), entry("More"), entry("Back"), entry("Servers")].every(
+		b =>
+			b !== undefined &&
+			b.BackgroundTransparency === 1 &&
+			b.GetDescendants().every(d => d.ClassName !== "ImageLabel" && d.Name !== "Icon") &&
+			b.FindFirstChild("Title")?.TextXAlignment?.Name === "Left",
+	),
 );
 check(
-	"nenhuma placa Rooms no menu: os nove ladrilhos na ordem de leitura (o seguinte a direita na mesma fileira, ou na fileira de baixo)",
-	menuPage().FindFirstChild("Nav9") === undefined &&
-		nav.every(
-			(b, i) =>
-				shown(b) &&
-				(i === 0 ||
-					b.Position.Y.Scale > nav[i - 1].Position.Y.Scale + 1e-6 ||
-					(Math.abs(b.Position.Y.Scale - nav[i - 1].Position.Y.Scale) < 1e-6 &&
-						b.Position.X.Scale > nav[i - 1].Position.X.Scale)),
-		),
-);
-check(
-	"todas em ferro (secondary)",
-	nav.every(b => variantOf(b) === "secondary"),
-);
-const pkgVersion = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
-check(
-	"o selo BETA com o numero da atualizacao (a versao do package.json) sob o nome do jogo",
-	menuPage().FindFirstChild("Release")?.Text === `BETA ${pkgVersion}` && shown(menuPage().FindFirstChild("Release")),
-	menuPage().FindFirstChild("Release")?.Text,
-);
-check(
-	"ladrilhos (o redesign de 2026-12-21): duas colunas, Statistics numa fileira inteira, cada um so com o nome, grande e no centro (sem icone: o dono, 2026-12-22)",
-	start.FindFirstChild("Icon") === undefined &&
-		nav.every(
-			b =>
-				b.FindFirstChild("Icon") === undefined &&
-				b.FindFirstChild("Title") !== undefined &&
-				b.FindFirstChild("Title").TextXAlignment?.Name === "Center",
-		) &&
-		nav.map(b => b.Position.X.Scale.toFixed(4)).filter((x, i, a) => a.indexOf(x) === i).length === 2,
-	nav.map(b => b.Position.X.Scale.toFixed(3)).join(" "),
+	"sem o painel do sobrevivente e sem o painel da cidade no menu",
+	deep(menuPage(), "Stage") === undefined && deep(menuPage(), "Town") === undefined,
 );
 const dotOn = b => {
 	const d = b?.FindFirstChild("Notice");
 	return d !== undefined && shown(d);
 };
-const subOf = b =>
-	shown(b?.FindFirstChild("Sub") ?? { IsA: () => false, Parent: undefined })
-		? b.FindFirstChild("Sub")?.Text
-		: undefined;
+const subOf = b => (b?.FindFirstChild("Sub")?.Visible === true ? b.FindFirstChild("Sub").Text : "");
 check(
-	"subtitulo so onde diz algo: os pacotes esperando (nenhum aqui), a colecao, as conquistas, o Leaderboard nenhum, o recorde no Statistics",
-	(subOf(nav[0]) ?? "") === "" &&
+	"subtitulo so onde diz algo: os pacotes esperando (nenhum aqui), a colecao de conquistas e o recorde",
+	subOf(nav[0]) === "" &&
 		!dotOn(nav[0]) &&
-		/^\d+ \/ \d+$/.test(subOf(nav[1]) ?? "") &&
-		/^\d+ \/ \d+$/.test(subOf(nav[2]) ?? "") &&
-		(subOf(nav[3]) ?? "") === "" &&
+		subOf(nav[1]) === "" &&
+		/^\d+ \/ \d+$/.test(subOf(nav[2])) &&
+		subOf(nav[3]) === "" &&
 		subOf(nav[4]) === `Best day ${save.bestDay}` &&
-		nav.slice(5, 6).every(b => b.FindFirstChild("Sub") === undefined) &&
-		nav.slice(7).every(b => b.FindFirstChild("Sub") === undefined),
-	nav.map(b => subOf(b) ?? "-").join(" | "),
+		[nav[5], nav[7], nav[8]].every(b => b.FindFirstChild("Sub") === undefined),
+	nav.map(b => subOf(b) || "-").join(" | "),
 );
-// the Updates plate (UI-16): NEW until the newest update has been read, then nothing; its click opens the window, and
-// closing it (reading it) takes the NEW away from the plate behind it
-check("a placa Updates diz NEW enquanto a atualizacao nao foi lida", subOf(nav[6]) === "NEW", String(subOf(nav[6])));
+// RECORDS and MORE swap the column in place; BACK and B / Backspace go back; nothing is made or destroyed
+const { closeTopScreen } = require(join(SRC, "client/ui/backStack.ts"));
+let swapped = measure(() => click(entry("Records"), "RECORDS"));
+check(
+	"RECORDS troca a coluna no lugar: ACHIEVEMENTS, LEADERBOARD, STATISTICS, BACK, sob o titulo RECORDS",
+	same(column(), ["ACHIEVEMENTS", "LEADERBOARD", "STATISTICS", "BACK"]) &&
+		!shown(start) &&
+		menuPage().FindFirstChild("Header")?.Text === "RECORDS" &&
+		shown(menuPage().FindFirstChild("Header")),
+	column().join(", "),
+);
+check("...sem criar nem destruir Instance", zero(swapped), cost(swapped));
+swapped = measure(() => click(entry("Back"), "BACK"));
+check(
+	"BACK volta para a primeira coluna",
+	same(column(), ["START", "SHOP", "WARDROBE", "RECORDS", "SETTINGS", "MORE"]) &&
+		!shown(menuPage().FindFirstChild("Header")),
+	column().join(", "),
+);
+check("...sem criar nem destruir Instance", zero(swapped), cost(swapped));
+click(entry("More"), "MORE");
+check(
+	"MORE, offline: HOW TO PLAY, UPDATES, CREDITS, BACK (SERVERS so com servidor)",
+	same(column(), ["HOW TO PLAY", "UPDATES", "CREDITS", "BACK"]),
+	column().join(", "),
+);
+check(
+	"B / Backspace tambem volta (o caminho de volta do topo e o BACK)",
+	closeTopScreen() === true && same(column(), ["START", "SHOP", "WARDROBE", "RECORDS", "SETTINGS", "MORE"]),
+	column().join(", "),
+);
+check("na primeira coluna o B nao fecha nada", closeTopScreen() === false && lobbyRoot() !== undefined);
+// the Updates entry (UI-16): NEW until the newest update has been read, then nothing; MORE wears the red square too
+check(
+	"com a atualizacao por ler: UPDATES diz NEW, e ele e o MORE levam o quadradinho vermelho",
+	subOf(nav[6]) === "NEW" && entry("More").FindFirstChild("Notice").Visible === true,
+	subOf(nav[6]),
+);
+click(entry("More"), "MORE");
 nav[6].Activated.Fire();
 check(
 	"...e abre a janela Updates (sobre o lobby, que segue de pe)",
 	ctx.uiLayer.FindFirstChild("Updates") !== undefined && lobbyRoot() !== undefined,
+);
+check(
+	"com a janela aberta o menu se esconde e a cidade volta ao scrim das outras telas, sem a sombra",
+	!lobbyRoot().Visible &&
+		Fly.activeFlyover().layer.FindFirstChild("Scrim").BackgroundTransparency === TRANSPARENCY.backdrop &&
+		Fly.activeFlyover().layer.FindFirstChild("Shade").Visible === false,
 );
 ctx.uiLayer
 	.FindFirstChild("Updates")
@@ -980,51 +1004,37 @@ ctx.uiLayer
 	.find(d => d.Name === "Close")
 	?.Activated.Fire();
 check(
-	"fechar a janela e le-la: a placa nao diz mais NEW e a janela some",
-	ctx.uiLayer.FindFirstChild("Updates") === undefined && (subOf(nav[6]) ?? "") === "",
-	String(subOf(nav[6])),
+	"fechar a janela e le-la: nem NEW nem quadradinho, e a janela some",
+	ctx.uiLayer.FindFirstChild("Updates") === undefined &&
+		subOf(nav[6]) === "" &&
+		entry("More").FindFirstChild("Notice").Visible === false,
+	subOf(nav[6]),
 );
+click(entry("Back"), "BACK");
 save.settings.seenUpdate = 0;
 lobby.refresh(status());
 check("(devolve o save ao de antes: NEW de novo)", subOf(nav[6]) === "NEW");
 check("START de um save novo nao tem subtitulo", !shown(start.FindFirstChild("Sub")));
-// the stage's survivor (SurvivorPreview), both ways the world draws one: from the characters' sheets (ART-09: the
-// body's cell of the outfit worn -- none, so the plain rows of survivorsA -- and the dagger's cell), and without them
-// (ART-01: the flat drawing of before, feet, torso, hands, head and the blade, more than 5 Frames)
-const stageSprites = () => (deep(deep(menuPage(), "Stage"), "Sprites")?.GetChildren() ?? []).filter(f => f.Visible);
-const stageCells = () =>
-	stageSprites()
-		.map(f => f.GetChildren().find(c => c.ClassName === "ImageLabel" && c.Visible))
-		.filter(im => im !== undefined);
 {
-	setCharacterArt(true);
-	frame();
-	const cells = stageCells();
-	const body = cells.find(im => im.Image === WA.artId("survivorsA"));
-	const row = body === undefined ? -1 : (body.ImageRectOffset?.Y ?? 0) / SURVIVOR_CELL;
-	const weapon = cells.find(im => im.Image === WA.artId("weapons"));
+	// the home look: the town clearer at the right, a stepped shade behind the words (townFlyover.ts setHomeLook)
+	const layer = Fly.activeFlyover().layer;
+	const shade = layer.FindFirstChild("Shade");
 	check(
-		"o palco desenha o sobrevivente (SurvivorPreview) com a pixel art enviada: o corpo do traje vestido e a arma",
-		survivorArtLive() && body !== undefined && row >= 0 && row < SURVIVOR_ROWS_EACH && weapon !== undefined,
-		`${stageSprites().length} sprites; corpo ${body?.Image ?? "-"} linha ${row}; arma ${weapon?.Image ?? "-"}`,
+		"o voo atras do menu fica mais claro (menuTown), com a sombra em degraus atras das palavras",
+		layer.FindFirstChild("Scrim").BackgroundTransparency === TRANSPARENCY.menuTown &&
+			shade?.Visible === true &&
+			shade.FindFirstChild("Words").BackgroundTransparency === TRANSPARENCY.menuShade &&
+			TRANSPARENCY.menuTown * TRANSPARENCY.menuShade <= TRANSPARENCY.backdrop,
+		`scrim ${layer.FindFirstChild("Scrim").BackgroundTransparency}, sombra ${shade?.Visible}`,
 	);
-	setCharacterArt(false);
-	frame();
-	check(
-		"...e sem as folhas dos personagens, o desenho liso de antes",
-		!survivorArtLive() && stageCells().length === 0 && stageSprites().length > 5,
-		`${stageSprites().length} sprites`,
-	);
-	WA.overrideWorldArt(undefined);
-	frame();
 }
-const townCell = i => deep(deep(menuPage(), "Town"), `Cell${i}`);
+const townName = () => menuPage().FindFirstChild("TownName");
+const townInfo = () => menuPage().FindFirstChild("TownInfo");
+const fellLine = () => menuPage().FindFirstChild("Fell");
 check(
-	"offline, a cidade e a sua: Day 1, Solo; sem cidade caida, duas celulas",
-	townCell(0).FindFirstChild("Value").Text === "Day 1" &&
-		townCell(1).FindFirstChild("Value").Text === "Solo" &&
-		!shown(townCell(2)),
-	`${townCell(0).FindFirstChild("Value").Text} / ${townCell(1).FindFirstChild("Value").Text}`,
+	"offline, a cidade e a sua: Day 1, your own town; sem cidade caida, sem a linha dela",
+	townInfo().Text === "Day 1 · your own town" && !shown(fellLine()),
+	townInfo().Text,
 );
 check(
 	"o menu nao conta chefes: eles moram nas Stats da tela Survivor e no Statistics (CON-03: os chefes estao no jogo)",
@@ -1669,28 +1679,22 @@ r = measure(() => {
 check("o dia que muda no servidor chega sozinho", actionBtn("Enter").Text === "Enter the city  ·  Day 8");
 check("...sem criar nem destruir Instance", zero(r), cost(r));
 check(
-	"o painel da cidade no menu: Day 8, Night (lua), 2 / 6 in town",
-	townCell(0).FindFirstChild("Value").Text === "Day 8" &&
-		townCell(0).FindFirstChild("Caption").Text === "Night" &&
-		shownIn(townCell(0).FindFirstChild("Moon"), menuPage()) &&
-		!shownIn(townCell(0).FindFirstChild("Icon"), menuPage()) &&
-		townCell(1).FindFirstChild("Value").Text === `2 / ${MAX_PLAYERS}` &&
-		townCell(1).FindFirstChild("Caption").Text === "in town",
-	`${townCell(0).FindFirstChild("Value").Text} ${townCell(0).FindFirstChild("Caption").Text} / ${townCell(1).FindFirstChild("Value").Text} ${townCell(1).FindFirstChild("Caption").Text}`,
+	`a linha da cidade no menu: Day 8 · Night · 2 / ${MAX_PLAYERS} in town`,
+	townInfo().Text === `Day 8 · Night · 2 / ${MAX_PLAYERS} in town`,
+	townInfo().Text,
 );
 
-// MP-26: the Town section is titled with the town's NAME, from the server's seed; Servers when hosted (to find
-// friends); no Restart town (it left with the Rooms plate, docs/ROOMS.md §8 decision 3) -- and none of it creates an Instance
+// MP-26: the town's line is titled with the town's NAME, from the server's seed; SERVERS (under MORE) when hosted; no
+// Restart town -- and none of it creates an Instance
 {
-	const townSection = deep(menuPage(), "Town");
-	const title = townSection.FindFirstChild("Title");
-	const servers = townSection.FindFirstChild("Servers");
+	const title = townName();
+	const servers = menuPage().FindFirstChild("Servers");
 	const player = service("Players").LocalPlayer;
 	// the town already on screen (a new seed would start generating one: section 8b covers that)
 	const seed = DESIGN.TOWN_SEED;
 	const named = measure(() => lobby.refresh(status({ hosted: true, seed })));
 	check(
-		"o painel da cidade leva o NOME dela (da semente do servidor), nunca capturado pela traducao automatica",
+		"o menu diz o NOME da cidade (da semente do servidor), nunca capturado pela traducao automatica",
 		title?.Text === TOWNS.townNameOf(seed) && title?.AutoLocalize === false,
 		`${title?.Text} (AutoLocalize ${title?.AutoLocalize})`,
 	);
@@ -1702,22 +1706,22 @@ check(
 		`${title?.Text}`,
 	);
 	lobby.refresh(status({ hosted: true, seed }));
+	click(menuPage().FindFirstChild("More"), "MORE");
 	check(
-		"com servidor: Servers no titulo do painel, selecionavel; nenhum Restart town",
-		shownIn(servers, menuPage()) &&
-			servers.Selectable === true &&
-			townSection.FindFirstChild("RestartTown") === undefined,
+		"com servidor: SERVERS dentro de MORE, selecionavel; nenhum Restart town",
+		shownIn(servers, menuPage()) && servers.Selectable === true && deep(menuPage(), "RestartTown") === undefined,
 	);
 	const marked = measure(() => player.SetAttribute("pz_town_keeper", true));
 	check(
 		"a marca de dono do servidor nao mostra mais nada no menu, sem criar Instance",
-		townSection.FindFirstChild("RestartTown") === undefined && zero(marked),
+		deep(menuPage(), "RestartTown") === undefined && zero(marked),
 		cost(marked),
 	);
 	player.SetAttribute("pz_town_keeper", undefined);
 	lobby.refresh(status({ hosted: false }));
-	check("offline: nenhum Servers (nao ha servidor)", !shownIn(servers, menuPage()));
+	check("offline: nenhum SERVERS (nao ha servidor)", !shownIn(servers, menuPage()));
 	lobby.refresh(status({ hosted: true }));
+	click(menuPage().FindFirstChild("Back"), "BACK");
 }
 
 // MP-21: the run is over -- the choice lives in the window, with every way out the server honours
@@ -1825,10 +1829,9 @@ check(
 );
 r = measure(() => lobby.refresh(status({ hosted: true, run: "newLife", fellOn: 12 })));
 check(
-	"MP-22: a cidade que caiu aparece no painel (terceira celula)",
-	shownIn(townCell(2), menuPage()) &&
-		townCell(2).FindFirstChild("Value").Text === "Day 12" &&
-		townCell(2).FindFirstChild("Caption").Text === "last town fell",
+	"MP-22: a cidade que caiu aparece numa linha do menu",
+	shownIn(fellLine(), menuPage()) && fellLine().Text === "Day 12 · last town fell",
+	fellLine().Text,
 );
 check("...sem criar Instance", zero(r), cost(r));
 save.runOver = false;
@@ -1866,12 +1869,12 @@ check(
 	note(),
 );
 check(
-	'...o painel do menu diz "Lobby", o dia desta vida e quantos estao no lobby, sem a cidade que caiu',
-	deep(menuPage(), "Town").FindFirstChild("Title")?.Text === "Lobby" &&
-		townCell(0).FindFirstChild("Caption").Text === "This life" &&
-		townCell(1).FindFirstChild("Caption").Text === "in the lobby" &&
-		!shown(townCell(2)),
-	`${townCell(0).FindFirstChild("Caption").Text} / ${townCell(1).FindFirstChild("Value").Text} ${townCell(1).FindFirstChild("Caption").Text}`,
+	'...o menu diz "Lobby", o dia desta vida e quantos estao no lobby, sem a cidade que caiu',
+	townName().Text === "Lobby" &&
+		townInfo().Text.startsWith("This life · Day ") &&
+		townInfo().Text.endsWith(" in the lobby") &&
+		!shown(fellLine()),
+	`${townName().Text}: ${townInfo().Text}`,
 );
 save.runOver = true;
 lobby.refresh(status({ hosted: true, run: "over", clockDriven: true }));
@@ -1896,16 +1899,14 @@ for (const kind of ["solo", "room"]) {
 	check(`num servidor ${kind} (uma cidade ja): so Enter the city`, !shown(roomsBtn()) && shown(actionBtn("Enter")));
 }
 check(
-	'...e o painel da cidade no menu diz "Solo · your own town" na cidade so sua',
+	'...e o menu diz "your own town" na cidade so sua',
 	(() => {
 		Workspace.SetAttribute("pz_server_kind", "solo");
 		flush();
 		lobby.refresh(status({ hosted: true }));
-		return (
-			townCell(1).FindFirstChild("Value").Text === "Solo" &&
-			townCell(1).FindFirstChild("Caption").Text === "your own town"
-		);
+		return townInfo().Text.endsWith("· your own town");
 	})(),
+	townInfo().Text,
 );
 for (const kind of ["private", "studio"]) {
 	Workspace.SetAttribute("pz_server_kind", kind);
@@ -1939,23 +1940,26 @@ Workspace.SetAttribute("pz_server_kind", "private");
 flush();
 lobby.refresh(status());
 {
-	// MON-08, UI-23: nine plates in five rows under START (Records joined Statistics, which takes a whole row) (the Rooms plate moved to the Survivor screen) end inside the Town
-	// section's bottom edge (32 + 4 per plate, as eleven at 29 + 3, nine at 36 + 4 and eight at 41 + 4 did: the column
-	// never grows past the section beside it)
+	// every column ends above the town's lines (the menu is hidden here, the Survivor screen is up: by position)
 	lobby.refresh(status({ hosted: true }));
-	const plates = menuPage()
-		.GetChildren()
-		.filter(c => /^Nav\d+$/.test(c.Name));
 	const bottom = g => (g.Position.Y.Scale + g.Size.Y.Scale) * 630;
-	const town = deep(menuPage(), "Town");
+	const fellTop = fellLine().Position.Y.Scale * 630;
+	let lowest = 0;
+	const seen = new Set();
+	for (const open of [undefined, "Records", "More"]) {
+		if (open !== undefined) click(menuPage().FindFirstChild(open), open);
+		for (const b of menuPage()
+			.GetChildren()
+			.filter(c => c.ClassName === "TextButton" && c.Name !== "Coins" && c.Visible)) {
+			lowest = Math.max(lowest, bottom(b));
+			seen.add(b.Name);
+		}
+		if (open !== undefined) click(menuPage().FindFirstChild("Back"), "BACK");
+	}
 	check(
-		"o menu nao tem mais a placa Rooms, e as nove placas terminam dentro da secao Town",
-		plates.length === 9 &&
-			plates.every(g => shownIn(g, menuPage())) &&
-			plates.every(g => g.FindFirstChild("Title").Text !== "Rooms") &&
-			plates[0].FindFirstChild("Title").Text === "Shop" &&
-			Math.max(...plates.map(bottom)) <= bottom(town) + 0.01,
-		`${Math.max(...plates.map(bottom)).toFixed(1)} <= ${bottom(town).toFixed(1)}`,
+		"as tres colunas, com todas as entradas (Nav0..Nav8, SERVERS, BACK), terminam acima das linhas da cidade",
+		lowest <= fellTop + 0.01 && seen.size === 14,
+		`${lowest.toFixed(1)} <= ${fellTop.toFixed(1)}, ${seen.size} entradas`,
 	);
 	lobby.refresh(status());
 }
@@ -2013,6 +2017,14 @@ lobby.show("survivor");
 check("...com moedas, para o Rebirth", GuiService.SelectedObject === actionBtn("Rebirth"));
 lobby.show("menu");
 check("voltar ao menu devolve o foco ao START", GuiService.SelectedObject === start);
+click(menuPage().FindFirstChild("Records"), "RECORDS");
+const inColumn = GuiService.SelectedObject === menuPage().FindFirstChild("Nav2");
+const arrowOn = menuPage().FindFirstChild("Nav2").FindFirstChild("Mark").Visible === true;
+click(menuPage().FindFirstChild("Back"), "BACK");
+check(
+	"abrir RECORDS leva o controle a primeira entrada dele, com a seta; voltar, ao proprio RECORDS",
+	inColumn && arrowOn && GuiService.SelectedObject === menuPage().FindFirstChild("Records"),
+);
 check(
 	"toda chapa na tela e selecionavel",
 	lobbyRoot()
@@ -2150,10 +2162,12 @@ const LAYOUT_STATES = [
 	["menu, dono do servidor", status({ hosted: true, fellOn: 12, seed: LONGEST_NAME_SEED }), true],
 	["survivor", status({ hosted: true, fellOn: 12, run: "suspended", loading: true })],
 	["survivor, fim de partida com a espera", status({ hosted: true, run: "over", clockDriven: true })],
+	["menu, RECORDS", status({ hosted: true, fellOn: 12 }), false, "private", "Records"],
+	["menu, MORE", status({ hosted: true, fellOn: 12, loading: true }), false, "private", "More"],
 ];
 for (const [w, h, inset, label] of SCREENS) {
 	setScreen(w, h, inset);
-	for (const [page, st, keeper, kind] of LAYOUT_STATES) {
+	for (const [page, st, keeper, kind, column] of LAYOUT_STATES) {
 		service("Players").LocalPlayer.SetAttribute("pz_town_keeper", keeper === true ? true : undefined);
 		Workspace.SetAttribute("pz_server_kind", kind ?? "private");
 		flush();
@@ -2161,6 +2175,7 @@ for (const [w, h, inset, label] of SCREENS) {
 		save.money = st.run === "over" ? 5 : 40;
 		lobby.refresh(st);
 		lobby.show(page.startsWith("menu") ? "menu" : "survivor");
+		if (column !== undefined) click(menuPage().FindFirstChild(column), column);
 		const root = page.startsWith("menu") ? menuPage() : survivorPage();
 		const lay = layoutProblems(root);
 		check(`${label}, ${page}: nada se sobrepoe nem sai do seu lugar`, lay.length === 0, lay.slice(0, 6).join("; "));
@@ -2179,6 +2194,7 @@ for (const [w, h, inset, label] of SCREENS) {
 				.filter(d => d.ClassName === "TextLabel" && shown(d) && !d.IsDescendantOf(window_()));
 			check(`${label}: na tela Survivor todo texto esta dentro da janela`, loose.length === 0);
 		}
+		if (column !== undefined) click(menuPage().FindFirstChild("Back"), "BACK");
 	}
 }
 setScreen(1120, 630);
@@ -2295,6 +2311,21 @@ check(
 	sameColor(fly.layer.FindFirstChild("Scrim").BackgroundColor3, THEME.background) &&
 		fly.layer.FindFirstChild("Scrim").BackgroundTransparency === TRANSPARENCY.backdrop,
 );
+{
+	const scrim = fly.layer.FindFirstChild("Scrim");
+	const made = measure(() => {
+		fly.setHomeLook(true);
+		fly.setHomeLook(false);
+		fly.setHomeLook(true);
+	});
+	const home = scrim.BackgroundTransparency;
+	fly.setHomeLook(false);
+	check(
+		"o voo troca de aparencia (menu x outras telas) sem criar Instance, e volta ao scrim da pagina",
+		zero(made) && home === TRANSPARENCY.menuTown && scrim.BackgroundTransparency === TRANSPARENCY.backdrop,
+		`${cost(made)}; menu ${home}, depois ${scrim.BackgroundTransparency}`,
+	);
+}
 check(
 	"nunca desenha no renderer da partida",
 	worldLayer.GetDescendants().length === 1 && runRenderer.drawCount() === 0,

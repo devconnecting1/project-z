@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /*
- * The lobby's menu, its Achievements and Updates windows (UI-16: `updates`, `updates-end`, `updates-first`), the Shop
+ * The lobby's menu (and the columns behind two of its words: `lobby-records`, `lobby-more`), its Achievements and Updates windows (UI-16: `updates`, `updates-end`, `updates-first`), the Shop
  * (Packs, Earn coins), the Wardrobe's Outfits grid (`wardrobe-outfits`, and scrolled to its end) and the Settings window (UI-21: `settings-general`, `settings-graphics`, `settings-touch`) as a
  * player sees them, in PNG: the REAL lobby.ts /
  * shop.ts / widgets.ts / window.ts / plate.ts / skin.ts on the counted fake tree (tools/ui-shim.mjs), with the town
@@ -178,14 +178,38 @@ function buttonWithText(root, text) {
 		);
 }
 
-/** the lobby's plate titled `title` (its place in the column may move: the screens ask by name) */
+/**
+ * The lobby's entry titled `title` (its place in the column may move: the screens ask by name). Case apart, so the same
+ * ask finds the base's plate ("Updates") and the change's word ("UPDATES") when Previews draws both with these tools.
+ */
 function plateWithTitle(title) {
 	return ctx.uiLayer
 		.FindFirstChild("Lobby")
 		?.GetDescendants()
 		.find(
-			d => d.ClassName === "TextButton" && /^Nav\d+$/.test(d.Name) && d.FindFirstChild("Title")?.Text === title,
+			d =>
+				d.ClassName === "TextButton" &&
+				/^Nav\d+$/.test(d.Name) &&
+				d.FindFirstChild("Title")?.Text.toUpperCase() === title.toUpperCase(),
 		);
+}
+
+/** the lobby's menu with the column behind its entry `name` up (UI-10); null where this src has no such entry */
+function openColumn(name) {
+	const lobby = showLobby(ctx, lobbyHandlers, lobbyStatus, "menu");
+	flush();
+	const entry = ctx.uiLayer
+		.FindFirstChild("Lobby")
+		?.GetDescendants()
+		.find(d => d.ClassName === "TextButton" && d.Name === name);
+	if (entry === undefined) {
+		lobby.close();
+		flush();
+		return null;
+	}
+	entry.Activated.Fire();
+	flush();
+	return () => lobby.close();
 }
 
 /**
@@ -354,7 +378,7 @@ const SCREENS = [
 		extra: () => loadingGui(),
 	},
 	{
-		// the lobby's menu itself: START and the eight plates under it, the Updates plate (UI-16) with its NEW among them
+		// the lobby's menu itself (UI-10): the name, START and the column of words over the town, with what is new marked
 		name: "lobby",
 		open: () => {
 			const lobby = showLobby(ctx, lobbyHandlers, lobbyStatus, "menu");
@@ -362,6 +386,9 @@ const SCREENS = [
 			return () => lobby.close();
 		},
 	},
+	// the columns behind two of its words, swapped in place
+	{ name: "lobby-records", open: () => openColumn("Records") },
+	{ name: "lobby-more", open: () => openColumn("More") },
 	{
 		// MP-30 on a hosted public lobby (the meeting point): the whole game's players over the name, the lobby's seats
 		// as the place's Max Players says (50 here), not a town's six bodies
