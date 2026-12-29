@@ -963,8 +963,10 @@ section("(a) three clients see the SAME zombies (§11.3 F2: same netIds, ±4 u o
 		}
 	}
 	checkEq(missing, 0, "every netId one client draws, the other two draw too");
+	// (the walkers stand 950-1085 u out, at the edge of the 1080 u spawn square: one or two wander out of it and are
+	// despawned, which of them by the town's walls)
 	check(
-		expected >= 3 * (a.size() - 1) && compared === expected,
+		expected >= 3 * (a.size() - 2) && compared === expected,
 		`every body the server still has, on every screen, has its position at the tick it is drawn ` +
 			`(${compared} of ${expected}; ${3 * a.size() - expected} drawn after the server let them go)`,
 	);
