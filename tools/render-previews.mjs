@@ -38,6 +38,8 @@ const SET = [
 	["gameover", "render-gameover.mjs", []],
 	// the boss bar (UI-24): the HUD's big bar and the thin one over the boss, over the town the game draws
 	["bossbar", "render-bossbar.mjs", []],
+	// the Giant's bar through ten shots and the quiet after them (IA-12)
+	["bossheal", "render-bossheal.mjs", []],
 	// the level under each zombie and a hurt one's health (IA-11), over a street with a horde
 	["enemytags", "render-enemytags.mjs", []],
 	["wellbeing", "render-wellbeing.mjs", []],

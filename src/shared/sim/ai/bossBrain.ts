@@ -14,7 +14,25 @@ import * as Ctx from "shared/sim/ai/context";
  * the client world (MP_PHASE < 2) and in the authoritative server tick.
  */
 
+/**
+ * Seconds a boss goes without losing health before it starts to get it back (IA-12): the survivor's own wait
+ * (shared/sim/vitals.ts REGEN_DELAY_S). Dead Town gave a boss its health back on every frame, under fire too, so a
+ * shot was undone before anybody could read it off the bar.
+ */
+export const BOSS_REGEN_DELAY_S = 7;
+
 const fanCounters = new Map<number, number>();
+
+/**
+ * A boss's health coming back (IA-12). A blow is seen as health missing since the last step, so whatever dealt it --
+ * a shot, a blade, an arrow, a flame, a turret -- starts the wait over, and no damage path has to remember to.
+ */
+function recover(b: BossState, dt: number): void {
+	if (b.hpSeen !== undefined && b.hp < b.hpSeen) b.sinceHurt = 0;
+	else b.sinceHurt = (b.sinceHurt ?? BOSS_REGEN_DELAY_S) + dt;
+	if (b.sinceHurt >= BOSS_REGEN_DELAY_S) b.hp = math.min(b.hpMax, b.hp + b.hpRecover * dt);
+	b.hpSeen = b.hp;
+}
 
 function pushNeedle(refs: Ctx.AiRefs, x: number, y: number, angle: number, damage: number, speed: number): void {
 	refs.bullets.push({
@@ -220,7 +238,7 @@ export function updateBosses(refs: Ctx.AiRefs, dt: number): void {
 			continue;
 		}
 		b.hitFlash = math.max(0, (b.hitFlash ?? 0) - dt);
-		b.hp = math.min(b.hpMax, b.hp + b.hpRecover * dt);
+		recover(b, dt);
 		if (b.type === 1) updateSerpent(refs, b, dt);
 		else if (b.type === 2) updateStationary(refs, b, dt);
 		else if (b.type === 3) updateChargerBoss(refs, b, dt);

@@ -1468,6 +1468,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"Flower beds line the front of houses, and long grass and weeds grow in yards and around the parks. They stay low, so a zombie in them is always in plain sight."
 ,,,Boss health bars
 ,,,"Bosses now have a health bar: a big bar at the top of the screen with the boss's name and how much is left, and a thin bar over the boss in the street. The bar shows up when a boss is awake near you or coming for you, and goes away a few seconds after it is out of sight."
+,,,A boss no longer gets health back while you fight it: it only starts to recover 7 seconds after the last hit it took.
 ,,,"Trees, cars and bins run out"
 ,,,"Trees, cars and bins no longer give loot for ever. A tree holds 3 to 6 pieces of wood (an axe or a saw takes 2 or 3 at a time), a car or a bin gets one search, and some start empty already."
 ,,,"When one runs out it is empty for everybody on the server: a bare trunk, a car with its door open and the window broken, a bin tipped over. Touching it says Nothing left instead of wasting a swing."

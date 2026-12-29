@@ -196,8 +196,12 @@ export interface BossState {
 	y: number;
 	hp: number;
 	hpMax: number;
-	/** hp regenerated per second (original: per frame × 30) */
+	/** hp regenerated per second (original: per frame × 30), only once it has been left alone (IA-12) */
 	hpRecover: number;
+	/** seconds since it last lost health (IA-12); undefined is a boss nobody has hit */
+	sinceHurt?: number;
+	/** its health at the end of the last step: less than this now is a blow, whoever dealt it */
+	hpSeen?: number;
 	damage: number;
 	exp: number;
 	moveSpeed: number;

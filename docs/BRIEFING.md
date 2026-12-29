@@ -43,17 +43,17 @@ funcionava antes do surto.
 Escala: **1 m ≈ 55 u**; sobrevivente 36 u, zumbi 32 u, porta 112 u (exceção ESC-02), rua 384 u, avenida 768 u, calçada
 128 u, beco mínimo 96 u. Índice das famílias (cada ID é uma regra com ✅/❌ e verificação):
 
-| Família           | O que decide                                                                                                                                                                                           |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| CID, VEG          | ruas, calçadas livres (círculo de raio 18 passa), faixa de serviço, árvores só em covas/quintais, tronco nunca na faixa livre                                                                          |
-| EDI-01..24        | porta para a rua, recuo, loot coerente, **telhado esconde o interior**, cômodos com sentido, **nenhum esconderijo (EDI-11)**, janelas inteiras ou quebradas, campus, feira, obra, bombeiros, **banco** |
-| VEI, MOB, APO     | carro paralelo ao meio-fio, **só bicicleta e moto se pilotam**, mobiliário com função, "poucos dias depois do surto"                                                                                   |
-| COL, INT          | parece sólido = colide; aéreo e chão não colidem; nada nasce dentro de sólido; integridade do gerador                                                                                                  |
-| LUZ, ELE          | sombra do sol, a noite é escura mas legível, a luz do sobrevivente é UMA regra (LUZ-04); clima; rede elétrica em círculo de 300 u, geradores, torretas, drones                                         |
-| LEG, ART, IA      | inimigo sempre se destaca; **sem id de asset nada muda (ART-01)**; pixel art de 4 u/texel; IA: olhos, ouvidos, 4 estados, marcas (ponto azul, "?", "!"); nível sob o zumbi, vida ao levar dano (IA-11) |
-| UI-01..14, SND    | tema do tweakcn, **texto sem contorno (UI-04)**, **nenhum menu pausa (UI-06)**, HUD é um console, lobby = tela-título, Bag com ícones; sons nossos sintetizados                                        |
-| CON, ITM, VIT     | **tudo nos dados funciona (CON-03)**, conquistas só ganháveis (CON-04), nenhum símbolo religioso (CON-06), uma tabela de saque, cura só depois de um tempo sem dano                                    |
-| MP, MON, BEM, SAV | tudo de multiplayer, monetização, bem-estar e save abaixo                                                                                                                                              |
+| Família           | O que decide                                                                                                                                                                                                                                     |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| CID, VEG          | ruas, calçadas livres (círculo de raio 18 passa), faixa de serviço, árvores só em covas/quintais, tronco nunca na faixa livre                                                                                                                    |
+| EDI-01..24        | porta para a rua, recuo, loot coerente, **telhado esconde o interior**, cômodos com sentido, **nenhum esconderijo (EDI-11)**, janelas inteiras ou quebradas, campus, feira, obra, bombeiros, **banco**                                           |
+| VEI, MOB, APO     | carro paralelo ao meio-fio, **só bicicleta e moto se pilotam**, mobiliário com função, "poucos dias depois do surto"                                                                                                                             |
+| COL, INT          | parece sólido = colide; aéreo e chão não colidem; nada nasce dentro de sólido; integridade do gerador                                                                                                                                            |
+| LUZ, ELE          | sombra do sol, a noite é escura mas legível, a luz do sobrevivente é UMA regra (LUZ-04); clima; rede elétrica em círculo de 300 u, geradores, torretas, drones                                                                                   |
+| LEG, ART, IA      | inimigo sempre se destaca; **sem id de asset nada muda (ART-01)**; pixel art de 4 u/texel; IA: olhos, ouvidos, 4 estados, marcas (ponto azul, "?", "!"); nível sob o zumbi, vida ao levar dano (IA-11); chefe só se cura 7 s sem apanhar (IA-12) |
+| UI-01..14, SND    | tema do tweakcn, **texto sem contorno (UI-04)**, **nenhum menu pausa (UI-06)**, HUD é um console, lobby = tela-título, Bag com ícones; sons nossos sintetizados                                                                                  |
+| CON, ITM, VIT     | **tudo nos dados funciona (CON-03)**, conquistas só ganháveis (CON-04), nenhum símbolo religioso (CON-06), uma tabela de saque, cura só depois de um tempo sem dano                                                                              |
+| MP, MON, BEM, SAV | tudo de multiplayer, monetização, bem-estar e save abaixo                                                                                                                                                                                        |
 
 ## Dinheiro e ética (`MONETIZATION.md`, `SHOP.md`, `research/MOTIVATION_AND_ETHICS.md`)
 
