@@ -1079,29 +1079,40 @@ interface RoadSpan {
 }
 
 /**
- * The town's inner streets along one axis; the middle one is the avenue. No two blocks are spaced alike (CID-06): a
- * block's width grows a little with its distance from the avenue and wobbles from the seed, then all are scaled to
- * fill the town exactly.
+ * The town's inner streets along one axis; the middle one is the avenue. No two blocks are spaced alike (CID-06): the
+ * blocks round the avenue, where Main Street's shops stand, are never narrower than an even spacing would make them (a
+ * shop on both sides has to fit), and the others grow a little with their distance from it, wobble from the seed and
+ * take up what is left of the town.
  */
 function layoutRoads(total: number, rng: TownRng): Array<RoadSpan> {
 	const inner = total - TOWN.BORDER * 2;
 	const n = math.max(1, math.floor((inner - TOWN.LOT_TARGET) / (TOWN.LOT_TARGET + TOWN.ROAD_W) + 0.5));
 	const avenue = math.floor((n + 1) / 2);
 	const far = math.max(1, avenue - 1, n - avenue);
+	const room = inner - (n - 1) * TOWN.ROAD_W - TOWN.AVENUE_W;
+	const even = room / (n + 1);
 	const want: Array<number> = [];
-	let sum = 0;
+	const downtown: Array<boolean> = [];
+	let fixed = 0;
+	let others = 0;
 	// lot k (0..n) lies before road k + 1; lots avenue - 1 and avenue touch the avenue
 	for (let k = 0; k <= n; k++) {
 		const d = (k < avenue ? avenue - 1 - k : k - avenue) / far;
-		const size = (LOT_NEAR + LOT_GROWTH * d) * (1 + rng.range(-LOT_WOBBLE, LOT_WOBBLE));
+		const core = k >= avenue - 1 - DOWNTOWN_REACH && k <= avenue + DOWNTOWN_REACH;
+		const size = core
+			? even * (1 + rng.range(0, LOT_WOBBLE / 2))
+			: (LOT_NEAR + LOT_GROWTH * d) * (1 + rng.range(-LOT_WOBBLE, LOT_WOBBLE));
 		want.push(size);
-		sum += size;
+		downtown.push(core);
+		if (core) fixed += size;
+		else others += size;
 	}
-	const scale = (inner - (n - 1) * TOWN.ROAD_W - TOWN.AVENUE_W) / sum;
+	const scale = others > 0 ? (room - fixed) / others : 1;
+	for (let k = 0; k <= n; k++) if (!downtown[k]) want[k] = want[k] * scale;
 	const spans: Array<RoadSpan> = [];
 	let pos = TOWN.BORDER;
 	for (let i = 1; i <= n; i++) {
-		pos += want[i - 1] * scale;
+		pos += want[i - 1];
 		const size = i === avenue ? TOWN.AVENUE_W : TOWN.ROAD_W;
 		const start = snap8(pos);
 		spans.push({ start, size, avenue: i === avenue });
