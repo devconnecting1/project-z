@@ -84,7 +84,7 @@ function send(req: MatchRequest): boolean {
 		return false;
 	}
 	// a Stay is an answer, not a trip: nothing to wait for
-	if (req.k === "solo" || req.yes) {
+	if (req.k === "solo" || (req.k === "offer" && req.yes)) {
 		state.pending = true;
 		state.pendingAt = os.clock();
 		state.last = req;

@@ -130,6 +130,8 @@ globalThis.warn = (...a) => {
 	if (VERBOSE) console.log("        [warn]", line);
 };
 globalThis.tostring = v => String(v);
+// Luau's tonumber (the client and the tests read the match start with it, MP-34)
+globalThis.tonumber = v => (Number.isFinite(Number(v)) ? Number(v) : undefined);
 globalThis.pcall = (fn, ...args) => {
 	try {
 		return [true, fn(...args)];
@@ -1894,7 +1896,6 @@ section(
 				PlaceVersion: 1,
 				BindToClose: () => {},
 			};
-			globalThis.tonumber = v => (Number.isFinite(Number(v)) ? Number(v) : undefined);
 			globalThis.$tuple = (...a) => a[0];
 			globalThis.utf8 = { len: s => [Array.from(String(s)).length], offset: (s, n) => n };
 			globalThis.string = {
