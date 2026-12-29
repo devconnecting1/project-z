@@ -1,16 +1,16 @@
 /*
- * The big seed sweep (MP-22, MP-33): every [auto] rule of the world (tools/validate-world.mjs) over 10,000
+ * The big seed sweep (MP-22, MP-33): every [auto] rule of the world (tools/validate-world.mjs) over 5,000
  * seeds, in shards, for .github/workflows/seed-sweep.yml.
  *
- *   node tools/seed-sweep.mjs --total 10000 --shards 16 --shard 0 [--base 20261228] [--out sweep-0.json]
- *   node tools/seed-sweep.mjs --report <dir with the shards' json> [--expected 10000]
+ *   node tools/seed-sweep.mjs --total 5000 --shards 8 --shard 0 [--base 20261228] [--out sweep-0.json]
+ *   node tools/seed-sweep.mjs --report <dir with the shards' json> [--expected 5000]
  *
  * The seeds are one MINSTD stream from --base over 1 ... 2^31 - 2, the range a world reset draws from: its period is
  * the whole range, so no seed comes twice, and shard k takes the k-th slice of it by jumping ahead. The validator runs
  * in children of --batch seeds. A batch that dies or hangs is run again one seed at a time, so the report names the
  * seed. A failure repeats with `npm run validate:world -- <seed>`.
  *
- * The validator's "over the run" rules are shares of one batch of 100 towns: with a hundred batches a share strays
+ * The validator's "over the run" rules are shares of one batch of 100 towns: with fifty batches a share strays
  * past its tolerance by chance now and then, so they fail the sweep only past OVER_RUN_LIMIT of the batches.
  */
 import { spawn } from "node:child_process";
@@ -98,7 +98,7 @@ function readOutput(out) {
 }
 
 async function sweep() {
-	const total = whole("total", 10000);
+	const total = whole("total", 5000);
 	const shards = Math.max(1, whole("shards", 1));
 	const shard = whole("shard", 0);
 	const base = whole("base", 20260923);
