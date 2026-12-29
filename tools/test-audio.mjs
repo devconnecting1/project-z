@@ -862,6 +862,7 @@ section("G. a horda: sessenta zumbis sao poucas vozes, variadas, com orcamento; 
 
 const S = require(join(SRC, "shared/data/sounds.ts"));
 const AA = require(join(SRC, "shared/data/audioAssets.ts"));
+const TH = require(join(SRC, "shared/data/theme.ts"));
 const MIX = require(join(SRC, "client/audio/audio.ts"));
 const PK = require(join(SRC, "client/systems/pickups.ts"));
 const BC = require(join(SRC, "client/systems/buildCues.ts"));
@@ -893,6 +894,9 @@ Object.assign(BANK_IDS, {
 	musicBoss: "rbxassetid://7103",
 	musicTitle: "rbxassetid://7104",
 	musicTitleXmas: "rbxassetid://7105",
+	musicNightCalm: "rbxassetid://7106",
+	musicDawn: "rbxassetid://7107",
+	musicDawnXmas: "rbxassetid://7108",
 });
 /** hands every bank an id (as an upload would), or takes them all away */
 function banks(on) {
@@ -1191,7 +1195,7 @@ section("H7. o batimento nao vai-e-vem em cima do limiar (histerese)", () => {
 });
 
 section(
-	"H15. trilha: combate a noite, chefe a qualquer hora, o dia sem musica; sem id, o leito da noite fica (SND-09)",
+	"H15. trilha: combate a noite, chefe a qualquer hora, o amanhecer uma vez; sem id, o leito da noite fica (SND-09)",
 	() => {
 		const night = { isNight: true, dayTime: 22, hpRatio: 1, dead: false, dt: 1 / 60 };
 		const day = { isNight: false, dayTime: 12, hpRatio: 1, dead: false, dt: 1 / 60 };
@@ -1204,20 +1208,58 @@ section(
 		);
 		banks(true);
 		const m = new GameMusic();
-		check(m.pickBed({ ...night, chasing: 2 }) === "bgmNight", "dois zumbis atras de voce: ainda a noite");
+		check(m.pickBed({ ...night, chasing: 2 }) === "musicNightCalm", "dois zumbis atras de voce: ainda a noite");
 		check(m.pickBed({ ...night, chasing: 3 }) === "musicCombat", "tres perseguindo, a noite: entra o combate");
 		let bed = "musicCombat";
 		for (let t = 0; t < 5.5; t += 1 / 60) bed = m.pickBed({ ...night, chasing: 0 });
 		check(bed === "musicCombat", "5,5 s sem ninguem perseguindo: o combate ainda segura (a luta respira)");
 		for (let t = 0; t < 1; t += 1 / 60) bed = m.pickBed({ ...night, chasing: 0 });
-		check(bed === "bgmNight", "depois de 6 s sem perseguicao: volta o leito da noite");
+		check(bed === "musicNightCalm", "depois de 6 s sem perseguicao: volta o leito da noite");
 		check(m.pickBed({ ...day, chasing: 12 }) === "ambDay", "de dia, nem com doze atras: o dia fica sem musica");
 		check(
 			m.pickBed({ ...day, bossNear: true }) === "musicBoss" &&
 				m.pickBed({ ...night, chasing: 9, bossNear: true }) === "musicBoss",
 			"um chefe vivo perto: a musica do chefe, de dia tambem, e passa na frente do combate",
 		);
-		check(m.pickBed({ ...night, dead: true, chasing: 9, bossNear: true }) === "bgmNight", "morto: nada de combate");
+		check(
+			m.pickBed({ ...night, dead: true, chasing: 9, bossNear: true }) === "musicNightCalm",
+			"morto: nada de combate",
+		);
+		// the dawn theme (SND-09): once, when a night ends
+		/** a GameMusic that has heard a few seconds of night */
+		const afterNight = () => {
+			const d = new GameMusic();
+			for (let f = 0; f < 240; f++) d.pickBed(night);
+			return d;
+		};
+		/** `seconds` of daylight, and what the bed plays at the end of them */
+		const daylight = (d, seconds) => {
+			let last = d.pickBed(day);
+			for (let t = 0; t < seconds; t += 1 / 60) last = d.pickBed(day);
+			return last;
+		};
+		const dawn = afterNight();
+		check(dawn.pickBed(day) === "musicDawnXmas", "a noite acaba no Natal: a valsa do amanhecer (TEM-01)");
+		check(daylight(dawn, 50) === "musicDawnXmas", "50 s depois: a valsa ainda toca");
+		check(daylight(dawn, 5) === "ambDay", "a valsa de 57,6 s sai antes da ultima nota: voltam os sons do dia");
+		check(daylight(dawn, 30) === "ambDay", "e nao toca de novo no mesmo dia");
+		TH.setMapTheme("normal");
+		const plainDawn = afterNight();
+		check(plainDawn.pickBed(day) === "musicDawn", "fora do Natal: o tema do amanhecer");
+		check(daylight(plainDawn, 65) === "musicDawn" && daylight(plainDawn, 5) === "ambDay", "os 72 s dele, uma vez");
+		TH.setMapTheme("christmas");
+		check(new GameMusic().pickBed(day) === "ambDay", "quem entra de dia nao ouve o amanhecer");
+		check(afterNight().pickBed({ ...day, dead: true }) === "ambDay", "morto quando amanhece: sem tema");
+		const fought = afterNight();
+		fought.pickBed(day);
+		check(
+			fought.pickBed({ ...day, bossNear: true }) === "musicBoss" && fought.pickBed(day) === "ambDay",
+			"um chefe no amanhecer passa na frente e o tema nao volta",
+		);
+		const nudged = afterNight();
+		nudged.pickBed(day);
+		nudged.pickBed(night);
+		check(nudged.pickBed(day) === "musicDawnXmas", "um ajuste do relogio em cima das 6h nao corta o tema");
 		// the second stem: in sync from the first frame, only its level moves
 		const g = new GameMusic();
 		for (let f = 0; f < 60; f++) {
