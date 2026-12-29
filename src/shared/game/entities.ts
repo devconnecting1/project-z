@@ -2,6 +2,7 @@ import { damageCal, rnd, rndRange } from "shared/engine/rng";
 import { DESIGN } from "shared/engine/constants";
 import { difficultyOfDay } from "shared/game/save";
 import { zombieDef } from "shared/data/zombies";
+import { levelExp, zombieLevel } from "shared/data/zones";
 
 export type ZombieType = 1 | 2 | 3 | 4 | 5;
 
@@ -19,6 +20,13 @@ export interface ZombieState {
 	/** px/frame @30fps (multiply by SPEED_SCALE for px/s) */
 	moveSpeed: number;
 	exp: number;
+	/** IA-11: how tough it is and what it pays (shared/data/zones.ts `zombieLevel`); shown under the body */
+	level?: number;
+	/**
+	 * 0..1 of its health, on a client's mirror only (the wire sends the share, never hp or hpMax); undefined where the
+	 * body is simulated, whose hp / hpMax is the answer
+	 */
+	health?: number;
 	/** heading it wants to face (radians) */
 	angle: number;
 	/** heading actually drawn: turns towards `angle` at 150°/s, snaps on rush/jump/knockback */
@@ -247,6 +255,7 @@ export function createZombie(typeId: ZombieType, x: number, y: number, day: numb
 		hp = math.floor(hp * 1.5);
 		scale = 1.4;
 	}
+	const level = zombieLevel(1, d, scale > 1);
 	const z: ZombieState = {
 		id: nextId++,
 		type: typeId,
@@ -258,7 +267,8 @@ export function createZombie(typeId: ZombieType, x: number, y: number, day: numb
 		hpMax: hp,
 		damage: math.floor(b.dmg * (1 + d)),
 		moveSpeed: sp,
-		exp: b.exp,
+		exp: levelExp(b.exp, level),
+		level,
 		angle: rnd() * math.pi * 2,
 		angleSlow: 0,
 		// 10% of the walkers already hunt the player when they appear (obj_zombie "random detect") —

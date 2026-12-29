@@ -1385,6 +1385,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"The four boss plazas moved in proportion to the bigger map, in the same four corners and with the same bosses and rewards."
 ,,,Danger zones
 ,,,"The farther you go from the centre of town, the tougher the dead: more health, harder hits and more XP for each. Five zones out to the town's corners, and past them it never stops. The messages tell you when you cross into one."
+,,,"Every zombie has a level, written under it: the farther from the centre and the later the day, the higher it is, and the more XP it is worth. Hit one and its health bar shows under it for a few seconds."
 ,,,"The city has no edge: it goes on block after block in every direction, the same for everybody on your server. The two avenues carry on out, so you can always find your way back to the centre."
 ,,,"Blocks come in all sizes: long ones, double ones, big ones full of houses and streets that end in a T, and every town has a big central park with a pond, a meadow and walks."
 ,,,You can only build in the central town: the city round it is for exploring and fighting.
@@ -1394,6 +1395,7 @@ The backpack and the menu never stop the world: open them somewhere safe."
 ,,,"Everybody on a server sees the same town, exactly as before."
 ,,,The world map and the minimap
 ,,,"Press M (or tap the minimap) to open the world map: the whole town from above, drawn like an atlas. Every building keeps its real footprint and roof colour with a short shadow, the streets with their planted medians, the trees, the parking lots and school yards, and every block tinted by what it is."
+,,,"A friend you cannot see has a pink arrow at the edge of your screen that points their way, with their name and how far off they are."
 ,,,"Eight landmarks have a lettered chip: H hospital, S school, B bank, T town hall, F fire station, P police, C college and G gas station. You are a blue diamond, and no district names are written over the town, so nothing gets in the way of the streets. Your allies show as pink squares wherever they are in town, on the minimap too, where one far away waits on the edge on their side, and your base (the nearest fire or craft desk you built) shows as an orange square when you hold a Compass or a GPS."
 ,,,"Far from the centre, the map keeps you in the middle and draws the blocks around you as they come."
 ,,,"The map fills the whole screen, like a big-city map, at one fixed zoom that shows the streets around you: drag to look at other parts of the town, and the Center button brings you back. There is no zoom in or out. A Legend button opens and closes the legend."

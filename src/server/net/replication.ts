@@ -313,6 +313,8 @@ export function playerBlockOf(sp: ServerPlayer): PlayerSnap {
  */
 export function zombieBlockOf(z: ZombieState, netId: number, mid: boolean): ZombieSnap {
 	const out: ZombieSnap = { netId, x: z.x, y: z.y, angle: 0, flags: 0, type: z.type, big: false, mid, aware: 0 };
+	out.level = 1;
+	out.health = 1;
 	fillZombieBlock(out, z, netId, mid);
 	return out;
 }
@@ -349,6 +351,9 @@ export function fillZombieBlock(out: ZombieSnap, z: ZombieState, netId: number, 
 	// what the brain decided it is doing (IA-03), drawn over its head by every client (IA-05, protocol decision 17)
 	out.aware = z.aware ?? 0;
 	out.extra = extra;
+	// IA-11: its level, and how much of its health is left while it stands (decision 31)
+	out.level = z.level ?? 1;
+	out.health = z.hp > 0 && z.hp < z.hpMax ? z.hp / z.hpMax : 1;
 }
 
 /**

@@ -46,6 +46,7 @@ import { FxEvent, InputCommand, makeCommand, packEdges, SEQ_MOD } from "shared/s
 import { Nameplate, profileOf } from "./ui/nameplate";
 import { localIsSupporter } from "./systems/supporterClient";
 import {
+	allyMarks,
 	netActive,
 	netBindAdmin,
 	netHosted,
@@ -75,6 +76,9 @@ import { PlayersView } from "./view/playersView";
 import { WakeClock, WakeEstimate, WakeTag, wakeText } from "./view/fallenView";
 import { BossPlates } from "./view/bossPlate";
 import { ClaimTags } from "./view/claimTags";
+import { ARROW_EDGE, FriendArrows } from "./view/friendArrows";
+import { safeOrigin, safeSize, topInset } from "./ui/device";
+import type { PxRect } from "./ui/hudConsole";
 import { ChatBubbles } from "./view/chatBubbles";
 import { createLook, createSwingTrail, drawSurvivor } from "./view/survivorView";
 import { drawVehicle } from "./view/vehicleView";
@@ -90,6 +94,7 @@ import { BodyGrid } from "./view/bodyGrid";
 import { priceSignRect } from "./view/buildingSigns";
 import { addSurvivorLight, LightList } from "./view/lightList";
 import { AwarenessMarks, MarkAvoid, MarkNight } from "./view/zombieAwareness";
+import { ZombieTags } from "./view/zombieTags";
 import { WeatherFrame, WeatherView } from "./view/weatherView";
 import * as Quality from "./view/quality";
 import { reducedMotion } from "./ui/skin";
@@ -109,6 +114,8 @@ const SERVER_ACTORS = MP_PHASE >= 2;
 const NAMEPLATE_Z = 85;
 /** the zombies' awareness marks: above the night overlay (they must read at night), under the nameplates */
 const AWARENESS_Z = NAMEPLATE_Z - 1;
+/** the level and health under each zombie (IA-11): under its marks, so a "!" is never written over */
+const ZOMBIE_TAGS_Z = AWARENESS_Z - 1;
 /** world units from the player's centre to the top of the plate: clears the body and its shadow */
 const NAMEPLATE_GAP = 14;
 
@@ -243,12 +250,19 @@ export class GameLoop {
 	private readonly bossPlates = new BossPlates();
 	/** the owner's name over each claimed house in view (EDI-34, client/view/claimTags.ts) */
 	private readonly claimTags = new ClaimTags();
+	/** MP-32: the arrows to the friends off this screen, built the first time there is one to point at */
+	private friendArrows?: FriendArrows;
+	/** what the HUD covers of the screen, for those arrows to keep off (client/main.client.ts wires hud.ts `covered`) */
+	hudCover: ((out: Array<PxRect>, origin: Vector2) => void) | undefined;
+	private readonly coverBuf = new Array<PxRect>();
 	private readonly claimRoster = new Array<RosterView>();
 	private readonly claimNames = (): ReadonlyArray<RosterView> => netRoster(this.claimRoster);
 	/** what anyone within earshot just said, floating over their head; built on the first frame that can host it */
 	private chat?: ChatBubbles;
 	/** the "?" / "!" / dot over each zombie (client/view/zombieAwareness.ts), built on the first frame that can host it */
 	private awareness?: AwarenessMarks;
+	/** IA-11: the level under each zombie, and its health once hurt (client/view/zombieTags.ts) */
+	private zombieTags?: ZombieTags;
 	/** the bodies a mark must never cover, refilled in place: the local survivor first, then the allies */
 	private readonly markAvoid = new Array<MarkAvoid>();
 	/** the night the light map drew this frame: a mark is only as bright as the ground under its zombie (IA-05) */
@@ -344,6 +358,7 @@ export class GameLoop {
 		this.actors.reset();
 		this.bossPlates.destroy();
 		this.claimTags.destroy();
+		this.zombieTags?.destroy();
 		this.fxView.clear(this.refs);
 		this.machines.clear();
 		// a new town's streets are dry until its sky says otherwise (the first frame settles on the clock's weather); its
@@ -989,6 +1004,7 @@ export class GameLoop {
 		this.drawBossPlates(cam, view);
 		this.drawClaimTags(cam, view);
 		this.drawChatBubbles(cam, view, allies);
+		this.drawFriendArrows(cam);
 	}
 
 	/**
@@ -1000,10 +1016,12 @@ export class GameLoop {
 	private hideOverlays(): void {
 		this.lightMap?.hide();
 		this.awareness?.hide();
+		this.zombieTags?.hide();
 		this.chat?.hide();
 		this.playersView.hide();
 		this.bossPlates.hide();
 		this.claimTags.hide();
+		this.friendArrows?.hide();
 		const ctx = getCtx();
 		this.nameplate?.update(0, 0, ctx.save.level, false, titleWireOf(ctx.save));
 		this.wakeTag?.hide();
@@ -1029,6 +1047,19 @@ export class GameLoop {
 		while (avoid.size() > n) avoid.pop();
 		marks.reduceMotion = reducedMotion();
 		marks.draw(cam, v, this.refs.zombies, avoid, this.lastDt, this.world, this.markNight);
+		this.drawZombieTags(cam, v, avoid);
+	}
+
+	/** IA-11: the level under each zombie and, once hurt, its health: seen as much as the body is, as the marks are */
+	private drawZombieTags(cam: Camera, v: ViewRect, avoid: ReadonlyArray<MarkAvoid>): void {
+		let tags = this.zombieTags;
+		if (tags === undefined) {
+			const root = getCtx().darkLayer.Parent;
+			if (root === undefined || !root.IsA("GuiObject")) return;
+			tags = new ZombieTags(root, ZOMBIE_TAGS_Z);
+			this.zombieTags = tags;
+		}
+		tags.draw(cam, v, this.refs.zombies, avoid, this.lastDt, this.world, this.markNight);
 	}
 
 	private putAvoid(i: number, x: number, y: number): void {
@@ -1076,6 +1107,40 @@ export class GameLoop {
 		const root = getCtx().darkLayer.Parent;
 		if (root === undefined || !root.IsA("GuiObject")) return;
 		this.bossPlates.update(root, NAMEPLATE_Z, cam, v, this.refs.bosses, this.clock);
+	}
+
+	/**
+	 * MP-32: an arrow at the edge of the screen to every living friend it does not show, in the plates' layer. In the run,
+	 * and while watching a friend (MP-28); never over the lobby or the death screen.
+	 */
+	private drawFriendArrows(cam: Camera): void {
+		const ctx = getCtx();
+		if (!netActive() || (ctx.phase !== "playing" && !this.watchingNow)) {
+			this.friendArrows?.hide();
+			return;
+		}
+		const friends = allyMarks();
+		let arrows = this.friendArrows;
+		if (friends.size() === 0 && arrows === undefined) return;
+		const root = ctx.darkLayer.Parent;
+		if (root === undefined || !root.IsA("GuiObject")) return;
+		if (arrows === undefined) {
+			arrows = new FriendArrows();
+			this.friendArrows = arrows;
+		}
+		const cover = this.coverBuf;
+		cover.clear();
+		this.hudCover?.(cover, root.AbsolutePosition);
+		// the device's safe area, under the Roblox bar: no arrow under a notch or a top-bar button (UI-02)
+		const o = safeOrigin();
+		const size = safeSize();
+		const area: PxRect = [
+			o.X + ARROW_EDGE,
+			o.Y + topInset() + ARROW_EDGE,
+			o.X + size.X - ARROW_EDGE,
+			o.Y + size.Y - ARROW_EDGE,
+		];
+		arrows.update(root, NAMEPLATE_Z, cam, this.viewX, this.viewY, friends, area, cover);
 	}
 
 	/** the owner's name over each claimed house in view (EDI-34), in the plates' layer; it fades with the roof */
@@ -1217,6 +1282,7 @@ export class GameLoop {
 		this.claimTags.hide();
 		this.chat?.hide();
 		this.awareness?.hide();
+		this.zombieTags?.hide();
 		ctx.darkLayer.BackgroundTransparency = 1;
 	}
 
