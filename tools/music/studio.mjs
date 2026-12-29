@@ -133,12 +133,13 @@ function limiterGain(L, R, ceiling) {
 }
 
 /**
- * Render a looping piece: { seed, bpm, bars, tail, layers: { name: [stems] }, compose(api), arc: [[bar, dB]] }.
+ * Render a looping piece: { seed, bpm, bars, beats (per bar, 4), tail, layers: { name: [stems] }, compose(api),
+ * arc: [[bar, dB]], lufs }.
  * The score is written twice with the same dice and the second pass is kept, so the loop's first bar already carries
  * the reverb that rings over from its end. Returns { base: [L, R], <layer>: [L, R] } at SR.
  */
 export function renderPiece(piece) {
-	const beat = 60 / piece.bpm, bar = beat * 4, loop = piece.bars * bar;
+	const beat = 60 / piece.bpm, bar = beat * (piece.beats ?? 4), loop = piece.bars * bar;
 	const total = n(loop * 2 + piece.tail);
 	const stereo = () => [new Float64Array(total), new Float64Array(total)];
 	const names = ["base", ...Object.keys(piece.layers ?? {})];
@@ -243,11 +244,18 @@ export function renderPiece(piece) {
 	apply(Math.pow(10, (target - loudness(kept(full), SR)) / 20));
 	apply(limiterGain(full[0], full[1], Math.pow(10, -1.6 / 20)));
 
+	// a note that starts a few milliseconds early (the humanised timing) rings across the wrap: the loop's last 20 ms
+	// fade into what really came before its first sample, so the wrap is a sample like any other
+	const xf = n(0.02);
 	const out = {};
 	for (const name of names) {
 		out[name] = mixes[name].map(c => {
 			const y = new Float64Array(L0);
 			for (let i = 0; i < L0; i++) y[i] = c[L0 + i] * gain[L0 + i];
+			for (let i = 0; i < xf; i++) {
+				const k = (i + 1) / xf, at = L0 - xf + i;
+				y[at] = y[at] * (1 - k) + c[at] * gain[at] * k;
+			}
 			return y;
 		});
 	}
