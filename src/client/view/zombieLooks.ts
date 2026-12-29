@@ -187,7 +187,7 @@ export const WALKER_LOOK_TABLE: ReadonlyArray<WalkerLook> = [
 		outfit: OutfitLook.Mechanic,
 		skin: [106, 140, 98],
 		head: [138, 162, 122],
-		cloth: [150, 148, 132],
+		cloth: [168, 164, 128],
 		hair: [44, 52, 72],
 		cut: Hair.Cover,
 	},
