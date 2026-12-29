@@ -1177,8 +1177,10 @@ export function zombify(c) {
 	const d = mx - Math.min(r, g, b);
 	if (d > 0 && mx > 0 && d / mx > 0.1) {
 		const h = ((mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 + 360) % 360;
-		if (h >= 175 && h <= 285) {
-			if (d / mx > 0.3) {
+		// a faint teal (a gas mask's lens) counts too: the ramp's dark shade leans blue
+		const strong = d / mx > 0.3;
+		if (h <= 285 && (h >= 175 || (h >= 150 && !strong))) {
+			if (strong) {
 				// a strong blue (a uniform, denim) goes to a dark navy, too dim to be taken for the survivor's
 				const k = Math.min(1, NAVY_MAX / mx);
 				[r, g, b] = [r * k, g * k, b * k];

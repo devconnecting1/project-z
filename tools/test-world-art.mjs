@@ -2924,7 +2924,7 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 
 		// -- the table: the eight ex-people, then every Wardrobe outfit but the retired Zombie costume (ART-22)
 		check(
-			PEOPLE === 8 && N === looks.length && new Set(looks.map(l => l.name)).size === N,
+			PEOPLE === 8 && N === looks.length && [...new Set(looks.map(l => l.name))].length === N,
 			`${PEOPLE} ex-people and ${N - PEOPLE} outfits, each with a name of its own (${looks.map(l => l.name).join(", ")})`,
 		);
 		const outfitsWorn = looks.slice(PEOPLE).map(l => l.outfit);
