@@ -253,6 +253,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				title: "Boss health bars",
 				items: [
 					"Bosses now have a health bar: a big bar at the top of the screen with the boss's name and how much is left, and a thin bar over the boss in the street. The bar shows up when a boss is awake near you or coming for you, and goes away a few seconds after it is out of sight.",
+					"A boss no longer gets health back while you fight it: it only starts to recover 7 seconds after the last hit it took.",
 				],
 			},
 			{
