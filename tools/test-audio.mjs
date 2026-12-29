@@ -1215,7 +1215,15 @@ section(
 		check(bed === "musicCombat", "5,5 s sem ninguem perseguindo: o combate ainda segura (a luta respira)");
 		for (let t = 0; t < 1; t += 1 / 60) bed = m.pickBed({ ...night, chasing: 0 });
 		check(bed === "musicNightCalm", "depois de 6 s sem perseguicao: volta o leito da noite");
-		check(m.pickBed({ ...day, chasing: 12 }) === "ambDay", "de dia, nem com doze atras: o dia fica sem musica");
+		// `m` has been through a night, so its day starts with the dawn theme: the fight does not carry over into it
+		check(
+			m.pickBed({ ...day, chasing: 12 }) === "musicDawnXmas",
+			"a noite acaba no meio da luta: sai a luta e entra o amanhecer",
+		);
+		check(
+			new GameMusic().pickBed({ ...day, chasing: 12 }) === "ambDay",
+			"de dia, nem com doze atras: o dia fica sem musica",
+		);
 		check(
 			m.pickBed({ ...day, bossNear: true }) === "musicBoss" &&
 				m.pickBed({ ...night, chasing: 9, bossNear: true }) === "musicBoss",
