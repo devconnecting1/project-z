@@ -30,8 +30,10 @@ export interface ArrowFriend {
 }
 
 /** design sizes (screen px before the UI scale) */
-const ARM = 16;
-const ARM_W = 6;
+const ARM = 18;
+const ARM_W = 7;
+/** a phone's UI scale (about 0.6) would make a mark nobody sees and a name nobody reads: the arrow stops shrinking here */
+const MIN_SCALE = 0.85;
 /** the dark rim round the chevron */
 const RIM = 2;
 /** the chevron's two strokes, each this far back from the tip's heading (the beacon's arrow, machinesView.ts) */
@@ -197,7 +199,7 @@ class Arrow {
 
 	/** the sizes at the UI scale, written when it changes */
 	private resize(): void {
-		const s = uiScale();
+		const s = math.max(uiScale(), MIN_SCALE);
 		if (s === this.scale) return;
 		this.scale = s;
 		const px = (v: number): number => math.max(1, math.round(v * s));
