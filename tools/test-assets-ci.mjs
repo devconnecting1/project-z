@@ -1471,10 +1471,15 @@ try {
 					!text.includes("GITHUB_SHA::7"),
 				"the version stamp names the commit actually built (HEAD), not the pushed one",
 			);
+			const { SHARDS } = await import("./ci-suites.mjs");
+			const wired = Object.values(SHARDS)
+				.flat()
+				.some(([name]) => name === "assets-ci");
 			check(
 				build.steps.some(s => /assets-ci\.mjs drift/.test(s.run ?? "")) &&
-					build.steps.some(s => s.run === "npm run test:assets-ci"),
-				"`build` checks drift on every PR and runs this suite",
+					wf.jobs.suites.steps.some(s => /ci-suites\.mjs --shard/.test(s.run ?? "")) &&
+					wired,
+				"`build` checks drift on every PR and the `suites` job runs this suite",
 			);
 			// Run workflow on main: the change of account needs no push, and the forced re-upload is a checkbox
 			const input = wf.on.workflow_dispatch?.inputs?.reupload_all;
