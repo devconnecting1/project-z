@@ -3,131 +3,131 @@
 	"recordedFrom": "the src it was run on",
 	"scenes": {
 		"street": {
-			"count": 1120,
-			"sha1": "cfb6a9c934d152520ca78566608fdb6bc76aa57f",
+			"count": 1316,
+			"sha1": "cc71e761d083779d910449f373f5d1d9a7418959",
 			"noSigns": {
-				"count": 1120,
-				"sha1": "cfb6a9c934d152520ca78566608fdb6bc76aa57f"
+				"count": 1316,
+				"sha1": "cc71e761d083779d910449f373f5d1d9a7418959"
 			},
 			"noTrees": {
-				"count": 956,
-				"sha1": "88c6a34e2bbc6f44f294c118dc032cdd4a1cfe07"
+				"count": 1160,
+				"sha1": "17990991849903956bf690f19c6bcd8b6e31fb33"
 			},
 			"noSquares": {
-				"count": 1120,
-				"sha1": "cfb6a9c934d152520ca78566608fdb6bc76aa57f"
+				"count": 1316,
+				"sha1": "cc71e761d083779d910449f373f5d1d9a7418959"
 			}
 		},
 		"downtown": {
-			"count": 2287,
-			"sha1": "46ad4c7d1f017030ee6ee5fab6118442a0c33b92",
+			"count": 2073,
+			"sha1": "023e0d18e1d700a10deca2c7df4b79d8bdc44236",
 			"noSigns": {
-				"count": 1903,
-				"sha1": "7153562001cc29b3c11d0f051ac19f44786734b3"
+				"count": 1666,
+				"sha1": "186b5cb684a8c432e481b3f61b41a3d731fd27e1"
 			},
 			"noTrees": {
-				"count": 1928,
-				"sha1": "474a645be4438c170be8747395ef4ecd39280127"
+				"count": 1783,
+				"sha1": "260660f433668260dc19fb37c135f91a6ac16c06"
 			},
 			"noSquares": {
-				"count": 2124,
-				"sha1": "b013f4c19a2f593fd219bb4eeb68a04637ca661c"
+				"count": 1991,
+				"sha1": "1c33d8d14b9ce02eb59c93b935b34e9146aade83"
 			}
 		},
 		"park": {
-			"count": 1341,
-			"sha1": "0663541e554a5aac49ec5e2caddde11cf258dc5d",
+			"count": 1439,
+			"sha1": "b30699a96f6076cdc7d2e4c0cd85bf4946b76dfd",
 			"noSigns": {
-				"count": 1341,
-				"sha1": "0663541e554a5aac49ec5e2caddde11cf258dc5d"
+				"count": 1439,
+				"sha1": "b30699a96f6076cdc7d2e4c0cd85bf4946b76dfd"
 			},
 			"noTrees": {
-				"count": 473,
-				"sha1": "201d6fed1c08cf7c885801e1323366530dcbf950"
+				"count": 451,
+				"sha1": "93f8f0a43a7b12251d00cbe9013c1e20fea7566b"
 			},
 			"noSquares": {
-				"count": 1341,
-				"sha1": "0663541e554a5aac49ec5e2caddde11cf258dc5d"
+				"count": 1439,
+				"sha1": "b30699a96f6076cdc7d2e4c0cd85bf4946b76dfd"
 			}
 		},
 		"school": {
-			"count": 2107,
-			"sha1": "46fa0fc3c416151df206a7b769d8512e61341da8",
+			"count": 2111,
+			"sha1": "d96c5402b1c21d0dfa743e65865f1995eaf93f36",
 			"noSigns": {
-				"count": 1834,
-				"sha1": "46c5c44711a0a1be5d6f848f1ed8e16c5f1bbcf7"
+				"count": 1838,
+				"sha1": "7aa93df54a8f98ff13306ea53752ce0b8503f932"
 			},
 			"noTrees": {
-				"count": 1979,
-				"sha1": "baeedd4ff82231a85ee3a17e3b933142beee013a"
+				"count": 1891,
+				"sha1": "125fcdd2a2ccf08ce373c62eebf8999fe9855ce2"
 			},
 			"noSquares": {
-				"count": 2107,
-				"sha1": "46fa0fc3c416151df206a7b769d8512e61341da8"
+				"count": 2111,
+				"sha1": "d96c5402b1c21d0dfa743e65865f1995eaf93f36"
 			}
 		},
 		"gas": {
-			"count": 2399,
-			"sha1": "88cd32b448bcaebbca2132af3ecb464f2bd61da6",
+			"count": 2562,
+			"sha1": "6f4f3c5f64b2ec2de0cf0c2e5f331fd1ff8a9798",
 			"noSigns": {
-				"count": 2152,
-				"sha1": "2db089bd7f5f63bd53e874707fad264097031e61"
+				"count": 2276,
+				"sha1": "21ec3c0a469f6cc146f8f6fd1f914264f77e22a4"
 			},
 			"noTrees": {
-				"count": 2307,
-				"sha1": "d78ff7ad2f3a9f40b1bfe3e617555d31fe202ca5"
+				"count": 2382,
+				"sha1": "bad412f2eabf5e23ab64a40304a18869d1d9e013"
 			},
 			"noSquares": {
-				"count": 2399,
-				"sha1": "88cd32b448bcaebbca2132af3ecb464f2bd61da6"
+				"count": 2562,
+				"sha1": "6f4f3c5f64b2ec2de0cf0c2e5f331fd1ff8a9798"
 			}
 		},
 		"street-night": {
-			"count": 1116,
-			"sha1": "429af990354a20138162c5caca9808f30a188061",
+			"count": 1316,
+			"sha1": "92d6ad0a7459bb53aa9b3317437280147332d8c6",
 			"noSigns": {
-				"count": 1116,
-				"sha1": "429af990354a20138162c5caca9808f30a188061"
+				"count": 1316,
+				"sha1": "92d6ad0a7459bb53aa9b3317437280147332d8c6"
 			},
 			"noTrees": {
-				"count": 952,
-				"sha1": "022b71a146e1f0590c053f438dbcc1daa1b72c3a"
+				"count": 1160,
+				"sha1": "4080391a31e11bfbb92edb5ce027577f99bf7db4"
 			},
 			"noSquares": {
-				"count": 1116,
-				"sha1": "429af990354a20138162c5caca9808f30a188061"
+				"count": 1316,
+				"sha1": "92d6ad0a7459bb53aa9b3317437280147332d8c6"
 			}
 		},
 		"overview": {
-			"count": 7374,
-			"sha1": "b37af583790427a7c7b1133d14f3bead9b238023",
+			"count": 6788,
+			"sha1": "1f018bac96101678109dc7e7368aa2e6f33dd3af",
 			"noSigns": {
-				"count": 7153,
-				"sha1": "3429df03a0a9ced67931ce9facd97638dcf2c33b"
+				"count": 6491,
+				"sha1": "356675f37fa0d1a02da45e4d7483ef8e5bf6a366"
 			},
 			"noTrees": {
-				"count": 6646,
-				"sha1": "7261557107ba7f91329c12c33d6f25ec5607d4a6"
+				"count": 6152,
+				"sha1": "5d3e0dabfa5e04747d2f2a7df025ac7523e397e2"
 			},
 			"noSquares": {
-				"count": 7374,
-				"sha1": "b37af583790427a7c7b1133d14f3bead9b238023"
+				"count": 6788,
+				"sha1": "1f018bac96101678109dc7e7368aa2e6f33dd3af"
 			}
 		},
 		"border": {
-			"count": 1183,
-			"sha1": "e198a703a0c87eb2b4f22cc3b4dbd9df8f103da5",
+			"count": 1085,
+			"sha1": "f7568a849fd68cafcaf417c3c285179f8ce60775",
 			"noSigns": {
-				"count": 1183,
-				"sha1": "e198a703a0c87eb2b4f22cc3b4dbd9df8f103da5"
+				"count": 1085,
+				"sha1": "f7568a849fd68cafcaf417c3c285179f8ce60775"
 			},
 			"noTrees": {
-				"count": 1079,
-				"sha1": "b1edd7d27a42ba7bf4a7d7fcd795fef3b10c2647"
+				"count": 841,
+				"sha1": "579d1c64b0b6f4a4ee753ace4f90398c3cdac84c"
 			},
 			"noSquares": {
-				"count": 1183,
-				"sha1": "e198a703a0c87eb2b4f22cc3b4dbd9df8f103da5"
+				"count": 1085,
+				"sha1": "f7568a849fd68cafcaf417c3c285179f8ce60775"
 			}
 		}
 	}

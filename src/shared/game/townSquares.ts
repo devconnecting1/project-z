@@ -989,7 +989,7 @@ function fill(sq: Sq): void {
 		const a0 = ax ? s.x : s.y;
 		for (const f of [0.25, 0.75]) {
 			if (sq.pieces >= SQUARE_PIECES_MIN) return;
-			const r = alongSide(s, side, a0 + f * len, ax ? BENCH_L : BENCH_D, ax ? BENCH_D : BENCH_L, 16);
+			const r = alongSide(s, side, a0 + f * len, BENCH_L, BENCH_D, 16);
 			const b = stand(sq, "bench", r, true, { face: opposite(side) });
 			if (b !== undefined) sq.benches.push(b);
 		}
