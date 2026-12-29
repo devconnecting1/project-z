@@ -67,7 +67,10 @@ class Tag {
 	private textOn = false;
 	private shown = false;
 
-	constructor(parent: GuiObject, private readonly word: string) {
+	constructor(
+		parent: GuiObject,
+		private readonly word: string,
+	) {
 		const holder = new Instance("Frame");
 		holder.Name = "Tag";
 		holder.AnchorPoint = new Vector2(0.5, 0);
@@ -235,7 +238,10 @@ export class ZombieTags {
 	private built = 0;
 	private readonly word = langGet("LV", 0);
 
-	constructor(private readonly parent: GuiObject, private readonly zIndex: number) {}
+	constructor(
+		private readonly parent: GuiObject,
+		private readonly zIndex: number,
+	) {}
 
 	/** how many tags have been built (tests: the pool) */
 	count(): number {

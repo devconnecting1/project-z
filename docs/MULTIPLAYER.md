@@ -417,7 +417,7 @@ Quantização: posição em **u24 com 0,5 u** de resolução em torno de 0 (3 by
 
 **Montaria (VEI-05) não criou mensagem nem byte:** subir e descer são a aresta de ação (E) que todo comando já leva, resolvida pelo servidor na posição dele (`server/sim/vehicles.ts`); a velocidade nunca vai no fio. O veículo estacionado é uma construção do servidor (`SolidAdd`/`SolidRemove` da §4.5, com `placeable`): ao montar ele sai do mundo, ao descer volta. Um cliente que preveja montaria sem o `ride` do servidor é corrigido de volta a pé: a reconciliação repete também quando a montaria prevista difere da do servidor, não só quando a posição difere. Ruído e eventos ficam no servidor: `ServerSimulation.onVehicleNoise` (a horda ouve pelo `emitSound`) e `onRide` (montou, desceu, recusou, acidente, buzina, distância — a conquista "Rider"). Checado por `npm run test:net` e `npm run test:vehicles`.
 
-**Origem dos zumbis (6 B, só em parte que leva zumbi, depois dos chefes):** `x pos`, `y pos`. **Zumbi (9 B, +1 opcional):** `netId u16`, `dx u16`, `dy u16` (a posição, em passos de 0,5 u a partir da origem: alcança 32 767 u, muito além do anel de interesse, então a floresta sem borda da MP-33 não custa byte por zumbi), `angle u8`, `state u8` (detect "!", atordoado, hitFlash, pulando, investindo, pavio aceso, preparando cuspe, `hasExtra`), `meta u8` (tipo em 3 bits, grande em 1 bit, anel médio em 1 bit, **consciência em 2 bits** — 0 parado, 1 desconfiado, 2 procurando, 3 perseguindo, decidida pelo servidor (IA-03 da bíblia) e desenhada por todo cliente como ponto azul, "?" dourado ou "!" vermelho (IA-05) —, 1 reservado = 0). Se `hasExtra`: `+ u8` (altura do pulo ou recuo da cabeça do cuspidor). A consciência não custa byte (ocupa bits que a F0 reservou), todo valor de 2 bits é um estado válido, o bit 7 continua rejeitado na decodificação e nenhum cliente envia estado: é servidor → cliente e só desenho (`protocol.ts` decisão 17; `test:net`, `test:replication` (ia)).
+**Origem dos zumbis (6 B, só em parte que leva zumbi, depois dos chefes):** `x pos`, `y pos`. **Zumbi (9 B, +1 a +3 opcionais):** `netId u16`, `dx u16`, `dy u16` (a posição, em passos de 0,5 u a partir da origem: alcança 32 767 u, muito além do anel de interesse, então a floresta sem borda da MP-33 não custa byte por zumbi), `angle u8`, `state u8` (detect "!", atordoado, hitFlash, pulando, investindo, pavio aceso, preparando cuspe, `hasExtra`), `meta u8` (tipo em 3 bits, grande em 1 bit, anel médio em 1 bit, **consciência em 2 bits** — 0 parado, 1 desconfiado, 2 procurando, 3 perseguindo, decidida pelo servidor (IA-03 da bíblia) e desenhada por todo cliente como ponto azul, "?" dourado ou "!" vermelho (IA-05) —, 1 bit "vem o nível"). Se `hasExtra`: `+ u8` (altura do pulo ou recuo da cabeça do cuspidor). Se o bit "vem o nível": `+ u8` (nível 1..127 nos bits 0-6; bit 7 = ferido) e, se ferido, `+ u8` (vida como fração 1..254 de 255; hp e hpMax nunca viajam). Só vai para nível acima de 1 ou corpo ferido (IA-11; `protocol.ts` decisão 31; `test:net`). A consciência não custa byte (ocupa bits que a F0 reservou), todo valor de 2 bits é um estado válido e nenhum cliente envia estado: é servidor → cliente e só desenho (`protocol.ts` decisão 17; `test:net`, `test:replication` (ia)).
 
 **Chefe (16 B):** `netId u8`, `type u8`, `x pos`, `y pos`, `angle u8`, `hp u16`, `flags u8`, `phase u8` (`movePos`/`moveCycle`), `extra u8`, 2 reservados. O corpo da centopeia (50 segmentos) **não trafega**: o cliente reconstrói o rastro a partir da cabeça interpolada. Os acertos nos segmentos são do servidor.
 
@@ -484,22 +484,24 @@ Quantização: posição em **u24 com 0,5 u** de resolução em torno de 0 (3 by
 
 **Pior caso por cliente:** 6 jogadores juntos, noite, horda no teto, combate pesado, 120 dos 150 zumbis visíveis (base iluminada).
 
-| Item                                                                                 | Quantidade | Bytes | Hz  | B/s                          |
-| ------------------------------------------------------------------------------------ | ---------- | ----- | --- | ---------------------------- |
-| Cabeçalho + bloco próprio                                                            | 1          | 36    | 20  | 720                          |
-| Outros jogadores                                                                     | 5          | 12    | 20  | 1 200                        |
-| Zumbis, anel próximo                                                                 | 60         | 9     | 20  | 10 800                       |
-| Zumbis, anel médio                                                                   | 60         | 9     | 10  | 5 400                        |
-| Extras de especiais                                                                  | 9          | 1     | 20  | 180                          |
-| Chefes                                                                               | 2          | 14    | 20  | 560                          |
-| `ShotResult` (6 jogadores, ~10 tiros/s, escopeta com 5 projéteis)                    | ~60/s      | ~13   | —   | 780                          |
-| Projéteis (spawn e fim)                                                              | ~40/s      | ~10   | —   | 400                          |
-| Sangue, impacto e morte                                                              | ~60/s      | 8     | —   | 480                          |
-| Deltas confiáveis (morte de zumbi, HP de construção a 4 Hz, itens, portas)           | —          | —     | —   | 800                          |
-| Overhead por evento (estimado em ~20 B × ~85 eventos/s, mais pacotes `Snap` a 20 Hz) |            |       |     | 1 700                        |
-| **Total por cliente**                                                                |            |       |     | **≈ 23 KB/s (≈ 184 kbit/s)** |
+| Item                                                                                 | Quantidade | Bytes | Hz      | B/s                          |
+| ------------------------------------------------------------------------------------ | ---------- | ----- | ------- | ---------------------------- |
+| Cabeçalho + bloco próprio                                                            | 1          | 36    | 20      | 720                          |
+| Outros jogadores                                                                     | 5          | 12    | 20      | 1 200                        |
+| Zumbis, anel próximo                                                                 | 60         | 9     | 20      | 10 800                       |
+| Zumbis, anel médio                                                                   | 60         | 9     | 10      | 5 400                        |
+| Extras de especiais                                                                  | 9          | 1     | 20      | 180                          |
+| Nível dos zumbis (IA-11; nível acima de 1)                                           | 60 + 60    | 1     | 20 / 10 | 1 800                        |
+| Vida dos zumbis feridos (IA-11)                                                      | ~15        | 1     | 20      | 300                          |
+| Chefes                                                                               | 2          | 14    | 20      | 560                          |
+| `ShotResult` (6 jogadores, ~10 tiros/s, escopeta com 5 projéteis)                    | ~60/s      | ~13   | —       | 780                          |
+| Projéteis (spawn e fim)                                                              | ~40/s      | ~10   | —       | 400                          |
+| Sangue, impacto e morte                                                              | ~60/s      | 8     | —       | 480                          |
+| Deltas confiáveis (morte de zumbi, HP de construção a 4 Hz, itens, portas)           | —          | —     | —       | 800                          |
+| Overhead por evento (estimado em ~20 B × ~85 eventos/s, mais pacotes `Snap` a 20 Hz) |            |       |         | 1 700                        |
+| **Total por cliente**                                                                |            |       |         | **≈ 25 KB/s (≈ 200 kbit/s)** |
 
-- **Servidor, saída:** 6 × 23 ≈ **138 KB/s**. **Entrada:** 6 × (60 × 28 B + overhead) ≈ **18 KB/s** (o dobro de antes, porque o `Input` agora sai a 60/s).
+- **Servidor, saída:** 6 × 25 ≈ **150 KB/s**. **Entrada:** 6 × (60 × 28 B + overhead) ≈ **18 KB/s** (o dobro de antes, porque o `Input` agora sai a 60/s).
 - **Cliente, subida:** ≈ **3 KB/s**.
 - **Caso típico** (dia, 3 jogadores, 25 zumbis visíveis): ≈ **7–8 KB/s** por cliente.
 - **Comparação:** a documentação não fixa limite de banda; a referência prática usada pela comunidade é ~50 KB/s por cliente. O pior caso fica em **~46%** disso, com folga para a compressão de buffers do engine (que só reduz o número). **Isso passa do alvo informal de ≤ 20 KB/s** usado nas fases anteriores; a primeira alavanca abaixo (anel médio a 5 Hz) já traz o total de volta a ~20,3 KB/s. **Medir na F2** (seção 12). Alavancas, na ordem: anel médio a 5 Hz (em vez de 10 Hz, economiza ~2,7 KB/s), codificação delta em relação ao último snapshot confirmado (o ack já viaja no `Input`) e teto de 120 zumbis.

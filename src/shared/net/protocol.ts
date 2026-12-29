@@ -239,6 +239,11 @@
  *     friend past the interest ring (§4.3, ~1,650 u) is still a mark on the minimap's edge and on the world map. Only
  *     the position: the body, its look and its shots stay inside the ring. Not a world state: a newcomer waits a
  *     second for the next round.
+ * 31. (IA-11, the level and health of the dead) No new message. Zombie `meta` bit 7, reserved until now, says a level
+ *     byte follows the record (after `extra`): level 1..127 in bits 0-6, and bit 7 = the body is hurt, in which case
+ *     one more byte carries its health as a u8 fraction (1..254 of 255; its hp and hpMax never travel). Sent only for
+ *     a level above 1 or a hurt body, so a walker in the centre on day 1 is still 9 B. Server -> client and purely
+ *     drawn (client/view/zombieTags.ts).
  */
 import {
 	NetReader,

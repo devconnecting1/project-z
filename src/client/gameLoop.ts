@@ -90,6 +90,7 @@ import { BodyGrid } from "./view/bodyGrid";
 import { priceSignRect } from "./view/buildingSigns";
 import { addSurvivorLight, LightList } from "./view/lightList";
 import { AwarenessMarks, MarkAvoid, MarkNight } from "./view/zombieAwareness";
+import { ZombieTags } from "./view/zombieTags";
 import { WeatherFrame, WeatherView } from "./view/weatherView";
 import * as Quality from "./view/quality";
 import { reducedMotion } from "./ui/skin";
@@ -109,6 +110,8 @@ const SERVER_ACTORS = MP_PHASE >= 2;
 const NAMEPLATE_Z = 85;
 /** the zombies' awareness marks: above the night overlay (they must read at night), under the nameplates */
 const AWARENESS_Z = NAMEPLATE_Z - 1;
+/** the level and health under each zombie (IA-11): under its marks, so a "!" is never written over */
+const ZOMBIE_TAGS_Z = AWARENESS_Z - 1;
 /** world units from the player's centre to the top of the plate: clears the body and its shadow */
 const NAMEPLATE_GAP = 14;
 
@@ -249,6 +252,8 @@ export class GameLoop {
 	private chat?: ChatBubbles;
 	/** the "?" / "!" / dot over each zombie (client/view/zombieAwareness.ts), built on the first frame that can host it */
 	private awareness?: AwarenessMarks;
+	/** IA-11: the level under each zombie, and its health once hurt (client/view/zombieTags.ts) */
+	private zombieTags?: ZombieTags;
 	/** the bodies a mark must never cover, refilled in place: the local survivor first, then the allies */
 	private readonly markAvoid = new Array<MarkAvoid>();
 	/** the night the light map drew this frame: a mark is only as bright as the ground under its zombie (IA-05) */
@@ -344,6 +349,7 @@ export class GameLoop {
 		this.actors.reset();
 		this.bossPlates.destroy();
 		this.claimTags.destroy();
+		this.zombieTags?.destroy();
 		this.fxView.clear(this.refs);
 		this.machines.clear();
 		// a new town's streets are dry until its sky says otherwise (the first frame settles on the clock's weather); its
@@ -1000,6 +1006,7 @@ export class GameLoop {
 	private hideOverlays(): void {
 		this.lightMap?.hide();
 		this.awareness?.hide();
+		this.zombieTags?.hide();
 		this.chat?.hide();
 		this.playersView.hide();
 		this.bossPlates.hide();
@@ -1029,6 +1036,19 @@ export class GameLoop {
 		while (avoid.size() > n) avoid.pop();
 		marks.reduceMotion = reducedMotion();
 		marks.draw(cam, v, this.refs.zombies, avoid, this.lastDt, this.world, this.markNight);
+		this.drawZombieTags(cam, v, avoid);
+	}
+
+	/** IA-11: the level under each zombie and, once hurt, its health: seen as much as the body is, as the marks are */
+	private drawZombieTags(cam: Camera, v: ViewRect, avoid: ReadonlyArray<MarkAvoid>): void {
+		let tags = this.zombieTags;
+		if (tags === undefined) {
+			const root = getCtx().darkLayer.Parent;
+			if (root === undefined || !root.IsA("GuiObject")) return;
+			tags = new ZombieTags(root, ZOMBIE_TAGS_Z);
+			this.zombieTags = tags;
+		}
+		tags.draw(cam, v, this.refs.zombies, avoid, this.lastDt, this.world, this.markNight);
 	}
 
 	private putAvoid(i: number, x: number, y: number): void {
@@ -1217,6 +1237,7 @@ export class GameLoop {
 		this.claimTags.hide();
 		this.chat?.hide();
 		this.awareness?.hide();
+		this.zombieTags?.hide();
 		ctx.darkLayer.BackgroundTransparency = 1;
 	}
 

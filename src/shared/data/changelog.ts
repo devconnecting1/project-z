@@ -66,6 +66,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				title: "Danger zones",
 				items: [
 					"The farther you go from the centre of town, the tougher the dead: more health, harder hits and more XP for each. Five zones out to the town's corners, and past them it never stops. The messages tell you when you cross into one.",
+					"Every zombie has a level, written under it: the farther from the centre and the later the day, the higher it is, and the more XP it is worth. Hit one and its health bar shows under it for a few seconds.",
 					"The city has no edge: it goes on block after block in every direction, the same for everybody on your server. The two avenues carry on out, so you can always find your way back to the centre.",
 					"Blocks come in all sizes: long ones, double ones, big ones full of houses and streets that end in a T, and every town has a big central park with a pond, a meadow and walks.",
 					"You can only build in the central town: the city round it is for exploring and fighting.",
