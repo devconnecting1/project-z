@@ -82,6 +82,21 @@
 			"seconds": 54.857,
 			"sha1": "360c4ec5ba287a3822f213f12505869111321a4e",
 			"music": true
+		},
+		{
+			"name": "musicTitle",
+			"file": "banks/musicTitle.wav",
+			"seconds": 76.8,
+			"sha1": "02ea91968db99c7afffe19060b61442ee163a550",
+			"channels": 2,
+			"music": true
+		},
+		{
+			"name": "musicTitleXmas",
+			"file": "banks/musicTitleXmas.wav",
+			"seconds": 76.8,
+			"sha1": "715ad6cd5c53d9bc58283aaf5b2a6cd8c3425698",
+			"music": true
 		}
 	],
 	"sounds": {
@@ -1613,6 +1628,54 @@
 			],
 			"loopStart": 0,
 			"loopEnd": 54.857156
+		},
+		"musicTitle": {
+			"bank": "musicTitle",
+			"category": "music",
+			"target": -16,
+			"volume": 0.45,
+			"pitchMin": 1,
+			"pitchMax": 1,
+			"why": "title screen: harp and music box, then war drums, horns and choir (A minor, 100 bpm, stereo)",
+			"takes": [
+				{
+					"startAt": 0,
+					"maxPlay": 76.8
+				}
+			],
+			"metrics": [
+				{
+					"seconds": 76.8,
+					"lufs": -16,
+					"truePeak": -1.43
+				}
+			],
+			"loopStart": 0,
+			"loopEnd": 76.8
+		},
+		"musicTitleXmas": {
+			"bank": "musicTitleXmas",
+			"category": "music",
+			"target": -16,
+			"volume": 0.45,
+			"pitchMin": 1,
+			"pitchMax": 1,
+			"why": "title screen at Christmas: the sleigh bells, in sync with the theme (TEM-01)",
+			"takes": [
+				{
+					"startAt": 0,
+					"maxPlay": 76.8
+				}
+			],
+			"metrics": [
+				{
+					"seconds": 76.8,
+					"lufs": -40.3,
+					"truePeak": -19.91
+				}
+			],
+			"loopStart": 0,
+			"loopEnd": 76.8
 		}
 	}
 }

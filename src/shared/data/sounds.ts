@@ -1005,6 +1005,33 @@ export const SOUNDS = {
 		loop: true,
 	},
 	/**
+	 * The title screen's theme (SND-09), behind the menus: client/audio/music.ts starts it with them and fades it out
+	 * when a run mounts. The sleigh bells are a second file of the same length, played in sync only at Christmas
+	 * (TEM-01). Both at one volume: together they are the mix that was composed.
+	 */
+	musicTitle: {
+		id: "",
+		bus: "bgm",
+		category: "music",
+		volume: 0.45,
+		pitchMin: 1,
+		pitchMax: 1,
+		voices: 1,
+		priority: 10,
+		loop: true,
+	},
+	musicTitleXmas: {
+		id: "",
+		bus: "bgm",
+		category: "music",
+		volume: 0.45,
+		pitchMin: 1,
+		pitchMax: 1,
+		voices: 1,
+		priority: 10,
+		loop: true,
+	},
+	/**
 	 * Daytime ambience: a small American town a few days into the outbreak — birds, air, NO traffic
 	 * (DESIGN_RULES §1). By day there is no music, only this.
 	 */

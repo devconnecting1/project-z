@@ -8,7 +8,7 @@
 
 ## Como foi verificado
 
-<!-- A CI roda tudo (build, Luau, lint, formato, regras do mundo e as suítes em 4 partes); cole aqui só o que ela não pega:
+<!-- A CI roda tudo (build, Luau, lint, formato, regras do mundo e as suítes em 3 partes); cole aqui só o que ela não pega:
      o que foi visto no comentário "Previews" deste PR, ou um playtest no Studio. -->
 
 - [ ] A CI deste PR está verde (`ci-ok`)

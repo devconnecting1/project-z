@@ -25,12 +25,20 @@
  *   second's volume: a few zombies after you play the first alone; a crowd or low HP brings the second in. Both are
  *   finished with ONE gain, measured on their sum, so the mix of the two is the mix that was composed.
  *
+ * THE TITLE THEME (tools/music/)
+ *   The menus have a theme of their own in a different voice, chosen by the owner from a sample on 2026-12-28:
+ *   cinematic, in stereo, with strings, horns, a choir, war drums, harp, music box and a church bell (all synthesised
+ *   in tools/music/synth.mjs, mixed by tools/music/studio.mjs, written in tools/music/title.mjs). It renders at
+ *   44.1 kHz and is resampled to the banks' 32 kHz. Its sleigh bells are a second file, `musicTitleXmas`, played in
+ *   sync only while the town is drawn for Christmas (TEM-01).
+ *
  * LOUDNESS (SND-03 for music)
  *   Integrated loudness (ITU-R BS.1770-4, gated) at -16 LUFS for the full mix, true peak (4x oversampled) at or
  *   under -1 dBTP, a 25 Hz high-pass, no DC. Music is mixed under the gunshot (-14 momentary) by the BGM bus.
  *
- * 32 kHz, 16-bit, mono, like the sound banks: the 16-bit era's bandwidth, and every track well under Roblox's
- * 7-minute and 20 MB limits. Each track is its own file (a music bank would pass 7 minutes and stop a fade per track).
+ * 32 kHz, 16-bit, like the sound banks, and every track well under Roblox's 7-minute and 20 MB limits: the fight
+ * tracks in mono, the title theme in stereo. Each track is its own file (a music bank would pass 7 minutes and stop a
+ * fade per track).
  */
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
@@ -38,6 +46,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { decodeWav, encodeWav, integrated, MUSIC_TARGET, SR, truePeak } from "./gen-sfx.mjs";
+import { loudness, renderPiece, resample } from "./music/studio.mjs";
+import { SR as STUDIO_SR } from "./music/synth.mjs";
+import { TITLE } from "./music/title.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 /** where the tracks are written, next to the sound banks (a test points this at a copy) */
@@ -601,6 +612,19 @@ export const TRACKS = [
 		compose: composeBoss,
 		when: "a boss alive in the area of interest (beats combat)",
 	},
+	{
+		name: "musicTitle",
+		// the desk's layers -> the files (the second only plays at Christmas)
+		files: { base: "musicTitle", xmas: "musicTitleXmas" },
+		channels: { musicTitle: 2, musicTitleXmas: 1 },
+		volume: 0.45,
+		why: {
+			musicTitle: "title screen: harp and music box, then war drums, horns and choir (A minor, 100 bpm, stereo)",
+			musicTitleXmas: "title screen at Christmas: the sleigh bells, in sync with the theme (TEM-01)",
+		},
+		piece: TITLE,
+		when: "the title screen and the menus opened from it; the run's own music takes over",
+	},
 ];
 
 /** a soft knee on the full mix: tanh above 0.7, transparent under it */
@@ -613,8 +637,29 @@ function softClip(x) {
 	return x;
 }
 
-/** render one track: { file: samples } with the shared gain that puts the sum at the target under the ceiling */
+/** a piece of the studio (tools/music/): its layers, at the banks' rate, in the channels each file keeps */
+function renderStudio(spec) {
+	const layers = renderPiece(spec.piece);
+	const files = {};
+	let lengthSec = 0;
+	for (const [layer, file] of Object.entries(spec.files)) {
+		const [l, r] = layers[layer];
+		const channels = spec.channels[file] === 2 ? [l, r] : [l.map((v, i) => (v + r[i]) / 2)];
+		files[file] = channels.map(c => resample(c, STUDIO_SR, SR));
+		lengthSec = files[file][0].length / SR;
+	}
+	// resampling may lift a peak by a hair: the ceiling is the last word here too, with one gain for every layer
+	const worst = Math.max(...Object.values(files).flatMap(f => f.map(c => truePeak(c))));
+	if (worst > MUSIC_CEILING - 0.05) {
+		const g = dbToGain(MUSIC_CEILING - 0.05 - worst);
+		for (const f of Object.values(files)) for (const c of f) for (let i = 0; i < c.length; i++) c[i] *= g;
+	}
+	return { files, lengthSec };
+}
+
+/** render one track: { file: [channels] } with the shared gain that puts the sum at the target under the ceiling */
 export function renderTrack(spec) {
+	if (spec.piece !== undefined) return renderStudio(spec);
 	const rng = mulberry32(seedOf(spec.name));
 	const { stems, lengthSec } = score(spec, rng);
 	const names = spec.stems;
@@ -643,13 +688,32 @@ export function renderTrack(spec) {
 		for (const st of names) for (let i = 0; i < out[st].length; i++) out[st][i] *= g;
 	}
 	const files = {};
-	for (const st of names) files[spec.files[st]] = out[st];
+	for (const st of names) files[spec.files[st]] = [out[st]];
 	return { files, lengthSec };
 }
 
-/** the measurements a test and the README read back */
-export function measure(samples) {
-	return { lufs: integrated(samples), peak: truePeak(samples), seconds: samples.length / SR };
+/** the measurements a test and the README read back, of one file's channels */
+export function measure(channels) {
+	return {
+		lufs: channels.length === 1 ? integrated(channels[0]) : loudness(channels, SR),
+		peak: Math.max(...channels.map(c => truePeak(c))),
+		seconds: channels[0].length / SR,
+	};
+}
+
+/** the sound banks' 16-bit WAV; a stereo track is the same file with two interleaved channels */
+function wavOf(channels) {
+	if (channels.length === 1) return encodeWav(channels[0]);
+	const len = channels[0].length * channels.length;
+	const mixed = new Float64Array(len);
+	channels.forEach((c, k) => {
+		for (let i = 0; i < c.length; i++) mixed[i * channels.length + k] = c[i];
+	});
+	const out = encodeWav(mixed);
+	out.writeUInt16LE(channels.length, 22);
+	out.writeUInt32LE(SR * channels.length * 2, 28);
+	out.writeUInt16LE(channels.length * 2, 32);
+	return out;
 }
 
 // ---------------------------------------------------------------- main
@@ -664,10 +728,10 @@ async function main(args) {
 	const list = [];
 	for (const spec of TRACKS) {
 		const { files } = renderTrack(spec);
-		for (const [file, samples] of Object.entries(files)) {
-			const bytes = encodeWav(samples);
+		for (const [file, channels] of Object.entries(files)) {
+			const bytes = wavOf(channels);
 			const path = join(BANK_DIR, `${file}.wav`);
-			const m = measure(samples);
+			const m = measure(channels);
 			if (check) {
 				if (!existsSync(path)) {
 					console.log(`${file}: missing (run npm run audio:music)`);
@@ -690,6 +754,7 @@ async function main(args) {
 				name: file,
 				file: `banks/${file}.wav`,
 				seconds: Math.round(m.seconds * 1e6) / 1e6,
+				...(channels.length > 1 ? { channels: channels.length } : {}),
 				volume: spec.volume,
 				why: spec.why[file],
 				lufs: Math.round(m.lufs * 10) / 10,

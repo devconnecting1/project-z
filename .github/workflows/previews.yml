@@ -56,7 +56,7 @@ jobs:
 
       - name: Install dependencies
         working-directory: after
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
 
       # a failing picture is a warning, never a red run: the set goes on with the others
       - name: Draw the pictures of the base and of the change

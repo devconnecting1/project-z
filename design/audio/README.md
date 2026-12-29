@@ -28,6 +28,8 @@ before (SND-01, like ART-01 for the town's art).
 | `musicCombat`     | `banks/musicCombat.wav`     | 45.00 s | 1     | `b9b85a6cc4fd` |
 | `musicCombatHigh` | `banks/musicCombatHigh.wav` | 45.00 s | 1     | `f9f6ad1226b3` |
 | `musicBoss`       | `banks/musicBoss.wav`       | 54.86 s | 1     | `360c4ec5ba28` |
+| `musicTitle`      | `banks/musicTitle.wav`      | 76.80 s | 1     | `02ea91968db9` |
+| `musicTitleXmas`  | `banks/musicTitleXmas.wav`  | 76.80 s | 1     | `715ad6cd5c53` |
 
 ## Events
 
@@ -87,6 +89,8 @@ mix level is the loudness plus the catalogue's base volume (in dB) before the Se
 | `musicCombat`     | musicCombat     | 1     | -19.8                         | -2.8        | -27.3     | combat, first layer: bass pulse in eighths, kick and hats, a dark pad (A minor, 128 bpm)                                                                                                |
 | `musicCombatHigh` | musicCombatHigh | 1     | -22.7                         | -7.5        | -30.2     | combat, second layer in sync: the melody, the snare and a fast arpeggio                                                                                                                 |
 | `musicBoss`       | musicBoss       | 1     | -16.8                         | -1.1        | -23.7     | boss: a galloping saw bass, four on the floor, a falling motif on the tritone (140 bpm)                                                                                                 |
+| `musicTitle`      | musicTitle      | 1     | -16.0                         | -1.4        | -22.9     | title screen: harp and music box, then war drums, horns and choir (A minor, 100 bpm, stereo)                                                                                            |
+| `musicTitleXmas`  | musicTitleXmas  | 1     | -40.3                         | -19.9       | -47.2     | title screen at Christmas: the sleigh bells, in sync with the theme (TEM-01)                                                                                                            |
 
 ## What stays on the library, and why
 

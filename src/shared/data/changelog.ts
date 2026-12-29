@@ -123,6 +123,13 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 			},
 			{
 				kind: "new",
+				title: "A theme for the title screen",
+				items: [
+					"The title screen and the menus have a theme now, written for the game: a harp and a music box at first, then war drums, horns and a choir. At Christmas sleigh bells play with it. It fades out as you enter a run, and the music slider in Settings sets how loud it is.",
+				],
+			},
+			{
+				kind: "new",
 				title: "Music for the fight",
 				items: [
 					"Last Town has music of its own now, written for the game in the same 8-bit style as its sounds. When three or more zombies are chasing you at night, the night music turns into a fight theme, and it stays until no zombie has chased you for six seconds, so it does not stop and start in the middle of a fight.",

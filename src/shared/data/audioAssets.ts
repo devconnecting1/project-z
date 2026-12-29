@@ -12,7 +12,9 @@ export type AudioBank =
 	| "combat"
 	| "musicCombat"
 	| "musicCombatHigh"
-	| "musicBoss";
+	| "musicBoss"
+	| "musicTitle"
+	| "musicTitleXmas";
 
 /** "rbxassetid://...", or "" until the bank is uploaded (or while the upload is not this bank's WAV) */
 export const AUDIO_BANK_IDS: Record<AudioBank, string> = {
@@ -26,6 +28,8 @@ export const AUDIO_BANK_IDS: Record<AudioBank, string> = {
 	musicCombat: "rbxassetid://86178154588714",
 	musicCombatHigh: "rbxassetid://93524854280790",
 	musicBoss: "rbxassetid://74925904068640",
+	musicTitle: "rbxassetid://98903911112085",
+	musicTitleXmas: "rbxassetid://96411112427950",
 };
 
 /** one take: a window of its bank, in seconds */
@@ -414,5 +418,23 @@ export const SYNTH_SOUNDS: Record<string, SynthSound> = {
 		pitchMax: 1,
 		loopStart: 0,
 		loopEnd: 54.857156,
+	},
+	musicTitle: {
+		bank: "musicTitle",
+		takes: [{ startAt: 0, maxPlay: 76.8 }],
+		volume: 0.45,
+		pitchMin: 1,
+		pitchMax: 1,
+		loopStart: 0,
+		loopEnd: 76.8,
+	},
+	musicTitleXmas: {
+		bank: "musicTitleXmas",
+		takes: [{ startAt: 0, maxPlay: 76.8 }],
+		volume: 0.45,
+		pitchMin: 1,
+		pitchMax: 1,
+		loopStart: 0,
+		loopEnd: 76.8,
 	},
 };

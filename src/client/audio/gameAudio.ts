@@ -210,6 +210,7 @@ export class GameAudio {
 
 	/** a run is on screen: take the first snapshot so the first frame does not fire everything at once */
 	startRun(refs: GameRefs): void {
+		this.music.leaveMenus();
 		this.running = true;
 		this.zombies.clear();
 		this.bosses.clear();
@@ -229,6 +230,11 @@ export class GameAudio {
 		this.lastFrame = -1;
 		this.thunderDay = -1;
 		this.snapshot(refs);
+	}
+
+	/** the lobby or a screen opened from it is up: the title theme (SND-09) */
+	menus(): void {
+		this.music.menus();
 	}
 
 	/** back to the menus / game over / a new town (MP-22): the run stops being heard -- the interface does not */

@@ -1,5 +1,5 @@
 {
-	"uploadedAt": "2026-12-16",
+	"uploadedAt": "2026-12-29",
 	"source": "tools/gen-sfx.mjs + npm run cloud -- upload-audio (Open Cloud Assets API, assetType Audio)",
 	"owner": "user:8424325451",
 	"ids": {
@@ -12,7 +12,9 @@
 		"combat": "rbxassetid://73746880451129",
 		"musicCombat": "rbxassetid://86178154588714",
 		"musicBoss": "rbxassetid://74925904068640",
-		"musicCombatHigh": "rbxassetid://93524854280790"
+		"musicCombatHigh": "rbxassetid://93524854280790",
+		"musicTitleXmas": "rbxassetid://96411112427950",
+		"musicTitle": "rbxassetid://98903911112085"
 	},
 	"sha1": {
 		"ui": "7b10e2b85ad8678986dfea45008cc55f37d043e4",
@@ -24,7 +26,9 @@
 		"combat": "a535fea85cb6220704a1dbd43a8a24f13809312e",
 		"musicCombat": "b9b85a6cc4fd0d2f4b44316a6e003aeb991bf7e4",
 		"musicBoss": "360c4ec5ba287a3822f213f12505869111321a4e",
-		"musicCombatHigh": "f9f6ad1226b3e1ef4aaa48d808bfe60459d30b49"
+		"musicCombatHigh": "f9f6ad1226b3e1ef4aaa48d808bfe60459d30b49",
+		"musicTitleXmas": "715ad6cd5c53d9bc58283aaf5b2a6cd8c3425698",
+		"musicTitle": "02ea91968db99c7afffe19060b61442ee163a550"
 	},
 	"creator": {
 		"ui": "user:8424325451",
@@ -36,6 +40,8 @@
 		"combat": "user:8424325451",
 		"musicCombat": "user:8424325451",
 		"musicBoss": "user:8424325451",
-		"musicCombatHigh": "user:8424325451"
+		"musicCombatHigh": "user:8424325451",
+		"musicTitleXmas": "user:8424325451",
+		"musicTitle": "user:8424325451"
 	}
 }

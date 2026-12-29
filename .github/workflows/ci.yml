@@ -149,11 +149,13 @@ jobs:
           exit 1
 
   # Every [auto] rule of docs/DESIGN_RULES.md over 60 more towns per spread, drawn as a world reset draws its seed
-  # (MP-22 can land on ANY seed), beside `build` and off its path (~2 min against its ~15). Fixed spreads, so a failure
-  # names a seed and repeats: 424242 and 777 are the spreads where a wider sweep first caught the generator (EDI-08,
-  # EDI-11, CID-05, MOB-05, EDI-21, INT-01 in 11 of their 120 swept towns, none of them among the 20 above; fixed).
-  # New spreads every night: .github/workflows/world-sweep.yml
+  # (MP-22 can land on ANY seed), beside `build` and off its path. Fixed spreads, so a failure names a seed and repeats:
+  # 424242 and 777 are the spreads where a wider sweep first caught the generator (EDI-08, EDI-11, CID-05, MOB-05,
+  # EDI-21, INT-01 in 11 of their 120 swept towns, none of them among the 20 of `also`; fixed). Each runner also runs
+  # one of the two world checks `build` runs on a push (`also`), beside its sweep: a second process on a second core, so
+  # `build` does not have to wait for them. New spreads every week: .github/workflows/world-sweep.yml
   world-sweep:
+    name: world-sweep (${{ matrix.base }})
     # on the pull request (and Run workflow), not again on the push that merges it
     if: github.event_name != 'push'
     runs-on: ubuntu-24.04
@@ -161,7 +163,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        base: [424242, 777]
+        include:
+          # the 5 reference towns and 20 more from seeds drawn as a world reset draws them (MP-22 picks ANY seed)
+          - base: 424242
+            also: --sweep 20
+          # seeds the weekly World sweep once failed (MOB-07 cleared square, CID-05: issue #68; EDI-08: issue #139)
+          - base: 777
+            also: 1548329705 594768275 1741207167 549823514 413274210
     steps:
       - uses: actions/checkout@v7
 
@@ -171,12 +179,23 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
 
-      - name: World design rules over 60 more towns (npm run validate:world -- --sweep 60)
+      - name: World design rules over 60 more towns, and `also` beside them (npm run validate:world)
         env:
           SWEEP_BASE: ${{ matrix.base }}
-        run: npm run validate:world -- --sweep 60 --sweep-base "$SWEEP_BASE"
+          BUILD_CHECK: ${{ matrix.also }}
+        run: |
+          read -ra args <<< "$BUILD_CHECK"
+          npm run validate:world -- --sweep 60 --sweep-base "$SWEEP_BASE" > sweep.log 2>&1 &
+          sweep=$!
+          status=0
+          echo "::group::npm run validate:world -- $BUILD_CHECK"
+          npm run validate:world -- "${args[@]}" || { status=1; echo "::error::validate:world -- $BUILD_CHECK failed"; }
+          echo "::endgroup::"
+          wait "$sweep" || { status=1; echo "::error::validate:world -- --sweep 60 --sweep-base $SWEEP_BASE failed"; }
+          cat sweep.log
+          exit "$status"
 
   build:
     # pull requests: `assets` is skipped and this builds the PR exactly as before. main: after `assets`, from the
@@ -185,8 +204,8 @@ jobs:
     needs: assets
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    # the Node suites now run in the `suites` job (four shards side by side); `build` keeps what only it needs: the
-    # typecheck, the Luau limits, lint, format, the world rules, the art and the CI asset suite, and the place
+    # the Node suites run in the `suites` job (three shards side by side); `build` keeps what only it needs: the
+    # typecheck, the Luau limits, lint, format, the art drift and the place (and, on a push, the world rules)
     env:
       FULL: ${{ github.event_name != 'push' }}
     steps:
@@ -201,10 +220,10 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
 
-      # every `test:*` script is in exactly one shard of the `suites` job (or named in OUTSIDE): a suite added to
-      # package.json and not wired fails here, never silently skipped
+      # every `test:*` script is wired into the `suites` job exactly once (a suite cut in parts: every part): a suite
+      # added to package.json and not wired fails here, never silently skipped
       - name: Every test suite is wired into a shard (tools/ci-suites.mjs --check)
         run: npm run check:suites
 
@@ -241,14 +260,14 @@ jobs:
         run: npm run format:check
 
       # the 5 reference towns and 20 more from seeds drawn as a world reset draws them (MP-22 picks ANY seed): the
-      # interiors must leave no hiding spot in any town a player can get (EDI-11), not just in the 5 we look at (120
-      # more beside this job: `world-sweep`)
+      # interiors must leave no hiding spot in any town a player can get (EDI-11), not just in the 5 we look at. On a
+      # pull request and Run workflow these two run in `world-sweep` (with 120 more towns), off this job's path
       - name: World design rules (docs/DESIGN_RULES.md [auto]) + a 20-seed sweep
+        if: env.FULL != 'true'
         run: npm run validate:world -- --sweep 20
 
-      # seeds the weekly World sweep once failed (MOB-07 cleared square, CID-05: issue #68; EDI-08: issue #139):
-      # every PR keeps them covered
       - name: World-generation regression seeds (MOB-07, CID-05, EDI-08)
+        if: env.FULL != 'true'
         run: npm run validate:world -- 1548329705 594768275 1741207167 549823514 413274210
 
       # UI-01: colours come from design/tweakcn-theme.json through `npm run theme`, never from a hand edit
@@ -258,19 +277,12 @@ jobs:
           git diff --exit-code -- src/client/ui/themeTokens.ts
 
       # ART-01..06: the generated art (PNGs, manifest, worldArtAssets.ts, itemIconAtlas.ts) is what the generator
-      # writes -- a pull request catches a forgotten `npm run art:world` before main does -- and the town's art only
-      # ever adds to the flat town
-      - name: Town art (generated = committed; no id = the flat town unchanged, textures, no churn, LEG-03, render tool)
+      # writes -- a pull request catches a forgotten `npm run art:world` before main does (what the art does to the
+      # town, and the `assets` job's logic offline, are the suites `world-art` and `assets-ci`)
+      - name: Town art (generated = committed)
         run: |
           npm run art:world -- --no-sheet
           node tools/assets-ci.mjs drift
-          if [ "$FULL" = "true" ]; then npm run test:world-art; fi
-
-      # the `assets` job's logic offline, against the fake Open Cloud and throwaway git repos: missing secrets skip,
-      # moderation waits, a rejection fails and is never re-sent, only approved ids are written, main moving mid-run
-      - name: CI asset uploads (skip without secrets, moderation, rejection, partial success, rebase, the workflow)
-        if: env.FULL == 'true'
-        run: npm run test:assets-ci
 
       - name: Upload compiled Luau
         uses: actions/upload-artifact@v7
@@ -314,12 +326,11 @@ jobs:
           path: LastTown-ci.rbxl
           if-no-files-found: error
 
-  # The Node suites (tools/ci-suites.mjs: every `test:*` script, in four shards of about the same length), side by side:
-  # ~20 minutes of work in one job is ~6 minutes of waiting in four. On the pull request and on Run workflow, not on
-  # the push that merges an already-green pull request (same code). Inside a shard the suites run one after the other
-  # (the timing suites measure against the clock and must not share a core) and NONE stops the rest: one run lists
-  # every red suite with the tail of its output. Total minutes are a little above the single job's (four installs):
-  # the price of the wait, kept low by the npm cache.
+  # The Node suites (tools/ci-suites.mjs: every `test:*` script, in three shards of about the same length), side by
+  # side. On the pull request and on Run workflow, not on the push that merges an already-green pull request (same
+  # code). Inside a shard several suites run at once, one per core but one, and then the timing suites one by one (they
+  # measure against the clock and must not share the machine); NONE stops the rest: one run lists every red suite with
+  # the tail of its output. Three runners, not more: the account runs about 20 jobs at once, for every pull request.
   suites:
     if: github.event_name != 'push'
     runs-on: ubuntu-24.04
@@ -327,7 +338,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
 
@@ -337,7 +348,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --prefer-offline --no-audit --no-fund
 
       - name: Node suites, shard ${{ matrix.shard }} (node tools/ci-suites.mjs)
         env:
