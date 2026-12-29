@@ -2953,8 +2953,9 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 				", ",
 			),
 		);
-		/** a look's sheet and its row at stride `st` (0..2) */
-		const sheetOf = look => img(SHEETS[CS.walkerSheet(look)]);
+		/** a look's sheet and its row at stride `st` (0..2); each sheet decoded once: `img` reads the PNG every call */
+		const decoded = SHEETS.map(name => img(name));
+		const sheetOf = look => decoded[CS.walkerSheet(look)];
 		const rowOf = (look, st) => CS.walkerRow(look, CS.rowStep(st));
 
 		// -- who they are: always the enemy's grey-green skin, never the survivor's blue, never white, never another type
@@ -3000,11 +3001,11 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 		for (let look = 0; look < N; look++) {
 			let blue = 0;
 			let white = 0;
+			const walkers = sheetOf(look);
 			for (let st = 0; st < CS.STEPS; st++) {
 				for (let c = 0; c < CS.CHAR_DIRS; c++) {
 					for (let y = 0; y < CELL; y++) {
 						for (let x = 0; x < CELL; x++) {
-							const walkers = sheetOf(look);
 							const iw = at(walkers, rowOf(look, st), c, x, y);
 							const ip = at(plain, st, c, x, y);
 							const a = walkers.data[iw + 3] > 0;
@@ -3055,11 +3056,11 @@ section("10) the characters' pixel art (ART-08..ART-11): sheets, fallback, cost 
 			for (let b = a + 1; b < N; b++) {
 				let diff = 0;
 				let n = 0;
+				const wa = sheetOf(a);
+				const wb = sheetOf(b);
 				for (let c = 0; c < CS.CHAR_DIRS; c += 4) {
 					for (let y = 0; y < CELL; y++) {
 						for (let x = 0; x < CELL; x++) {
-							const wa = sheetOf(a);
-							const wb = sheetOf(b);
 							const ia = at(wa, rowOf(a, 1), c, x, y);
 							const ib = at(wb, rowOf(b, 1), c, x, y);
 							if (wa.data[ia + 3] === 0) continue;
