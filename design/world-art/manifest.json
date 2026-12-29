@@ -1684,6 +1684,22 @@
 			"description": "walkers, the ex-people: 8 looks (office worker, nurse, police officer, firefighter, cook, hoodie, mechanic, t-shirt) x 3 strides, the plain walker's silhouette cell by cell, so zombiesFill / zombiesRim rows 0-2 are their masks (ART-18)"
 		},
 		{
+			"name": "zombiesC",
+			"file": "zombiesC.png",
+			"kind": "sheet",
+			"w": 768,
+			"h": 1008,
+			"description": "walkers in the Wardrobe's outfits, zombified (Santa to Lumberjack): 14 looks x 3 strides, the plain walker's silhouette cell by cell (ART-22)"
+		},
+		{
+			"name": "zombiesD",
+			"file": "zombiesD.png",
+			"kind": "sheet",
+			"w": 768,
+			"h": 576,
+			"description": "walkers in the Wardrobe's outfits, zombified (Mail carrier to Holiday sweater): 8 looks x 3 strides, the plain walker's silhouette cell by cell (ART-22)"
+		},
+		{
 			"name": "dogs",
 			"file": "dogs.png",
 			"kind": "sheet",

@@ -1052,6 +1052,11 @@ export const LANG_TABLE: Array<string> = [
 	"Lobbies",
 	"Public rooms",
 	"Everyone starts at the same spot.",
+	// MP-34: the start of a room's match (client/ui/matchStart.ts)
+	"Joining the match...",
+	"Waiting for players",
+	"Starting anyway in",
+	"Starting in",
 	"Starting solo in",
 	"The match could not start.",
 	"Public",

@@ -1704,16 +1704,34 @@ section(
 		`${at(0, 0)} ${at(1400, 1400)} ${at(Z.ZONE_STEP + 1, 0)} ${at(W0 / 2, H0 / 2)}`,
 	);
 	check(
-		"each zone is tougher and worth more: health, damage and XP only ever grow",
-		[2, 3, 4, 5].every(
-			z =>
-				Z.zoneHp(z) > Z.zoneHp(z - 1) &&
-				Z.zoneDamage(z) > Z.zoneDamage(z - 1) &&
-				Z.zoneExp(z) > Z.zoneExp(z - 1),
-		) &&
+		"each zone is tougher: health and damage only ever grow",
+		[2, 3, 4, 5].every(z => Z.zoneHp(z) > Z.zoneHp(z - 1) && Z.zoneDamage(z) > Z.zoneDamage(z - 1)) &&
 			Z.zoneHp(1) === 1 &&
-			Z.zoneDamage(1) === 1 &&
-			Z.zoneExp(1) === 1,
+			Z.zoneDamage(1) === 1,
+	);
+	// IA-11: the level (zone + 3 per step of the day's difficulty + 1 for the big walker) and the XP that grows with it
+	check(
+		"the level says how tough it is: the zone, the days and the big walker",
+		Z.zombieLevel(1, 0, false) === 1 &&
+			Z.zombieLevel(5, 0, false) === 5 &&
+			Z.zombieLevel(1, 1, false) === 4 &&
+			Z.zombieLevel(1, 2, false) === 7 &&
+			Z.zombieLevel(2, 0, true) === 3,
+	);
+	check(
+		"a higher level always pays more XP, and level 1 pays the type's own",
+		Z.levelExp(10, 1) === 10 &&
+			Z.levelExp(10, 4) === 25 &&
+			Z.levelExp(20, 3) === 40 &&
+			[2, 3, 4, 5, 6, 7, 8, 9, 10].every(l => Z.levelExp(10, l) > Z.levelExp(10, l - 1)),
+	);
+	const E = require(join(SRC, "shared/game/entities.ts"));
+	const one = E.createZombie(1, 0, 0, 1);
+	const later = E.createZombie(2, 0, 0, 30);
+	check(
+		"a body is born with its level and its XP: day 1 a walker is LV 1 (10 XP), day 30 a spitter is LV 7 (80 XP)",
+		one.level === 1 && one.exp === 10 && later.level === 7 && later.exp === 80,
+		`${one.level}/${one.exp} ${later.level}/${later.exp}`,
 	);
 	check(
 		"past the town the zones go on without end (MP-33), and the town itself stops at its last",

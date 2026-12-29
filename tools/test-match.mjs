@@ -727,8 +727,9 @@ section("1) the rules: the server kind, the offer, the ticket, the gates, the pl
 	check(
 		W.readMatchRequest({ k: "solo" })?.k === "solo" &&
 			W.readMatchRequest({ k: "offer", yes: true })?.yes === true &&
-			W.readMatchRequest({ k: "offer", yes: false })?.yes === false,
-		"the two requests the server reads",
+			W.readMatchRequest({ k: "offer", yes: false })?.yes === false &&
+			W.readMatchRequest({ k: "ready" })?.k === "ready",
+		"the three requests the server reads",
 	);
 	const junk = [undefined, "solo", 3, [], { k: "offer" }, { k: "offer", yes: "true" }, { k: "teleport", place: 1 }];
 	check(

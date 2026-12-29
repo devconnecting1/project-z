@@ -66,6 +66,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				title: "Danger zones",
 				items: [
 					"The farther you go from the centre of town, the tougher the dead: more health, harder hits and more XP for each. Five zones out to the town's corners, and past them it never stops. The messages tell you when you cross into one.",
+					"Every zombie has a level, written under it: the farther from the centre and the later the day, the higher it is, and the more XP it is worth. Hit one and its health bar shows under it for a few seconds.",
 					"The city has no edge: it goes on block after block in every direction, the same for everybody on your server. The two avenues carry on out, so you can always find your way back to the centre.",
 					"Blocks come in all sizes: long ones, double ones, big ones full of houses and streets that end in a T, and every town has a big central park with a pond, a meadow and walks.",
 					"You can only build in the central town: the city round it is for exploring and fighting.",
@@ -85,6 +86,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				title: "The world map and the minimap",
 				items: [
 					"Press M (or tap the minimap) to open the world map: the whole town from above, drawn like an atlas. Every building keeps its real footprint and roof colour with a short shadow, the streets with their planted medians, the trees, the parking lots and school yards, and every block tinted by what it is.",
+					"A friend you cannot see has a pink arrow at the edge of your screen that points their way, with their name and how far off they are.",
 					"Eight landmarks have a lettered chip: H hospital, S school, B bank, T town hall, F fire station, P police, C college and G gas station. You are a blue diamond, and no district names are written over the town, so nothing gets in the way of the streets. Your allies show as pink squares wherever they are in town, on the minimap too, where one far away waits on the edge on their side, and your base (the nearest fire or craft desk you built) shows as an orange square when you hold a Compass or a GPS.",
 					"Far from the centre, the map keeps you in the middle and draws the blocks around you as they come.",
 					"The map fills the whole screen, like a big-city map, at one fixed zoom that shows the streets around you: drag to look at other parts of the town, and the Center button brings you back. There is no zoom in or out. A Legend button opens and closes the legend.",
@@ -99,6 +101,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 					"Rooms live on the Survivor screen. The server you join first is where survivors meet: there is no town on it, so Rooms is the main button there. Create a room (public, friends only or private with a code) or join one: a room holds up to 4 survivors, and the lobby of a server up to 32. The list is global: it shows the public rooms of every server.",
 					"The Rooms window shows how many survivors are playing right now across the whole game, and where: in lobbies, in public rooms and in private ones (friends, private rooms and towns of your own).",
 					"When the countdown ends, the whole room travels together to a new town on a server of its own, at day 1 with a new life for everyone, and everybody starts at the same spot. Nobody else can join that town while you play, except a survivor of the room who dropped and comes back.",
+					"A room's town opens without the title screen: it waits for everyone in the room, counts down 5 seconds and puts you all in together. If somebody never arrives, it starts without them after 45 seconds. A room of one only counts down.",
 					"A room of one takes you to a town of your own on the day your life has reached; this replaces the Play solo button. In a town of your own or a room's town, the Survivor screen shows Enter the city. On a private server Rooms sits beside Home and Enter the city.",
 					"Rooms are open to everyone. Rooms and Restart town left the main menu; the Servers list is under More, to find your friends.",
 				],
@@ -109,6 +112,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				items: [
 					"Walkers used to be people: they now wear the clothes they died in, such as office shirts, hospital scrubs, police and firefighter gear, aprons, hoodies, coveralls and T-shirts, so no two hordes look like copies. Big walkers wear them too.",
 					"Each zombie is a little different in shade and size, even in the same clothes, and it looks the same to everybody on the server.",
+					"The Wardrobe's outfits walk among the dead too: firefighters, cowboys, soldiers, farmers and more, torn and bloodied, with no backpack, so they never pass for a survivor. Zombie Santas, elves and holiday sweaters only come out at Christmas.",
 					"Spitters, exploders, chargers and jumpers look exactly as before, so you still know what is coming at a glance.",
 				],
 			},

@@ -100,6 +100,8 @@ const DAYBREAK_GRACE_S = 4;
 const ctx = getCtx();
 const loop = new GameLoop();
 const hud = new Hud(ctx);
+// MP-32: the arrows to the friends off the screen keep off what the HUD covers
+loop.hudCover = (out, origin) => hud.covered(out, origin);
 const pack = new Backpack(ctx);
 /** UI-06: the red flash above the menus when the survivor is hit with one open */
 const danger = new DangerFlash(ctx);
@@ -1385,7 +1387,12 @@ function begin(): void {
 		ctx.uiLayer,
 		() => {
 			Boot.showChat();
-			goLobby();
+			// MP-34: a room's match waits for its members and counts down in place of the title screen
+			Match.arrive(goLobby, playPressed, () => {
+				if (loadInfo === undefined) return net.netUnavailable() ? "ready" : "loading";
+				if (loadInfo.status === "error") return "failed";
+				return ctx.save.runOver ? "over" : "ready";
+			});
 		},
 		Boot.loadState,
 	);

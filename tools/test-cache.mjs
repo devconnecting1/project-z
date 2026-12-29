@@ -620,11 +620,20 @@ check(
 );
 check(
 	"2o as folhas dos personagens (charSheets.ts: sobreviventes, armas, zumbis, cachorros, passaros e os chefes, ART-14)",
-	// every survivor sheet (charSheets.SURVIVOR_SHEETS, two outfits each) with its fill and rim layers, and the 19 others
-	laterNames.length === 19 + require(join(SRC, "client/view/charSheets.ts")).SURVIVOR_SHEETS * 3 &&
-		["survivorsA", "weapons", "zombies", "zombiesB", "dogs", "birds", "bossGiant", "bossCentipedeRim"].every(n =>
-			laterNames.includes(n),
-		) &&
+	// every survivor sheet (charSheets.SURVIVOR_SHEETS, two outfits each) with its fill and rim layers, and the 21 others
+	laterNames.length === 21 + require(join(SRC, "client/view/charSheets.ts")).SURVIVOR_SHEETS * 3 &&
+		[
+			"survivorsA",
+			"weapons",
+			"zombies",
+			"zombiesB",
+			"zombiesC",
+			"zombiesD",
+			"dogs",
+			"birds",
+			"bossGiant",
+			"bossCentipedeRim",
+		].every(n => laterNames.includes(n)) &&
 		JSON.stringify(calls[2]) === JSON.stringify(laterIds),
 	`${calls[2]?.length}: ${laterNames.join(", ")}`,
 );

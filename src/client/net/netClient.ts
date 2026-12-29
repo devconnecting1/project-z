@@ -949,6 +949,8 @@ export interface AllyMark {
 	x: number;
 	y: number;
 	near: boolean;
+	/** their display name, for the arrow to them when they are off this screen (client/view/friendArrows.ts) */
+	name: string;
 }
 
 /**
@@ -1499,12 +1501,12 @@ function rebuildViews(): void {
 	// MP-32: every living friend on the maps -- where the snapshot draws them, or, past the interest ring, where their
 	// last pin put them
 	allies.clear();
-	for (const v of views) allies.push({ slot: v.slot, x: v.x, y: v.y, near: true });
+	for (const v of views) allies.push({ slot: v.slot, x: v.x, y: v.y, near: true, name: v.displayName });
 	for (const [slot, entry] of roster) {
 		if (slot === mySlot || entry.life === LifeState.Dead) continue;
 		if (entry.pinX === undefined || entry.pinY === undefined) continue;
 		if (views.some(v => v.slot === slot)) continue;
-		allies.push({ slot, x: entry.pinX, y: entry.pinY, near: false });
+		allies.push({ slot, x: entry.pinX, y: entry.pinY, near: false, name: entry.displayName });
 	}
 }
 
