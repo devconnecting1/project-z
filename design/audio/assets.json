@@ -10,11 +10,14 @@
 		"cues": "rbxassetid://116999881103368",
 		"weather": "rbxassetid://102859863885306",
 		"combat": "rbxassetid://73746880451129",
-		"musicCombat": "rbxassetid://86178154588714",
-		"musicBoss": "rbxassetid://74925904068640",
-		"musicCombatHigh": "rbxassetid://93524854280790",
+		"musicCombat": "rbxassetid://88660686458598",
+		"musicBoss": "rbxassetid://73899368298461",
+		"musicCombatHigh": "rbxassetid://112148340308451",
 		"musicTitleXmas": "rbxassetid://96411112427950",
-		"musicTitle": "rbxassetid://98903911112085"
+		"musicTitle": "rbxassetid://98903911112085",
+		"musicNightCalm": "rbxassetid://84330593804032",
+		"musicDawn": "rbxassetid://139164895711684",
+		"musicDawnXmas": "rbxassetid://120160142831567"
 	},
 	"sha1": {
 		"ui": "7b10e2b85ad8678986dfea45008cc55f37d043e4",
@@ -24,11 +27,14 @@
 		"cues": "cf32467032f7dd746bd4279d1f097814cb6a0502",
 		"weather": "e898ce7b59260fa9f38408cd3c12398d19ece60a",
 		"combat": "a535fea85cb6220704a1dbd43a8a24f13809312e",
-		"musicCombat": "b9b85a6cc4fd0d2f4b44316a6e003aeb991bf7e4",
-		"musicBoss": "360c4ec5ba287a3822f213f12505869111321a4e",
-		"musicCombatHigh": "f9f6ad1226b3e1ef4aaa48d808bfe60459d30b49",
+		"musicCombat": "4b81c0a80e753eb2839477f02d3052e98e9c6523",
+		"musicBoss": "5625aab9e1a6ecb18a198ba64f1b5cf3f3dc6d16",
+		"musicCombatHigh": "6e55994cb1a7b76dd6b02186f3589b3ec95fddb8",
 		"musicTitleXmas": "715ad6cd5c53d9bc58283aaf5b2a6cd8c3425698",
-		"musicTitle": "02ea91968db99c7afffe19060b61442ee163a550"
+		"musicTitle": "02ea91968db99c7afffe19060b61442ee163a550",
+		"musicNightCalm": "57cc7fe540ab3e2522eb0492ad3525e18000d7a9",
+		"musicDawn": "f36d06e63c37c6cc220b274c532339b4c19aa83a",
+		"musicDawnXmas": "48eb979d62004c35cdb2e82510e6424f46c96d33"
 	},
 	"creator": {
 		"ui": "user:8424325451",
@@ -42,6 +48,9 @@
 		"musicBoss": "user:8424325451",
 		"musicCombatHigh": "user:8424325451",
 		"musicTitleXmas": "user:8424325451",
-		"musicTitle": "user:8424325451"
+		"musicTitle": "user:8424325451",
+		"musicNightCalm": "user:8424325451",
+		"musicDawn": "user:8424325451",
+		"musicDawnXmas": "user:8424325451"
 	}
 }
