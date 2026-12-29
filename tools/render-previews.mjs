@@ -40,6 +40,8 @@ const SET = [
 	["bossbar", "render-bossbar.mjs", []],
 	// the Giant's bar through ten shots and the quiet after them (IA-12)
 	["bossheal", "render-bossheal.mjs", []],
+	// the arrows to the friends off the screen (MP-32), round the HUD, over the town
+	["arrows", "render-arrows.mjs", []],
 	// the level under each zombie and a hurt one's health (IA-11), over a street with a horde
 	["enemytags", "render-enemytags.mjs", []],
 	["wellbeing", "render-wellbeing.mjs", []],

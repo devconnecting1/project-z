@@ -46,6 +46,7 @@ import { FxEvent, InputCommand, makeCommand, packEdges, SEQ_MOD } from "shared/s
 import { Nameplate, profileOf } from "./ui/nameplate";
 import { localIsSupporter } from "./systems/supporterClient";
 import {
+	allyMarks,
 	netActive,
 	netBindAdmin,
 	netHosted,
@@ -75,6 +76,9 @@ import { PlayersView } from "./view/playersView";
 import { WakeClock, WakeEstimate, WakeTag, wakeText } from "./view/fallenView";
 import { BossPlates } from "./view/bossPlate";
 import { ClaimTags } from "./view/claimTags";
+import { ARROW_EDGE, FriendArrows } from "./view/friendArrows";
+import { safeOrigin, safeSize, topInset } from "./ui/device";
+import type { PxRect } from "./ui/hudConsole";
 import { ChatBubbles } from "./view/chatBubbles";
 import { createLook, createSwingTrail, drawSurvivor } from "./view/survivorView";
 import { drawVehicle } from "./view/vehicleView";
@@ -246,6 +250,11 @@ export class GameLoop {
 	private readonly bossPlates = new BossPlates();
 	/** the owner's name over each claimed house in view (EDI-34, client/view/claimTags.ts) */
 	private readonly claimTags = new ClaimTags();
+	/** MP-32: the arrows to the friends off this screen, built the first time there is one to point at */
+	private friendArrows?: FriendArrows;
+	/** what the HUD covers of the screen, for those arrows to keep off (client/main.client.ts wires hud.ts `covered`) */
+	hudCover: ((out: Array<PxRect>, origin: Vector2) => void) | undefined;
+	private readonly coverBuf = new Array<PxRect>();
 	private readonly claimRoster = new Array<RosterView>();
 	private readonly claimNames = (): ReadonlyArray<RosterView> => netRoster(this.claimRoster);
 	/** what anyone within earshot just said, floating over their head; built on the first frame that can host it */
@@ -995,6 +1004,7 @@ export class GameLoop {
 		this.drawBossPlates(cam, view);
 		this.drawClaimTags(cam, view);
 		this.drawChatBubbles(cam, view, allies);
+		this.drawFriendArrows(cam);
 	}
 
 	/**
@@ -1011,6 +1021,7 @@ export class GameLoop {
 		this.playersView.hide();
 		this.bossPlates.hide();
 		this.claimTags.hide();
+		this.friendArrows?.hide();
 		const ctx = getCtx();
 		this.nameplate?.update(0, 0, ctx.save.level, false, titleWireOf(ctx.save));
 		this.wakeTag?.hide();
@@ -1096,6 +1107,40 @@ export class GameLoop {
 		const root = getCtx().darkLayer.Parent;
 		if (root === undefined || !root.IsA("GuiObject")) return;
 		this.bossPlates.update(root, NAMEPLATE_Z, cam, v, this.refs.bosses, this.clock);
+	}
+
+	/**
+	 * MP-32: an arrow at the edge of the screen to every living friend it does not show, in the plates' layer. In the run,
+	 * and while watching a friend (MP-28); never over the lobby or the death screen.
+	 */
+	private drawFriendArrows(cam: Camera): void {
+		const ctx = getCtx();
+		if (!netActive() || (ctx.phase !== "playing" && !this.watchingNow)) {
+			this.friendArrows?.hide();
+			return;
+		}
+		const friends = allyMarks();
+		let arrows = this.friendArrows;
+		if (friends.size() === 0 && arrows === undefined) return;
+		const root = ctx.darkLayer.Parent;
+		if (root === undefined || !root.IsA("GuiObject")) return;
+		if (arrows === undefined) {
+			arrows = new FriendArrows();
+			this.friendArrows = arrows;
+		}
+		const cover = this.coverBuf;
+		cover.clear();
+		this.hudCover?.(cover, root.AbsolutePosition);
+		// the device's safe area, under the Roblox bar: no arrow under a notch or a top-bar button (UI-02)
+		const o = safeOrigin();
+		const size = safeSize();
+		const area: PxRect = [
+			o.X + ARROW_EDGE,
+			o.Y + topInset() + ARROW_EDGE,
+			o.X + size.X - ARROW_EDGE,
+			o.Y + size.Y - ARROW_EDGE,
+		];
+		arrows.update(root, NAMEPLATE_Z, cam, this.viewX, this.viewY, friends, area, cover);
 	}
 
 	/** the owner's name over each claimed house in view (EDI-34), in the plates' layer; it fades with the roof */
