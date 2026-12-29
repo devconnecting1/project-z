@@ -58,12 +58,12 @@ const Cache = require(join(SRC, "client/boot/townCache.ts"));
 const { mapHashOf } = require(join(SRC, "server/net/replication.ts"));
 const { pickTownSeed } = require(join(SRC, "server/sim/worldReset.ts"));
 const { DESIGN, TOWN } = require(join(SRC, "shared/engine/constants.ts"));
-// a version from before the forest (PZ_SRC) has none to compare
-let F;
+// a version from before the endless city (PZ_SRC) has none to compare
+let CITY;
 try {
-	F = require(join(SRC, "shared/game/forest.ts"));
+	CITY = { SP: require(join(SRC, "shared/game/sprawl.ts")), CP: require(join(SRC, "shared/game/cityPlan.ts")) };
 } catch {
-	F = undefined;
+	CITY = undefined;
 }
 const CFG = require(join(SRC, "shared/net/mpConfig.ts"));
 flush();
@@ -111,15 +111,14 @@ function gridOf(g) {
 	return { cell: g.cell, cols: g.cols, rows: g.rows, count: g.count, cells: g.cells.map(c => c.map(s => s.id)) };
 }
 
-/** chunks of the forest round the town that are compared too (MP-33): beside it, across it and far out, both signs */
-const FOREST_SPOTS = [
-	[-3, -3],
-	[-1, 12],
-	[0, 5],
-	[31, 9],
-	[14, -2],
-	[200, 180],
-	[-1000, 7],
+/** cells of the city round the town that are compared too (MP-33): beside it, across it and far out, both signs */
+const CITY_SPOTS = [
+	[-1, -1],
+	[-1, 8],
+	[17, 3],
+	[5, -2],
+	[60, 41],
+	[-200, 7],
 ];
 
 /**
@@ -141,10 +140,12 @@ function canon(w, { visual = true } = {}) {
 		junctions: sortedValue(w.junctions, drop),
 		crossings: sortedValue(w.crossings, drop),
 		bossAnchors: sortedValue(w.bossAnchors, drop),
-		forest:
-			w.forest === undefined
+		city:
+			w.sprawl === undefined
 				? null
-				: FOREST_SPOTS.map(([cx, cy]) => F.forestChunk(w.forest, cx, cy).map(s => sortedValue(s, drop))),
+				: CITY_SPOTS.map(([c, r]) =>
+						sortedValue(w.sprawl.build(w.sprawl.plan, CITY.CP.blockOf(w.sprawl.plan, c, r)), drop),
+					),
 		grid: gridOf(w.grid),
 		fine: gridOf(w.fine),
 	});
@@ -728,66 +729,58 @@ section("5) o nome da cidade (MP-26): da semente, o mesmo no servidor e em todo 
 	);
 }
 
-// ================================================================ 6. the forest round the town
+// ================================================================ 6. the city round the town
 
-if (F !== undefined) {
-	section("6) a floresta em volta da cidade (MP-33): sem fim, solida, cada arvore achada pelo seu numero");
+if (CITY !== undefined) {
+	section("6) a cidade sem fim (MP-33): quadras para todo lado, cada peca achada pelo seu numero");
+	const { SP } = CITY;
 	const w = W.generateTown(DESIGN.TOWN_SEED);
-	const f = w.forest;
+	const f = w.sprawl;
+	const townIds = new Set(w.solids.map(s => s.id));
 	const far = [
-		[-5000, 3000],
+		[-9000, 3000],
 		[w.width + 9000, 12000],
 		[8000, -200000],
-		[-3000000, -3000000],
+		[-900000, -900000],
 	];
-	const seen = new Set();
-	let trees = 0;
-	let found = true;
-	let unique = true;
-	for (const [x, y] of far) {
-		const list = W.querySolids(w, x, y, x + 3000, y + 3000, []);
-		for (const s of list) {
-			if (s.kind !== "tree") continue;
-			trees += 1;
-			if (seen.has(s.id)) unique = false;
-			seen.add(s.id);
-			if (F.forestSolid(f, s.id) !== s) found = false;
-		}
-	}
-	check("ha arvores para todo lado, ate muito longe", trees > 100, `${trees} arvores`);
+	for (const [x, y] of far) SP.growArea(w, x, y, x + 3000, y + 3000);
+	const city = w.solids.filter(s => !townIds.has(s.id));
+	check("ha quadras para todo lado, ate muito longe", f.held >= 4 && city.length > 500, `${f.held} quadras`);
 	check(
-		"cada uma tem um numero so seu, que cabe no fio (u32), e e achada por ele",
-		unique && found && [...seen].every(id => id >= F.FOREST_ID_BASE && id < 2 ** 32),
-	);
-	const inTown = W.querySolids(w, TOWN.BORDER, TOWN.BORDER, w.width - TOWN.BORDER, w.height - TOWN.BORDER, []);
-	check(
-		"nenhuma nasce dentro da cidade",
-		inTown.every(s => s.id < F.FOREST_ID_BASE),
-	);
-	const trail = f.trails[0];
-	const onTrail = W.querySolids(w, trail.x, -20000, trail.x + trail.w, -10000, []);
-	check(
-		"as avenidas seguem como trilhas limpas para fora (o caminho de volta)",
-		f.trails.length === 4 && onTrail.every(s => s.kind !== "tree"),
-		`${f.trails.length} trilhas`,
-	);
-	const tree = W.querySolids(w, -5000, 3000, -2000, 6000, []).find(s => s.kind === "tree");
-	const tx = tree.x + tree.w / 2;
-	const ty = tree.y + tree.h / 2;
-	check(
-		"o tronco para corpo e tiro",
-		W.rectHitsSolid(w, tx, ty, 20, 20) === tree && W.pointInSolid(w, tx, ty) === tree,
-	);
-	W.removeSolid(w, tree);
-	check(
-		"derrubada, nao nasce de novo",
-		F.forestSolid(f, tree.id) === undefined && W.pointInSolid(w, tx, ty) !== tree,
+		"cada peca tem um numero so seu, que cabe no fio (u32), e e achada por ele",
+		[...new Set(city.map(s => s.id))].length === city.length &&
+			city.every(s => s.id >= CFG.CITY_ID_BASE && s.id < 2 ** 32 && SP.citySolid(w, s.id) === s),
 	);
 	check(
-		"os muros da borda antiga sao atravessados (a cidade nao tem fim)",
-		w.solids.filter(s => s.tags === "border").length === 4 &&
-			w.solids.every(s => s.tags !== "border" || s.passable === true),
+		"nenhuma quadra nasce em cima da cidade de partida",
+		city.every(
+			s =>
+				s.x + s.w <= f.town.x ||
+				s.y + s.h <= f.town.y ||
+				s.x >= f.town.x + f.town.w ||
+				s.y >= f.town.y + f.town.h,
+		),
 	);
+	const car = city.find(s => s.kind === "car");
+	W.removeSolid(w, car);
+	check("o que saiu nao volta a nascer", SP.citySolid(w, car.id) === undefined);
+	// a survivor who walks a long way: the far blocks nobody changed are let go, and come back the same
+	const before = JSON.stringify(
+		city.filter(s => Math.abs(s.x + 900000) < 6000).map(s => [s.id, s.kind, s.x, s.y, s.w, s.h]),
+	);
+	for (let k = 0; f.held <= SP.MAX_BLOCKS; k++) SP.growArea(w, 40000 + k * 4000, 0, 43000 + k * 4000, 9000);
+	const held = f.held;
+	SP.trim(w, [{ x: 0, y: 0 }]);
+	check(
+		"longe de todos, as quadras sem mudanca sao soltas",
+		f.held < held && f.held <= SP.MAX_BLOCKS,
+		`${held} -> ${f.held}`,
+	);
+	SP.growArea(w, -900000, -900000, -897000, -897000);
+	const after = JSON.stringify(
+		w.solids.filter(s => Math.abs(s.x + 900000) < 6000).map(s => [s.id, s.kind, s.x, s.y, s.w, s.h]),
+	);
+	check("e voltam iguais quando alguem chega la de novo", after === before);
 }
 
 // ================================================================ verdict

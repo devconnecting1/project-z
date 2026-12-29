@@ -8,14 +8,15 @@ o limite de uso do Claude: uma sessão empurra a branch, o Actions trabalha, e a
 
 ## O mapa
 
-| Workflow (arquivo)                   | Quando roda                               | O que faz                                                                                           |
-| ------------------------------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| **CI** (`ci.yml`)                    | PR, push na `main`, Run workflow          | compila, confere o Luau, lint, formato, regras do mundo, arte; as suítes em 3 partes; monta o place |
-| **Previews** (`previews.yml`)        | PR que muda `src/`, `design/` ou `tools/` | desenha a cidade, os menus, a HUD e as telas de morte antes e depois, com o código real do jogo     |
+| Workflow (arquivo)                            | Quando roda                               | O que faz                                                                                           |
+| --------------------------------------------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| **CI** (`ci.yml`)                             | PR, push na `main`, Run workflow          | compila, confere o Luau, lint, formato, regras do mundo, arte; as suítes em 3 partes; monta o place |
+| **Previews** (`previews.yml`)                 | PR que muda `src/`, `design/` ou `tools/` | desenha a cidade, os menus, a HUD e as telas de morte antes e depois, com o código real do jogo     |
 | **Previews comment** (`previews-comment.yml`) | depois do Previews                        | posta (e atualiza) o comentário do PR com as imagens que mudaram                                    |
-| **Publish to Roblox** (`deploy.yml`) | CI verde na `main`; ou Run workflow       | manda o place que a CI montou para o Roblox (Open Cloud) e reinicia os servidores                   |
-| **Workflow lint** (`actionlint.yml`) | PR/push que mexe em `.github/workflows/`  | actionlint (e shellcheck) nos workflows: erro de digitação num workflow só apareceria tarde demais  |
-| **World sweep** (`world-sweep.yml`)  | domingo 04:17 UTC; Run workflow           | as regras `[auto]` em 200 cidades novas; se falhar, abre uma issue com as sementes                  |
+| **Publish to Roblox** (`deploy.yml`)          | CI verde na `main`; ou Run workflow       | manda o place que a CI montou para o Roblox (Open Cloud) e reinicia os servidores                   |
+| **Workflow lint** (`actionlint.yml`)          | PR/push que mexe em `.github/workflows/`  | actionlint (e shellcheck) nos workflows: erro de digitação num workflow só apareceria tarde demais  |
+| **World sweep** (`world-sweep.yml`)           | domingo 04:17 UTC; Run workflow           | as regras `[auto]` em 200 cidades novas; se falhar, abre uma issue com as sementes                  |
+| **Seed sweep** (`seed-sweep.yml`)             | Run workflow; label `seed-sweep` no PR    | as regras `[auto]` em 5.000 sementes, em 8 partes; o resumo diz quais falharam                      |
 
 ### Os jobs da CI
 
@@ -34,6 +35,16 @@ o limite de uso do Claude: uma sessão empurra a branch, o Actions trabalha, e a
 
 Suíte nova: crie o `test:<nome>` no `package.json` **e** coloque-a numa parte em `tools/ci-suites.mjs` (a de menos
 segundos). O passo `npm run check:suites` do `build` falha se um `test:*` não estiver em nenhuma parte.
+
+## Seed sweep (5.000 sementes)
+
+Um mundo novo (MP-22) cai em qualquer semente, e a cidade continua sem fim (MP-33). O `seed-sweep` roda `validate:world`
+em 5.000 sementes diferentes (`tools/seed-sweep.mjs`: um fluxo único, sem repetir semente, dividido em 8 partes; uma
+parte que trava ou quebra é refeita semente por semente, para o resumo dizer qual foi). Leva cerca de 12 min de
+máquina por parte, as 8 ao mesmo tempo (sobram 12 das 20 máquinas da conta para a CI dos PRs); o repositório é público, então não gasta minutos pagos. **Quando rodar:** antes
+de publicar uma mudança no gerador (Actions → Seed sweep → Run workflow), ou pondo o label `seed-sweep` no PR. Falhou:
+o resumo dá a regra mais frequente e a semente que a repete (`npm run validate:world -- <semente>`). O job `known` roda de novo as
+sementes que já falharam, e o log dele diz o que quebrou em cerca de 2 minutos.
 
 ## Configurar a publicação (pelo navegador do celular)
 
@@ -140,6 +151,7 @@ Só usa `gh api` (REST). A sessão corrige, empurra e lê de novo; ela não roda
 | `Every test suite is wired into a shard`     | um `test:*` novo sem parte: acrescente em `tools/ci-suites.mjs`                               |
 | uma parte de `suites` vermelha               | o log lista as suítes e o fim da saída; `npm run ci:status` mostra o mesmo                    |
 | `world-sweep` vermelho, `MOB-xx seed N`      | o gerador falhou numa semente: `npm run validate:world -- N`, corrija o gerador (não a regra) |
+| `seed-sweep` vermelho                        | o resumo do run diz a regra e a semente; uma parte sem resultado: rode de novo                |
 | `Publish to Roblox`: "no ROBLOX_UNIVERSE_ID" | nem variável nem secret com o id neste ambiente                                               |
 | `Publish`: 403 e o nome do escopo            | a chave não tem o escopo para **esta** experiência, ou é de um grupo (Recomendações)          |
 | `Publish`: "not green" / "not main"          | o run escolhido não serve: deixe `run_id` vazio para pegar o último verde da `main`           |

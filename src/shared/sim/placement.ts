@@ -472,8 +472,8 @@ export function placementBlocker(
 	const gy = r.y;
 	const w = r.w;
 	const h = r.h;
-	// building stays in town: the forest round it (MP-33) is for walking and fighting
-	const ground = world.forest?.town ?? { x: 0, y: 0, w: world.width, h: world.height };
+	// building stays in town: the city round it (MP-33) is for exploring and fighting
+	const ground = world.sprawl?.town ?? { x: 0, y: 0, w: world.width, h: world.height };
 	if (!(gx >= ground.x && gy >= ground.y && gx + w < ground.x + ground.w && gy + h < ground.y + ground.h)) {
 		return "edge";
 	}

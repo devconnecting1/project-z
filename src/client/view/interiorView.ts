@@ -148,6 +148,7 @@ function normalY(side: string): number {
 export class InteriorView {
 	/** building records by id, for the walls and furniture that name their parent (built once per world) */
 	private readonly parents = new Map<number, Solid>();
+	private parentsAt = 0;
 	private parentsFor?: WorldData;
 	/** the pixel-art drawing of all of it, used where its textures have ids (ART-01) */
 	readonly art = new InteriorArt();
@@ -162,10 +163,11 @@ export class InteriorView {
 
 	/** the building a wall, window or piece of furniture belongs to */
 	parentOf(world: WorldData, s: Solid): Solid | undefined {
-		if (world !== this.parentsFor) {
+		if (world !== this.parentsFor || world.revision !== this.parentsAt) {
 			this.parents.clear();
 			for (const q of world.solids) if (q.kind === "building") this.parents.set(q.id, q);
 			this.parentsFor = world;
+			this.parentsAt = world.revision;
 		}
 		const id = s.parentId;
 		return id !== undefined ? this.parents.get(id) : undefined;

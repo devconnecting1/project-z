@@ -2917,21 +2917,32 @@ section(
 	// behind the vault's back wall (outside the bank) or from the office beside it
 	{
 		const CInter = require(join(SRC, "client/systems/interaction.ts"));
-		const w4 = W.serverWorld(W.generateTown(7331));
-		const bk = w4.solids.find(s => s.kind === "building" && s.buildingType === 22);
-		const bx = w4.solids.find(s => V.isVaultBox(s) && s.bankId === bk.id);
 		const R = PH.PLAYER_RADIUS;
+		// the first of these towns whose bank has both spots: the office beside the vault is furnished by the town's
+		// seed, and its desks can stand all along the shared wall
+		let seed;
+		let w4;
+		let bk;
+		let bx;
 		/** a spot within E's reach of the boxes' edge, where a body fits, outside the vault: outside the bank or in it */
 		let outside;
 		let inside;
-		for (let x = bx.x - 70; x <= bx.x + bx.w + 70 && !(outside && inside); x += 2) {
-			for (let y = bx.y - 70; y <= bx.y + bx.h + 70; y += 2) {
-				if (V.inVault(bk, x, y) || IQ.edgeDist(bx, x, y) > IQ.SOLID_REACH - 2) continue;
-				if (PH.circleBlocked(w4, x, y, R - 1) !== undefined) continue;
-				const hb = W.buildingAt(w4, x, y);
-				if (hb === undefined && outside === undefined) outside = { x, y };
-				if (hb === bk && inside === undefined) inside = { x, y };
+		for (seed of [7331, 1, 42, 99991, 123456]) {
+			w4 = W.serverWorld(W.generateTown(seed));
+			bk = w4.solids.find(s => s.kind === "building" && s.buildingType === 22);
+			bx = w4.solids.find(s => V.isVaultBox(s) && s.bankId === bk.id);
+			outside = undefined;
+			inside = undefined;
+			for (let x = bx.x - 70; x <= bx.x + bx.w + 70 && !(outside && inside); x += 2) {
+				for (let y = bx.y - 70; y <= bx.y + bx.h + 70; y += 2) {
+					if (V.inVault(bk, x, y) || IQ.edgeDist(bx, x, y) > IQ.SOLID_REACH - 2) continue;
+					if (PH.circleBlocked(w4, x, y, R - 1) !== undefined) continue;
+					const hb = W.buildingAt(w4, x, y);
+					if (hb === undefined && outside === undefined) outside = { x, y };
+					if (hb === bk && inside === undefined) inside = { x, y };
+				}
 			}
+			if (outside && inside) break;
 		}
 		check(
 			outside !== undefined && inside !== undefined,
@@ -2959,7 +2970,7 @@ section(
 		for (let i = 0; i < spots.length; i++) {
 			const where = i === 0 ? "atras da parede, fora do banco" : "no gabinete ao lado";
 			check(IQ.interactTarget(w4, spots[i].x, spots[i].y)?.solid !== bx, `${where}: o alvo do E nao e as caixas`);
-			const cw = W.generateTown(7331);
+			const cw = W.generateTown(seed);
 			const cbx = cw.solids.find(s => s.id === bx.id);
 			cbx.lootItems = [{ kind: 4, id: 27, count: 1 }];
 			const refs = {

@@ -20,6 +20,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkCity } from "./city-checks.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SRC = resolve(process.env.PZ_SRC ?? join(ROOT, "src"));
@@ -161,6 +162,12 @@ const TSQ = existsSync(TSQ_FILE) ? require(TSQ_FILE) : undefined;
 const CAMPUS_MODULE = join(SRC, "shared/game/campus.ts");
 const CAMPUS = existsSync(CAMPUS_MODULE) ? require(CAMPUS_MODULE) : undefined;
 
+/** the city round the town (MP-33), when this checkout has one */
+const SPRAWL_MODULE = join(SRC, "shared/game/sprawl.ts");
+const CITY = existsSync(SPRAWL_MODULE)
+	? { W, SP: require(SPRAWL_MODULE), CP: require(join(SRC, "shared/game/cityPlan.ts")) }
+	: undefined;
+
 // ---------------------------------------------------------------- CLI
 
 const args = process.argv.slice(2);
@@ -214,6 +221,8 @@ const SCALE = {
 	sidewalk: 128,
 };
 const TOL = 0.3;
+/** CID-07: a big park's shorter side, at least */
+const BIG_PARK_SIDE = 2000;
 /** VEG-06: at most this share of the town's trees dead (APO-01: a few) */
 const VEG06_DEAD_MAX = 0.05;
 /** VEG-06: a planted street's commonest kind at least this share of its grown trees (young and dead aside) */
@@ -961,7 +970,25 @@ function interiorChecks(w, buildings, kidsOf, reach, fail, stats) {
 			const px = (k % ras.cols) * ras.C + ras.x0 + ras.C / 2;
 			const py = Math.floor(k / ras.cols) * ras.C + ras.y0 + ras.C / 2;
 			if (!field.near(px, py)) {
-				fail("EDI-11", `${b.tags} #${b.id}: the horde's flow field reaches nothing near this spot`, px, py);
+				// what stands round the spot, so the run's log says why without running the seed again
+				const round = W.querySolids(w, px - 96, py - 96, px + 96, py + 96)
+					.filter(s => W.isBlocking(s) || s.kind === "window")
+					.map(s => `${s.tags ?? s.kind}[${s.x - px},${s.y - py},${s.w}x${s.h}]`);
+				// and what stands by its windows outside: the building's planner sees only the building
+				const about = W.querySolids(w, b.x - 160, b.y - 160, b.x + b.w + 160, b.y + b.h + 160);
+				const panes = about.filter(s => s.kind === "window" && overlap(s, b));
+				const out = about
+					.filter(s => W.isBlocking(s) && s.id !== b.id && s.parentId !== b.id && s.kind !== "window")
+					.filter(s => panes.some(o => rectDist(o, s) < 96))
+					.map(s => `${s.tags ?? s.kind}[${s.x - px},${s.y - py},${s.w}x${s.h}]`);
+				const sills = panes.map(o => `[${o.x - px},${o.y - py},${o.w}x${o.h}]`);
+				const what = `${b.tags} #${b.id}: the horde's flow field reaches nothing near this spot`;
+				fail(
+					"EDI-11",
+					`${what}; round it: ${round.join(" ")}; windows: ${sills.join(" ")}; outside by them: ${out.join(" ")}`,
+					px,
+					py,
+				);
 				break;
 			}
 		}
@@ -1072,6 +1099,8 @@ function everydayChecks(w, buildings, reach, fail) {
 		(s.kind === "building" || s.passable !== true);
 	const campusLots = new Set(buildings.filter(b => isCampus(b.buildingType)).map(b => lotOf(b)));
 	const parks = w.lots.filter(l => l.kind === "park");
+	// every town has its big park, Central Park's way
+	if (!parks.some(p => Math.min(p.w, p.h) >= BIG_PARK_SIDE)) fail("CID-07", "a town with no big park", 0, 0);
 	const mine = S.filter(
 		s =>
 			s.kind === "prop" &&
@@ -2686,9 +2715,10 @@ function validate(seed) {
 		const minGap = Math.min(...gaps);
 		const multipleOf = p => gaps.every(gp => Math.abs(gp / p - Math.round(gp / p)) <= 0.03);
 		let pitch;
-		for (let k = 1; k <= 6 && pitch === undefined; k++) {
+		// (a joined block's side is long: an edge can keep only two trees, many empty pits apart)
+		for (let k = 1; minGap / k >= PITCH_MIN && pitch === undefined; k++) {
 			const p = minGap / k;
-			if (p >= PITCH_MIN && p <= PITCH_MAX && multipleOf(p)) pitch = p;
+			if (p <= PITCH_MAX && multipleOf(p)) pitch = p;
 		}
 		if (minGap < PITCH_MIN) {
 			fail("VEG-02", `street trees only ${fmt(minGap)} u apart (< ${PITCH_MIN}) [${key}]`, 0, 0);
@@ -3108,6 +3138,8 @@ function validate(seed) {
 		bank,
 		everyday,
 	};
+	// MP-33: the city round the town, last -- its blocks are laid into the same world
+	if (CITY !== undefined) stats.city = checkCity(CITY, w, seed, fail);
 	return { fails, stats };
 }
 
@@ -3174,6 +3206,10 @@ for (const seed of seeds) {
 				SQUARE_RUN.towns_with[k] = (SQUARE_RUN.towns_with[k] ?? 0) + 1;
 			}
 		}
+	}
+	if (stats.city !== undefined) {
+		const c = stats.city;
+		console.log(`  city (MP-33): ${c.blocks} blocks round the town (${c.parks} big parks), ${c.solids} solids`);
 	}
 	const it = stats.interior;
 	console.log(

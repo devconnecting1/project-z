@@ -1525,7 +1525,7 @@ section("8) teleport moves the admin's SERVER body to a walkable point", () => {
 	a = t.s.body(t.admin).state;
 	const [x0, y0] = WO.townBounds(t.s.sim.world, PLAYER_RADIUS);
 	verify(
-		"to (0, 0): kept inside the town (the border forest is the map's edge)",
+		"to (0, 0): kept inside the town (the admin map is the town's)",
 		res.ok && a.x >= x0 - 1 && a.y >= y0 - 1,
 		`${Math.round(a.x)},${Math.round(a.y)}`,
 	);
@@ -2598,7 +2598,7 @@ section("23) review L3: an audit line keeps what it says, and a stored line is n
 });
 
 section(
-	"24) review L4: noclip walks on into the forest, and ending it deep inside a building always frees the body",
+	"24) review L4: noclip walks on into the city round the town, and ending it deep inside a building frees the body",
 	() => {
 		const t = town();
 		const { TOWN } = require(join(SRC, "shared/engine/constants.ts"));
@@ -2611,7 +2611,7 @@ section(
 		}
 		const x = t.s.body(t.admin).state.x;
 		verify(
-			"P11: walking west with noclip for 6 s: past the old edge and on into the forest (MP-33)",
+			"P11: walking west with noclip for 6 s: past the old edge and on into the city (MP-33)",
 			x < TOWN.BORDER,
 			`x ${x.toFixed(0)} border ${TOWN.BORDER}`,
 		);

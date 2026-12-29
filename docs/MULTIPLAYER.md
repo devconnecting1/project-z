@@ -397,7 +397,7 @@ Regra geral: tudo que for contínuo ou efêmero e se autocorrige no próximo pac
 
 ### 4.2 Layout binário (`shared/net/codec.ts` + `shared/net/snapshot.ts`)
 
-Quantização: posição em **u24 com 0,5 u** de resolução em torno de 0 (3 bytes por eixo, `pos` abaixo: ±4.194.303 u; a cidade mede 30 080 × 24 320 e a floresta em volta não tem borda, MP-33; era u16, até 32 767 u). Onde este documento diz `x`, `y` num pacote, é `pos`. Ângulo em **u8** (1,41°). Estado próprio em **f32** (reconciliação exata).
+Quantização: posição em **u24 com 0,5 u** de resolução em torno de 0 (3 bytes por eixo, `pos` abaixo: ±4.194.303 u; a cidade mede 30 080 × 24 320 e a cidade em volta não tem borda, MP-33; era u16, até 32 767 u). Onde este documento diz `x`, `y` num pacote, é `pos`. Ângulo em **u8** (1,41°). Estado próprio em **f32** (reconciliação exata).
 
 **Cabeçalho do `Snap` (8 B):**
 

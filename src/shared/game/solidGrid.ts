@@ -1,5 +1,4 @@
 //!native
-import { queryForest } from "./forest";
 import type { Solid, SolidGrid, WorldData } from "./world";
 
 /*
@@ -41,26 +40,38 @@ export function newGrid(width: number, height: number, cell: number): SolidGrid 
 	return { cell, cols, rows, cells, stamp: 0, count: 0 };
 }
 
-function cellCol(g: SolidGrid, x: number): number {
-	return math.clamp(math.floor(x / g.cell), 0, g.cols - 1);
+/** the key of a cell outside the grid's own rect (the city round the town, ./sprawl.ts): cells to ±32768 */
+function farKey(c: number, r: number): number {
+	return (r + 32768) * 65536 + (c + 32768);
 }
 
-function cellRow(g: SolidGrid, y: number): number {
-	return math.clamp(math.floor(y / g.cell), 0, g.rows - 1);
+/**
+ * The cell of coordinate `v` on an axis of `n` cells: clamped to the grid, or -- a grid with `far` cells, a world with
+ * a city round it -- as it is
+ */
+function cellIndex(g: SolidGrid, v: number, n: number): number {
+	const c = math.floor(v / g.cell);
+	return g.far !== undefined ? c : math.clamp(c, 0, n - 1);
+}
+
+/** the solids filed in cell (c, r): the grid's own, or a far cell's */
+function cellAt(g: SolidGrid, c: number, r: number): Array<Solid> {
+	if (c >= 0 && r >= 0 && c < g.cols && r < g.rows) return g.cells[r * g.cols + c];
+	return (g.far as Map<number, Array<Solid>>).get(farKey(c, r)) ?? EMPTY_CELL;
 }
 
 export function gridInsert(g: SolidGrid, s: Solid): void {
-	const c0 = cellCol(g, s.x);
-	const c1 = cellCol(g, s.x + s.w);
-	const r0 = cellRow(g, s.y);
-	const r1 = cellRow(g, s.y + s.h);
+	const c0 = cellIndex(g, s.x, g.cols);
+	const c1 = cellIndex(g, s.x + s.w, g.cols);
+	const r0 = cellIndex(g, s.y, g.rows);
+	const r1 = cellIndex(g, s.y + s.h, g.rows);
 	for (let r = r0; r <= r1; r++) {
 		for (let c = c0; c <= c1; c++) {
-			const k = r * g.cols + c;
-			let bucket = g.cells[k];
+			let bucket = cellAt(g, c, r);
 			if (bucket === EMPTY_CELL) {
 				bucket = [];
-				g.cells[k] = bucket;
+				if (c >= 0 && r >= 0 && c < g.cols && r < g.rows) g.cells[r * g.cols + c] = bucket;
+				else (g.far as Map<number, Array<Solid>>).set(farKey(c, r), bucket);
 			}
 			bucket.push(s);
 		}
@@ -69,13 +80,13 @@ export function gridInsert(g: SolidGrid, s: Solid): void {
 }
 
 export function gridRemove(g: SolidGrid, s: Solid): void {
-	const c0 = cellCol(g, s.x);
-	const c1 = cellCol(g, s.x + s.w);
-	const r0 = cellRow(g, s.y);
-	const r1 = cellRow(g, s.y + s.h);
+	const c0 = cellIndex(g, s.x, g.cols);
+	const c1 = cellIndex(g, s.x + s.w, g.cols);
+	const r0 = cellIndex(g, s.y, g.rows);
+	const r1 = cellIndex(g, s.y + s.h, g.rows);
 	for (let r = r0; r <= r1; r++) {
 		for (let c = c0; c <= c1; c++) {
-			const bucket = g.cells[r * g.cols + c];
+			const bucket = cellAt(g, c, r);
 			const i = bucket.indexOf(s);
 			if (i >= 0) bucket.unorderedRemove(i);
 		}
@@ -105,14 +116,12 @@ export function querySolids(
 	const stamp = w.grid.stamp;
 	queryGrid(w.grid, stamp, x0, y0, x1, y1, out);
 	queryGrid(w.fine, stamp, x0, y0, x1, y1, out);
-	// the trees of the forest round the town (MP-33) are in neither grid
-	if (w.forest !== undefined) queryForest(w.forest, x0, y0, x1, y1, out);
 	return out;
 }
 
 /**
  * `querySolids` without the buildings' own walls, windows and furniture: the town as seen from above with every roof
- * on -- the building records, trees (the forest's too), cars, constructions.
+ * on -- the building records, trees, cars, constructions.
  */
 export function queryTown(
 	w: WorldData,
@@ -124,7 +133,6 @@ export function queryTown(
 ): Array<Solid> {
 	w.grid.stamp++;
 	queryGrid(w.grid, w.grid.stamp, x0, y0, x1, y1, out);
-	if (w.forest !== undefined) queryForest(w.forest, x0, y0, x1, y1, out);
 	return out;
 }
 
@@ -144,13 +152,13 @@ export function queryParts(
 
 function queryGrid(g: SolidGrid, stamp: number, x0: number, y0: number, x1: number, y1: number, out: Array<Solid>) {
 	if (g.count === 0) return;
-	const c0 = cellCol(g, x0);
-	const c1 = cellCol(g, x1);
-	const r0 = cellRow(g, y0);
-	const r1 = cellRow(g, y1);
+	const c0 = cellIndex(g, x0, g.cols);
+	const c1 = cellIndex(g, x1, g.cols);
+	const r0 = cellIndex(g, y0, g.rows);
+	const r1 = cellIndex(g, y1, g.rows);
 	for (let r = r0; r <= r1; r++) {
 		for (let c = c0; c <= c1; c++) {
-			for (const s of g.cells[r * g.cols + c]) {
+			for (const s of cellAt(g, c, r)) {
 				if (s.gridStamp === stamp) continue;
 				s.gridStamp = stamp;
 				if (s.x < x1 && s.x + s.w > x0 && s.y < y1 && s.y + s.h > y0) {
@@ -193,11 +201,10 @@ export function querySegment(
 	const ly = math.min(y0, y1) - 1;
 	const hy = math.max(y0, y1) + 1;
 	queryGrid(w.grid, stamp, lx, ly, hx, hy, out);
-	if (w.forest !== undefined) queryForest(w.forest, lx, ly, hx, hy, out);
 	const g = w.fine;
 	if (g.count === 0) return out;
-	const c0 = cellCol(g, lx);
-	const c1 = cellCol(g, hx);
+	const c0 = cellIndex(g, lx, g.cols);
+	const c1 = cellIndex(g, hx, g.cols);
 	const dx = x1 - x0;
 	for (let c = c0; c <= c1; c++) {
 		// the stretch of the segment inside this column (± 1 u), and so the rows it crosses
@@ -213,10 +220,10 @@ export function querySegment(
 			ya = math.min(ya0, yb0) - 1;
 			yb = math.max(ya0, yb0) + 1;
 		}
-		const r0 = cellRow(g, ya);
-		const r1 = cellRow(g, yb);
+		const r0 = cellIndex(g, ya, g.rows);
+		const r1 = cellIndex(g, yb, g.rows);
 		for (let r = r0; r <= r1; r++) {
-			for (const s of g.cells[r * g.cols + c]) {
+			for (const s of cellAt(g, c, r)) {
 				if (s.gridStamp === stamp) continue;
 				s.gridStamp = stamp;
 				if (s.x < hx && s.x + s.w > lx && s.y < hy && s.y + s.h > ly) out.push(s);
@@ -228,33 +235,18 @@ export function querySegment(
 
 /** First blocking solid containing the point (± pad). Bullets, line of sight, spawn checks. */
 export function pointInSolid(w: WorldData, x: number, y: number, pad = 0): Solid | undefined {
-	return pointInGrid(w.grid, x, y, pad) ?? pointInGrid(w.fine, x, y, pad) ?? pointInForest(w, x, y, pad);
-}
-
-/** scratch of the two "first solid" tests below (never held across a call) */
-const forestScratch: Array<Solid> = [];
-
-function pointInForest(w: WorldData, x: number, y: number, pad: number): Solid | undefined {
-	if (w.forest === undefined) return undefined;
-	forestScratch.clear();
-	// one unit wider than the point's box: a point exactly on a trunk's edge counts, as in the grid's test
-	queryForest(w.forest, x - pad - 1, y - pad - 1, x + pad + 1, y + pad + 1, forestScratch);
-	for (const s of forestScratch) {
-		if (!isBlocking(s)) continue;
-		if (x >= s.x - pad && x <= s.x + s.w + pad && y >= s.y - pad && y <= s.y + s.h + pad) return s;
-	}
-	return undefined;
+	return pointInGrid(w.grid, x, y, pad) ?? pointInGrid(w.fine, x, y, pad);
 }
 
 function pointInGrid(g: SolidGrid, x: number, y: number, pad: number): Solid | undefined {
 	if (g.count === 0) return undefined;
-	const c0 = cellCol(g, x - pad);
-	const c1 = cellCol(g, x + pad);
-	const r0 = cellRow(g, y - pad);
-	const r1 = cellRow(g, y + pad);
+	const c0 = cellIndex(g, x - pad, g.cols);
+	const c1 = cellIndex(g, x + pad, g.cols);
+	const r0 = cellIndex(g, y - pad, g.rows);
+	const r1 = cellIndex(g, y + pad, g.rows);
 	for (let r = r0; r <= r1; r++) {
 		for (let c = c0; c <= c1; c++) {
-			for (const s of g.cells[r * g.cols + c]) {
+			for (const s of cellAt(g, c, r)) {
 				if (!isBlocking(s)) continue;
 				if (x >= s.x - pad && x <= s.x + s.w + pad && y >= s.y - pad && y <= s.y + s.h + pad) {
 					return s;
@@ -269,30 +261,18 @@ function pointInGrid(g: SolidGrid, x: number, y: number, pad: number): Solid | u
 export function rectHitsSolid(w: WorldData, x: number, y: number, rw: number, rh: number): Solid | undefined {
 	const left = x - rw / 2;
 	const top = y - rh / 2;
-	return (
-		rectInGrid(w.grid, left, top, rw, rh) ??
-		rectInGrid(w.fine, left, top, rw, rh) ??
-		rectInForest(w, left, top, rw, rh)
-	);
-}
-
-function rectInForest(w: WorldData, left: number, top: number, rw: number, rh: number): Solid | undefined {
-	if (w.forest === undefined) return undefined;
-	forestScratch.clear();
-	queryForest(w.forest, left, top, left + rw, top + rh, forestScratch);
-	for (const s of forestScratch) if (isBlocking(s)) return s;
-	return undefined;
+	return rectInGrid(w.grid, left, top, rw, rh) ?? rectInGrid(w.fine, left, top, rw, rh);
 }
 
 function rectInGrid(g: SolidGrid, left: number, top: number, rw: number, rh: number): Solid | undefined {
 	if (g.count === 0) return undefined;
-	const c0 = cellCol(g, left);
-	const c1 = cellCol(g, left + rw);
-	const r0 = cellRow(g, top);
-	const r1 = cellRow(g, top + rh);
+	const c0 = cellIndex(g, left, g.cols);
+	const c1 = cellIndex(g, left + rw, g.cols);
+	const r0 = cellIndex(g, top, g.rows);
+	const r1 = cellIndex(g, top + rh, g.rows);
 	for (let r = r0; r <= r1; r++) {
 		for (let c = c0; c <= c1; c++) {
-			for (const s of g.cells[r * g.cols + c]) {
+			for (const s of cellAt(g, c, r)) {
 				if (!isBlocking(s)) continue;
 				if (rectOverlap(left, top, rw, rh, s.x, s.y, s.w, s.h)) {
 					return s;

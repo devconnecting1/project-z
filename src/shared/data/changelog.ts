@@ -66,7 +66,9 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				title: "Danger zones",
 				items: [
 					"The farther you go from the centre of town, the tougher the dead: more health, harder hits and more XP for each. Five zones out to the town's corners, and past them it never stops. The messages tell you when you cross into one.",
-					"The town has no edge: an endless forest goes on in every direction, the same for everybody on your server. The two avenues carry on out of town as dirt trails, so you can find your way back.",
+					"The city has no edge: it goes on block after block in every direction, the same for everybody on your server. The two avenues carry on out, so you can always find your way back to the centre.",
+					"Blocks come in all sizes: long ones, double ones, big ones full of houses and streets that end in a T, and every town has a big central park with a pond, a meadow and walks.",
+					"You can only build in the central town: the city round it is for exploring and fighting.",
 				],
 			},
 			{
@@ -82,8 +84,9 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "new",
 				title: "The world map and the minimap",
 				items: [
-					"Press M (or tap the minimap) to open the world map: the whole town from above, drawn like an atlas. Every building keeps its real footprint and roof colour with a short shadow, the forest of the border, the streets with their planted medians, the trees, the parking lots and school yards, and every block tinted by what it is.",
+					"Press M (or tap the minimap) to open the world map: the whole town from above, drawn like an atlas. Every building keeps its real footprint and roof colour with a short shadow, the streets with their planted medians, the trees, the parking lots and school yards, and every block tinted by what it is.",
 					"Eight landmarks have a lettered chip: H hospital, S school, B bank, T town hall, F fire station, P police, C college and G gas station. You are a blue diamond, and no district names are written over the town, so nothing gets in the way of the streets. Your allies show as pink squares wherever they are in town, on the minimap too, where one far away waits on the edge on their side, and your base (the nearest fire or craft desk you built) shows as an orange square when you hold a Compass or a GPS.",
+					"Far from the centre, the map keeps you in the middle and draws the blocks around you as they come.",
 					"The map fills the whole screen, like a big-city map, at one fixed zoom that shows the streets around you: drag to look at other parts of the town, and the Center button brings you back. There is no zoom in or out. A Legend button opens and closes the legend.",
 					"The map shows only what a survivor already knows: never zombies, never what is inside a building. The town keeps running behind it. M, the X, Esc or B close it.",
 					"A minimap sits in the top-left corner of the HUD, with the streets and buildings and no trees, so it stays easy to read. It glides smoothly as you move, and your allies' dots move every frame too. Tap it to open the world map. A Minimap switch in Settings and in the world map brings it back after hiding it, and with the minimap hidden a small MAP plate in its corner opens the world map.",
@@ -146,7 +149,7 @@ export const CHANGELOG: ReadonlyArray<ChangelogEntry> = [
 				kind: "new",
 				title: "A Christmas town",
 				items: [
-					"For the holidays the town is under snow: snow on the lawns, the long grass, the forest and the roofs, frost on the trees, string lights on many houses and decorated pine trees.",
+					"For the holidays the town is under snow: snow on the lawns, the long grass and the roofs, frost on the trees, string lights on many houses and decorated pine trees.",
 					"Snow falls where rain used to, and every snowfall brings a white haze with it, light on a calm day and thick in a blizzard, the way real snow does. It only changes what you see: the horde hears and sees you exactly as before.",
 					"The streets are ploughed: clear down the middle, with the snow piled along the kerbs. The sidewalks are shovelled, and the roofs keep their colour at the edges under the snow.",
 					"The map and the minimap show the town under snow too, with each building's roof still in its own colour.",

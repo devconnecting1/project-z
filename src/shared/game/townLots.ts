@@ -301,6 +301,8 @@ export function placeTownHall(kit: TownKit, lot: Lot, e: LotEdge): boolean {
 
 /** two bodies side by side (EDI-11): the narrowest gap between two standing things that is a way through */
 export const PATH = 88;
+/** a street lamp's post */
+const POLE = 16;
 /** narrower than the slimmest body (a walker, 32): a gap nobody walks into, so nobody is cornered in it */
 export const SEALED = 30;
 
@@ -701,6 +703,148 @@ export function furnishPark(kit: TownKit, lot: Lot): void {
 	}
 }
 
+// ------------------------------------------------------------------------------- the big park (CID-07)
+
+/** the loop walk round a big park: how far inside its yard, and how wide */
+const LOOP_IN = 176;
+const LOOP_W = 112;
+const MEADOW_FOUNTAIN = 88;
+/** the pond is laid in strips this deep, each as wide as an oval there, a little ragged */
+const POND_STRIP = 128;
+const POND_STRIPS = 9;
+
+/** a stretch of the pond: water a body does not cross and a bullet does */
+function pond(kit: TownKit, lot: Lot, q: Rect): void {
+	const n = math.min(POND_STRIPS, math.floor((q.h - 64) / POND_STRIP));
+	if (n < 2) return;
+	const top = snap8(q.y + (q.h - n * POND_STRIP) / 2);
+	const mid = q.x + q.w / 2 + kit.rng.range(-48, 48);
+	const half = (q.w - 160) / 2;
+	for (let i = 0; i < n; i++) {
+		const t = ((i + 0.5) / n) * 2 - 1;
+		const reach = half * math.sqrt(math.max(0, 1 - t * t * 0.8)) * kit.rng.range(0.74, 1);
+		const x0 = snap8(mid + kit.rng.range(-32, 32) - reach);
+		const r = { x: x0, y: top + i * POND_STRIP, w: snap8(reach * 2), h: POND_STRIP };
+		if (r.w < 160 || !kit.canPlace(r.x, r.y, r.w, r.h, 0)) continue;
+		prop(kit, "water", r, true);
+		lot.ground.push({ ...r, kind: "water" });
+	}
+	kit.reserve(grown({ x: snap8(mid - half), y: top, w: snap8(half * 2), h: n * POND_STRIP }, 64));
+}
+
+/** the fountain in the middle of a big park's meadow, a bench facing it from each side */
+function meadowFountain(kit: TownKit, m: Rect): void {
+	const cx = snap8(m.x + m.w / 2);
+	const cy = snap8(m.y + m.h / 2);
+	const half = MEADOW_FOUNTAIN / 2;
+	if (
+		fixture(kit, "fountain", { x: cx - half, y: cy - half, w: MEADOW_FOUNTAIN, h: MEADOW_FOUNTAIN }, true) ===
+		undefined
+	) {
+		return;
+	}
+	const off = half + 120;
+	const seats: Array<[Rect, DoorSide]> = [
+		[{ x: cx - BENCH_L / 2, y: cy - off - BENCH_D, w: BENCH_L, h: BENCH_D }, "bottom"],
+		[{ x: cx - BENCH_L / 2, y: cy + off, w: BENCH_L, h: BENCH_D }, "top"],
+		[{ x: cx - off - BENCH_D, y: cy - BENCH_L / 2, w: BENCH_D, h: BENCH_L }, "right"],
+		[{ x: cx + off, y: cy - BENCH_L / 2, w: BENCH_D, h: BENCH_L }, "left"],
+	];
+	for (const [r, face] of seats) fixture(kit, "bench", r, true, { face });
+}
+
+/** benches along a walk, one side then the other, and a lamp now and then */
+function walkFurniture(kit: TownKit, p: Rect): void {
+	const vertical = p.h > p.w;
+	const length = vertical ? p.h : p.w;
+	let side = kit.rng.chance(0.5) ? -1 : 1;
+	for (let at = 320; at + 320 <= length; at += 560) {
+		const off = 20 + 8;
+		let r: Rect;
+		let face: DoorSide;
+		if (vertical) {
+			const x = side < 0 ? p.x - off - BENCH_D : p.x + p.w + off;
+			r = { x: snap8(x), y: snap8(p.y + at - BENCH_L / 2), w: BENCH_D, h: BENCH_L };
+			face = side < 0 ? "right" : "left";
+		} else {
+			const y = side < 0 ? p.y - off - BENCH_D : p.y + p.h + off;
+			r = { x: snap8(p.x + at - BENCH_L / 2), y: snap8(y), w: BENCH_L, h: BENCH_D };
+			face = side < 0 ? "bottom" : "top";
+		}
+		if (fixture(kit, "bench", r, true, { face }) !== undefined) kit.reserve(grown(r, PATH));
+		const lamp = vertical
+			? { x: snap8(side < 0 ? p.x + p.w + 32 : p.x - 32 - POLE), y: snap8(p.y + at + 200), w: POLE, h: POLE }
+			: { x: snap8(p.x + at + 200), y: snap8(side < 0 ? p.y + p.h + 32 : p.y - 32 - POLE), w: POLE, h: POLE };
+		if (fixture(kit, "lamppost", lamp, false, { face: vertical ? "left" : "top" }, 16) !== undefined) {
+			kit.reserve(grown(lamp, PATH));
+		}
+		side = -side;
+	}
+}
+
+/**
+ * A big park, Central Park's way (CID-07): a loop walk inside its edges and two walks across it from the streets, and in
+ * the four lawns they leave a pond, an open meadow, playgrounds, courts and picnic tables, with benches and lamps along
+ * the walks. Its trees are planted afterwards, round all of this (world.ts).
+ */
+export function layCentralPark(kit: TownKit, lot: Lot): void {
+	const y = lot.yard;
+	const pathW = 96;
+	const px = snap8(y.x + y.w / 2 + kit.rng.range(-160, 160) - pathW / 2);
+	const py = snap8(y.y + y.h / 2 + kit.rng.range(-160, 160) - pathW / 2);
+	const x0 = y.x + LOOP_IN;
+	const x1 = y.x + y.w - LOOP_IN;
+	const y0 = y.y + LOOP_IN;
+	const y1 = y.y + y.h - LOOP_IN;
+	const walks: Array<Rect> = [
+		{ x: px, y: y.y, w: pathW, h: y.h },
+		{ x: y.x, y: py, w: y.w, h: pathW },
+		{ x: x0, y: y0, w: x1 - x0, h: LOOP_W },
+		{ x: x0, y: y1 - LOOP_W, w: x1 - x0, h: LOOP_W },
+		{ x: x0, y: y0, w: LOOP_W, h: y1 - y0 },
+		{ x: x1 - LOOP_W, y: y0, w: LOOP_W, h: y1 - y0 },
+	];
+	for (const p of walks) {
+		lot.paths.push(p);
+		kit.reserve(grown(p, 20));
+	}
+	// the walks across reach the sidewalk: the service strip stays open there
+	for (const e of lot.edges) {
+		const c = alongX(e.side) ? px : py;
+		kit.cut(e, c, c + pathW, "walk");
+	}
+	const quarter = (ax: number, bx: number, ay: number, by: number) =>
+		grown({ x: ax, y: ay, w: bx - ax, h: by - ay }, -48);
+	const lawns: Array<Rect> = [
+		quarter(x0 + LOOP_W, px, y0 + LOOP_W, py),
+		quarter(px + pathW, x1 - LOOP_W, y0 + LOOP_W, py),
+		quarter(x0 + LOOP_W, px, py + pathW, y1 - LOOP_W),
+		quarter(px + pathW, x1 - LOOP_W, py + pathW, y1 - LOOP_W),
+	];
+	const first = kit.rng.int(0, 3);
+	pond(kit, lot, lawns[first]);
+	// the meadow, kept open round a fountain: across the park from the pond
+	const meadow = grown(lawns[(first + 3) % 4], -80);
+	lot.ground.push({ ...meadow, kind: "lawn" });
+	meadowFountain(kit, meadow);
+	kit.reserve(meadow);
+	for (const k of [(first + 1) % 4, (first + 2) % 4]) {
+		const q = lawns[k];
+		const top = { x: q.x, y: q.y, w: q.w, h: q.h / 2 };
+		const bottom = { x: q.x, y: q.y + q.h / 2, w: q.w, h: q.h / 2 };
+		const a = centred(top, PLAY_W, PLAY_H, 24);
+		if (a !== undefined && kit.canPlace(a.x, a.y, a.w, a.h, 0)) playground(kit, lot, a);
+		const wide = bottom.w >= bottom.h;
+		const c = centred(bottom, wide ? COURT_W : COURT_H, wide ? COURT_H : COURT_W, 24);
+		if (c !== undefined && kit.canPlace(c.x, c.y, c.w, c.h, 0)) halfCourt(kit, lot, c, wide);
+		for (const f of [0.2, 0.75]) {
+			const t = { x: snap8(q.x + q.w * f), y: snap8(q.y + q.h / 2 - PICNIC_H / 2), w: PICNIC_W, h: PICNIC_H };
+			if (fixture(kit, "picnic", t, true) !== undefined) kit.reserve(grown(t, PATH));
+		}
+	}
+	for (const p of walks) walkFurniture(kit, p);
+}
+
 /** the sand and the equipment on it, each where it pinches nothing (EDI-11) */
 function playground(kit: TownKit, lot: Lot, a: Rect): void {
 	const kit0 = kit.rng.int(0, 3);
@@ -1090,7 +1234,6 @@ export function placePublicParking(kit: TownKit, lot: Lot): boolean {
 // ---------------------------------------------------------------------------------------------- the streets (MOB-04)
 
 /** a street lamp's pole, a hydrant, a mailbox's post, a collection box, a bus stop's sign */
-const POLE = 16;
 /** the share of a block's faces with a hydrant near a corner */
 const HYDRANT_SHARE = 0.6;
 const HYDRANT = 20;

@@ -2622,6 +2622,7 @@ class Planner {
 		prefer?: LSide,
 		only = false,
 		tight = false,
+		accept?: () => boolean,
 	): boolean {
 		const order: Array<LSide> = [];
 		if (prefer !== undefined) order.push(prefer);
@@ -2652,11 +2653,31 @@ class Planner {
 					else p = lr(r.u1 - depth, r.u1, t, t + len);
 					if (!this.fits(p, r, false, tight)) continue;
 					this.place(ctx, p, kind, flip(s));
+					if (accept !== undefined && !accept()) {
+						this.pieces.pop();
+						continue;
+					}
 					return true;
 				}
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Whether the last piece put down leaves no slot a lone body fits in (SEALED .. PATH) between an end of it and the
+	 * corner of its wall
+	 */
+	noSlot(ctx: RoomCtx): boolean {
+		const p = this.pieces[this.pieces.size() - 1];
+		const alongU = p.u1 - p.u0 >= p.v1 - p.v0;
+		for (const c of ctx.cells) {
+			const r = c.inner;
+			if (p.u0 < r.u0 - 0.5 || p.u1 > r.u1 + 0.5 || p.v0 < r.v0 - 0.5 || p.v1 > r.v1 + 0.5) continue;
+			const ends = alongU ? [p.u0 - r.u0, r.u1 - p.u1] : [p.v0 - r.v0, r.v1 - p.v1];
+			return ends.every(g => g < SEALED || g >= PATH);
+		}
+		return true;
 	}
 
 	/** a free-standing piece near the middle of the room's biggest cell; `alongU` says which way it lies */
@@ -2910,7 +2931,7 @@ class Planner {
 				sealed = pocket >= 0;
 				if (pocket < 0) pocket = this.hordePocket(g, walls, pieces);
 			}
-			if (pocket < 0) return;
+			if (pocket < 0) break;
 			const px = g.x0 + (pocket % g.cols) * C + C / 2;
 			const py = g.y0 + math.floor(pocket / g.cols) * C + C / 2;
 			// the piece closing it off: the latest placed near it, else the nearest one at all
@@ -2930,7 +2951,7 @@ class Planner {
 			}
 			if (culprit < 0) culprit = nearest;
 			// a pocket that only walls make: nothing to take out (tools/validate-world.mjs names it)
-			if (culprit < 0) return;
+			if (culprit < 0) break;
 			// the piece whose taking out opens it, if one does: the latest placed first (EDI-31: a desk across the way to
 			// a bathroom closed a pocket in its corner, and the nearest pieces -- the toilet, the tub, the basin, then
 			// the dining table -- went one by one before the desk did)
@@ -2947,6 +2968,42 @@ class Planner {
 				if (other >= 0) culprit = other;
 			}
 			this.pieces.remove(culprit);
+		}
+		this.reseat(walls, own, seedX, seedY);
+	}
+
+	/**
+	 * EDI-08: a pocket may have cost a room the only piece that said what it was (nothing else round the pocket could
+	 * go). A small one of its kind goes back wherever a wall takes it without closing another pocket.
+	 */
+	private reseat(walls: Array<Rect>, own: boolean, seedX: number, seedY: number): void {
+		// the windows cut after the furniture have no keep-clear zone of their own (EDI-12)
+		const panes: Array<LR> = [];
+		for (const o of this.openings) {
+			if (o.kind !== "window") continue;
+			for (const z of this.zonesOf(o, 36, 0)) panes.push(z);
+		}
+		for (let id = 0; id < this.kinds.size(); id++) {
+			const kind = this.kinds[id];
+			const back = ROOM_RESEAT[kind];
+			const want = ROOM_DEFINED_BY[kind];
+			if (back === undefined || want === undefined) continue;
+			if (this.pieces.some(q => q.room === id && want.includes(q.kind))) continue;
+			const clear = () => {
+				const put = this.pieces[this.pieces.size() - 1];
+				for (const z of panes) if (overlapLR(put, z)) return false;
+				const pieces: Array<Rect> = [];
+				for (const p of this.pieces) pieces.push(this.f.rect(p));
+				for (const g of own ? [this.town, this.own] : [this.town]) {
+					if (this.survivorPocket(g, walls, pieces, seedX, seedY) >= 0) return false;
+					if (this.hordePocket(g, walls, pieces) >= 0) return false;
+				}
+				return true;
+			};
+			const ctx = this.roomCtx(id);
+			if (!this.againstWall(ctx, back.kind, back.len, back.depth, undefined, false, false, clear)) {
+				this.againstWall(ctx, back.kind, back.len, back.depth, undefined, false, true, clear);
+			}
 		}
 	}
 
@@ -3548,6 +3605,12 @@ const ROOM_DEFINED_BY: Partial<Record<RoomKind, ReadonlyArray<FurnitureKind>>> =
 	meeting: ["foldchairs"],
 	garage: ["rack", "lockers", "counter"],
 	cell: ["bench", "toilet"],
+};
+/** the small piece `reseat` puts back, for the rooms where one says the room as well as the big ones */
+const ROOM_RESEAT: Partial<Record<RoomKind, { kind: FurnitureKind; len: number; depth: number }>> = {
+	living: { kind: "armchair", len: 52, depth: 52 },
+	kitchen: { kind: "fridge", len: 48, depth: 44 },
+	lobby: { kind: "bench", len: 64, depth: 32 },
 };
 
 /** grows a scratch grid to `n` cells with zeros (older than any generation); a grid is never shrunk */
@@ -4175,6 +4238,12 @@ function furnish(pl: Planner, ctx: RoomCtx, bt: number): void {
 			if (rng.chance(0.5)) pl.againstWall(ctx, "armchair", 52, 52);
 			if (rng.chance(0.4)) pl.againstWall(ctx, "plant", 40, 40);
 		}
+		// EDI-08: whatever the walls and the doors allowed, a living room has a seat
+		if (!pl.pieces.some(p => p.room === ctx.id && (p.kind === "sofa" || p.kind === "armchair"))) {
+			if (!pl.againstWall(ctx, "armchair", 52, 52, undefined, false, true)) {
+				pl.island(ctx, "armchair", 52, 52, true);
+			}
+		}
 	} else if (k === "kitchen") {
 		const counter =
 			pl.againstWall(ctx, "counter", 200, 40) ||
@@ -4376,7 +4445,11 @@ function furnish(pl: Planner, ctx: RoomCtx, bt: number): void {
 		else for (const c of ctx.cells) pl.grid(ctx, "table", 72, 72, true, 4, 3, 0.12, 0.95, PATH, c.inner);
 	} else if (k === "galley") {
 		pl.againstWall(ctx, "stove", 112, 56, "K");
-		pl.againstWall(ctx, "counter", 160, 44);
+		// (EDI-11) no slot one body wide between the long counter and a wall: the horde could only queue at it
+		const open = () => pl.noSlot(ctx);
+		if (!pl.againstWall(ctx, "counter", 160, 44, undefined, false, false, open)) {
+			pl.againstWall(ctx, "counter", 160, 44);
+		}
 		pl.againstWall(ctx, "fridge", 64, 48);
 		pl.island(ctx, "prep", 128, 56, true);
 	} else {

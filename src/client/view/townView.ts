@@ -14,13 +14,14 @@
  * campus's, `drawPortico` for the bank's canopy, `drawVaultDoor` for its door, `drawBankRoof` with the signage.
  */
 import { COLORS, Z } from "shared/engine/colors";
+import { isChristmas } from "shared/data/theme";
 import { Camera, ViewRect } from "shared/engine/camera";
 import { Renderer } from "shared/engine/renderer";
 import { CRATE_STACKED, CRATE_TIPPED, TENT_DOWN, TENT_SAGGING, TENT_TORN } from "shared/game/townLots";
 import type { GroundRect, Rect, Solid, WorldData } from "shared/game/world";
 import { isPortico, isVaultBox, isVaultDoor } from "shared/sim/vault";
 import { overlaps } from "./drawKit";
-import { seasonalGround } from "./seasonArt";
+import { lawnColor, seasonalGround } from "./seasonArt";
 import { BOARD_UP, drawCanopyArt, drawGroundArt, drawPropArt, LANTERN_UP, ShadowFn } from "./townPropArt";
 
 const WHITE = COLORS.white;
@@ -95,6 +96,22 @@ const STEP = 24;
  */
 export function drawTownGround(r: Renderer, cam: Camera, g: GroundRect, v: ViewRect): boolean {
 	const k = g.kind;
+	if (k === "water" || k === "lawn") {
+		if (!overlaps(g.x, g.y, g.w, g.h, v)) return true;
+		const x = g.x + g.w / 2;
+		const y = g.y + g.h / 2;
+		if (k === "lawn") {
+			// the big park's open meadow (CID-07): a lighter green, snow at Christmas
+			const color = lawnColor(MEADOW);
+			r.drawRect(cam, x, y, { w: g.w, h: g.h, color, cornerRadius: 96, zIndex: Z.ground + 2 });
+			return true;
+		}
+		// the pond, a stretch at a time: every stretch's stone edge under every stretch's water, so they read as one
+		r.drawRect(cam, x, y, { w: g.w + 28, h: g.h + 28, color: COPING, cornerRadius: 40, zIndex: Z.ground + 3 });
+		const water = isChristmas() ? ICE : WATER;
+		r.drawRect(cam, x, y, { w: g.w, h: g.h + 4, color: water, cornerRadius: 24, zIndex: Z.ground + 4 });
+		return true;
+	}
 	// the market's litter -- dropped produce, paper, a bag (EDI-21) -- and what lies on a square's floor (a drain, a
 	// crack, weeds, leaves, a vigil, a hopscotch: MOB-07) are decorative extras: the pixel art draws them, the flat
 	// fallback does not (ART-04, like the drains and the dried blood; the review of e9b0fbb, L5)
@@ -591,6 +608,9 @@ const SHELTER_GLASS = Color3.fromRGB(120, 150, 164);
 const SHED_ROOF = Color3.fromRGB(96, 104, 96);
 const WATER = Color3.fromRGB(64, 152, 196);
 const COPING = Color3.fromRGB(220, 216, 204);
+/** the pond frozen over, and the big park's meadow (CID-07) */
+const ICE = Color3.fromRGB(170, 206, 224);
+const MEADOW = COLORS.parkGrass.Lerp(COLORS.grassLight, 0.6);
 const PAD_BLUE = Color3.fromRGB(56, 110, 180);
 /**
  * The downtown squares (MOB-07): a planter's concrete and its green, a lamp post's lantern, a notice board's cork, the
@@ -982,6 +1002,8 @@ export function drawTownProp(r: Renderer, cam: Camera, s: Solid, world: WorldDat
 		return true;
 	}
 	// ---- the street (MOB-04): the most numerous fixtures, one or two Frames each and no outline
+	// the pond's water blocks bodies only: it is drawn with the ground (drawTownGround)
+	if (t === "water") return true;
 	if (t === "streetlight") {
 		// the pole's foot, and its dark lamp head out over the curb (the power is out: LUZ-02), high above the street
 		r.drawCircle(cam, cx, cy, s.w, { color: INK, zIndex: Z.structure });

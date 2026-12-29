@@ -947,7 +947,14 @@ function barrierSomewhere(sq: Sq): boolean {
  * A piece `l` by `d` wherever it fits in the square (`stand`): every spot on an 8 u grid 16 u in from its edges, lying
  * along x and turned, from a spot the square's stream picks. False when there is none.
  */
-function somewhere(sq: Sq, tags: string, l: number, d: number, extra: (turn: boolean) => Partial<Solid>): boolean {
+function somewhere(
+	sq: Sq,
+	tags: string,
+	l: number,
+	d: number,
+	extra: (turn: boolean) => Partial<Solid>,
+	low = true,
+): boolean {
 	const s = sq.s;
 	const first = sq.rng.chance(0.5);
 	const start = sq.rng.next();
@@ -963,7 +970,7 @@ function somewhere(sq: Sq, tags: string, l: number, d: number, extra: (turn: boo
 			const k = (k0 + i) % n;
 			const x = snap8(s.x + 16) + (k % nx) * 8;
 			const y = snap8(s.y + 16) + math.floor(k / nx) * 8;
-			if (stand(sq, tags, { x, y, w, h }, true, extra(turn)) !== undefined) return true;
+			if (stand(sq, tags, { x, y, w, h }, low, extra(turn)) !== undefined) return true;
 		}
 	}
 	return false;
@@ -989,7 +996,7 @@ function fill(sq: Sq): void {
 		const a0 = ax ? s.x : s.y;
 		for (const f of [0.25, 0.75]) {
 			if (sq.pieces >= SQUARE_PIECES_MIN) return;
-			const r = alongSide(s, side, a0 + f * len, ax ? BENCH_L : BENCH_D, ax ? BENCH_D : BENCH_L, 16);
+			const r = alongSide(s, side, a0 + f * len, BENCH_L, BENCH_D, 16);
 			const b = stand(sq, "bench", r, true, { face: opposite(side) });
 			if (b !== undefined) sq.benches.push(b);
 		}
@@ -1020,6 +1027,10 @@ function fill(sq: Sq): void {
 			if (sq.pieces >= SQUARE_PIECES_MIN) return;
 			binAt(sq, snap8(x), snap8(y));
 		}
+	}
+	// still short: lamp posts wherever one fits (MOB-07: seeds 1036480371, 1451140099, 910674957 had three pieces)
+	for (let i = 0; i < SQUARE_PIECES_MIN && sq.pieces < SQUARE_PIECES_MIN; i++) {
+		if (!somewhere(sq, "lamppost", LAMPPOST, LAMPPOST, () => ({}), false)) break;
 	}
 }
 
@@ -1078,6 +1089,26 @@ function ensurePattern(sq: Sq, cx: number, cy: number): void {
 		if (sq.pits >= 2) return;
 		treeAt(sq, snap8(cx + sx * d), snap8(cy + sy * d), "pit", true);
 	}
+	if (sq.pits >= 2) return;
+	// anywhere at all, as a last resort (seeds 1228368885, 508110893, 597282682): the small mosaic, else two trees
+	const small = MEDALLION_SIZES[2];
+	for (let y = s.y; y + small <= s.y + s.h; y += 8) {
+		for (let x = s.x; x + small <= s.x + s.w; x += 8) {
+			if (floor(sq, "medallion", { x, y, w: small, h: small }, sq.look % ART_LOOKS)) return;
+		}
+	}
+	spareTrees(sq);
+}
+
+/** trees in grates wherever they fit, until the square has two (a grove's least, or a paving's pattern) */
+function spareTrees(sq: Sq): void {
+	const s = sq.s;
+	for (let y = s.y + 24; y <= s.y + s.h - 24; y += 8) {
+		for (let x = s.x + 24; x <= s.x + s.w - 24; x += 8) {
+			if (sq.pits >= 2) return;
+			treeAt(sq, x, y, "pit", true);
+		}
+	}
 }
 
 /** one square: its program's pieces, then its floor */
@@ -1111,6 +1142,8 @@ function laySquare(kit: TownKit, lot: Lot, s: Rect, town: number, deck: Deck): T
 	else if (program === "cafe") cafeSquare(sq, cx, cy);
 	else if (program === "kiosk") kioskSquare(sq, cx, cy);
 	else clearedSquare(sq);
+	// a grove is its trees (MOB-07: seed 508110893 had one): the second before anything else takes the room
+	if (program === "grove") spareTrees(sq);
 	// a cleared lot tops itself up with its own rubble and barriers (clearedSquare): no park furniture on bare earth
 	if (program !== "cleared") fill(sq);
 	ensurePattern(sq, cx, cy);

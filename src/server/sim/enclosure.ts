@@ -30,7 +30,7 @@
  * Pure module: no Instances, no services.
  */
 import { PLAYER_RADIUS } from "shared/game/physics";
-import { onGround } from "shared/game/forest";
+import { onGround } from "shared/game/sprawl";
 import type { PlayerState } from "shared/game/player";
 import { isBlocking, querySolids, Solid, WorldData } from "shared/game/world";
 import { isWindow } from "shared/game/windows";
@@ -129,7 +129,7 @@ function touchesAnything(world: WorldData, r: PlaceRect): boolean {
 		}
 	}
 	scratch.clear();
-	if (world.forest !== undefined) return false;
+	if (world.sprawl !== undefined) return false;
 	return r.x < pad || r.y < pad || r.x + r.w > world.width - pad || r.y + r.h > world.height - pad;
 }
 

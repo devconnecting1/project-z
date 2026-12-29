@@ -8,6 +8,7 @@
  *   node tools/render-worldmap.mjs --out <dir>                      # this checkout
  *   PZ_SRC=<another checkout>/src node tools/render-worldmap.mjs --out <dir>/before
  *   node tools/render-worldmap.mjs --out <dir> --seed 7331 --sizes 1920x1080,844x390
+ *   node tools/render-worldmap.mjs --out <dir> --at 42000,12000     # the survivor far out in the city (MP-33)
  *
  * Writes, for each size, the states of the map the way a player reaches them -- through the same buttons and the same
  * touches the tests drive (the map has one zoom, 2x: owner, 2026-12-16):
@@ -77,8 +78,14 @@ const world = generateTown(SEED);
 const av = world.roads.filter(r => r.avenue);
 const vx = av.find(r => r.vertical);
 const hy = av.find(r => !r.vertical);
-const px = vx.x + vx.w / 2;
-const py = hy.y + hy.h / 2;
+const AT = arg("--at")?.split(",").map(Number);
+const px = AT?.[0] ?? vx.x + vx.w / 2;
+const py = AT?.[1] ?? hy.y + hy.h / 2;
+// the city round the survivor, as walking there lays it (the game does it every frame)
+if (AT !== undefined && world.sprawl !== undefined) {
+	const SP = require(join(SRC, "shared/game/sprawl.ts"));
+	SP.growArea(world, px - 3000, py - 3000, px + 3000, py + 3000);
+}
 // three friends: one close by, one at the minimap's corner (past the interest ring, ~1,650 u) and one across town
 const ALLIES = [
 	[px + 600, py - 420],
@@ -134,6 +141,8 @@ for (const sz of SIZES) {
 	const close = showWorldMap(ctx, world, feed);
 	flush();
 	const find = n => ctx.uiGui.GetDescendants().find(d => d.Name === n);
+	// the city's blocks come in over the first frames
+	for (let i = 0; i < 400; i++) ui.service("RunService").RenderStepped.Fire(0.03);
 	shoot(w, h, "worldmap-open");
 	// one drag of a finger (a touch) or the mouse: the town goes up and to the left, the next district over into view
 	const surface = find("Surface");

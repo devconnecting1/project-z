@@ -13,7 +13,7 @@
  */
 import { DESIGN, TOWN } from "shared/engine/constants";
 import { moveActor, PLAYER_RADIUS } from "shared/game/physics";
-import { clampGround } from "shared/game/forest";
+import { clampGround } from "shared/game/sprawl";
 import { maxHpOf, PlayerState, recalcMoveSpeed } from "shared/game/player";
 import { PlayerSaveData } from "shared/game/save";
 import { WorldData } from "shared/game/world";
@@ -21,10 +21,10 @@ import { aimOf, InputCommand, moveDirX, moveDirY, SPEED_SCALE } from "./types";
 import { stepRide } from "./vehicle";
 import { stepVitals } from "./vitals";
 
-/** in a world with no forest (a test's), the survivor never leaves [MARGIN, size − MARGIN] */
+/** in a world with no city round it (a test's), the survivor never leaves [MARGIN, size − MARGIN] */
 export const WORLD_MARGIN = 40;
 /**
- * How close to the edge of a world that HAS an edge a survivor may stand (a generated town has none: the forest goes
+ * How close to the edge of a world that HAS an edge a survivor may stand (a generated town has none: the city goes
  * on, MP-33, `clampGround`). An admin's noclip (docs/MULTIPLAYER.md §10) keeps to the border strip's inner line there
  * (the review of 8f50bc5, L4); a world too small for the border (a test's) keeps the plain margin.
  */

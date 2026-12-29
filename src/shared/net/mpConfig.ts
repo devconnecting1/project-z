@@ -143,6 +143,8 @@ export const NET_ID_REUSE_DELAY_S = 2;
 export const BOSS_NET_ID_MAX = 255;
 /** dynamic ids (constructions, ground items) are server-assigned from here up (§1, §4.5) */
 export const DYNAMIC_ID_BASE = 1000000;
+/** a city block's ids (MP-33, shared/game/sprawl.ts): above every static and dynamic id, and the block is read from them */
+export const CITY_ID_BASE = 2147483648;
 /** constructions per player (counted by the builder's ACCOUNT, MP-24) / per server (§8.1) */
 export const MAX_BUILDS_PER_PLAYER = 150;
 export const MAX_BUILDS_PER_SERVER = 600;

@@ -4,7 +4,7 @@ import { getDayPopulation } from "shared/data/spawns";
 import { zombieDef } from "shared/data/zombies";
 import { BossState, bossHitRadius, createBoss, createZombie, ZombieType } from "shared/game/entities";
 import { circleBlocked, PLAYER_RADIUS } from "shared/game/physics";
-import { clampGround } from "shared/game/forest";
+import { clampGround } from "shared/game/sprawl";
 import { currentWeapon } from "shared/game/player";
 import { addSolid, querySolids, removeSolid, Solid, spawnGroundItem, WorldData } from "shared/game/world";
 import type { GameContext } from "shared/game/context";

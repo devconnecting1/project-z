@@ -24,7 +24,7 @@
  *     `held` bits must be 0; viewFrac is in 1/256 of a tick.
  *  3. Snap body order: self (part 0 only) → players → bosses → [zombie origin] → zombies. A part with zombies
  *     opens them with one origin (two positions, 6 B) and each record carries its offset from it (u16 at 0.5 u,
- *     32 767 u of reach: far past the interest ring), so the endless forest (MP-33) costs no byte per zombie
+ *     32 767 u of reach: far past the interest ring), so the endless city (MP-33) costs no byte per zombie
  *     (§4.7). Zombies go last so the encoder fills a
  *     part up to 900 B and continues in the next; the caller orders them by priority (near ring first).
  *     Header flags: bit 0 = self block present; bit 1 ("has clock" in the doc) stays reserved because the
@@ -262,6 +262,7 @@ import {
 	BOSS_NET_ID_MAX,
 	BOSS_TYPE_MAX,
 	CMD_BYTES,
+	CITY_ID_BASE,
 	DYNAMIC_ID_BASE,
 	FX_MAX_BYTES,
 	INPUT_HEADER_BYTES,
@@ -2149,8 +2150,14 @@ function readWorldEvent(r: NetReader): WorldEvent | undefined {
 	} else if (t === WorldEv.BuildingOwner) {
 		const id = r.u32();
 		const owner = r.u8();
-		// a building of the generated map (never a construction), and a real slot or nobody
-		if (id < 1 || id >= DYNAMIC_ID_BASE || !(validSlotOrNone(owner) || owner === CLAIM_AWAY_WIRE)) return undefined;
+		// a building of the generated map or of the city round it (never a construction), and a real slot or nobody
+		if (
+			id < 1 ||
+			(id >= DYNAMIC_ID_BASE && id < CITY_ID_BASE) ||
+			!(validSlotOrNone(owner) || owner === CLAIM_AWAY_WIRE)
+		) {
+			return undefined;
+		}
 		return { t: WorldEv.BuildingOwner, id, owner };
 	} else if (t === WorldEv.ItemAdd) {
 		const id = r.u32();

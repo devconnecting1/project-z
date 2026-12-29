@@ -15,18 +15,25 @@
  *
  * `layout` runs when the screen's size changes: label and marker sizes come from the UI scale, so they are rebuilt (about
  * fifty Instances, once per resize); a zoom or a drag creates nothing (tools/test-worldmap.mjs).
+ *
+ * With the city going on round the town (MP-33) the map is a window of the town's size round the survivor (`MapModel`'s
+ * x0, y0): the camera and everything it places are in the window's own units, and the feed's world points are moved into
+ * it. The city's blocks are drawn over the first frames, nearest first (`grow`).
  */
 import { MAP } from "shared/engine/mapColors";
-import { MapModel } from "shared/game/mapModel";
+import { MapLandmark, MapModel, addCityBlock } from "shared/game/mapModel";
+import { blockAt, cityCells, cityStreets } from "shared/game/sprawl";
 import { MAX_PLAYERS } from "shared/net/mpConfig";
 import { WorldData } from "shared/game/world";
 import { MAX_LEVEL, MapCam, MapSpace, clampCam, dragBy, focusOn, scaleAt, worldRect, zoomAbout } from "./mapCamera";
-import { CHIPS, TownLayers, drawTown, makeTownLayers } from "./mapDraw";
+import { CHIPS, TownLayers, drawCityBlock, drawTown, makeTownLayers } from "./mapDraw";
 import { THEME } from "./theme";
 import { badgeWidth, makeFrame, makeLabel, setDesign, uiScale } from "./widgets";
 
 /** the design space the town is drawn in: its width; a unit is then ~1/40 of a world's width of the 1x screen, so a hairline is a fraction of a pixel at 1x */
 const DRAW_W = 1200;
+/** how long a frame may spend laying and drawing city blocks, s (at least one block a frame) */
+const GROW_BUDGET = 0.008;
 /** the trees are drawn from this level up (2x): at 1x they are 6 px specks of a thousand Frames */
 export const TREES_FROM = 1;
 /** the districts' names are not drawn on the map (UI-15, owner 2026-12-16) */
@@ -79,6 +86,8 @@ export class MapStage {
 	/** where the names last stepped clear of you (a name under the survivor's diamond reads as a smudge) */
 	private youAt: [number, number] | undefined;
 	private youClearedAt: [number, number] | undefined;
+	/** city blocks in the window still to be drawn, one cell of each, the nearest last (taken from the end) */
+	private pending = new Array<[number, number]>();
 
 	constructor(
 		view: Frame,
@@ -94,9 +103,9 @@ export class MapStage {
 		this.model = model;
 		this.tr = tr;
 		this.detail = detail;
-		this.drawH = math.floor((DRAW_W * wd.height) / wd.width + 0.5);
-		this.sp = { ww: wd.width, wh: wd.height, vw, vh };
-		this.cam = { level, x: wd.width / 2, y: wd.height / 2 };
+		this.drawH = math.floor((DRAW_W * model.height) / model.width + 0.5);
+		this.sp = { ww: model.width, wh: model.height, vw, vh };
+		this.cam = { level, x: model.width / 2, y: model.height / 2 };
 		const world = new Instance("Frame");
 		world.Name = "World";
 		world.BackgroundTransparency = 1;
@@ -112,7 +121,32 @@ export class MapStage {
 
 	/** the town's Frames: thousands, so the caller defers it a frame (a tap on the minimap answers on the spot) */
 	draw(): number {
-		return drawTown(this.world, this.wd, this.model, DRAW_W, this.drawH, 1, this.detail, this.layers);
+		const f = this.wd.sprawl;
+		const m = this.model;
+		const window = { x: m.x0, y: m.y0, w: m.width, h: m.height };
+		const streets = f === undefined ? [] : cityStreets(f.plan, window);
+		const drawn = drawTown(this.world, this.wd, m, DRAW_W, this.drawH, 1, this.detail, this.layers, streets);
+		if (f !== undefined) {
+			const cells = cityCells(f.plan, window, m.x0 + m.width / 2, m.y0 + m.height / 2);
+			for (let i = cells.size() - 1; i >= 0; i--) this.pending.push(cells[i]);
+		}
+		return drawn;
+	}
+
+	/** (MP-33) lays and draws a few of the city's blocks still missing from the window; answers how many are left */
+	grow(): number {
+		if (this.pending.size() === 0) return 0;
+		const t0 = os.clock();
+		const before = this.model.landmarks.size();
+		do {
+			const cell = this.pending.pop() as [number, number];
+			const data = blockAt(this.wd, cell[0], cell[1]);
+			if (data === undefined) continue;
+			const added = addCityBlock(this.model, data.lot, data.solids);
+			drawCityBlock(this.world, data.lot, added, DRAW_W, 1, this.detail, this.layers);
+		} while (this.pending.size() > 0 && os.clock() - t0 < GROW_BUDGET);
+		for (let i = before; i < this.model.landmarks.size(); i++) this.addChip(this.model.landmarks[i]);
+		return this.pending.size();
 	}
 
 	level(): number {
@@ -172,7 +206,7 @@ export class MapStage {
 
 	/** the camera on a world point, at the level it has */
 	focus(wx: number, wy: number): void {
-		focusOn(this.cam, this.sp, wx, wy);
+		focusOn(this.cam, this.sp, wx - this.model.x0, wy - this.model.y0);
 		this.apply();
 	}
 
@@ -191,11 +225,12 @@ export class MapStage {
 		setDesign(labels, DRAW_W, this.drawH);
 		labels.Parent = this.world;
 		this.labels = labels;
-		const W = this.wd.width;
-		const H = this.wd.height;
+		const W = this.model.width;
+		const H = this.model.height;
+		const x0 = this.model.x0;
+		const y0 = this.model.y0;
 		// the sizes are px, whatever the zoom: a chip a thumb can see, a name that reads on a phone
 		const chip = clampPx(18 * s, 22, 36);
-		const letter = chip * 0.58;
 		const pillH = clampPx(15 * s, 20, 30);
 		const pillText = clampPx(11 * s, 11, 18);
 		this.chipPx = chip;
@@ -212,23 +247,32 @@ export class MapStage {
 			});
 			pill.AnchorPoint = new Vector2(0.5, 0.5);
 			pill.Size = UDim2.fromOffset(w, pillH);
-			pill.Position = new UDim2(d.x / W, 0, d.y / H, 0);
+			pill.Position = new UDim2((d.x - x0) / W, 0, (d.y - y0) / H, 0);
 			makeLabel(pill, "Name", text, 0, 0, w, pillH, pillText / s, THEME.foreground, { font: "label", zIndex: 2 });
 			this.pills.push({ frame: pill, name: d.name, x: d.x, y: d.y, w, h: pillH, off: 0 });
 		}
-		for (const lm of this.model.landmarks) {
-			const c = CHIPS.find(k => k.kind === lm.kind);
-			if (c === undefined) continue;
-			const f = makeFrame(labels, "Chip", 0, 0, chip, chip, c.fill, {
-				zIndex: 3,
-				radius: 3,
-				stroke: THEME.background,
-			});
-			f.AnchorPoint = new Vector2(0.5, 0.5);
-			f.Size = UDim2.fromOffset(chip, chip);
-			f.Position = UDim2.fromScale(lm.x / W, lm.y / H);
-			makeLabel(f, "Letter", c.letter, 0, 0, chip, chip, letter / s, c.ink, { font: "label", zIndex: 4 });
-		}
+		for (const lm of this.model.landmarks) this.addChip(lm);
+	}
+
+	/** a landmark's chip, at its building */
+	private addChip(lm: MapLandmark): void {
+		const labels = this.labels;
+		const c = CHIPS.find(k => k.kind === lm.kind);
+		if (labels === undefined || c === undefined) return;
+		const s = uiScale();
+		const chip = this.chipPx;
+		const f = makeFrame(labels, "Chip", 0, 0, chip, chip, c.fill, {
+			zIndex: 3,
+			radius: 3,
+			stroke: THEME.background,
+		});
+		f.AnchorPoint = new Vector2(0.5, 0.5);
+		f.Size = UDim2.fromOffset(chip, chip);
+		f.Position = UDim2.fromScale(
+			(lm.x - this.model.x0) / this.model.width,
+			(lm.y - this.model.y0) / this.model.height,
+		);
+		makeLabel(f, "Letter", c.letter, 0, 0, chip, chip, (chip * 0.58) / s, c.ink, { font: "label", zIndex: 4 });
 	}
 
 	/** each name sits on its district, or the first step (up, down, higher, lower) where no chip is under it */
@@ -263,7 +307,8 @@ export class MapStage {
 			}
 			if (off !== p.off) {
 				p.off = off;
-				p.frame.Position = new UDim2(p.x / this.wd.width, 0, p.y / this.wd.height, off);
+				const u = (p.x - this.model.x0) / this.model.width;
+				p.frame.Position = new UDim2(u, 0, (p.y - this.model.y0) / this.model.height, off);
 			}
 		}
 	}
@@ -333,9 +378,9 @@ export class MapStage {
 		if (!f.Visible) f.Visible = true;
 		if (this.markerPos.get(f) === key) return;
 		this.markerPos.set(f, key);
-		// out in the forest round the town (MP-33) a mark waits on the map's edge, on the side they went
-		const u = math.clamp(at[0] / this.wd.width, 0, 1);
-		f.Position = UDim2.fromScale(u, math.clamp(at[1] / this.wd.height, 0, 1));
+		// a mark outside the map's window (MP-33) waits on its edge, on the side it went
+		const u = math.clamp((at[0] - this.model.x0) / this.model.width, 0, 1);
+		f.Position = UDim2.fromScale(u, math.clamp((at[1] - this.model.y0) / this.model.height, 0, 1));
 	}
 
 	destroy(): void {

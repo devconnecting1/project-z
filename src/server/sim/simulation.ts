@@ -31,6 +31,7 @@ import { EdgeShift, edgeCount, FxEvent, FxType, HeldBit, IntentMessage } from "s
 import { wireSoundId } from "shared/net/fxWire";
 import { useSoundOf } from "shared/data/usables";
 import { serverWorld, Solid, updateGroundItems, WorldData } from "shared/game/world";
+import { growAround, trim as trimCity } from "shared/game/sprawl";
 import { applyPlayerDamage, currentWeapon, PlayerState } from "shared/game/player";
 import { ZombieState } from "shared/game/entities";
 import { gameHours } from "shared/sim/clock";
@@ -88,6 +89,8 @@ export { WORLD_SERVER_PHASE } from "shared/net/mpConfig";
 
 /** what an absent horde falls back to, so the queries never allocate a list per tick */
 const EMPTY_ZOMBIES: ReadonlyArray<ZombieState> = [];
+/** ticks between two passes letting go of the city's far blocks (MP-33): about five seconds */
+const CITY_TRIM_TICKS = 150;
 
 /** §12.2: ring of tick times used for the average and the p95 */
 const METRIC_SAMPLES = 300;
@@ -1274,6 +1277,25 @@ export class ServerSimulation {
 	}
 
 	/**
+	 * The city round the town (MP-33) is laid where the survivors stand, before anything walks there; the blocks far
+	 * from all of them that nobody changed are let go now and then
+	 */
+	private growCity(): void {
+		const f = this.world.sprawl;
+		if (f === undefined) return;
+		for (const sp of this.roster) growAround(this.world, sp.state.x, sp.state.y);
+		if (this.tick % CITY_TRIM_TICKS === 0) {
+			const at = new Array<{ x: number; y: number }>();
+			for (const sp of this.roster) at.push(sp.state);
+			trimCity(this.world, at);
+		}
+		if (f.fresh.size() === 0) return;
+		// the horde reads again only the tiles that changed (§3.3)
+		for (const r of f.fresh) this.horde?.refs.onSolidChanged?.(r.x, r.y, r.w, r.h);
+		f.fresh.clear();
+	}
+
+	/**
 	 * One fixed step, in the §3.1 order: (1) input and movement for every survivor, (2) the world — clock,
 	 * population, flow field, zombies, bosses — and then the replication through `onTick`.
 	 *
@@ -1291,6 +1313,7 @@ export class ServerSimulation {
 		this.dayTicks += 1;
 		// EDI-18: this tick's panes, whatever breaks them (survivors below, the horde after), and the hands' buckets
 		this.windows?.beginTick(this.tickDt);
+		this.growCity();
 		prof?.begin("PZ.players");
 		this.refreshBodies();
 		for (const sp of this.roster) {

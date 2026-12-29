@@ -31,7 +31,7 @@
  */
 import { VehicleDef, vehicleDef, VehicleKind } from "shared/data/buildings";
 import { PLAYER_RADIUS, circleBlocked, moveActor, segmentClear } from "shared/game/physics";
-import { clampGround, onGround } from "shared/game/forest";
+import { clampGround, onGround } from "shared/game/sprawl";
 import { PlayerState, applyPlayerDamage } from "shared/game/player";
 import { ZombieState, zombieRadius } from "shared/game/entities";
 import { Solid, WorldData, addSolid, isBlocking, removeSolid } from "shared/game/world";

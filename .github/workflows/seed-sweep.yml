@@ -1,0 +1,139 @@
+name: Seed sweep
+
+# Every [auto] rule of docs/DESIGN_RULES.md over 5,000 seeds (MP-22: a world reset lands on any seed; MP-33:
+# the city goes on round the town). 8 shards of tools/seed-sweep.mjs, each with its own slice of one stream of seeds, so
+# no seed comes twice; the last job adds them up and writes what failed, with the seed that repeats it, in the run's
+# summary. About 12 min of runner time a shard, 8 of the account's 20 runners. Not on every push: Run workflow (Actions -> Seed sweep) before publishing
+# a change to the world generator, or put the label `seed-sweep` on its pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      total:
+        description: "Seeds to check"
+        type: number
+        default: 5000
+      base:
+        description: "Where the stream of seeds starts (a whole number; empty: today's date, UTC)"
+        type: string
+        default: ""
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seed-sweep-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'seed-sweep'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      base: ${{ steps.plan.outputs.base }}
+      total: ${{ steps.plan.outputs.total }}
+    steps:
+      # the inputs reach the script only through the env, and only as whole numbers
+      - name: The seeds of this run
+        id: plan
+        env:
+          BASE_INPUT: ${{ inputs.base }}
+          TOTAL_INPUT: ${{ inputs.total }}
+        run: |
+          base="${BASE_INPUT:-$(date -u +%Y%m%d)}"
+          total="${TOTAL_INPUT:-5000}"
+          case "$base$total" in
+            *[!0-9]*) echo "::error::base and total must be whole numbers"; exit 1 ;;
+          esac
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "total=$total" >> "$GITHUB_OUTPUT"
+
+  sweep:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      # the account runs 20 jobs at once: leave most of them for the pull requests' CI
+      max-parallel: 8
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: World design rules over one slice of the seeds
+        env:
+          BASE: ${{ needs.plan.outputs.base }}
+          TOTAL: ${{ needs.plan.outputs.total }}
+          SHARD: ${{ matrix.shard }}
+        run: node tools/seed-sweep.mjs --total "$TOTAL" --base "$BASE" --shards 8 --shard "$SHARD" --out "sweep/shard-$SHARD.json"
+
+      - name: Keep the shard's result
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: seed-sweep-${{ matrix.shard }}
+          path: sweep/
+          retention-days: 30
+          if-no-files-found: ignore
+
+  # the seeds earlier sweeps found a broken rule on: every message, a couple of minutes after the label
+  known:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'seed-sweep'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: World design rules over the seeds that once failed
+        run: >-
+          node tools/validate-world.mjs --all
+          18326732 183093132 212902381 215498545 279615406 287263570 387007664 508110893 597282682 843143294 910674957
+          923272608 1036480371 1106986841 1228368885 1324958728 1388647508 1451140099 1836163886 1844414999 1862470539
+          1872279731 1911423881 1976259508 992059628
+
+  report:
+    needs: [plan, sweep]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: seed-sweep-*
+          path: sweep
+          merge-multiple: true
+
+      - name: Add up the shards
+        env:
+          TOTAL: ${{ needs.plan.outputs.total }}
+        run: |
+          status=0
+          node tools/seed-sweep.mjs --report sweep --expected "$TOTAL" > summary.md || status=$?
+          cat summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"

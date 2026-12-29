@@ -1,9 +1,9 @@
 import { COLORS, Z } from "shared/engine/colors";
 import { DESIGN, TOWN } from "shared/engine/constants";
-// one name each for these two, not one per import: a Luau module chunk holds at most 200 locals (check:registers)
+// one name each for these, not one per import: a Luau module chunk holds at most 200 locals (check:registers)
 import * as TR from "shared/data/trees";
 import type { TreeSite } from "shared/data/trees";
-import { BODY_VAN, bodyLength, bodyWidth, paintOf, streetBody } from "shared/data/vehicles";
+import * as BD from "shared/data/vehicles";
 import { chance, rnd, rndInt, rndRange } from "shared/engine/rng";
 import { Vec2, v2 } from "shared/engine/vec2";
 import { DYNAMIC_ID_BASE } from "shared/net/mpConfig";
@@ -16,9 +16,10 @@ import type { TownProfile } from "./townProfile";
 import * as TL from "./townLots";
 import { furnishSquares } from "./townSquares";
 import { growFlora } from "./flora";
-import * as FR from "./forest";
-import type { Forest } from "./forest";
-import { gridInsert, gridOf, gridRemove, newGrid, pointInSolid, querySolids, rectOverlap } from "./solidGrid";
+import * as CP from "./cityPlan";
+import * as SP from "./sprawl";
+import type { Sprawl } from "./sprawl";
+import * as SG from "./solidGrid";
 import { GLASS_HITS } from "./windows";
 import * as TD from "./townDoors";
 
@@ -242,6 +243,8 @@ export interface ItemGrid {
 	cell: number;
 	cols: number;
 	rows: number;
+	/** a world with a city round it (./sprawl.ts): a cell is filed by its own place, never clamped to the rect */
+	open: boolean;
 	/** cell index -> the items filed there (a cell nobody filed into yet has no entry) */
 	cells: Map<number, Array<GroundItem>>;
 	/** the cell each item is filed under */
@@ -266,6 +269,9 @@ export type LotZone = "residential" | "commercial" | "civic";
 /** Flat ground features of a lot (visual only: nothing here collides). */
 export type GroundKind =
 	/** grass service strip along the curb (street trees, bins) */
+	/** a big park's open meadow and its pond (CID-07) */
+	| "lawn"
+	| "water"
 	| "verge"
 	/** tree pit in a paved service strip (downtown) */
 	| "pit"
@@ -350,7 +356,7 @@ export interface TownSquare extends Rect {
  * (EDI-21), a public parking lot (MOB-05) or, on a residential block, a house going up among the others (EDI-22; the
  * campus never takes a block with a program). A lot without one is the ordinary block its zone says.
  */
-export type LotProgram = "market" | "parking" | "construction";
+export type LotProgram = "market" | "parking" | "construction" | "central";
 
 export interface GroundRect extends Rect {
 	kind: GroundKind;
@@ -425,6 +431,8 @@ export interface SolidGrid {
 	stamp: number;
 	/** solids held: a grid that holds none is skipped by every query (the fine grid, while the town is being laid) */
 	count: number;
+	/** the cells outside the grid's rect (the city round the town, ./sprawl.ts); undefined: cells are clamped */
+	far?: Map<number, Array<Solid>>;
 }
 
 export interface WorldData {
@@ -440,10 +448,12 @@ export interface WorldData {
 	roads: Array<Road>;
 	lots: Array<Lot>;
 	/**
-	 * The endless forest round a generated town (MP-33, ./forest.ts): its trees are grown where somebody gets near and
-	 * live there, never in `solids`. Undefined in a hand-made world, which ends at its edges.
+	 * The city that goes on round a generated town (MP-33, ./sprawl.ts): its blocks join `solids`, the grids, `lots` and
+	 * the streets where somebody gets near. Undefined in a hand-made world, which ends at its edges.
 	 */
-	forest?: Forest;
+	sprawl?: Sprawl;
+	/** moves whenever a city block is laid or let go: whatever caches the solids of a world watches it */
+	revision: number;
 	/** road × road overlap boxes */
 	junctions: Array<Rect>;
 	crossings: Array<Crossing>;
@@ -536,8 +546,9 @@ export function createWorld(width: number, height: number): WorldData {
 		],
 		nextId: 1,
 		nextDynamicId: 0,
-		grid: newGrid(width, height, TOWN.GRID_CELL),
-		fine: newGrid(width, height, FINE_CELL),
+		revision: 0,
+		grid: SG.newGrid(width, height, TOWN.GRID_CELL),
+		fine: SG.newGrid(width, height, FINE_CELL),
 	};
 }
 
@@ -548,21 +559,18 @@ export function createWorld(width: number, height: number): WorldData {
 export function addSolid(w: WorldData, s: Omit<Solid, "id">): Solid {
 	const solid: Solid = { ...s, id: takeId(w) };
 	w.solids.push(solid);
-	gridInsert(gridOf(w, solid), solid);
+	SG.gridInsert(SG.gridOf(w, solid), solid);
 	if (w.onSolidAdd !== undefined) w.onSolidAdd(w, solid);
 	return solid;
 }
 
 /** Remove a solid (destroyed structure, etc.). Always go through here so spatial indexes stay in sync. */
 export function removeSolid(w: WorldData, s: Solid): void {
-	if (s.id >= FR.FOREST_ID_BASE && w.forest !== undefined) {
-		// a tree of the forest round the town (MP-33) is in its chunk, not in the town's lists
-		FR.removeForestSolid(w.forest, s);
-	} else {
-		const i = w.solids.indexOf(s);
-		if (i >= 0) w.solids.remove(i);
-		gridRemove(gridOf(w, s), s);
-	}
+	const i = w.solids.indexOf(s);
+	if (i >= 0) w.solids.remove(i);
+	SG.gridRemove(SG.gridOf(w, s), s);
+	// taken out of a city block (MP-33): the block is kept, or it would come back
+	SP.keepBlockOf(w, s);
 	s.removed = true;
 	if (w.onSolidRemove !== undefined) w.onSolidRemove(w, s);
 }
@@ -597,7 +605,7 @@ export function entrancesOf(s: Solid, out: Array<Opening>): Array<Opening> {
 
 /** Building record whose footprint contains the point (walls included), if any. */
 export function buildingAt(w: WorldData, x: number, y: number): Solid | undefined {
-	for (const s of querySolids(w, x - 1, y - 1, x + 1, y + 1)) {
+	for (const s of SG.querySolids(w, x - 1, y - 1, x + 1, y + 1)) {
 		if (s.kind === "building" && insideBuilding(s, x, y)) {
 			return s;
 		}
@@ -874,8 +882,17 @@ const GAS_SIGN_V = 8;
  * gave back are houses again, with a corner shop now and then on the avenue.
  */
 const DOWNTOWN_REACH = 2;
-/** share of streets lined with trees (avenues always are, on the median) */
-const TREE_LINED_SHARE = 0.55;
+/** a block beside the avenues, what it grows by to the town's edge, and its wobble (layoutRoads) */
+const LOT_NEAR = 1440;
+const LOT_GROWTH = 96;
+const LOT_WOBBLE = 0.13;
+const CIVIC_LONG = 1720;
+const PLAZA_MAX_SIDE = 2400;
+/** one ordinary block's face: a joined block's longer one takes houses for each length of it */
+const FACE_LEN = 1600;
+/** a block both of whose sides are past this is a superblock: its empty middle grows trees */
+const SUPERBLOCK_SIDE = 2600;
+const CIVIC_SIDE = 1440;
 
 /** Shops get a signature roof so the player can navigate by colour; houses use Dead Town's HSV. */
 const SHOP_ROOF: Record<number, Color3> = {
@@ -993,7 +1010,7 @@ class RectIndex {
 		for (let row = r0; row <= r1; row++) {
 			for (let col = c0; col <= c1; col++) {
 				for (const r of this.cells[row * this.cols + col]) {
-					if (rectOverlap(x, y, w, h, r.x, r.y, r.w, r.h)) out.push(r);
+					if (SG.rectOverlap(x, y, w, h, r.x, r.y, r.w, r.h)) out.push(r);
 				}
 			}
 		}
@@ -1008,7 +1025,7 @@ class RectIndex {
 		for (let row = r0; row <= r1; row++) {
 			for (let col = c0; col <= c1; col++) {
 				for (const r of this.cells[row * this.cols + col]) {
-					if (rectOverlap(x, y, w, h, r.x, r.y, r.w, r.h)) return true;
+					if (SG.rectOverlap(x, y, w, h, r.x, r.y, r.w, r.h)) return true;
 				}
 			}
 		}
@@ -1020,10 +1037,14 @@ class RectIndex {
 class Placer {
 	/** door approaches, driveways, forecourts, parking lots, park paths, no-parking zones */
 	readonly reserved: RectIndex;
+	/** nothing is placed outside this: the town between its ring streets, or a block of the city and its streets */
 	bossClear: Array<Circle> = [];
 	private scratch: Array<Solid> = [];
 
-	constructor(private w: WorldData) {
+	constructor(
+		private w: WorldData,
+		readonly bounds: Rect,
+	) {
 		this.reserved = new RectIndex(w.width, w.height, TOWN.GRID_CELL);
 	}
 
@@ -1034,18 +1055,17 @@ class Placer {
 	/** free of every solid (building footprints too), reserved area, boss plaza (and roads unless allowed) */
 	canPlace(x: number, y: number, rw: number, rh: number, pad: number, allowRoad = false): boolean {
 		const w = this.w;
-		if (x < TOWN.BORDER || y < TOWN.BORDER || x + rw > w.width - TOWN.BORDER || y + rh > w.height - TOWN.BORDER) {
-			return false;
-		}
+		const b = this.bounds;
+		if (x < b.x || y < b.y || x + rw > b.x + b.w || y + rh > b.y + b.h) return false;
 		this.scratch.clear();
-		if (querySolids(w, x - pad, y - pad, x + rw + pad, y + rh + pad, this.scratch).size() > 0) return false;
+		if (SG.querySolids(w, x - pad, y - pad, x + rw + pad, y + rh + pad, this.scratch).size() > 0) return false;
 		if (this.reserved.hits(x, y, rw, rh)) return false;
 		for (const c of this.bossClear) {
 			if (circleHitsRect(c, x, y, rw, rh)) return false;
 		}
 		if (!allowRoad) {
 			for (const r of w.roads) {
-				if (rectOverlap(x, y, rw, rh, r.x, r.y, r.w, r.h)) return false;
+				if (SG.rectOverlap(x, y, rw, rh, r.x, r.y, r.w, r.h)) return false;
 			}
 		}
 		return true;
@@ -1058,43 +1078,55 @@ interface RoadSpan {
 	avenue: boolean;
 }
 
-/** Evenly spaced roads with seeded jitter; the middle one is the avenue. */
+/**
+ * The town's inner streets along one axis; the middle one is the avenue. No two blocks are spaced alike (CID-06): the
+ * blocks round the avenue, where Main Street's shops stand, are never narrower than an even spacing would make them (a
+ * shop on both sides has to fit), and the others grow a little with their distance from it, wobble from the seed and
+ * take up what is left of the town.
+ */
 function layoutRoads(total: number, rng: TownRng): Array<RoadSpan> {
 	const inner = total - TOWN.BORDER * 2;
 	const n = math.max(1, math.floor((inner - TOWN.LOT_TARGET) / (TOWN.LOT_TARGET + TOWN.ROAD_W) + 0.5));
 	const avenue = math.floor((n + 1) / 2);
-	const lot = (inner - (n - 1) * TOWN.ROAD_W - TOWN.AVENUE_W) / (n + 1);
+	const far = math.max(1, avenue - 1, n - avenue);
+	const room = inner - (n - 1) * TOWN.ROAD_W - TOWN.AVENUE_W;
+	const even = room / (n + 1);
+	const want: Array<number> = [];
+	const downtown: Array<boolean> = [];
+	let fixed = 0;
+	let others = 0;
+	// lot k (0..n) lies before road k + 1; lots avenue - 1 and avenue touch the avenue
+	for (let k = 0; k <= n; k++) {
+		const d = (k < avenue ? avenue - 1 - k : k - avenue) / far;
+		const core = k >= avenue - 1 - DOWNTOWN_REACH && k <= avenue + DOWNTOWN_REACH;
+		const size = core
+			? even * (1 + rng.range(0, LOT_WOBBLE / 2))
+			: (LOT_NEAR + LOT_GROWTH * d) * (1 + rng.range(-LOT_WOBBLE, LOT_WOBBLE));
+		want.push(size);
+		downtown.push(core);
+		if (core) fixed += size;
+		else others += size;
+	}
+	const scale = others > 0 ? (room - fixed) / others : 1;
+	for (let k = 0; k <= n; k++) if (!downtown[k]) want[k] = want[k] * scale;
 	const spans: Array<RoadSpan> = [];
 	let pos = TOWN.BORDER;
 	for (let i = 1; i <= n; i++) {
-		pos += lot;
+		pos += want[i - 1];
 		const size = i === avenue ? TOWN.AVENUE_W : TOWN.ROAD_W;
-		spans.push({ start: snap8(pos + rng.range(-TOWN.ROAD_JITTER, TOWN.ROAD_JITTER)), size, avenue: i === avenue });
-		pos += size;
+		const start = snap8(pos);
+		spans.push({ start, size, avenue: i === avenue });
+		pos = start + size;
 	}
 	return spans;
 }
 
-interface LotSpan {
-	a: number;
-	b: number;
-	/** index of the road on the low / high side (-1 = map border) */
-	lo: number;
-	hi: number;
-}
-
-/** intervals between roads (and between the border and the first/last road) */
-function lotSpans(total: number, roads: Array<RoadSpan>): Array<LotSpan> {
-	const spans: Array<LotSpan> = [];
-	let a = TOWN.BORDER;
-	let lo = -1;
-	for (let i = 0; i < roads.size(); i++) {
-		spans.push({ a, b: roads[i].start, lo, hi: i });
-		a = roads[i].start + roads[i].size;
-		lo = i;
-	}
-	spans.push({ a, b: total - TOWN.BORDER, lo, hi: -1 });
-	return spans;
+/** the town's street lines along one axis: its ring streets in the old border strip, and the inner ones between */
+function townLines(total: number, rng: TownRng): Array<CP.RoadLine> {
+	const out: Array<CP.RoadLine> = [{ at: TOWN.BORDER - TOWN.ROAD_W, size: TOWN.ROAD_W, avenue: false }];
+	for (const s of layoutRoads(total, rng)) out.push({ at: s.start, size: s.size, avenue: s.avenue });
+	out.push({ at: total - TOWN.BORDER, size: TOWN.ROAD_W, avenue: false });
+	return out;
 }
 
 /** a stretch of an edge's service strip that must stay paved and empty (footpath, driveway, forecourt) */
@@ -1120,7 +1152,8 @@ interface Gen {
 	placer: Placer;
 	cuts: Map<LotEdge, Array<Cut>>;
 	placed: Map<Lot, Array<Placed>>;
-	/** per road index: street-tree pitch and lattice phase */
+	/** per road index: the street's line (the same for every stretch of it, town or city), its tree pitch and phase */
+	line: Array<number>;
 	pitch: Array<number>;
 	phase: Array<number>;
 	/** Main Street's stock (SHOP_QUOTA): one card per building still to place, shuffled once */
@@ -1135,6 +1168,80 @@ interface Gen {
 	profile: TownProfile;
 	/** called between two buildings' interiors (generateTown's `pace`): may yield, never changes the town */
 	pace?: () => void;
+	/** laying a block of the city (./sprawl.ts): its own streets -- its north and west ones; undefined: the town */
+	block?: Set<Road>;
+	/** the T junctions on this town or block's joined sides (`teeCuts`): no tree grows within a corner of one */
+	tees: Array<Rect>;
+}
+
+/**
+ * A block with a street on all four sides, its sidewalk band and its yard. `roads`: the street along its top, bottom,
+ * left and right
+ */
+function blockLot(x: number, y: number, bw: number, bh: number, roads: Array<number>): Lot {
+	const SW = TOWN.SIDEWALK;
+	const edge = (side: DoorSide, curb: number, inward: number, a: number, b: number, road: number): LotEdge => ({
+		side,
+		curb,
+		inward,
+		a,
+		b,
+		cornerA: true,
+		cornerB: true,
+		road,
+	});
+	return {
+		x,
+		y,
+		w: bw,
+		h: bh,
+		kind: "block",
+		zone: "residential",
+		yard: { x: x + SW, y: y + SW, w: bw - SW * 2, h: bh - SW * 2 },
+		patches: [],
+		paths: [],
+		edges: [
+			edge("top", y, 1, x, x + bw, roads[0]),
+			edge("bottom", y + bh, -1, x, x + bw, roads[1]),
+			edge("left", x, 1, y, y + bh, roads[2]),
+			edge("right", x + bw, -1, y, y + bh, roads[3]),
+		],
+		ground: [],
+	};
+}
+
+/**
+ * The T junctions along a joined block's sides: a street from across ends there, so its mouth is kept clear of trees,
+ * furniture and verge like any corner (CID-03, VEG-01)
+ */
+function teeCuts(g: Gen, plan: CP.CityPlan, block: CP.Block, lot: Lot): void {
+	for (const e of lot.edges) {
+		const alongX = e.side === "top" || e.side === "bottom";
+		const [from, to] = alongX ? [block.c0, block.c1] : [block.r0, block.r1];
+		for (let k = from + 1; k <= to; k++) {
+			const meets =
+				e.side === "top"
+					? CP.hasV(plan, k, block.r0 - 1)
+					: e.side === "bottom"
+						? CP.hasV(plan, k, block.r1 + 1)
+						: e.side === "left"
+							? CP.hasH(plan, block.c0 - 1, k)
+							: CP.hasH(plan, block.c1 + 1, k);
+			if (!meets) continue;
+			const line = CP.lineAt(plan, alongX, k);
+			const side = e.side === "top" || e.side === "left" ? e.curb - TOWN.ROAD_W : e.curb;
+			g.tees.push(
+				alongX
+					? { x: line.at, y: side, w: line.size, h: TOWN.ROAD_W }
+					: { x: side, y: line.at, w: TOWN.ROAD_W, h: line.size },
+			);
+			cutsOf(g, e).push({
+				a: line.at - TOWN.CORNER_CLEAR,
+				b: line.at + line.size + TOWN.CORNER_CLEAR,
+				kind: "walk",
+			});
+		}
+	}
 }
 
 function cutsOf(g: Gen, e: LotEdge): Array<Cut> {
@@ -1308,7 +1415,8 @@ function packFace(
 	let u = snap8(span.a + TOWN.SIDE_YARD + g.rng.range(0, 64));
 	let placed = 0;
 	let guard = 0;
-	while (placed < o.max && u < span.b - TOWN.SIDE_YARD - 400 && guard < 14) {
+	const tries = o.max > 3 ? o.max * 5 : 14;
+	while (placed < o.max && u < span.b - TOWN.SIDE_YARD - 400 && guard < tries) {
 		guard++;
 		let farEnd: number | undefined;
 		for (const b of cands()) {
@@ -1482,7 +1590,7 @@ function yardGrid(g: Gen, lot: Lot, extra?: Array<Rect>): YardGrid {
 		}
 	};
 	const P = 32;
-	for (const s of querySolids(g.w, y.x - P, y.y - P, y.x + y.w + P, y.y + y.h + P)) {
+	for (const s of SG.querySolids(g.w, y.x - P, y.y - P, y.x + y.w + P, y.y + y.h + P)) {
 		block(s.x - P, s.y - P, s.x + s.w + P, s.y + s.h + P);
 	}
 	for (const r of g.placer.reserved.query(y.x, y.y, y.w, y.h, [])) block(r.x, r.y, r.x + r.w, r.y + r.h);
@@ -1546,7 +1654,7 @@ function freeFrontRect(grid: YardGrid, e: LotEdge, minAlong: number, minDepth: n
 
 function addCar(w: WorldData, x: number, y: number, cw: number, ch: number, heading: number, body?: number): Solid {
 	const q = math.floor(heading / (math.pi / 2) + 0.5);
-	const paint = paintOf(hash01(x, y, 17), body);
+	const paint = BD.paintOf(hash01(x, y, 17), body);
 	return addSolid(w, {
 		kind: "car",
 		x,
@@ -1786,8 +1894,19 @@ function placeCivic(g: Gen, lot: Lot, def: BuildingDef, edges: Array<LotEdge>): 
 			if (roomy !== undefined) return roomy;
 		}
 	}
-	for (const yard of [288, 0]) {
-		const placed = placeCivicOn(g, lot, def, edges, yard);
+	// the smallest yard on the drawn side of a face; then (-1) either side of any face, the full building first and a
+	// compact school next; only then (0) any face at all (EDI-02: seeds 18326732, 183093132, 279615406)
+	const passes: Array<[BuildingDef, number]> = [
+		[def, 288],
+		[def, -1],
+	];
+	if (def === SCHOOL_DEF) {
+		passes.push([{ ...def, w: 920 }, -1]);
+		passes.push([{ ...def, w: 960, h: 740 }, -1]);
+	}
+	passes.push([def, 0]);
+	for (const [d, yard] of passes) {
+		const placed = placeCivicOn(g, lot, d, edges, yard);
 		if (placed !== undefined) return placed;
 	}
 	return false;
@@ -1795,7 +1914,8 @@ function placeCivic(g: Gen, lot: Lot, def: BuildingDef, edges: Array<LotEdge>): 
 
 /**
  * `placeCivic` over the faces, keeping to those that leave a free stretch for a yard `yard` wide along the street (416
- * or 288, the depth 96 or 64 less; 0: any face); undefined: none took it
+ * or 288, the depth 96 or 64 less, on the side drawn; -1: the smallest yard on either side; 0: any face); undefined:
+ * none took it
  */
 function placeCivicOn(g: Gen, lot: Lot, def: BuildingDef, edges: Array<LotEdge>, yard: number): boolean | undefined {
 	for (const e of edges) {
@@ -1803,13 +1923,27 @@ function placeCivicOn(g: Gen, lot: Lot, def: BuildingDef, edges: Array<LotEdge>,
 		const len = span.b - span.a;
 		if (def.w > len - TOWN.SIDE_YARD * 2) continue;
 		// off-centre towards one corner, leaving the widest free strip on the other side
-		const u = snap8(g.rng.chance(0.5) ? span.a + TOWN.SIDE_YARD : span.b - TOWN.SIDE_YARD - def.w);
+		const low = snap8(span.a + TOWN.SIDE_YARD);
+		const high = snap8(span.b - TOWN.SIDE_YARD - def.w);
+		let u = g.rng.chance(0.5) ? low : high;
 		if (yard > 0 && civicYard(g, lot, e, def, u, yard, yard > 288 ? yard - 96 : yard - 64) === undefined) continue;
+		if (yard < 0 && civicYard(g, lot, e, def, u, 288, 224) === undefined) {
+			u = u === low ? high : low;
+			if (civicYard(g, lot, e, def, u, 288, 224) === undefined) continue;
+		}
 		if (tryFront(g, lot, e, def, u, TOWN.SETBACK + 16, true, 0) === undefined) continue;
 		layCivicYard(g, lot, def);
 		return true;
 	}
 	return undefined;
+}
+
+/**
+ * (EDI-02) room for a school or a hospital with its yard beside it, now that block sizes vary: one long side, or two
+ * that are both long enough
+ */
+function roomyForCivic(lot: Lot): boolean {
+	return math.max(lot.w, lot.h) >= CIVIC_LONG || math.min(lot.w, lot.h) >= CIVIC_SIDE;
 }
 
 /** a civic building just placed on `lot`: the hospital's parking lot if one fits; otherwise (and for schools) a yard */
@@ -1905,7 +2039,7 @@ function freeLook(w: WorldData, cx: number, cy: number, sp: number): number {
 	const first = math.min(looks - 1, math.floor(treeHash(cx, cy, 2) * looks));
 	const R = TR.TREE_TWIN_CLEAR;
 	twinScratch.clear();
-	querySolids(w, cx - R, cy - R, cx + R, cy + R, twinScratch);
+	SG.querySolids(w, cx - R, cy - R, cx + R, cy + R, twinScratch);
 	const crowd: Array<number> = [];
 	for (let i = 0; i < looks; i++) crowd.push(0);
 	for (const s of twinScratch) {
@@ -1934,15 +2068,6 @@ function addTree(w: WorldData, cx: number, cy: number, site: TreeSite, species?:
 	return addSolid(w, treeSolid(cx, cy, sp, freeLook(w, cx, cy, sp)));
 }
 
-/**
- * A tree of the endless forest (MP-33, ./forest.ts): a pure function of where it stands and two numbers drawn for its
- * slot. It asks no neighbour for its look (`freeLook` would depend on which chunk grew first).
- */
-function forestTree(cx: number, cy: number, h: number, k: number): Omit<Solid, "id"> {
-	const sp = pickSpecies(TR.TREE_SITE_MIX.forest, h);
-	return treeSolid(cx, cy, sp, math.floor(k * TR.TREE_SPECIES[sp].looks));
-}
-
 /** the solid of a tree of species `sp` and look `look` centred at (cx, cy) */
 function treeSolid(cx: number, cy: number, sp: number, look: number): Omit<Solid, "id"> {
 	const t = TOWN.TREE_TRUNK;
@@ -1966,6 +2091,16 @@ function treeSolid(cx: number, cy: number, sp: number, look: number): Omit<Solid
 }
 
 /** tree trunk centred at (cx, cy) with `pad` of walkable space around it */
+/** (VEG-01) within a corner's clearance of a street that ends on a joined block's side */
+function nearTee(g: Gen, cx: number, cy: number): boolean {
+	for (const j of g.tees) {
+		const dx = math.max(j.x - cx, 0, cx - j.x - j.w);
+		const dy = math.max(j.y - cy, 0, cy - j.y - j.h);
+		if (dx * dx + dy * dy < TOWN.CORNER_CLEAR * TOWN.CORNER_CLEAR) return true;
+	}
+	return false;
+}
+
 function tryTree(
 	g: Gen,
 	cx: number,
@@ -1976,9 +2111,15 @@ function tryTree(
 	allowRoad = false,
 ): boolean {
 	const t = TOWN.TREE_TRUNK;
+	if (nearTee(g, cx, cy)) return false;
 	if (!g.placer.canPlace(cx - t / 2, cy - t / 2, t, t, pad, allowRoad)) return false;
 	addTree(g.w, cx, cy, site, species);
 	return true;
+}
+
+/** one number for street line `k` of an axis, the same whoever lays a stretch of it */
+function lineKey(vertical: boolean, k: number): number {
+	return (k + CP.CELL_REACH) * 2 + (vertical ? 0 : 1);
 }
 
 /**
@@ -1986,14 +2127,33 @@ function tryTree(
  * its index and the town -- but for a young one where one was lost, now and then another kind and, off downtown,
  * rarely one that died (APO-01: a few).
  */
-function streetSpecies(g: Gen, site: TreeSite, road: number, cx: number, cy: number): number {
+function streetSpecies(g: Gen, site: TreeSite, line: number, cx: number, cy: number, odd = true): number {
 	const mix = TR.TREE_SITE_MIX[site];
-	const main = pickSpecies(mix, treeHash(road * 131 + 7, g.townSeed % 1000003, 21));
+	const main = pickSpecies(mix, treeHash(line * 131 + 7, g.townSeed % 1000003, 21));
 	const roll = treeHash(cx, cy, 22);
 	if (roll < TR.STREET_YOUNG) return TR.TREE_YOUNG;
 	if (site !== "pit" && roll < TR.STREET_YOUNG + TR.STREET_DEAD) return TR.TREE_DEAD;
-	if (roll < TR.STREET_YOUNG + TR.STREET_DEAD + TR.STREET_OTHER) return pickSpecies(mix, treeHash(cx, cy, 23));
+	if (odd && roll < TR.STREET_YOUNG + TR.STREET_DEAD + TR.STREET_OTHER) return pickSpecies(mix, treeHash(cx, cy, 23));
 	return main;
+}
+
+/**
+ * Plants one tree of a planted street through `plant`, keeping the street to one kind (VEG-06): a second tree of another
+ * kind only after five grown ones. `tally` counts the grown trees (not young, not dead) and those of another kind.
+ */
+function plantStreetTree(
+	g: Gen,
+	tally: { grown: number; others: number },
+	site: TreeSite,
+	line: number,
+	cx: number,
+	cy: number,
+	plant: (species: number) => boolean,
+): void {
+	const sp = streetSpecies(g, site, line, cx, cy, tally.others * 5 <= tally.grown);
+	if (!plant(sp) || sp === TR.TREE_YOUNG || sp === TR.TREE_DEAD) return;
+	tally.grown++;
+	if (sp !== streetSpecies(g, site, line, cx, cy, false)) tally.others++;
 }
 
 /** usable [u0,u1] of an edge's service strip: one car length (+ the trunk) clear of each street corner */
@@ -2077,6 +2237,7 @@ function streetTrees(g: Gen, lot: Lot): void {
 		const half = TOWN.TREE_TRUNK / 2;
 		const range = stripRange(e, TOWN.CORNER_CLEAR + half + 8);
 		let k = math.ceil((range.a - phase) / pitch);
+		const tally = { grown: 0, others: 0 };
 		while (phase + k * pitch <= range.b) {
 			const u = phase + k * pitch;
 			k++;
@@ -2089,7 +2250,10 @@ function streetTrees(g: Gen, lot: Lot): void {
 			}
 			if (g.rng.chance(pits ? 0.55 : 0.85)) {
 				const site: TreeSite = pits ? "pit" : "street";
-				addTree(g.w, c.x, c.y, site, streetSpecies(g, site, e.road, c.x, c.y));
+				plantStreetTree(g, tally, site, g.line[e.road], c.x, c.y, sp => {
+					addTree(g.w, c.x, c.y, site, sp);
+					return true;
+				});
 			}
 		}
 	}
@@ -2170,6 +2334,8 @@ interface Grove {
 	misses: number;
 }
 
+/** the yard of the big park, in square units, for each of its trees */
+const BIG_PARK_PER_TREE = 120000;
 /** trees standing closer than this to a park tree make it a dense spot: its green darker */
 const PARK_DENSE_R = 240;
 /** the grid a park's open lawn is read on (`parkTrees`): on the 8 u grid, a little wider than a trunk */
@@ -2184,6 +2350,17 @@ const GROVE_MISSES = 10;
 const GROVE_SPREAD = 2;
 /** a loner stands between the groves: never within this share of a grove's size of its middle */
 const GROVE_CORE = 0.6;
+
+/** the big park's trees (CID-07): its four quarters each planted as a park of their own, groves and lawns */
+function bigParkTrees(g: Gen, lot: Lot): void {
+	const y = lot.yard;
+	for (const fx of [0, 1]) {
+		for (const fy of [0, 1]) {
+			const q = { x: y.x + (y.w / 2) * fx, y: y.y + (y.h / 2) * fy, w: y.w / 2, h: y.h / 2 };
+			parkTrees(g, { ...lot, x: q.x, y: q.y, yard: q }, math.floor((q.w * q.h) / BIG_PARK_PER_TREE), 56);
+		}
+	}
+}
 
 /**
  * A park's trees (VEG-03, VEG-06): as many as the uniform scatter would have planted (`scatterDry`), laid out as a
@@ -2275,7 +2452,7 @@ function parkTrees(g: Gen, lot: Lot, n: number, pad: number): void {
 	const inYard = (cx: number, cy: number) =>
 		cx >= yard.x + 56 && cx <= yard.x + yard.w - 56 && cy >= yard.y + 56 && cy <= yard.y + yard.h - 56;
 	const fits = (cx: number, cy: number, keep: number) =>
-		inYard(cx, cy) && g.placer.canPlace(cx - t / 2, cy - t / 2, t, t, keep);
+		inYard(cx, cy) && !nearTee(g, cx, cy) && g.placer.canPlace(cx - t / 2, cy - t / 2, t, t, keep);
 	/** the grove whose middle is nearest (cx, cy) */
 	const nearest = (cx: number, cy: number): Grove => {
 		let home = groves[0];
@@ -2383,7 +2560,7 @@ function parkTrees(g: Gen, lot: Lot, n: number, pad: number): void {
 	// of the grove nearest -- so the park always plants exactly the scatter's count and every id after it stays put
 	for (let y = yard.y + 56; planted.size() < count && y <= yard.y + yard.h - 56; y += 8) {
 		for (let x = yard.x + 56; planted.size() < count && x <= yard.x + yard.w - 56; x += 8) {
-			if (g.placer.canPlace(x - t / 2, y - t / 2, t, t, 40)) groveTree(x, y);
+			if (!nearTee(g, x, y) && g.placer.canPlace(x - t / 2, y - t / 2, t, t, 40)) groveTree(x, y);
 		}
 	}
 	// the dense spots darker: each crown's green towards the dark by how many trees stand round it
@@ -2431,7 +2608,7 @@ function sidewalkGround(g: Gen, lot: Lot): void {
 
 function overlapsGround(lot: Lot, r: Rect): boolean {
 	for (const q of lot.ground) {
-		if (rectOverlap(r.x, r.y, r.w, r.h, q.x, q.y, q.w, q.h)) return true;
+		if (SG.rectOverlap(r.x, r.y, r.w, r.h, q.x, q.y, q.w, q.h)) return true;
 	}
 	return false;
 }
@@ -2443,7 +2620,9 @@ function overlapsGround(lot: Lot, r: Rect): boolean {
 function laneSpans(w: WorldData, road: Road, t0: number, t1: number, lo: number, hi: number): Array<Array<number>> {
 	const v = road.vertical;
 	const spans: Array<Array<number>> = [];
-	const q = v ? querySolids(w, road.x, t0, road.x + road.w, t1) : querySolids(w, t0, road.y, t1, road.y + road.h);
+	const q = v
+		? SG.querySolids(w, road.x, t0, road.x + road.w, t1)
+		: SG.querySolids(w, t0, road.y, t1, road.y + road.h);
 	for (const s of q) {
 		if (s.tags !== "car") continue;
 		const a = v ? s.x : s.y;
@@ -2480,8 +2659,12 @@ function parkCars(g: Gen): void {
 	for (const road of w.roads) {
 		const v = road.vertical;
 		const cuts: Array<Rect> = [];
+		// (the junctions along this stretch: a line is laid in several, one for each run of street, CID-06)
 		for (const j of w.junctions) {
-			if (v ? j.x === road.x : j.y === road.y) cuts.push(j);
+			const on = v
+				? j.x === road.x && j.y < road.y + road.h && j.y + j.h > road.y
+				: j.y === road.y && j.x < road.x + road.w && j.x + j.w > road.x;
+			if (on) cuts.push(j);
 		}
 		cuts.sort((p, q) => (v ? p.y < q.y : p.x < q.x));
 		const segs: Array<{ a: number; b: number; ja: boolean; jb: boolean }> = [];
@@ -2499,6 +2682,7 @@ function parkCars(g: Gen): void {
 			const hi = seg.b - (seg.jb ? clear : 120);
 			if (hi - lo < L) continue;
 			// both curbs: west/north (low side) and east/south (high side)
+			let kerbs = 0;
 			for (const high of [false, true]) {
 				// right-hand traffic: vertical road → east curb faces north, west curb faces south;
 				// horizontal road → south curb faces east, north curb faces west
@@ -2513,15 +2697,18 @@ function parkCars(g: Gen): void {
 				const probe = v
 					? lotAt(w, high ? road.x + road.w + 64 : road.x - 64, (lo + hi) / 2)
 					: lotAt(w, (lo + hi) / 2, high ? road.y + road.h + 64 : road.y - 64);
+				// no lot beside this kerb: it is a city block's to park (the far side of a ring street, ./sprawl.ts)
+				if (probe === undefined) continue;
+				kerbs += 1;
 				const p =
-					probe === undefined || probe.kind !== "block"
+					probe.kind !== "block"
 						? 0.1
 						: probe.zone === "commercial"
 							? 0.3
 							: probe.zone === "civic"
 								? 0.22
 								: 0.14;
-				const shops = probe !== undefined && probe.kind === "block" && probe.zone === "commercial";
+				const shops = probe.kind === "block" && probe.zone === "commercial";
 				// the curb is taken up to here: a van, a truck or a bus runs past its slot (VEI-01: a stall's gap after it)
 				let free = lo;
 				for (let t = lo; t + L <= hi; t += TOWN.PARK_SLOT) {
@@ -2532,9 +2719,9 @@ function parkCars(g: Gen): void {
 					// where it does not fit -- the curb ends, something is in the way -- a car parks instead
 					// (with no room for a bus, a truck may fit, then a van)
 					let placed = false;
-					for (let big = streetBody(treeHash(at, across, 31), road.avenue, shops); big !== undefined;) {
-						const bl = bodyLength(big, L);
-						const bw = bodyWidth(big, W);
+					for (let big = BD.streetBody(treeHash(at, across, 31), road.avenue, shops); big !== undefined;) {
+						const bl = BD.bodyLength(big, L);
+						const bw = BD.bodyWidth(big, W);
 						// near the corner a long body backs up to end where the parking does, never past it
 						const from = math.min(at, hi - bl);
 						const bAcross = high ? across + W - bw : across;
@@ -2548,7 +2735,7 @@ function parkCars(g: Gen): void {
 							placed = true;
 							break;
 						}
-						big = big > BODY_VAN ? big - 1 : undefined;
+						big = big > BD.BODY_VAN ? big - 1 : undefined;
 					}
 					if (placed) continue;
 					const x = v ? across : at;
@@ -2561,11 +2748,13 @@ function parkCars(g: Gen): void {
 					}
 				}
 			}
-			// abandoned: askew in a travel lane, only if a lane stays free beside it
-			if (hi - lo > L + 400 && g.rng.chance(0.09)) {
+			// abandoned: askew in a travel lane, only if a lane stays free beside it -- where both kerbs are known (the
+			// town), or on a block's own avenue, beside its own kerb (the other carriageway is past the median)
+			const known = g.block === undefined ? kerbs === 2 : road.avenue && g.block.has(road);
+			if (known && hi - lo > L + 400 && g.rng.chance(0.09)) {
 				const size = v ? road.w : road.h;
 				const carriage = road.avenue ? (size - TOWN.MEDIAN_W) / 2 : size;
-				const high = g.rng.chance(0.5);
+				const high = g.rng.chance(0.5) || g.block !== undefined;
 				const base = v ? road.x : road.y;
 				const c0 = high ? base + size - carriage : base;
 				const c1 = c0 + carriage;
@@ -2602,6 +2791,218 @@ function parkCars(g: Gen): void {
 // ---------------------------------------------------------------------------
 // the everyday town (shared/game/townLots.ts, docs/DESIGN_RULES.md EDI-19..EDI-23, MOB-04..MOB-06)
 
+/** which of the town's lots its landmarks go on, and how many stand already (a block of the city has none) */
+interface SpecialLots {
+	banks: number;
+	halls: number;
+	bank: (l: Lot) => boolean;
+	fire: (l: Lot) => boolean;
+	hall: (l: Lot) => boolean;
+	crossX: number;
+	crossY: number;
+}
+
+/**
+ * The lot's street faces in the order they are built: the avenues' first (that is where the shops and the forecourt
+ * go), each in a shuffled order. A stable partition, not a sort: Luau's table.sort is unstable and would change the town
+ */
+function frontEdges(g: Gen, lot: Lot): Array<LotEdge> {
+	const shuffled = shuffle(g.rng, [...lot.edges]);
+	const edges: Array<LotEdge> = [];
+	for (const e of shuffled) if (g.w.roads[e.road].avenue) edges.push(e);
+	for (const e of shuffled) if (!g.w.roads[e.road].avenue) edges.push(e);
+	return edges;
+}
+
+/** a block's buildings along its street faces, its special lot and its bins: the town's blocks and the city's alike */
+function layFronts(g: Gen, kit: TL.TownKit, lot: Lot, edges: Array<LotEdge>, want: SpecialLots): void {
+	const w = g.w;
+	const rng = g.rng;
+	const houseOpts: PackOpts = {
+		setMin: TOWN.SETBACK_HOUSE_MIN,
+		setMax: TOWN.SETBACK_HOUSE_MAX,
+		gapMin: TOWN.BUILDING_GAP,
+		gapMax: TOWN.BUILDING_GAP + 96,
+		max: 3,
+		longAlong: false,
+		doorJitter: 0.6,
+	};
+	const shopOpts: PackOpts = {
+		setMin: 0,
+		setMax: TOWN.SETBACK_SHOP_MAX,
+		gapMin: TOWN.BUILDING_GAP,
+		gapMax: TOWN.BUILDING_GAP + 48,
+		max: 2,
+		longAlong: true,
+		doorJitter: 0,
+	};
+	// the street market (EDI-21) and the public parking lot (MOB-05) take their whole block; one that does not fit
+	// leaves an ordinary block of Main Street
+	if (lot.program === "market" && !TL.placeMarket(kit, lot)) lot.program = undefined;
+	if (lot.program === "parking" && !TL.placePublicParking(kit, lot)) lot.program = undefined;
+	if (lot.zone === "commercial" && lot.program === undefined) {
+		// Main Street (EDI-19, EDI-20): the stock's next kinds that may stand on this block, a few a block
+		let budget = SHOPS_PER_BLOCK;
+		// the bank first, on its avenue, at the end of the face towards the crossing (EDI-24)
+		if (want.banks < BANKS && want.bank(lot)) {
+			for (const e of edges) {
+				if (!w.roads[e.road].avenue) continue;
+				const cross = isAlongX(e.side) ? want.crossX : want.crossY;
+				if (TL.placeBank(kit, lot, e, math.abs(e.a - cross) <= math.abs(e.b - cross)) !== undefined) {
+					want.banks += 1;
+					budget -= 1;
+					break;
+				}
+			}
+		}
+		for (const e of edges) {
+			if (budget <= 0) break;
+			budget -= packFace(
+				g,
+				lot,
+				e,
+				() => shopCandidates(g, lot, 4),
+				b => takeShop(g, lot, b),
+				{ ...shopOpts, max: math.min(shopOpts.max, budget) },
+			);
+		}
+		// a parking lot in the back if there is room
+		const park = bestFrontRect(lot, yardGrid(g, lot), 360, 424);
+		if (park !== undefined) addParking(g, lot, park.e, park.r);
+	} else if (lot.zone === "residential") {
+		// the fire station takes one end of the avenue's face (EDI-23), the town hall one end of a residential
+		// street's (EDI-19); the houses fill the rest
+		if (want.fire(lot)) {
+			for (const e of edges) {
+				if (!w.roads[e.road].avenue) continue;
+				if (TL.placeFireStation(kit, lot, e)) break;
+			}
+		}
+		if (want.hall(lot) && want.halls < TOWN_HALLS) {
+			for (const e of edges) {
+				if (w.roads[e.road].avenue) continue;
+				if (TL.placeTownHall(kit, lot, e)) {
+					want.halls += 1;
+					break;
+				}
+			}
+		}
+		// a house going up in the middle of a residential street's face (EDI-22)
+		if (lot.program === "construction") {
+			let site = false;
+			for (const e of edges) {
+				if (site || w.roads[e.road].avenue) continue;
+				site = TL.placeConstruction(kit, lot, e);
+			}
+			if (!site) lot.program = undefined;
+		}
+		for (const e of edges) {
+			// the avenue side of a residential lot may open a corner shop, from Main Street's stock (EDI-20)
+			if (w.roads[e.road].avenue && rng.chance(0.4)) {
+				packFace(
+					g,
+					lot,
+					e,
+					() => shopCandidates(g, lot, 6, CORNER_SHOPS),
+					b => takeShop(g, lot, b),
+					{ ...shopOpts, max: 1 },
+				);
+			}
+			// a joined block's long face takes as many houses as the blocks it is made of would
+			const faces = math.max(1, math.floor((e.b - e.a) / FACE_LEN + 0.5));
+			packFace(
+				g,
+				lot,
+				e,
+				() => houseCandidates(g),
+				() => {},
+				{ ...houseOpts, max: houseOpts.max * faces },
+			);
+		}
+	}
+	binsAtEntrances(g, lot);
+	if (lot.zone === "commercial") binsBehindShops(g, lot);
+}
+
+/** the trees along the avenues\' medians (a block of the city plants its own streets\' only) */
+function medianTrees(g: Gen): void {
+	const w = g.w;
+	for (const road of w.roads) {
+		if (!road.avenue || (g.block !== undefined && !g.block.has(road))) continue;
+		const idx = w.roads.indexOf(road);
+		const pitch = g.pitch[idx];
+		const phase = g.phase[idx];
+		for (const m of road.medians) {
+			const a0 = road.vertical ? m.y : m.x;
+			const a1 = road.vertical ? m.y + m.h : m.x + m.w;
+			const lo = a0 + (a0 > (road.vertical ? road.y : road.x) ? 96 : 64);
+			const hi = a1 - (a1 < (road.vertical ? road.y + road.h : road.x + road.w) ? 96 : 64);
+			const tally = { grown: 0, others: 0 };
+			let k = math.ceil((lo - phase) / pitch);
+			while (phase + k * pitch <= hi) {
+				const u = phase + k * pitch;
+				k++;
+				const cx = road.vertical ? m.x + m.w / 2 : u;
+				const cy = road.vertical ? u : m.y + m.h / 2;
+				if (g.rng.chance(0.9)) {
+					plantStreetTree(g, tally, "median", g.line[idx], cx, cy, sp =>
+						tryTree(g, cx, cy, 16, "median", sp, true),
+					);
+				}
+			}
+		}
+	}
+}
+
+/** what grows in a lot\'s yard, by what the lot is */
+function lotTrees(g: Gen, lot: Lot): void {
+	const rng = g.rng;
+	if (lot.program === "central") bigParkTrees(g, lot);
+	else if (lot.kind === "park") parkTrees(g, lot, rng.int(20, 30), 56);
+	else if (lot.kind === "plaza") yardTrees(g, lot, rng.int(10, 16), 56);
+	else if (lot.zone === "commercial") yardTrees(g, lot, rng.int(0, 2), 72);
+	else if (lot.zone === "civic") yardTrees(g, lot, rng.int(2, 5), 64);
+	else if (math.min(lot.w, lot.h) > SUPERBLOCK_SIDE) yardTrees(g, lot, rng.int(28, 40), 96);
+	else yardTrees(g, lot, rng.int(4, 8), 64);
+}
+
+/** a lot\'s verges and ramps, and the grass tufts where nothing else is drawn */
+function lotGround(g: Gen, lot: Lot): void {
+	sidewalkGround(g, lot);
+	if (lot.zone === "commercial") return;
+	const yard = lot.yard;
+	const nPatch = g.rng.int(4, 8);
+	for (let i = 0; i < nPatch; i++) {
+		const pw = g.rng.range(80, 220);
+		const ph = g.rng.range(60, 180);
+		const p = {
+			x: yard.x + g.rng.range(0, math.max(1, yard.w - pw)),
+			y: yard.y + g.rng.range(0, math.max(1, yard.h - ph)),
+			w: pw,
+			h: ph,
+		};
+		if (!overlapsGround(lot, p)) lot.patches.push(p);
+	}
+}
+
+/** a park\'s two crossing walks, their ends opening on the sidewalks (MOB-05) */
+function parkPaths(g: Gen, lot: Lot): void {
+	const yard = lot.yard;
+	const pathW = 88;
+	const px = snap8(yard.x + yard.w / 2 + g.rng.range(-120, 120) - pathW / 2);
+	const py = snap8(yard.y + yard.h / 2 + g.rng.range(-120, 120) - pathW / 2);
+	lot.paths.push({ x: px, y: yard.y, w: pathW, h: yard.h });
+	lot.paths.push({ x: yard.x, y: py, w: yard.w, h: pathW });
+	for (const p of lot.paths) {
+		g.placer.reserve({ x: p.x - 20, y: p.y - 20, w: p.w + 40, h: p.h + 40 });
+	}
+	// the paths start at the sidewalk: keep the service strip open there
+	for (const e of lot.edges) {
+		const c = isAlongX(e.side) ? px + pathW / 2 : py + pathW / 2;
+		cutsOf(g, e).push({ a: c - pathW / 2, b: c + pathW / 2, kind: "walk" });
+	}
+}
+
 /** the generator's placement rules and builders, handed to townLots.ts (which never imports this module at run time) */
 function townKit(g: Gen): TL.TownKit {
 	return {
@@ -2636,7 +3037,7 @@ function townKit(g: Gen): TL.TownKit {
 			}
 			return out;
 		},
-		solidsIn: (x, y, w, h) => querySolids(g.w, x, y, x + w, y + h),
+		solidsIn: (x, y, w, h) => SG.querySolids(g.w, x, y, x + w, y + h),
 		treeLattice: road => ({ pitch: g.pitch[road], phase: g.phase[road] }),
 		tree: (x, y, site) => addTree(g.w, x, y, site),
 		bin: (x, y) => addTrash(g.w, x, y),
@@ -2681,7 +3082,7 @@ function edgeUV(e: LotEdge, x: number, y: number): { u: number; v: number } {
 function treesAtDoor(g: Gen, e: LotEdge, doorU: number): Array<Solid> {
 	const out: Array<Solid> = [];
 	const band = edgeRect(e, doorU - DOOR_TREE_CLEAR, doorU + DOOR_TREE_CLEAR, 0, TOWN.SIDEWALK);
-	for (const s of querySolids(g.w, band.x, band.y, band.x + band.w, band.y + band.h)) {
+	for (const s of SG.querySolids(g.w, band.x, band.y, band.x + band.w, band.y + band.h)) {
 		if (s.kind !== "tree") continue;
 		const c = edgeUV(e, s.x + s.w / 2, s.y + s.h / 2);
 		if (c.v >= 0 && c.v <= TOWN.SIDEWALK && math.abs(c.u - doorU) < DOOR_TREE_CLEAR) out.push(s);
@@ -2801,7 +3202,7 @@ function buildCampus(
 	for (const p of g.placed.get(lot) ?? []) removeSolid(w, p.solid);
 	g.placed.set(lot, []);
 	const gone: Array<Solid> = [];
-	for (const s of querySolids(w, lot.x, lot.y, lot.x + lot.w, lot.y + lot.h)) {
+	for (const s of SG.querySolids(w, lot.x, lot.y, lot.x + lot.w, lot.y + lot.h)) {
 		const cx = s.x + s.w / 2;
 		const cy = s.y + s.h / 2;
 		const inLot = cx >= lot.x && cx <= lot.x + lot.w && cy >= lot.y && cy <= lot.y + lot.h;
@@ -2842,7 +3243,7 @@ function buildCampus(
 	for (const d of doors) {
 		const z = edgeRect(d.e, d.u - 110, d.u + 110, -(TOWN.CURB_GAP + TOWN.CAR_W + 24), 0);
 		const towed: Array<Solid> = [];
-		for (const s of querySolids(w, z.x, z.y, z.x + z.w, z.y + z.h)) if (s.tags === "car") towed.push(s);
+		for (const s of SG.querySolids(w, z.x, z.y, z.x + z.w, z.y + z.h)) if (s.tags === "car") towed.push(s);
 		for (const s of towed) removeSolid(w, s);
 	}
 	// --- the lanes into the quad: a paved walk from the sidewalk, and the verge left open where it meets the street
@@ -2916,7 +3317,7 @@ function campusBins(g: Gen, doors: Array<{ e: LotEdge; u: number }>, rng: Campus
 			if (u - s / 2 < range.a || u + s / 2 > range.b) continue;
 			if (inCut(g, e, u - s / 2, u + s / 2, 8)) continue;
 			const r = edgeRect(e, u - s / 2, u + s / 2, TOWN.VERGE / 2 - s / 2, TOWN.VERGE / 2 + s / 2);
-			if (querySolids(g.w, r.x - 8, r.y - 8, r.x + r.w + 8, r.y + r.h + 8).size() > 0) continue;
+			if (SG.querySolids(g.w, r.x - 8, r.y - 8, r.x + r.w + 8, r.y + r.h + 8).size() > 0) continue;
 			// out of the boss plazas, like every bin `canPlace` lays (INT-01; seed 827849897: a bin in boss 3's)
 			let plaza = false;
 			for (const c of g.placer.bossClear) if (circleHitsRect(c, r.x, r.y, r.w, r.h)) plaza = true;
@@ -2963,8 +3364,19 @@ function campusCurbParking(g: Gen, lot: Lot, doors: Array<{ e: LotEdge; u: numbe
 			const ch = v ? L : W;
 			// nothing within 8 u, and no other car within a stall gap (40 u, VEI-01) plus a margin
 			let free = true;
-			for (const s of querySolids(w, x - 44, y - 44, x + cw + 44, y + ch + 44)) {
-				if (s.tags === "car" || rectOverlap(x - 8, y - 8, cw + 16, ch + 16, s.x, s.y, s.w, s.h)) free = false;
+			// (CID-03) a car's length from any junction, a street that ends on this side of a joined block included
+			const clear = TOWN.CORNER_CLEAR + 8;
+			for (const j of w.junctions) {
+				const bx = v ? x : x - clear;
+				const by = v ? y - clear : y;
+				if (SG.rectOverlap(bx, by, v ? cw : cw + clear * 2, v ? ch + clear * 2 : ch, j.x, j.y, j.w, j.h)) {
+					free = false;
+				}
+			}
+			for (const s of SG.querySolids(w, x - 44, y - 44, x + cw + 44, y + ch + 44)) {
+				if (s.tags === "car" || SG.rectOverlap(x - 8, y - 8, cw + 16, ch + 16, s.x, s.y, s.w, s.h)) {
+					free = false;
+				}
 			}
 			for (const c of g.placer.bossClear) if (circleHitsRect(c, x, y, cw, ch)) free = false;
 			if (!free) continue;
@@ -3011,7 +3423,9 @@ function bankVault(w: WorldData, rec: Solid, plan: BuildingPlan): void {
 	for (const o of plan.openings) {
 		if (o.kind !== "inner") continue;
 		let touches = false;
-		for (const r of vault) if (rectOverlap(o.x - 4, o.y - 4, o.w + 8, o.h + 8, r.x, r.y, r.w, r.h)) touches = true;
+		for (const r of vault) {
+			if (SG.rectOverlap(o.x - 4, o.y - 4, o.w + 8, o.h + 8, r.x, r.y, r.w, r.h)) touches = true;
+		}
 		if (!touches) continue;
 		// the doorway's rect is the wall's thickness across the gap: the door is a slab a little thicker than the wall
 		const alongX = o.w >= o.h;
@@ -3073,14 +3487,14 @@ function planInteriors(g: Gen): void {
 				doorU: p.doorU,
 				seed: buildingSeed(rec.x, rec.y, p.def.type, g.townSeed),
 				canOpen: a => {
-					const B = TOWN.BORDER;
-					if (a.x < B || a.y < B || a.x + a.w > w.width - B || a.y + a.h > w.height - B) return false;
+					const b = g.placer.bounds;
+					if (a.x < b.x || a.y < b.y || a.x + a.w > b.x + b.w || a.y + a.h > b.y + b.h) return false;
 					scratch.clear();
-					for (const s of querySolids(w, a.x, a.y, a.x + a.w, a.y + a.h, scratch)) {
+					for (const s of SG.querySolids(w, a.x, a.y, a.x + a.w, a.y + a.h, scratch)) {
 						if (s !== rec) return false;
 					}
 					for (const road of w.roads) {
-						if (rectOverlap(a.x, a.y, a.w, a.h, road.x, road.y, road.w, road.h)) return false;
+						if (SG.rectOverlap(a.x, a.y, a.w, a.h, road.x, road.y, road.w, road.h)) return false;
 					}
 					return true;
 				},
@@ -3150,7 +3564,7 @@ function planInteriors(g: Gen): void {
 				// the grass tufts were laid before the notch existed: none on a porch or a patio
 				for (let i = lot.patches.size() - 1; i >= 0; i--) {
 					const q = lot.patches[i];
-					if (rectOverlap(q.x, q.y, q.w, q.h, y.x, y.y, y.w, y.h)) lot.patches.remove(i);
+					if (SG.rectOverlap(q.x, q.y, q.w, q.h, y.x, y.y, y.w, y.h)) lot.patches.remove(i);
 				}
 			}
 			// between two buildings, and only there: nothing is half-planned while the caller yields
@@ -3159,7 +3573,257 @@ function planInteriors(g: Gen): void {
 	}
 }
 
+/**
+ * (EDI-10, EDI-11) The horde climbs in by any window: a car parked so close that it covers every free 32 u cell of the
+ * flow field in front of a pane seals it (seeds 992059628, 1106986841), so that car is towed. Cars alone: the rest
+ * that stands keeps off the walls.
+ */
+function towFromWindows(g: Gen): void {
+	const w = g.w;
+	const C = 32;
+	const found: Array<Solid> = [];
+	for (const lot of w.lots) {
+		for (const p of g.placed.get(lot) ?? []) {
+			const rec = p.solid;
+			for (const o of rec.openings ?? []) {
+				if (o.kind !== "window") continue;
+				const alongX = o.w >= o.h;
+				// outside on the low side of the pane, the first row of cells out there, and the columns clear of the jambs
+				const low = alongX
+					? insideBuilding(rec, o.x + o.w / 2, o.y + o.h + 8)
+					: insideBuilding(rec, o.x + o.w + 8, o.y + o.h / 2);
+				const face = alongX ? (low ? o.y : o.y + o.h) : low ? o.x : o.x + o.w;
+				const row = low ? math.ceil((face - C / 2) / C) - 1 : math.floor((face - C / 2) / C) + 1;
+				const a = alongX ? o.x : o.y;
+				const len = alongX ? o.w : o.h;
+				const first = math.floor((a + 4) / C) + 1;
+				const last = math.floor((a + len - 4) / C) - 1;
+				if (last < first) continue;
+				// past the inflation: a car ending exactly 4 u short of the row still covers it, and the query is strict
+				const x0 = (alongX ? first : row) * C - 8;
+				const y0 = (alongX ? row : first) * C - 8;
+				const x1 = (alongX ? last + 1 : row + 1) * C + 8;
+				const y1 = (alongX ? row + 1 : last + 1) * C + 8;
+				found.clear();
+				const cars = SG.querySolids(w, x0, y0, x1, y1, found).filter(s => s.kind === "car");
+				if (cars.size() === 0) continue;
+				const sealing: Array<Solid> = [];
+				let sealed = true;
+				for (let k = first; k <= last && sealed; k++) {
+					const i = alongX ? k : row;
+					const j = alongX ? row : k;
+					const car = cars.find(
+						s =>
+							i >= math.floor((s.x - 4) / C) &&
+							i <= math.floor((s.x + s.w + 4) / C) &&
+							j >= math.floor((s.y - 4) / C) &&
+							j <= math.floor((s.y + s.h + 4) / C),
+					);
+					if (car === undefined) sealed = false;
+					else if (!sealing.includes(car)) sealing.push(car);
+				}
+				if (sealed) for (const s of sealing) removeSolid(w, s);
+			}
+		}
+	}
+}
+
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// the city round the town (MP-33, ./sprawl.ts)
+
+/** what a city block holds, by its seed: shops along the avenues, houses, now and then a school, a hospital, a park */
+const BLOCK_SHOPS_SHARE = 0.7;
+const BLOCK_SCHOOL = 0.05;
+const BLOCK_HOSPITAL = 0.08;
+const BLOCK_PARK = 0.14;
+/** the shop kinds a block of shops draws its stock from */
+const BLOCK_STOCK = 5;
+/** share of the city's blocks whose stock may hold a police station: not one on every corner */
+const BLOCK_POLICE = 0.08;
+/** (EDI-16) outside the town a station stands at most every GAS_EVERY blocks of an avenue, on one side of it */
+const GAS_EVERY = 6;
+
+/** may this block of the city hold a filling station? `sides`: its north, south, west and east streets */
+function stationSpot(plan: CP.CityPlan, block: CP.Block, sides: Array<Road>): boolean {
+	const spot = (from: number, to: number) => {
+		for (let k = from; k <= to; k++) if (((k % GAS_EVERY) + GAS_EVERY) % GAS_EVERY === 2) return true;
+		return false;
+	};
+	return (sides[1].avenue && spot(block.c0, block.c1)) || (sides[3].avenue && spot(block.r0, block.r1));
+}
+
+/**
+ * One block of the city round the town, laid by itself in a world of its own: a pure function of the town's seed and
+ * the block's place (MP-26), so it is the same whenever and wherever it is laid. Its own streets are its north and west
+ * sides; the others belong to its neighbours and are only there to lay it against.
+ */
+function buildBlock(plan: CP.CityPlan, block: CP.Block): SP.CityBlockData {
+	const w = createWorld(1, 1);
+	w.grid.far = new Map();
+	w.fine.far = new Map();
+	w.bossAnchors = [];
+	w.townSeed = plan.seed;
+	const seed = math.floor(CP.cityHash(plan.seed, block.c0, block.r0, 70) * 2147000000) + 1;
+	const rng = new TownRng(seed);
+	const nx = CP.townCells(plan, true);
+	const ny = CP.townCells(plan, false);
+	const sides = [
+		CP.roadRun(plan, false, block.r0, block.c0, block.c1),
+		CP.roadRun(plan, false, block.r1 + 1, block.c0, block.c1),
+		CP.roadRun(plan, true, block.c0, block.r0, block.r1),
+		CP.roadRun(plan, true, block.c1 + 1, block.r0, block.r1),
+	];
+	// the block's streets: the stretch beside each of its cells on the north and west sides, but for the town's own
+	const own: Array<Road> = [];
+	const junctions: Array<Rect> = [];
+	const crossings: Array<Crossing> = [];
+	for (let c = block.c0; c <= block.c1; c++) {
+		for (let r = block.r0; r <= block.r1; r++) {
+			if (CP.hasH(plan, c, r) && !(c >= 0 && c < nx && r >= 0 && r <= ny)) {
+				own.push(CP.roadRun(plan, false, r, c, c));
+			}
+			if (CP.hasV(plan, c, r) && !(r >= 0 && r < ny && c >= 0 && c <= nx)) {
+				own.push(CP.roadRun(plan, true, c, r, r));
+			}
+			if (CP.junctionAt(plan, c, r) && !(c >= 0 && c <= nx && r >= 0 && r <= ny)) {
+				junctions.push(CP.junctionRect(plan, c, r));
+				CP.crossingsAt(plan, c, r, crossings);
+			}
+		}
+	}
+	const left = CP.lineAt(plan, true, block.c0);
+	const right = CP.lineAt(plan, true, block.c1 + 1);
+	const top = CP.lineAt(plan, false, block.r0);
+	const bottom = CP.lineAt(plan, false, block.r1 + 1);
+	const placer = new Placer(w, {
+		x: left.at,
+		y: top.at,
+		w: right.at + right.size - left.at,
+		h: bottom.at + bottom.size - top.at,
+	});
+	const g: Gen = {
+		w,
+		rng,
+		placer,
+		cuts: new Map(),
+		placed: new Map(),
+		tees: [],
+		line: [],
+		pitch: [],
+		phase: [],
+		shopDeck: [],
+		shopsPlaced: [],
+		lotCell: new Map(),
+		townSeed: plan.seed,
+		profile: townProfile(seed, SHOP_QUOTA, SHOP_ESSENTIAL),
+		block: new Set(),
+	};
+	// the block's own avenue stretches get their median trees and, now and then, an abandoned car
+	const lines = [
+		[false, block.r0],
+		[false, block.r1 + 1],
+		[true, block.c0],
+		[true, block.c1 + 1],
+	] as const;
+	for (let i = 0; i < sides.size(); i++) {
+		const [vertical, k] = lines[i];
+		const style = CP.lineStyle(plan, vertical, k);
+		w.roads.push(sides[i]);
+		g.line.push(lineKey(vertical, k));
+		g.pitch.push(style.pitch);
+		g.phase.push(style.phase);
+		const townOwned = vertical
+			? k >= 0 && k <= nx && block.r0 < ny && block.r1 >= 0
+			: k >= 0 && k <= ny && block.c0 < nx && block.c1 >= 0;
+		if ((i === 0 || i === 2) && !townOwned) (g.block as Set<Road>).add(sides[i]);
+		else sides[i].medians = [];
+	}
+	for (let k = block.c0; k <= block.c1 + 1; k++) {
+		for (let j = block.r0; j <= block.r1 + 1; j++) {
+			const onSide = k === block.c0 || k === block.c1 + 1 || j === block.r0 || j === block.r1 + 1;
+			if (onSide && CP.junctionAt(plan, k, j)) w.junctions.push(CP.junctionRect(plan, k, j));
+		}
+	}
+	const [x0] = CP.cellSpan(plan, true, block.c0);
+	const [, x1] = CP.cellSpan(plan, true, block.c1);
+	const [y0] = CP.cellSpan(plan, false, block.r0);
+	const [, y1] = CP.cellSpan(plan, false, block.r1);
+	const lot = blockLot(x0, y0, x1 - x0, y1 - y0, [0, 1, 2, 3]);
+	const avenue = sides.some(s => s.avenue);
+	const roll = CP.cityHash(plan.seed, block.c0, block.r0, 71);
+	if (block.park) {
+		lot.kind = "park";
+		lot.program = "central";
+	} else if (avenue && roll < BLOCK_SHOPS_SHARE) {
+		lot.zone = "commercial";
+	} else if (roll < BLOCK_PARK && roll >= BLOCK_HOSPITAL) {
+		lot.kind = "park";
+	}
+	w.lots.push(lot);
+	g.lotCell.set(lot, { c: block.c0, r: block.r0 });
+	teeCuts(g, plan, block, lot);
+	// a few shop kinds of its own (Main Street's stock, a block at a time)
+	const kinds: Array<number> = [];
+	const station = CP.cityHash(plan.seed, block.c0, block.r0, 73) < BLOCK_POLICE;
+	for (const q of SHOP_QUOTA) if (q.type !== 25 || station) kinds.push(q.type);
+	const stock = shuffle(rng, kinds);
+	for (let i = 0; i < BLOCK_STOCK; i++) g.shopDeck.push(stock[i]);
+	const kit = townKit(g);
+	if (lot.program === "central") {
+		TL.layCentralPark(kit, lot);
+	} else if (lot.kind === "park") {
+		parkPaths(g, lot);
+		TL.furnishPark(kit, lot);
+	} else if (lot.kind === "block") {
+		const edges = frontEdges(g, lot);
+		if (lot.zone === "residential" && roll < BLOCK_HOSPITAL && roomyForCivic(lot)) {
+			const def = roll < BLOCK_SCHOOL ? SCHOOL_DEF : HOSPITAL_DEF;
+			lot.zone = "civic";
+			if (!placeCivic(g, lot, def, edges)) lot.zone = "residential";
+		} else if (stationSpot(plan, block, sides)) {
+			blockStation(g, lot, edges);
+		}
+		layFronts(g, kit, lot, edges, {
+			banks: BANKS,
+			halls: TOWN_HALLS,
+			bank: () => false,
+			fire: () => false,
+			hall: () => false,
+			crossX: 0,
+			crossY: 0,
+		});
+	}
+	streetTrees(g, lot);
+	medianTrees(g);
+	lotTrees(g, lot);
+	lotGround(g, lot);
+	parkCars(g);
+	if (lot.kind === "block" && lot.zone === "residential") TL.furnishBackyards(kit, lot);
+	TL.furnishStreets(kit, lot);
+	planInteriors(g);
+	towFromWindows(g);
+	furnishSquares(kit, seed);
+	growFlora(kit);
+	lot.edges.forEach(e => (e.road = -1));
+	return { solids: w.solids, lot, roads: own, junctions, crossings };
+}
+
+/** a filling station on one of the block's avenue corners, if one fits (EDI-16) */
+function blockStation(g: Gen, lot: Lot, edges: Array<LotEdge>): void {
+	for (const e1 of edges) {
+		if (!g.w.roads[e1.road].avenue) continue;
+		for (const e2 of lot.edges) {
+			if (isAlongX(e2.side) === isAlongX(e1.side)) continue;
+			// e2 meets e1 at e1's a end when it is the low (top/left) side
+			if (placeGas(g, lot, e1, e2, e2.side === "top" || e2.side === "left")) {
+				g.shopsPlaced.push({ type: GAS_DEF.type, lot });
+				return;
+			}
+		}
+	}
+}
 
 /**
  * Procedural town: avenues and streets, sidewalks, zoned lots with enterable buildings, trees, cars, bins.
@@ -3176,13 +3840,17 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 	const townSeed = seed !== 0 ? seed : rndInt(1, 2147483646);
 	w.townSeed = townSeed;
 	const rng = new TownRng(townSeed);
-	const placer = new Placer(w);
+	// from one ring street to the other, their outer kerbs included
+	const margin = TOWN.BORDER - TOWN.ROAD_W;
+	const placer = new Placer(w, { x: margin, y: margin, w: w.width - margin * 2, h: w.height - margin * 2 });
 	const g: Gen = {
 		w,
 		rng,
 		placer,
 		cuts: new Map(),
 		placed: new Map(),
+		tees: [],
+		line: [],
 		pitch: [],
 		phase: [],
 		shopDeck: [],
@@ -3192,194 +3860,96 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 		profile: townProfile(townSeed, SHOP_QUOTA, SHOP_ESSENTIAL),
 		pace,
 	};
-	const SW = TOWN.SIDEWALK;
 	for (const a of w.bossAnchors) {
 		placer.bossClear.push({ x: a.x, y: a.y, r: TOWN.BOSS_CLEAR });
 	}
 
-	// --- roads (inside the border): one avenue each way, streets elsewhere ---
-	const xs = layoutRoads(w.width, rng);
-	const ys = layoutRoads(w.height, rng);
-	const roadOfX: Array<number> = [];
-	const roadOfY: Array<number> = [];
-	for (const s of xs) {
-		roadOfX.push(w.roads.size());
-		w.roads.push({
-			x: s.start,
-			y: TOWN.BORDER,
-			w: s.size,
-			h: w.height - TOWN.BORDER * 2,
-			vertical: true,
-			avenue: s.avenue,
-			treeLined: s.avenue || rng.chance(TREE_LINED_SHARE),
-			medians: [],
-		});
-	}
-	for (const s of ys) {
-		roadOfY.push(w.roads.size());
-		w.roads.push({
-			x: TOWN.BORDER,
-			y: s.start,
-			w: w.width - TOWN.BORDER * 2,
-			h: s.size,
-			vertical: false,
-			avenue: s.avenue,
-			treeLined: s.avenue || rng.chance(TREE_LINED_SHARE),
-			medians: [],
-		});
-	}
-	for (let i = 0; i < w.roads.size(); i++) {
-		const p = snap8(rng.range(TOWN.TREE_PITCH_MIN, TOWN.TREE_PITCH_MAX));
-		g.pitch.push(p);
-		g.phase.push(math.floor(rng.range(0, p)));
-	}
-	for (const vx of xs) {
-		for (const hy of ys) {
-			w.junctions.push({ x: vx.start, y: hy.start, w: vx.size, h: hy.size });
+	// --- the street lines: the two ring streets and the inner ones between them, blocks of all sizes (CID-06) ---
+	const xs = townLines(w.width, rng);
+	const ys = townLines(w.height, rng);
+	const plan = CP.newPlan(townSeed, xs, ys);
+	const nx = xs.size() - 1;
+	const ny = ys.size() - 1;
+	let avX = -1;
+	let avY = -1;
+	for (let k = 1; k < nx; k++) if (xs[k].avenue) avX = k;
+	for (let k = 1; k < ny; k++) if (ys[k].avenue) avY = k;
+	// the town's big park and its long and double blocks: the streets between a block's cells are not there (CID-07)
+	CP.planTownBlocks(plan, avX, avY, DOWNTOWN_REACH);
+	// each line's runs of street: the index of the run beside each cell, by line and cell
+	const roadV = new Map<number, number>();
+	const roadH = new Map<number, number>();
+	for (const vertical of [true, false]) {
+		const lines = vertical ? nx : ny;
+		const cells = vertical ? ny : nx;
+		const has = (k: number, c: number) => (vertical ? CP.hasV(plan, k, c) : CP.hasH(plan, c, k));
+		const index = vertical ? roadV : roadH;
+		for (let k = 0; k <= lines; k++) {
+			const style = CP.lineStyle(plan, vertical, k);
+			let c = 0;
+			while (c < cells) {
+				if (!has(k, c)) {
+					c++;
+					continue;
+				}
+				let e = c;
+				while (e + 1 < cells && has(k, e + 1)) e++;
+				for (let i = c; i <= e; i++) index.set(k * 1000 + i, w.roads.size());
+				w.roads.push(CP.roadRun(plan, vertical, k, c, e));
+				g.line.push(lineKey(vertical, k));
+				g.pitch.push(style.pitch);
+				g.phase.push(style.phase);
+				c = e + 1;
+			}
 		}
 	}
 	// zebra crossings on every arm, in line with the sidewalks they connect
-	for (const j of w.junctions) {
-		const d = SW - 16;
-		w.crossings.push({ x: j.x, y: j.y - SW + 8, w: j.w, h: d, vertical: true });
-		w.crossings.push({ x: j.x, y: j.y + j.h + 8, w: j.w, h: d, vertical: true });
-		w.crossings.push({ x: j.x - SW + 8, y: j.y, w: d, h: j.h, vertical: false });
-		w.crossings.push({ x: j.x + j.w + 8, y: j.y, w: d, h: j.h, vertical: false });
-	}
-	// avenue medians, interrupted at every crossing (plus the crosswalk and a nose)
-	for (const road of w.roads) {
-		if (!road.avenue) continue;
-		const v = road.vertical;
-		const cross = v ? ys : xs;
-		const off = ((v ? road.w : road.h) - TOWN.MEDIAN_W) / 2;
-		let a = v ? road.y : road.x;
-		const segEnd = v ? road.y + road.h : road.x + road.w;
-		const ends: Array<{ a: number; b: number }> = [];
-		for (const c of cross) {
-			ends.push({ a, b: c.start - SW - 16 });
-			a = c.start + c.size + SW + 16;
-		}
-		ends.push({ a, b: segEnd });
-		for (const s of ends) {
-			if (s.b - s.a < 200) continue;
-			road.medians.push(
-				v
-					? { x: road.x + off, y: s.a, w: TOWN.MEDIAN_W, h: s.b - s.a }
-					: { x: s.a, y: road.y + off, w: s.b - s.a, h: TOWN.MEDIAN_W },
-			);
+	for (let k = 0; k <= nx; k++) {
+		for (let j = 0; j <= ny; j++) {
+			if (!CP.junctionAt(plan, k, j)) continue;
+			w.junctions.push(CP.junctionRect(plan, k, j));
+			CP.crossingsAt(plan, k, j, w.crossings);
 		}
 	}
 
-	// --- lots (blocks between roads), their sidewalk edges and zoning ---
-	const spansX = lotSpans(w.width, xs);
-	const spansY = lotSpans(w.height, ys);
-	let avX = -1;
-	let avY = -1;
-	for (let i = 0; i < xs.size(); i++) if (xs[i].avenue) avX = i;
-	for (let i = 0; i < ys.size(); i++) if (ys[i].avenue) avY = i;
-	const lotGrid: Array<Array<Lot>> = [];
+	// --- lots (blocks between streets), their sidewalk edges and zoning ---
 	const lotCol = new Map<Lot, number>();
 	const lotRow = new Map<Lot, number>();
-	for (let ci = 0; ci < spansX.size(); ci++) {
-		const column: Array<Lot> = [];
-		for (let ri = 0; ri < spansY.size(); ri++) {
-			const sx = spansX[ci];
-			const sy = spansY[ri];
-			const lx = sx.a;
-			const ly = sy.a;
-			const lw = sx.b - sx.a;
-			const lh = sy.b - sy.a;
-			const yx = lx + (sx.lo >= 0 ? SW : 0);
-			const yy = ly + (sy.lo >= 0 ? SW : 0);
-			const yard = {
-				x: yx,
-				y: yy,
-				w: lx + lw - (sx.hi >= 0 ? SW : 0) - yx,
-				h: ly + lh - (sy.hi >= 0 ? SW : 0) - yy,
-			};
-			const edges: Array<LotEdge> = [];
-			const cA = sx.lo >= 0;
-			const cB = sx.hi >= 0;
-			const rA = sy.lo >= 0;
-			const rB = sy.hi >= 0;
-			if (sy.lo >= 0) {
-				edges.push({
-					side: "top",
-					curb: ly,
-					inward: 1,
-					a: lx,
-					b: lx + lw,
-					cornerA: cA,
-					cornerB: cB,
-					road: roadOfY[sy.lo],
-				});
-			}
-			if (sy.hi >= 0) {
-				edges.push({
-					side: "bottom",
-					curb: ly + lh,
-					inward: -1,
-					a: lx,
-					b: lx + lw,
-					cornerA: cA,
-					cornerB: cB,
-					road: roadOfY[sy.hi],
-				});
-			}
-			if (sx.lo >= 0) {
-				edges.push({
-					side: "left",
-					curb: lx,
-					inward: 1,
-					a: ly,
-					b: ly + lh,
-					cornerA: rA,
-					cornerB: rB,
-					road: roadOfX[sx.lo],
-				});
-			}
-			if (sx.hi >= 0) {
-				edges.push({
-					side: "right",
-					curb: lx + lw,
-					inward: -1,
-					a: ly,
-					b: ly + lh,
-					cornerA: rA,
-					cornerB: rB,
-					road: roadOfX[sx.hi],
-				});
-			}
-			const nearAvX = ci === avX || ci === avX + 1;
-			const nearAvY = ri === avY || ri === avY + 1;
+	for (let ci = 0; ci < nx; ci++) {
+		for (let ri = 0; ri < ny; ri++) {
+			const block = CP.blockOf(plan, ci, ri);
+			// a joined block is one lot, made at its first cell
+			if (block.c0 !== ci || block.r0 !== ri) continue;
+			const [lx, rx] = [CP.cellSpan(plan, true, block.c0)[0], CP.cellSpan(plan, true, block.c1)[1]];
+			const [ly, ry] = [CP.cellSpan(plan, false, block.r0)[0], CP.cellSpan(plan, false, block.r1)[1]];
+			const nearAvX = ci === avX - 1 || ci === avX;
+			const nearAvY = ri === avY - 1 || ri === avY;
 			const downtown =
-				(nearAvX && ri >= avY - DOWNTOWN_REACH && ri <= avY + 1 + DOWNTOWN_REACH) ||
-				(nearAvY && ci >= avX - DOWNTOWN_REACH && ci <= avX + 1 + DOWNTOWN_REACH);
-			const lot: Lot = {
-				x: lx,
-				y: ly,
-				w: lw,
-				h: lh,
-				kind: "block",
-				zone: downtown ? "commercial" : "residential",
-				yard,
-				patches: [],
-				paths: [],
-				edges,
-				ground: [],
-			};
-			column.push(lot);
+				(nearAvX && ri >= avY - 1 - DOWNTOWN_REACH && ri <= avY + DOWNTOWN_REACH) ||
+				(nearAvY && ci >= avX - 1 - DOWNTOWN_REACH && ci <= avX + DOWNTOWN_REACH);
+			const lot = blockLot(lx, ly, rx - lx, ry - ly, [
+				roadH.get(block.r0 * 1000 + ci) as number,
+				roadH.get((block.r1 + 1) * 1000 + ci) as number,
+				roadV.get(block.c0 * 1000 + ri) as number,
+				roadV.get((block.c1 + 1) * 1000 + ri) as number,
+			]);
+			lot.zone = downtown && !block.park ? "commercial" : "residential";
+			if (block.park) {
+				lot.kind = "park";
+				lot.program = "central";
+			}
 			lotCol.set(lot, ci);
 			lotRow.set(lot, ri);
 			g.lotCell.set(lot, { c: ci, r: ri });
 			w.lots.push(lot);
+			// a street that runs into the block from across one of its sides ends there, at a T (CID-07)
+			teeCuts(g, plan, block, lot);
 		}
-		lotGrid.push(column);
 	}
 	const onAvenue = (l: Lot) => {
 		const ci = lotCol.get(l) ?? -9;
 		const ri = lotRow.get(l) ?? -9;
-		return ci === avX || ci === avX + 1 || ri === avY || ri === avY + 1;
+		return ci === avX - 1 || ci === avX || ri === avY - 1 || ri === avY;
 	};
 	const cheb = (p: Lot, q: Lot) =>
 		math.max(
@@ -3392,6 +3962,8 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 		let best: Lot | undefined;
 		let bestD = math.huge;
 		for (const l of w.lots) {
+			// (never a joined block: an empty square twice the size reads as nothing there)
+			if (math.max(l.w, l.h) > PLAZA_MAX_SIDE) continue;
 			const nx = math.clamp(a.x, l.yard.x, l.yard.x + l.yard.w);
 			const ny = math.clamp(a.y, l.yard.y, l.yard.y + l.yard.h);
 			const d = (nx - a.x) * (nx - a.x) + (ny - a.y) * (ny - a.y);
@@ -3430,14 +4002,23 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 	// from every one of them in 2 towns of 25, and the town had no fire station at all
 	const fireLots = pickLots(g.profile.fire, l => residentialFree(l) && onAvenue(l), 3, []);
 	// schools in the neighbourhoods, hospitals on the avenues; spread out among their own kind
-	const schools = pickLots(g.profile.schools, l => residentialFree(l) && !onAvenue(l), 3, []);
+	const schools = pickLots(g.profile.schools, l => residentialFree(l) && !onAvenue(l) && roomyForCivic(l), 3, []);
 	for (const l of schools) l.zone = "civic";
-	const hospitals = pickLots(g.profile.hospitals, l => residentialFree(l) && onAvenue(l), 3, fireLots);
+	const ward = (l: Lot) => residentialFree(l) && onAvenue(l) && roomyForCivic(l);
+	const hospitals = pickLots(g.profile.hospitals, ward, 3, fireLots);
+	// (two at least where it can be helped: beside a fire station when no roomy avenue block stands away from them all,
+	// still three blocks from each other; the town is never left without one)
+	const free = (l: Lot) => ward(l) && !fireLots.includes(l) && !hospitals.includes(l);
+	if (hospitals.size() < 2) {
+		for (const l of pickLots(2 - hospitals.size(), free, 3, hospitals)) hospitals.push(l);
+	}
+	if (hospitals.size() === 0) {
+		for (const l of pickLots(1, free, 0, [])) hospitals.push(l);
+	}
 	for (const l of hospitals) l.zone = "civic";
 	// the town hall (EDI-19): on a residential street, behind its front lawn -- a few candidate blocks, the first whose
 	// face takes it builds it (the others stay ordinary blocks)
 	const hallLots = pickLots(TOWN_HALLS + 2, l => residentialFree(l) && !onAvenue(l), 2, []);
-	let halls = 0;
 	// the stations, then GAS_SPARE more lots from the same shuffle (the shuffle's draws do not depend on how many are
 	// taken): the rest stand by for GAS_MIN (EDI-16)
 	const gasPick = pickLots(
@@ -3473,8 +4054,8 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 	const gasOnAvenue = new Map<number, number>();
 	// the bank (EDI-24): the downtown blocks on an avenue nearest the avenues' crossing, nearest first (an insertion
 	// sort on a key, stable: Luau's table.sort is not, and would change the town)
-	const crossX = avX >= 0 ? xs[avX].start + xs[avX].size / 2 : w.width / 2;
-	const crossY = avY >= 0 ? ys[avY].start + ys[avY].size / 2 : w.height / 2;
+	const crossX = avX >= 0 ? xs[avX].at + xs[avX].size / 2 : w.width / 2;
+	const crossY = avY >= 0 ? ys[avY].at + ys[avY].size / 2 : w.height / 2;
 	const bankLots: Array<Lot> = [];
 	{
 		const keyOf = (l: Lot) => math.abs(l.x + l.w / 2 - crossX) + math.abs(l.y + l.h / 2 - crossY);
@@ -3490,7 +4071,6 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 		}
 		while (bankLots.size() > BANK_LOTS) bankLots.pop();
 	}
-	let banks = 0;
 	// the everyday town's special lots (townLots.ts): the street market and a public parking lot on downtown blocks
 	// (never a bank's or a station's, two blocks apart), a house going up on a residential street
 	const specialOk = (l: Lot) =>
@@ -3510,52 +4090,30 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 	// --- parks: dirt paths (kept free of trees) ---
 	for (const lot of w.lots) {
 		if (lot.kind !== "park") continue;
-		const yard = lot.yard;
-		const pathW = 88;
-		const px = snap8(yard.x + yard.w / 2 + rng.range(-120, 120) - pathW / 2);
-		const py = snap8(yard.y + yard.h / 2 + rng.range(-120, 120) - pathW / 2);
-		lot.paths.push({ x: px, y: yard.y, w: pathW, h: yard.h });
-		lot.paths.push({ x: yard.x, y: py, w: yard.w, h: pathW });
-		for (const p of lot.paths) {
-			placer.reserve({ x: p.x - 20, y: p.y - 20, w: p.w + 40, h: p.h + 40 });
+		if (lot.program === "central") {
+			// the big park has its own walks, pond, meadow and everything on them (CID-07)
+			TL.layCentralPark(kit, lot);
+			continue;
 		}
-		// the paths start at the sidewalk: keep the service strip open there
-		for (const e of lot.edges) {
-			const c = isAlongX(e.side) ? px + pathW / 2 : py + pathW / 2;
-			cutsOf(g, e).push({ a: c - pathW / 2, b: c + pathW / 2, kind: "walk" });
-		}
+		parkPaths(g, lot);
 		// the playground, a court, benches and a picnic table, before the park's trees grow round them (MOB-05)
 		TL.furnishPark(kit, lot);
 	}
 
 	// --- buildings, by lot program ---
 	stockShops(g);
-	const houseOpts: PackOpts = {
-		setMin: TOWN.SETBACK_HOUSE_MIN,
-		setMax: TOWN.SETBACK_HOUSE_MAX,
-		gapMin: TOWN.BUILDING_GAP,
-		gapMax: TOWN.BUILDING_GAP + 96,
-		max: 3,
-		longAlong: false,
-		doorJitter: 0.6,
-	};
-	const shopOpts: PackOpts = {
-		setMin: 0,
-		setMax: TOWN.SETBACK_SHOP_MAX,
-		gapMin: TOWN.BUILDING_GAP,
-		gapMax: TOWN.BUILDING_GAP + 48,
-		max: 2,
-		longAlong: true,
-		doorJitter: 0,
+	const landmarks: SpecialLots = {
+		banks: 0,
+		halls: 0,
+		bank: l => bankLots.includes(l),
+		fire: l => fireLots.includes(l),
+		hall: l => hallLots.includes(l),
+		crossX,
+		crossY,
 	};
 	for (const lot of w.lots) {
 		if (lot.kind !== "block") continue;
-		// avenue-facing edges first (that is where the shops and the forecourt go); a stable
-		// partition, not a sort: Luau's table.sort is unstable and would change the town
-		const shuffled = shuffle(rng, [...lot.edges]);
-		const edges: Array<LotEdge> = [];
-		for (const e of shuffled) if (w.roads[e.road].avenue) edges.push(e);
-		for (const e of shuffled) if (!w.roads[e.road].avenue) edges.push(e);
+		const edges = frontEdges(g, lot);
 		if (lot.zone === "civic") {
 			const def = hospitals.includes(lot) ? HOSPITAL_DEF : SCHOOL_DEF;
 			if (!placeCivic(g, lot, def, edges)) lot.zone = "residential";
@@ -3588,90 +4146,7 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 				g.shopsPlaced.push({ type: GAS_DEF.type, lot });
 			}
 		}
-		// the street market (EDI-21) and the public parking lot (MOB-05) take their whole block; one that does not fit
-		// leaves an ordinary block of Main Street
-		if (lot.program === "market" && !TL.placeMarket(kit, lot)) lot.program = undefined;
-		if (lot.program === "parking" && !TL.placePublicParking(kit, lot)) lot.program = undefined;
-		if (lot.zone === "commercial" && lot.program === undefined) {
-			// Main Street (EDI-19, EDI-20): the stock's next kinds that may stand on this block, a few a block
-			let budget = SHOPS_PER_BLOCK;
-			// the bank first, on its avenue, at the end of the face towards the crossing (EDI-24)
-			if (banks < BANKS && bankLots.includes(lot)) {
-				for (const e of edges) {
-					if (!w.roads[e.road].avenue) continue;
-					const cross = isAlongX(e.side) ? crossX : crossY;
-					if (TL.placeBank(kit, lot, e, math.abs(e.a - cross) <= math.abs(e.b - cross)) !== undefined) {
-						banks += 1;
-						budget -= 1;
-						break;
-					}
-				}
-			}
-			for (const e of edges) {
-				if (budget <= 0) break;
-				budget -= packFace(
-					g,
-					lot,
-					e,
-					() => shopCandidates(g, lot, 4),
-					b => takeShop(g, lot, b),
-					{ ...shopOpts, max: math.min(shopOpts.max, budget) },
-				);
-			}
-			// a parking lot in the back if there is room
-			const park = bestFrontRect(lot, yardGrid(g, lot), 360, 424);
-			if (park !== undefined) addParking(g, lot, park.e, park.r);
-		} else if (lot.zone === "residential") {
-			// the fire station takes one end of the avenue's face (EDI-23), the town hall one end of a residential
-			// street's (EDI-19); the houses fill the rest
-			if (fireLots.includes(lot)) {
-				for (const e of edges) {
-					if (!w.roads[e.road].avenue) continue;
-					if (TL.placeFireStation(kit, lot, e)) break;
-				}
-			}
-			if (hallLots.includes(lot) && halls < TOWN_HALLS) {
-				for (const e of edges) {
-					if (w.roads[e.road].avenue) continue;
-					if (TL.placeTownHall(kit, lot, e)) {
-						halls += 1;
-						break;
-					}
-				}
-			}
-			// a house going up in the middle of a residential street's face (EDI-22)
-			if (lot.program === "construction") {
-				let site = false;
-				for (const e of edges) {
-					if (site || w.roads[e.road].avenue) continue;
-					site = TL.placeConstruction(kit, lot, e);
-				}
-				if (!site) lot.program = undefined;
-			}
-			for (const e of edges) {
-				// the avenue side of a residential lot may open a corner shop, from Main Street's stock (EDI-20)
-				if (w.roads[e.road].avenue && rng.chance(0.4)) {
-					packFace(
-						g,
-						lot,
-						e,
-						() => shopCandidates(g, lot, 6, CORNER_SHOPS),
-						b => takeShop(g, lot, b),
-						{ ...shopOpts, max: 1 },
-					);
-				}
-				packFace(
-					g,
-					lot,
-					e,
-					() => houseCandidates(g),
-					() => {},
-					houseOpts,
-				);
-			}
-		}
-		binsAtEntrances(g, lot);
-		if (lot.zone === "commercial") binsBehindShops(g, lot);
+		layFronts(g, kit, lot, edges, landmarks);
 		// between two lots, too: a caller slicing the work over frames (a client's lobby, client/boot/townCache.ts)
 		// must not meet one long stretch before the first interior. `pace` draws nothing from `rng` and touches
 		// nothing of the town, so where it is called can never change the town (npm run test:seed)
@@ -3683,76 +4158,16 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 		streetTrees(g, lot);
 		if (g.pace !== undefined) g.pace();
 	}
-	for (const road of w.roads) {
-		if (!road.avenue) continue;
-		const idx = w.roads.indexOf(road);
-		const pitch = g.pitch[idx];
-		const phase = g.phase[idx];
-		for (const m of road.medians) {
-			const a0 = road.vertical ? m.y : m.x;
-			const a1 = road.vertical ? m.y + m.h : m.x + m.w;
-			const lo = a0 + (a0 > (road.vertical ? road.y : road.x) ? 96 : 64);
-			const hi = a1 - (a1 < (road.vertical ? road.y + road.h : road.x + road.w) ? 96 : 64);
-			let k = math.ceil((lo - phase) / pitch);
-			while (phase + k * pitch <= hi) {
-				const u = phase + k * pitch;
-				k++;
-				const cx = road.vertical ? m.x + m.w / 2 : u;
-				const cy = road.vertical ? u : m.y + m.h / 2;
-				if (rng.chance(0.9)) tryTree(g, cx, cy, 16, "median", streetSpecies(g, "median", idx, cx, cy), true);
-			}
-		}
-	}
-	for (const lot of w.lots) {
-		if (lot.kind === "park") parkTrees(g, lot, rng.int(20, 30), 56);
-		else if (lot.kind === "plaza") yardTrees(g, lot, rng.int(10, 16), 56);
-		else if (lot.zone === "commercial") yardTrees(g, lot, rng.int(0, 2), 72);
-		else if (lot.zone === "civic") yardTrees(g, lot, rng.int(2, 5), 64);
-		else yardTrees(g, lot, rng.int(4, 8), 64);
-	}
+	medianTrees(g);
+	for (const lot of w.lots) lotTrees(g, lot);
 
 	// --- ground: verges, ramps; grass tufts where nothing else is drawn ---
-	for (const lot of w.lots) {
-		sidewalkGround(g, lot);
-		if (lot.zone === "commercial") continue;
-		const yard = lot.yard;
-		const nPatch = rng.int(4, 8);
-		for (let i = 0; i < nPatch; i++) {
-			const pw = rng.range(80, 220);
-			const ph = rng.range(60, 180);
-			const p = {
-				x: yard.x + rng.range(0, math.max(1, yard.w - pw)),
-				y: yard.y + rng.range(0, math.max(1, yard.h - ph)),
-				w: pw,
-				h: ph,
-			};
-			if (!overlapsGround(lot, p)) lot.patches.push(p);
-		}
-	}
+	for (const lot of w.lots) lotGround(g, lot);
 
 	// --- cars: parallel parking, a few abandoned ---
 	if (g.pace !== undefined) g.pace();
 	parkCars(g);
 	if (g.pace !== undefined) g.pace();
-
-	// --- map border: dense forest + fence ---
-	const t = TOWN.BORDER;
-	const border = (x: number, y: number, bw: number, bh: number, kind: SolidKind) =>
-		addSolid(w, {
-			kind,
-			x,
-			y,
-			w: bw,
-			h: bh,
-			hp: 999999,
-			hpMax: 999999,
-			destructible: false,
-			tags: "border",
-		});
-	border(0, 0, w.width, t, "wall_h");
-	border(0, w.height - t, w.width, t, "wall_h");
-	border(0, t, t, w.height - t * 2, "wall_v");
-	border(w.width - t, t, t, w.height - t * 2, "wall_v");
 
 	// --- the college campus, last: one block's houses give way to it, and nothing else in the town moves ---
 	placeCampus(g);
@@ -3765,6 +4180,7 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 
 	// --- the inside of every building, now that nothing else is placed on the blocks round it ---
 	planInteriors(g);
+	towFromWindows(g);
 
 	// --- the downtown squares, last (MOB-07): in the paving the shops left empty, from their own streams -- every other
 	// solid of the town keeps its rect and its id ---
@@ -3773,10 +4189,8 @@ export function generateTown(seed = 0, pace?: () => void): WorldData {
 	// --- what grows on its own (VEG-07): flat ground from an exact hash of where it lies, after everything stands ---
 	growFlora(kit);
 
-	// --- the town has no edge (MP-33): the forest goes on in every direction, and the old edge walls are walked
-	// through. Made passable only now, so nothing above was placed any differently ---
-	for (const s of w.solids) if (s.tags === "border") s.passable = true;
-	w.forest = FR.newForest(w, townSeed, treeHash, forestTree);
+	// --- the town has no edge (MP-33): the city goes on in every direction, block by block, where somebody goes ---
+	w.sprawl = SP.newSprawl(w, plan, buildBlock);
 
 	return w;
 }
@@ -3789,9 +4203,17 @@ function itemCellOf(g: ItemGrid, x: number, y: number): number {
 	// NaN fails both comparisons)
 	const fx = x > -math.huge && x < math.huge ? x : 0;
 	const fy = y > -math.huge && y < math.huge ? y : 0;
-	const c = math.clamp(math.floor(fx / g.cell), 0, g.cols - 1);
-	const r = math.clamp(math.floor(fy / g.cell), 0, g.rows - 1);
-	return r * g.cols + c;
+	return itemKey(g, itemCoord(g, fx, g.cols), itemCoord(g, fy, g.rows));
+}
+
+function itemCoord(g: ItemGrid, v: number, n: number): number {
+	const c = math.floor(v / g.cell);
+	return g.open ? c : math.clamp(c, 0, n - 1);
+}
+
+/** a cell's key: row by row inside the town; with the city round it (MP-33), any column and row, negative ones too */
+function itemKey(g: ItemGrid, c: number, r: number): number {
+	return g.open ? (r + 32768) * 65536 + (c + 32768) : r * g.cols + c;
 }
 
 function fileItem(g: ItemGrid, item: GroundItem): void {
@@ -3824,7 +4246,7 @@ export function enableItemGrid(w: WorldData, cell = ITEM_GRID_CELL): ItemGrid {
 	if (have !== undefined) return have;
 	const cols = math.max(1, math.ceil(w.width / cell));
 	const rows = math.max(1, math.ceil(w.height / cell));
-	const g: ItemGrid = { cell, cols, rows, cells: new Map(), at: new Map() };
+	const g: ItemGrid = { cell, cols, rows, open: w.sprawl !== undefined, cells: new Map(), at: new Map() };
 	for (const item of w.items) fileItem(g, item);
 	w.itemGrid = g;
 	return g;
@@ -3849,13 +4271,13 @@ export function queryGroundItems(
 		}
 		return out;
 	}
-	const c0 = math.clamp(math.floor(x0 / g.cell), 0, g.cols - 1);
-	const c1 = math.clamp(math.floor(x1 / g.cell), 0, g.cols - 1);
-	const r0 = math.clamp(math.floor(y0 / g.cell), 0, g.rows - 1);
-	const r1 = math.clamp(math.floor(y1 / g.cell), 0, g.rows - 1);
+	const c0 = itemCoord(g, x0, g.cols);
+	const c1 = itemCoord(g, x1, g.cols);
+	const r0 = itemCoord(g, y0, g.rows);
+	const r1 = itemCoord(g, y1, g.rows);
 	for (let r = r0; r <= r1; r++) {
 		for (let c = c0; c <= c1; c++) {
-			const list = g.cells.get(r * g.cols + c);
+			const list = g.cells.get(itemKey(g, c, r));
 			if (list === undefined) continue;
 			for (const it of list) {
 				if (it.x >= x0 && it.x <= x1 && it.y >= y0 && it.y <= y1) out.push(it);
@@ -3958,7 +4380,7 @@ export function updateGroundItems(w: WorldData, dt: number): void {
 			it.vx = 0;
 			it.vy = 0;
 		}
-		if (!FR.onGround(w, it.x, it.y)) {
+		if (!SP.onGround(w, it.x, it.y)) {
 			removeGroundItemAt(w, i);
 			continue;
 		}
@@ -3978,7 +4400,7 @@ export function nearestInteractables(
 ): { solid?: Solid; item?: GroundItem } {
 	let bestD = radius;
 	let solid: Solid | undefined;
-	for (const s of querySolids(w, x - radius, y - radius, x + radius, y + radius)) {
+	for (const s of SG.querySolids(w, x - radius, y - radius, x + radius, y + radius)) {
 		const cx = s.x + s.w / 2;
 		const cy = s.y + s.h / 2;
 		const d = math.max(math.abs(cx - x) - s.w / 2, math.abs(cy - y) - s.h / 2);
@@ -4018,7 +4440,7 @@ export function randomOpenPoint(w: WorldData, minX: number, minY: number, maxX: 
 	for (let tries = 0; tries < 60; tries++) {
 		const x = rndRange(minX, maxX);
 		const y = rndRange(minY, maxY);
-		if (!pointInSolid(w, x, y, 40)) {
+		if (!SG.pointInSolid(w, x, y, 40)) {
 			return v2(x, y);
 		}
 	}
@@ -4026,13 +4448,18 @@ export function randomOpenPoint(w: WorldData, minX: number, minY: number, maxX: 
 	const cx = (minX + maxX) / 2;
 	const cy = (minY + maxY) / 2;
 	const reach = math.max(maxX - minX, maxY - minY) / 2;
-	for (let r = 0; r <= reach; r += 48) {
+	// past the box only when nothing in it is open (seed 1862470539: it answered a point inside a solid, COL-03)
+	for (let r = 0; r <= reach * 3; r += 48) {
 		const n = math.max(1, math.floor((r * math.pi * 2) / 48));
 		for (let i = 0; i < n; i++) {
 			const a = (i / n) * math.pi * 2;
-			const x = cx + math.cos(a) * r;
-			const y = cy + math.sin(a) * r;
-			if (!pointInSolid(w, x, y, 40)) return v2(x, y);
+			let x = cx + math.cos(a) * r;
+			let y = cy + math.sin(a) * r;
+			if (r > reach) {
+				x = math.clamp(x, 40, w.width - 40);
+				y = math.clamp(y, 40, w.height - 40);
+			}
+			if (!SG.pointInSolid(w, x, y, 40)) return v2(x, y);
 		}
 	}
 	return v2(cx, cy);
