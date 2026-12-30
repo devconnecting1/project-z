@@ -37,6 +37,7 @@ export type State = {
 	inventory: Inventory.Inventory,
 	gear: ItemMath.Totals,
 	talents: TalentTree.Talents,
+	best: ItemMath.Choice,
 	weaponLook: string,
 	hp: number,
 	energy: number,
@@ -486,6 +487,7 @@ local function onPlayer(player: Player)
 		checkpoint = nil,
 		quests = {},
 		clears = {},
+		best = ItemMath.choice(nil),
 		canSave = canSave,
 	}
 	if profile then
@@ -495,6 +497,7 @@ local function onPlayer(player: Player)
 		state.quests = profile.quests
 		state.talents = profile.talents
 		state.clears = profile.clears
+		state.best = profile.best
 	end
 	state.gear = bonuses(state)
 	state.hp = PlayerService.maxHp(state)

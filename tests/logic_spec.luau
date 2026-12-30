@@ -127,6 +127,25 @@ return function(test)
 		assert(ItemMath.comboStep("lanca", 1).range > ItemMath.comboStep("espada", 1).range, "alcance")
 	end)
 
+	test("equipar melhor: pelo atributo escolhido, anel por Poder e sem trocar à toa", function()
+		local bag = Inventory.new()
+		local function add(kind, rarity, affixes)
+			local item = { id = 0, kind = kind, slot = kind, rarity = rarity, level = 1, plus = 0, affixes = affixes or {} }
+			assert(Inventory.add(bag, item))
+			return item.id
+		end
+		local strong = add("capacete", 3)
+		local fast = add("capacete", 1, { { id = "velocidade", value = 0.05 } })
+		local ring = add("anel", 2)
+		assert(Inventory.equipBest(bag, { weapon = "poder", armor = "velocidade" }) == 2, "elmo e anel")
+		assert(bag.equipped.capacete == fast and bag.equipped.anel == ring, "velocidade")
+		assert(Inventory.equipBest(bag, { weapon = "poder", armor = "vida" }) == 1, "vida")
+		assert(bag.equipped.capacete == strong, "elmo com mais vida")
+		assert(Inventory.equipBest(bag, { weapon = "poder", armor = "vida" }) == 0, "trocou à toa")
+		local choice = ItemMath.choice({ weapon = "x", armor = "defesa" })
+		assert(choice.weapon == "poder" and choice.armor == "defesa", "escolha inválida")
+	end)
+
 	test("sorteio: a origem decide a raridade e lendário ou melhor vem encantado", function()
 		local rand = sequence(7)
 		local seen = {}

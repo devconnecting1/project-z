@@ -95,6 +95,30 @@ function Inventory.equip(bag: Inventory, id: number): boolean
 	return true
 end
 
+-- veste, em cada espaço, o que mais tem do atributo escolhido; no empate vale o Poder e, igual, fica o atual
+function Inventory.equipBest(bag: Inventory, choice: ItemMath.Choice): number
+	local changed = 0
+	for _, slot in ItemConfig.Slots do
+		local by = if slot == "weapon" then choice.weapon elseif slot == "anel" or slot == "amuleto" then "poder" else choice.armor
+		local best = Inventory.get(bag, bag.equipped[slot] or 0)
+		local bestScore = if best then ItemMath.score(best, by) else -1
+		local bestPower = if best then ItemMath.power(best) else -1
+		for _, item in bag.items do
+			if item.slot == slot then
+				local score, power = ItemMath.score(item, by), ItemMath.power(item)
+				if score > bestScore or (score == bestScore and power > bestPower) then
+					best, bestScore, bestPower = item, score, power
+				end
+			end
+		end
+		if best and best.id ~= bag.equipped[slot] then
+			bag.equipped[slot] = best.id
+			changed += 1
+		end
+	end
+	return changed
+end
+
 -- a arma nunca fica vazia
 function Inventory.unequip(bag: Inventory, slot: string): boolean
 	if slot == "weapon" or not bag.equipped[slot] then

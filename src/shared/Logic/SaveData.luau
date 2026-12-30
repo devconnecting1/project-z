@@ -4,7 +4,7 @@
 @tipo ModuleScript
 @local ReplicatedStorage > Shared > Logic > SaveData
 @etapa 7
-@depende Config (Item, Progression), Logic.TalentTree
+@depende Config (Item, Progression), Logic.TalentTree, Logic.ItemMath
 @testar Testes da CI: salvar, carregar e dados estragados.
 @esperado Só entra o que é válido; versão desconhecida não é lida (nem sobrescrita).
 ]]
@@ -12,6 +12,7 @@ local DungeonConfig = require(script.Parent.Parent.Config.DungeonConfig)
 local ItemConfig = require(script.Parent.Parent.Config.ItemConfig)
 local Progression = require(script.Parent.Parent.Config.ProgressionConfig)
 local TalentTree = require(script.Parent.TalentTree)
+local ItemMath = require(script.Parent.ItemMath)
 
 export type Quest = { progress: number, claimed: boolean }
 export type Item = {
@@ -34,6 +35,7 @@ export type Profile = {
 	quests: { [string]: Quest },
 	talents: { [string]: number },
 	clears: { [string]: number }, -- maior dificuldade vencida em cada mundo (0 a 3)
+	best: ItemMath.Choice, -- o que o "Equipar melhor" leva em conta
 }
 
 local SaveData = {}
@@ -118,6 +120,7 @@ function SaveData.encode(profile: Profile): { [string]: any }
 		quests = quests,
 		talents = table.clone(profile.talents),
 		clears = table.clone(profile.clears),
+		best = ItemMath.choice(profile.best),
 	}
 end
 
@@ -198,6 +201,7 @@ function SaveData.decode(raw: any): Profile?
 		quests = quests,
 		talents = TalentTree.clean(raw.talents, level),
 		clears = clears,
+		best = ItemMath.choice(raw.best),
 	}
 end
 

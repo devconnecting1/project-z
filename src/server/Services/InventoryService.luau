@@ -34,6 +34,7 @@ function InventoryService.snapshot(state: State)
 	remotes.Panel:FireClient(state.player, {
 		panel = "bag",
 		items = state.inventory.items,
+		best = state.best,
 		equipped = state.inventory.equipped,
 		fragments = state.inventory.fragments,
 		gold = state.gold,
@@ -86,6 +87,14 @@ local function act(state: State, kind: string, value: any)
 	local inHub = state.zone == "hub"
 	if kind == "equip" and type(value) == "number" then
 		Inventory.equip(bag, value)
+	elseif kind == "best" then
+		state.best = ItemMath.choice(value)
+		local changed = Inventory.equipBest(bag, state.best)
+		local text = if changed == 0
+			then "Você já está com o melhor"
+			elseif changed == 1 then "1 item melhor equipado"
+			else changed .. " itens melhores equipados"
+		PlayerService.notify(state, text, "toast", 2)
 	elseif kind == "unequip" and type(value) == "string" then
 		Inventory.unequip(bag, value)
 	elseif kind == "dismantle" and type(value) == "number" then
@@ -107,7 +116,7 @@ local function act(state: State, kind: string, value: any)
 end
 
 local ACTIONS: { [string]: boolean } =
-	{ bag = true, equip = true, unequip = true, dismantle = true, upgrade = true, enchant = true }
+	{ bag = true, best = true, equip = true, unequip = true, dismantle = true, upgrade = true, enchant = true }
 
 function InventoryService.init(serverRemotes: Net.Remotes)
 	remotes = serverRemotes
