@@ -149,7 +149,7 @@ return function(test)
 		assert(level == 2 and xp == 7 and gained == 1)
 		level, xp = Leveling.add(1, 0, 10 ^ 9)
 		assert(level == 30 and xp == 0)
-		assert(Leveling.forgeCost(3) > Leveling.forgeCost(2))
+		assert(ItemMath.upgradeGold({ plus = 3 }) > ItemMath.upgradeGold({ plus = 2 }), "cada afiada custa mais")
 	end)
 
 	test("bênçãos: três diferentes, sem passar do limite", function()
