@@ -4,7 +4,7 @@
 @tipo ModuleScript
 @local ServerScriptService > Server > Services > PlayerService
 @etapa 2
-@depende Shared (Net, Signal, Config, Logic), World.Models
+@depende Shared (Net, Signal, Config, Logic), World (Models, Skins)
 @testar Levar dano de um inimigo, bloquear, aparar, correr até a energia acabar, subir de nível.
 @esperado Vida, energia, XP, ouro e recargas mudam só no servidor e aparecem na tela; a espada aparece na mão.
 ]]
@@ -24,6 +24,7 @@ local ItemMath = require(Shared.Logic.ItemMath)
 local SaveData = require(Shared.Logic.SaveData)
 local TalentTree = require(Shared.Logic.TalentTree)
 local Models = require(script.Parent.Parent.World.Models)
+local Skins = require(script.Parent.Parent.World.Skins)
 
 export type QuestState = { progress: number, claimed: boolean }
 
@@ -63,6 +64,8 @@ export type State = {
 }
 
 local PlayerService = {}
+
+local SKIN_TITLE = "Rônin da Candeia"
 
 PlayerService.states = {} :: { [Player]: State }
 PlayerService.Downed = Signal.new()
@@ -214,6 +217,10 @@ function PlayerService.addXp(state: State, amount: number)
 		state.hp = PlayerService.maxHp(state)
 		PlayerService.fx(state.zone, { type = "levelup", userId = state.player.UserId })
 		PlayerService.notify(state, "Nível " .. state.level .. "! +" .. gained .. " de talento", "banner", 2.5)
+		local character = state.player.Character
+		if character then
+			Skins.nameplate(character, state.player.DisplayName, state.level, SKIN_TITLE)
+		end
 	end
 end
 
@@ -388,6 +395,18 @@ local function onCharacter(state: State, character: Model)
 	if not humanoid or not root or state.player.Character ~= character then
 		return
 	end
+	-- o samurai do jogo no lugar do avatar; o que chegar atrasado também some
+	character:WaitForChild("Head", 5)
+	if humanoid.RigType == Enum.HumanoidRigType.R15 then
+		character:WaitForChild("LeftFoot", 5)
+	end
+	if state.player.Character ~= character then
+		return
+	end
+	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	Skins.apply(character, "ronin")
+	Skins.nameplate(character, state.player.DisplayName, state.level, SKIN_TITLE)
+	character.ChildAdded:Connect(Skins.hide)
 	humanoid.UseJumpPower = true
 	humanoid.JumpPower = 0
 	humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff

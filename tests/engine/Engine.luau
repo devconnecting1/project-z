@@ -777,8 +777,22 @@ function Engine.new(options)
 			return part
 		end
 		local root = limb("HumanoidRootPart", Vector3.new(2, 2, 1), Vector3.new(0, 0, 0))
-		limb("RightHand", Vector3.new(1, 1, 1), Vector3.new(1.5, -0.5, 0))
-		local arm = limb("RightUpperArm", Vector3.new(1, 1, 1), Vector3.new(1.5, 0.5, 0))
+		root.Transparency = 1
+		-- o corpo R15 padrão, com os tamanhos e alturas em relação à raiz
+		limb("Head", Vector3.new(1.2, 1.2, 1.2), Vector3.new(0, 1.6, 0))
+		limb("UpperTorso", Vector3.new(2, 1.6, 1), Vector3.new(0, 0.2, 0))
+		limb("LowerTorso", Vector3.new(2, 0.4, 1), Vector3.new(0, -0.8, 0))
+		limb("RightHand", Vector3.new(1, 0.3, 1), Vector3.new(1.5, -1.25, 0))
+		local arm = limb("RightUpperArm", Vector3.new(1, 1.17, 1), Vector3.new(1.5, 0.4, 0))
+		limb("RightLowerArm", Vector3.new(1, 1.05, 1), Vector3.new(1.5, -0.6, 0))
+		limb("LeftUpperArm", Vector3.new(1, 1.17, 1), Vector3.new(-1.5, 0.4, 0))
+		limb("LeftLowerArm", Vector3.new(1, 1.05, 1), Vector3.new(-1.5, -0.6, 0))
+		limb("LeftHand", Vector3.new(1, 0.3, 1), Vector3.new(-1.5, -1.25, 0))
+		for _, side in { { "Right", 0.5 }, { "Left", -0.5 } } do
+			limb(side[1] .. "UpperLeg", Vector3.new(1, 1.22, 1), Vector3.new(side[2], -1.5, 0))
+			limb(side[1] .. "LowerLeg", Vector3.new(1, 1.19, 1), Vector3.new(side[2], -2.3, 0))
+			limb(side[1] .. "Foot", Vector3.new(1, 0.3, 1), Vector3.new(side[2], -2.95, 0))
+		end
 		local motor = create("Motor6D", "RightShoulder")
 		motor.Transform = CFrame.new()
 		setParent(motor, arm)

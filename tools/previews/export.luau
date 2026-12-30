@@ -146,7 +146,16 @@ local function capture(engine, name, options)
 	end
 	for character in mine do
 		local body = character:FindFirstChild("HumanoidRootPart")
-		if body then
+		local costume = character:FindFirstChild("Visual")
+		if costume then
+			-- o samurai: cada peça na posição que a costura daria
+			for _, item in costume:GetChildren() do
+				local joint = item:FindFirstChild("Costura")
+				if joint then
+					table.insert(scene.parts, partEntry(item, joint.Part0.CFrame * joint.C0))
+				end
+			end
+		elseif body then
 			table.insert(scene.avatars, matrix(body.CFrame))
 		end
 		-- a espada é soldada na mão: calcula a posição que o Roblox daria
@@ -183,7 +192,8 @@ local function capture(engine, name, options)
 			billboard(item)
 		end
 	end
-	if viewer then
+	-- retrato: sem as telas por cima
+	if viewer and not options.clean then
 		for _, screen in viewer.PlayerGui:GetChildren() do
 			local entry = {
 				order = screen.DisplayOrder or 0,
@@ -278,6 +288,24 @@ end
 local scenes = {}
 local function shot(world, name, options)
 	table.insert(scenes, capture(world.engine, name, options))
+end
+
+-- 0. o samurai de perto, de frente e de costas
+do
+	local world = boot()
+	local player = join(world, "Lia", 101)
+	move(player, v(8, 3, -14), v(8, 3, -40))
+	world.engine.run(3)
+	local camera = world.engine.workspace.CurrentCamera
+	local root = player.Character.HumanoidRootPart
+	local function portrait(name, from, title)
+		camera.FieldOfView = 34
+		camera.CFrame = CFrame.lookAt(root.CFrame:PointToWorldSpace(from), root.Position + v(0, -0.2, 0))
+		camera.Focus = root.CFrame
+		shot(world, name, { title = title, clean = true })
+	end
+	portrait("samurai", v(4.5, 2, -10.5), "Rônin da Candeia (de frente)")
+	portrait("samurai_costas", v(-5, 4, 10), "Rônin da Candeia (de costas)")
 end
 
 -- 1. vila e painéis no computador
