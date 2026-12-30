@@ -313,7 +313,7 @@ do
 	portrait("samurai_costas", v(-5, 4, 10), "Rônin da Candeia (de costas)")
 
 	-- as poses principais: a mesma conta do jogo, aplicada junta a junta como o Roblox faria
-	local Poses = engine.require(engine.shared.Logic.Poses)
+	local Poses = world.engine.require(world.engine.shared.Logic.Poses)
 	local character = player.Character
 	local chain = {
 		{ "LowerTorso", "Root" },
