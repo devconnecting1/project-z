@@ -35,6 +35,7 @@ local token = 0
 local selected = 0
 local waitingBag = false
 local waitingTalents = false
+local waitingParty = false
 
 local function viewport(): Vector2
 	local camera = workspace.CurrentCamera
@@ -258,15 +259,23 @@ local function character()
 		button.Text = label .. ": " .. (if settings[key] then "ligado" else "desligado")
 	end
 	local points = number("TalentPoints")
-	Widgets.button(if points > 0 then "Talentos (" .. points .. " para gastar)" else "Talentos", {
+	Widgets.button(if points > 0 then "Talentos (" .. points .. ")" else "Talentos", {
 		Position = UDim2.fromOffset(40, 228),
-		Size = UDim2.new(1, -80, 0, 44),
+		Size = UDim2.fromOffset(174, 44),
 		BackgroundColor3 = if points > 0 then Theme.purple else Theme.raised,
 		Parent = panel,
 	}, function()
 		waitingTalents = true
 		remotes.Ui:FireServer("talents")
 	end)
+	Widgets.button(
+		"Grupo",
+		{ Position = UDim2.fromOffset(226, 228), Size = UDim2.fromOffset(174, 44), Parent = panel },
+		function()
+			waitingParty = true
+			remotes.Ui:FireServer("party")
+		end
+	)
 	toggle("Som", "sound", 282)
 	toggle("Tremor da câmera", "shake", 330)
 	if player:GetAttribute("Zone") ~= "hub" then
@@ -577,8 +586,112 @@ local function renderTalents(data: Tree)
 	end
 end
 
+-- grupo ---------------------------------------------------------------------
+type PartyData = {
+	members: { { userId: number, name: string, leader: boolean } },
+	others: { { userId: number, name: string, free: boolean } },
+	canInvite: boolean,
+}
+
+local function renderParty(data: PartyData)
+	local panel = open("party", 440, 470, "Grupo", true)
+	local y = 56
+	local function line(value: string, color: Color3): TextLabel
+		return Widgets.label(value, 16, color, Theme.body, {
+			Position = UDim2.fromOffset(20, y),
+			Size = UDim2.fromOffset(260, 34),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = panel,
+		})
+	end
+	if #data.members == 0 then
+		line("Você está sozinho.", Theme.muted)
+		y += 36
+	end
+	for _, member in data.members do
+		line(member.name .. (if member.leader then " · líder" else ""), if member.leader then Theme.gold else Theme.cream)
+		y += 36
+	end
+	if #data.members > 0 then
+		Widgets.button(
+			"Sair do grupo",
+			{ Position = UDim2.fromOffset(270, y), Size = UDim2.fromOffset(150, 32), TextSize = 15, Parent = panel },
+			function()
+				remotes.Ui:FireServer("leaveParty")
+			end
+		)
+		y += 40
+	end
+	text(panel, "Na vila agora", y + 6, 22, Theme.gold, 16)
+	y += 34
+	if #data.others == 0 then
+		line("Ninguém mais por aqui.", Theme.muted)
+	end
+	for _, other in data.others do
+		if y > 380 then
+			break
+		end
+		line(other.name, Theme.cream)
+		if other.free and data.canInvite then
+			local invite = Widgets.button(
+				"Convidar",
+				{ Position = UDim2.fromOffset(300, y), Size = UDim2.fromOffset(120, 32), TextSize = 15, Parent = panel },
+				function()
+					remotes.Ui:FireServer("invite", other.userId)
+				end
+			)
+			invite.Name = "Convidar_" .. other.userId
+		end
+		y += 36
+	end
+	text(panel, "O líder no círculo do portal leva o grupo todo.", 428, 28, Theme.muted, 14)
+end
+
+-- um aviso à parte: não fecha o que estiver aberto
+local function showInvite(data: { from: number, name: string, seconds: number })
+	local old = gui:FindFirstChild("Convite")
+	if old then
+		old:Destroy()
+	end
+	local popup = Widgets.panel({
+		Name = "Convite",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 70),
+		Size = UDim2.fromOffset(340, 104),
+		ZIndex = 20,
+		Parent = gui,
+	})
+	Widgets.label(data.name .. " te chamou para o grupo", 17, Theme.cream, Theme.title, {
+		Position = UDim2.fromOffset(10, 8),
+		Size = UDim2.new(1, -20, 0, 40),
+		ZIndex = 21,
+		Parent = popup,
+	})
+	local function answer(kind: string)
+		remotes.Ui:FireServer(kind, data.from)
+		popup:Destroy()
+	end
+	Widgets.button(
+		"Aceitar",
+		{ Position = UDim2.fromOffset(20, 56), Size = UDim2.fromOffset(140, 36), ZIndex = 21, Parent = popup },
+		function()
+			answer("accept")
+		end
+	)
+	Widgets.button(
+		"Recusar",
+		{ Position = UDim2.fromOffset(180, 56), Size = UDim2.fromOffset(140, 36), ZIndex = 21, Parent = popup },
+		function()
+			answer("decline")
+		end
+	)
+	task.delay(data.seconds, function()
+		popup:Destroy()
+	end)
+end
+
 function PanelController.toggleBag()
-	if currentName == "bag" or currentName == "character" or currentName == "talents" then
+	if currentName == "bag" or currentName == "character" or currentName == "talents" or currentName == "party" then
 		PanelController.close()
 	elseif currentName ~= "offer" and currentName ~= "summary" then
 		waitingBag = true
@@ -701,13 +814,26 @@ function PanelController.start(serverRemotes: Net.Remotes, shared: { sound: bool
 				waitingTalents = false
 				renderTalents(data)
 			end
+		elseif data.panel == "party" then
+			if waitingParty or currentName == "party" then
+				waitingParty = false
+				renderParty(data)
+			end
+		elseif data.panel == "invite" then
+			showInvite(data)
 		elseif data.panel == "quests" then
 			quests(data)
 		end
 	end)
 	-- mudou de zona (portal ou volta): fecha painéis da vila
 	player:GetAttributeChangedSignal("Zone"):Connect(function()
-		if currentName == "forge" or currentName == "quests" or currentName == "bag" or currentName == "talents" then
+		if
+			currentName == "forge"
+			or currentName == "quests"
+			or currentName == "bag"
+			or currentName == "talents"
+			or currentName == "party"
+		then
 			PanelController.close()
 		end
 	end)

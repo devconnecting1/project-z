@@ -216,6 +216,7 @@ local function boot(options)
 		DungeonService = engine.require(engine.server.Services.DungeonService),
 		InventoryService = engine.require(engine.server.Services.InventoryService),
 		ItemRoller = engine.require(engine.shared.Logic.ItemRoller),
+		PartyService = engine.require(engine.server.Services.PartyService),
 	}
 end
 
@@ -332,6 +333,38 @@ do
 	prompt(world, "Afiar espada").Triggered:Fire(player)
 	world.engine.run(0.5)
 	shot(world, "ferreiro", { title = "Ferreiro" })
+end
+
+-- grupo: um amigo chama, ela aceita e abre a tela do grupo
+do
+	local world = boot()
+	local player = join(world, "Lia", 101)
+	local friend = world.engine.addPlayer("Caio", 202, false)
+	world.engine.run(1)
+	zoom(world, 4)
+	move(player, v(16, 3, -22), v(34, 3, -30))
+	move(friend, v(22, 3, -26), v(16, 3, -22))
+	world.PartyService.invite(world.PlayerService.get(friend), 101)
+	world.engine.run(0.5)
+	local ui = world.engine.game:GetService("ReplicatedStorage").EclipseRemotes.Ui
+	shot(world, "convite", { title = "Convite para o grupo" })
+	ui:FireServer("accept", 202)
+	world.engine.run(0.5)
+	ui:FireServer("party")
+	key(world, "Tab")
+	world.engine.run(0.3)
+	local function press(root, prefix)
+		for _, item in root:GetDescendants() do
+			if item:IsA("GuiButton") and string.sub(item.Text or "", 1, #prefix) == prefix then
+				item.Activated:Fire()
+				break
+			end
+		end
+		world.engine.run(0.4)
+	end
+	press(panel(player, "bag"), "Personagem")
+	press(panel(player, "character"), "Grupo")
+	shot(world, "grupo", { title = "Grupo: aliados e quem chamar" })
 end
 
 -- 2. masmorra, bênçãos, chefe e o mapa visto de cima

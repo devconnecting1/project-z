@@ -42,6 +42,9 @@ local objectiveLabel: TextLabel
 local bannerLabel: TextLabel
 local toastList: Frame
 local portalLabel: TextLabel
+local allyList: Frame
+local allyRows: { [number]: { frame: Frame, bar: Widgets.Bar } } = {}
+local allyClock = 0
 local damageFlash: Frame
 local downedFrame: Frame
 local downedLabel: TextLabel
@@ -77,6 +80,51 @@ local function refresh()
 	goldLabel.Text = tostring(attr("Gold"))
 	crystalLabel.Text = tostring(attr("Crystals"))
 	downedFrame.Visible = player:GetAttribute("Downed") == true
+end
+
+-- quem é do grupo, ou está na mesma masmorra, aparece com a barra de vida
+local function updateAllies()
+	local party = attr("Party")
+	local zone = player:GetAttribute("Zone")
+	local seen: { [number]: boolean } = {}
+	for _, other in Players:GetPlayers() do
+		local grouped = party ~= 0 and other:GetAttribute("Party") == party
+		local together = zone ~= "hub" and other:GetAttribute("Zone") == zone
+		if other ~= player and (grouped or together) then
+			local id = other.UserId
+			seen[id] = true
+			local row = allyRows[id]
+			if not row then
+				local frame = Widgets.frame({
+					Name = "Aliado_" .. id,
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, 0, 0, 30),
+					Parent = allyList,
+				})
+				Widgets.label(other.DisplayName, 13, Theme.cream, Theme.bold, {
+					Size = UDim2.new(1, 0, 0, 16),
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextStrokeTransparency = 0.4,
+					Parent = frame,
+				})
+				local bar =
+					Widgets.bar(Theme.hp, { Size = UDim2.new(1, 0, 0, 10), Position = UDim2.fromOffset(0, 18), Parent = frame })
+				row = { frame = frame, bar = bar }
+				allyRows[id] = row
+			end
+			local shown = row :: { frame: Frame, bar: Widgets.Bar }
+			local hp, maxHp = other:GetAttribute("HP"), other:GetAttribute("MaxHP")
+			if type(hp) == "number" and type(maxHp) == "number" then
+				shown.bar.set(hp / math.max(1, maxHp), "")
+			end
+		end
+	end
+	for id, row in allyRows do
+		if not seen[id] then
+			row.frame:Destroy()
+			allyRows[id] = nil
+		end
+	end
 end
 
 function HudController.flash()
@@ -334,6 +382,17 @@ function HudController.start()
 	toastLayout.Padding = UDim.new(0, 6)
 	toastLayout.Parent = toastList
 
+	allyList = Widgets.frame({
+		Name = "Grupo",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(12, 240),
+		Size = UDim2.fromOffset(150, 140),
+		Parent = root,
+	})
+	local allyLayout = Instance.new("UIListLayout")
+	allyLayout.Padding = UDim.new(0, 4)
+	allyLayout.Parent = allyList
+
 	downedFrame = Widgets.frame({
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.fromRGB(70, 10, 20),
@@ -382,7 +441,12 @@ function HudController.start()
 		task.spawn(addEnemyBar, instance)
 	end
 
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt: number)
+		allyClock += dt
+		if allyClock >= 0.2 then
+			allyClock = 0
+			updateAllies()
+		end
 		local now = workspace:GetServerTimeNow()
 		for _, item in cooldowns do
 			item.update(attr(item.ready) - now, item.total())
