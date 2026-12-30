@@ -173,7 +173,12 @@ end
 local function addEnemyBar(instance: Instance)
 	local model = instance :: Model
 	local root = model.PrimaryPart or model:WaitForChild("HumanoidRootPart", 5) :: BasePart?
-	if not root or model:GetAttribute("Boss") == true or model:GetAttribute("Kind") == "cipoal" then
+	if
+		not root
+		or model:GetAttribute("Boss") == true
+		or model:GetAttribute("Kind") == "cipoal"
+		or model:GetAttribute("Kind") == "entulho"
+	then
 		return
 	end
 	local billboard = Instance.new("BillboardGui")

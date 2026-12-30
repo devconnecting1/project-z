@@ -22,6 +22,28 @@ return function(test)
 	local TalentTree = engine.require(Logic.TalentTree)
 	local TalentConfig = engine.require(engine.shared.Config.TalentConfig)
 	local Party = engine.require(Logic.Party)
+	local DungeonConfig = engine.require(engine.shared.Config.DungeonConfig)
+	local EnemyConfig = engine.require(engine.shared.Config.EnemyConfig)
+
+	test("mundos: todo portal existe, e cada mundo gera a sua masmorra", function()
+		for id, portal in DungeonConfig.Portals do
+			assert(DungeonConfig.Worlds[portal.world] and DungeonConfig.Difficulties[portal.difficulty], "portal " .. id)
+		end
+		for id, world in DungeonConfig.Worlds do
+			for seed = 1, 30 do
+				local layout = DungeonLayout.generate(seed, id)
+				assert(layout.world == id)
+				for _, room in layout.rooms do
+					for _, spawn in room.enemies do
+						assert(EnemyConfig[spawn.kind], "inimigo " .. spawn.kind)
+					end
+				end
+			end
+			local boss = EnemyConfig[world.boss]
+			assert(boss.boss and EnemyConfig[boss.summon], "chefe de " .. id)
+			assert(EnemyConfig[world.miniboss].miniBoss and EnemyConfig[world.barrier].passive, "sala de " .. id)
+		end
+	end)
 
 	test("grupo: convite vale por um tempo, limite de 4 e saída do líder", function()
 		local book = Party.new(4, 20)

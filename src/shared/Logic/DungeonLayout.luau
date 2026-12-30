@@ -22,7 +22,7 @@ export type Room = {
 	obstacles: { Obstacle },
 	event: string?,
 }
-export type Layout = { seed: number, rooms: { Room }, byId: { [string]: Room }, side: number }
+export type Layout = { seed: number, world: string, rooms: { Room }, byId: { [string]: Room }, side: number }
 
 local DungeonLayout = {}
 
@@ -108,7 +108,8 @@ local function link(a: Room, b: Room)
 	table.insert(b.links, a.id)
 end
 
-function DungeonLayout.generate(seed: number): Layout
+function DungeonLayout.generate(seed: number, worldId: string?): Layout
+	local world = DungeonConfig.Worlds[worldId or "floresta"]
 	local random = DungeonLayout.random(seed)
 	local side = if random() < 0.5 then -1 else 1
 	local rooms: { Room } = {}
@@ -140,16 +141,16 @@ function DungeonLayout.generate(seed: number): Layout
 
 	local taken: { { x: number, z: number } } = {}
 	grove.obstacles = obstacles(random, taken, 3 + math.floor(random() * 3))
-	grove.enemies = group(random, DungeonConfig.CombatA, taken)
+	grove.enemies = group(random, world.combatA, taken)
 	taken = {}
 	glade.obstacles = obstacles(random, taken, 3 + math.floor(random() * 3))
-	glade.enemies = group(random, DungeonConfig.CombatB, taken)
-	guardian.enemies = { { kind = "cavaleiro", x = 0, z = -10 } }
-	boss.enemies = { { kind = "maeraiz", x = 0, z = -16 } }
+	glade.enemies = group(random, world.combatB, taken)
+	guardian.enemies = { { kind = world.miniboss, x = 0, z = -10 } }
+	boss.enemies = { { kind = world.boss, x = 0, z = -16 } }
 	treasure.event = if random() < 0.5 then "altar" else "chest"
 	secret.event = "chest"
 
-	return { seed = seed, rooms = rooms, byId = byId, side = side }
+	return { seed = seed, world = world.id, rooms = rooms, byId = byId, side = side }
 end
 
 return DungeonLayout

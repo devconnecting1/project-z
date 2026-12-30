@@ -5,7 +5,7 @@
 @local ServerScriptService > Server > Services > DungeonService
 @etapa 3
 @depende PlayerService, PartyService, EnemyService, World.DungeonBuilder, Logic (DungeonLayout, UpgradeRoller), Config (Dungeon, Upgrade)
-@testar Ficar no círculo de um portal, limpar as salas, escolher bênçãos, derrotar a Mãe-Raiz.
+@testar Ficar no círculo de um portal, limpar as salas, escolher bênçãos, derrotar o chefe do mundo.
 @esperado Grupo entra junto, portões fecham no combate, recompensa individual, volta para a vila no fim.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,6 +30,7 @@ type Run = {
 	zone: string,
 	slot: number,
 	difficulty: DungeonConfig.Difficulty,
+	world: DungeonConfig.World,
 	layout: DungeonLayout.Layout,
 	built: DungeonBuilder.Built,
 	members: { [State]: Earned },
@@ -143,12 +144,14 @@ local function freeSlot(): number?
 	return nil
 end
 
-function DungeonService.start(party: { State }, difficultyId: string): boolean
-	local difficulty = DungeonConfig.Difficulties[difficultyId]
-	local slot = freeSlot()
-	if not difficulty or #party == 0 then
+function DungeonService.start(party: { State }, portalId: string): boolean
+	local portal = DungeonConfig.Portals[portalId]
+	if not portal or #party == 0 then
 		return false
 	end
+	local difficulty = DungeonConfig.Difficulties[portal.difficulty]
+	local world = DungeonConfig.Worlds[portal.world]
+	local slot = freeSlot()
 	if not slot then
 		for _, state in party do
 			PlayerService.notify(state, "Todas as masmorras estão ocupadas. Tente em instantes.", "banner", 4)
@@ -156,12 +159,13 @@ function DungeonService.start(party: { State }, difficultyId: string): boolean
 		return false
 	end
 	local zone = "d" .. slot
-	local layout = DungeonLayout.generate(random:NextInteger(1, 1000000))
+	local layout = DungeonLayout.generate(random:NextInteger(1, 1000000), world.id)
 	local built = DungeonBuilder.build(layout, Vector3.new(1200 + (slot - 1) * DungeonConfig.SlotSpacing, 0, 0))
 	local run: Run = {
 		zone = zone,
 		slot = slot,
 		difficulty = difficulty,
+		world = world,
 		layout = layout,
 		built = built,
 		members = {},
@@ -180,7 +184,7 @@ function DungeonService.start(party: { State }, difficultyId: string): boolean
 		if gate.secret then
 			-- a parede de cipós no lugar do portão
 			local at = Vector3.new(gate.position.X, 0, gate.position.Z)
-			local wall = EnemyService.spawn("cipoal", at, zone, "segredo")
+			local wall = EnemyService.spawn(world.barrier, at, zone, "segredo")
 			if wall and gate.alongX then
 				wall.model:PivotTo(wall.model:GetPivot() * CFrame.Angles(0, math.pi / 2, 0))
 			end
@@ -214,7 +218,7 @@ function DungeonService.start(party: { State }, difficultyId: string): boolean
 			local gold = math.floor(random:NextInteger(chest.goldMin, chest.goldMax) * difficulty.reward)
 			local crystals = if random:NextNumber() < chest.crystalChance then 1 else 0
 			give(run, state, gold, 0, crystals)
-			InventoryService.loot(state, "chest", run.difficulty.id)
+			InventoryService.loot(state, "chest", run.difficulty.id, run.world.itemBonus)
 			PlayerService.heal(state, PlayerService.maxHp(state) * chest.heal)
 			PlayerService.sync(state)
 			PlayerService.notify(
@@ -253,8 +257,8 @@ function DungeonService.start(party: { State }, difficultyId: string): boolean
 	end
 	openChest(DungeonBuilder.chest(built.folder, built.centers.segredo))
 
-	banner(run, "Floresta Esquecida · " .. difficulty.name, 3.5)
-	objective(run, "Avance pela floresta")
+	banner(run, world.name .. " · " .. difficulty.name, 3.5)
+	objective(run, world.goal)
 	return true
 end
 
@@ -286,6 +290,7 @@ local function summary(run: Run, victory: boolean)
 		remotes.Summary:FireClient(state.player, {
 			victory = victory,
 			difficulty = run.difficulty.name,
+			world = run.world.name,
 			seconds = seconds,
 			gold = earned.gold,
 			xp = earned.xp,
@@ -308,7 +313,7 @@ local function finish(run: Run, victory: boolean)
 			give(run, state, math.floor(80 * run.difficulty.reward), math.floor(120 * run.difficulty.reward), 1)
 		end
 	end
-	objective(run, if victory then "A Mãe-Raiz caiu!" else "A floresta venceu desta vez")
+	objective(run, if victory then run.world.victory else run.world.defeat)
 	summary(run, victory)
 	run.closeAt = now() + (if victory then DungeonConfig.ReturnSeconds else 8)
 end
@@ -373,11 +378,14 @@ local function setRoomGates(run: Run, roomId: string, closed: boolean)
 	end
 end
 
-local ROOM_HINTS: { [string]: string } = {
-	combat = "Derrote os inimigos",
-	miniboss = "Derrote o Cavaleiro Musgoso",
-	boss = "Derrote a Mãe-Raiz",
-}
+local function hint(world: DungeonConfig.World, kind: string): string
+	if kind == "miniboss" then
+		return world.minibossHint
+	elseif kind == "boss" then
+		return world.bossHint
+	end
+	return if kind == "combat" then "Derrote os inimigos" else ""
+end
 
 local function activate(run: Run, room: DungeonLayout.Room)
 	run.status[room.id] = "active"
@@ -392,9 +400,9 @@ local function activate(run: Run, room: DungeonLayout.Room)
 		end
 	end
 	roomEnemies(run, room)
-	objective(run, ROOM_HINTS[room.kind] or "")
+	objective(run, hint(run.world, room.kind))
 	if room.kind == "boss" then
-		banner(run, "Mãe-Raiz", 3)
+		banner(run, run.world.bossTitle, 3)
 	end
 end
 
@@ -522,6 +530,20 @@ local function withGroups(standing: { State }): { State }
 	return party
 end
 
+-- quem ainda não tem nível para o mundo fica na vila, avisado
+local function ready(standing: { State }, portalId: string): { State }
+	local world = DungeonConfig.Worlds[DungeonConfig.Portals[portalId].world]
+	local list: { State } = {}
+	for _, state in standing do
+		if state.level >= world.level then
+			table.insert(list, state)
+		else
+			PlayerService.notify(state, world.name .. ": precisa do nível " .. world.level, "portal", 0.6)
+		end
+	end
+	return list
+end
+
 local function stepPortals(time: number)
 	for id, pad in portals do
 		local standing: { State } = {}
@@ -535,7 +557,7 @@ local function stepPortals(time: number)
 			return a.player.UserId < b.player.UserId
 		end)
 		-- o líder no círculo leva o grupo inteiro; o grupo tem a preferência das vagas
-		standing = withGroups(standing)
+		standing = ready(withGroups(standing), id)
 		if #standing == 0 then
 			countdown[id] = nil
 		else
@@ -601,7 +623,7 @@ function DungeonService.init(serverRemotes: Net.Remotes, hubPortals: { [string]:
 	EnemyService.Died:Connect(function(enemy: EnemyService.Enemy)
 		local run = runs[enemy.zone]
 		if not run or enemy.def.passive then
-			if run and enemy.kind == "cipoal" then
+			if run and enemy.kind == run.world.barrier then
 				banner(run, "Passagem secreta!", 2.5)
 			end
 			return
@@ -623,7 +645,7 @@ function DungeonService.init(serverRemotes: Net.Remotes, hubPortals: { [string]:
 			)
 			-- cada um recebe o próprio item
 			local source = if enemy.def.boss then "boss" elseif enemy.def.miniBoss then "miniboss" else "enemy"
-			InventoryService.loot(state, source, run.difficulty.id)
+			InventoryService.loot(state, source, run.difficulty.id, run.world.itemBonus)
 		end
 	end)
 	local limiter = RateLimiter.new(5, 10, os.clock)

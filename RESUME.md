@@ -1,6 +1,6 @@
 # Onde o trabalho está
 
-**Branch base:** `eclipse-dungeon` (etapas 1 a 4 e 7 juntadas). **Trabalho atual:** `eclipse/grupo` (etapa 5).
+**Branch base:** `eclipse-dungeon` (etapas 1 a 4 e 7 juntadas). **Trabalho atual:** `eclipse/grupo` (PR 161) e, por cima, `eclipse/minas` (mundo 2).
 
 ## Feito
 - Etapa 1: `docs/GDD.md`, `docs/ARQUITETURA.md`.

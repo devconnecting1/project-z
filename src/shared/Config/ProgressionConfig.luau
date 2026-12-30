@@ -40,6 +40,26 @@ local quests: { Quest } = {
 		xp = 120,
 		crystals = 2,
 	},
+	{
+		id = "desentulhar",
+		name = "Turno Encerrado",
+		desc = "Derrote 12 Mineiros Ocos nas Minas.",
+		target = "mineiro",
+		count = 12,
+		gold = 180,
+		xp = 220,
+		crystals = 1,
+	},
+	{
+		id = "calar_colosso",
+		name = "Quebrar o Colosso",
+		desc = "Derrote o Colosso de Cristal.",
+		target = "colosso",
+		count = 1,
+		gold = 320,
+		xp = 340,
+		crystals = 4,
+	},
 }
 
 return {

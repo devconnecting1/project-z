@@ -34,11 +34,29 @@ Gerado por `node tools/gen-docs.mjs`; não edite à mão.
 @local ReplicatedStorage > Shared > Config > DungeonConfig
 @etapa 3
 @depende (nada)
-@testar Entrar pelos dois portais e comparar Normal e Sombrio.
+@testar Entrar por cada portal; comparar Normal e Sombrio; nas Minas, com menos de 5 de nível.
 @esperado Grupos de inimigos, armadilhas, baú, altar, reviver e dificuldades seguem estes valores.
 ]]
 export type Difficulty = { id: string, name: string, hp: number, damage: number, reward: number }
 export type Spawn = { [string]: number }
+export type World = {
+	id: string,
+	name: string,
+	level: number, -- nível mínimo para entrar
+	itemBonus: number, -- os itens caem alguns níveis acima
+	combatA: { Spawn },
+	combatB: { Spawn },
+	miniboss: string,
+	boss: string,
+	barrier: string, -- o que fecha a passagem secreta
+	goal: string,
+	minibossHint: string,
+	bossHint: string,
+	bossTitle: string,
+	victory: string,
+	defeat: string,
+}
+export type Portal = { world: string, difficulty: string }
 
 local difficulties: { [string]: Difficulty } = {
 	normal = { id = "normal", name = "Normal", hp = 1, damage = 1, reward = 1 },
@@ -57,7 +75,62 @@ local combatB: { Spawn } = {
 	{ cipo = 4, gosma = 1 },
 }
 
+local worlds: { [string]: World } = {
+	floresta = {
+		id = "floresta",
+		name = "Floresta Esquecida",
+		level = 1,
+		itemBonus = 0,
+		combatA = combatA,
+		combatB = combatB,
+		miniboss = "cavaleiro",
+		boss = "maeraiz",
+		barrier = "cipoal",
+		goal = "Avance pela floresta",
+		minibossHint = "Derrote o Cavaleiro Musgoso",
+		bossHint = "Derrote a Mãe-Raiz",
+		bossTitle = "Mãe-Raiz",
+		victory = "A Mãe-Raiz caiu!",
+		defeat = "A floresta venceu desta vez",
+	},
+	minas = {
+		id = "minas",
+		name = "Minas Abandonadas",
+		level = 5,
+		itemBonus = 3,
+		combatA = {
+			{ mineiro = 3, atirador = 1 },
+			{ mineiro = 2, besouro = 1, atirador = 1 },
+			{ mineiro = 2, besouro = 2 },
+		},
+		combatB = {
+			{ mineiro = 3, atirador = 2 },
+			{ besouro = 2, atirador = 2 },
+			{ mineiro = 4, besouro = 1 },
+		},
+		miniboss = "capataz",
+		boss = "colosso",
+		barrier = "entulho",
+		goal = "Desça pelos túneis",
+		minibossHint = "Derrote o Capataz de Ferro",
+		bossHint = "Derrote o Colosso de Cristal",
+		bossTitle = "Colosso de Cristal",
+		victory = "O Colosso se despedaçou!",
+		defeat = "As minas venceram desta vez",
+	},
+}
+
+-- cada círculo na vila leva a um mundo numa dificuldade
+local portals: { [string]: Portal } = {
+	normal = { world = "floresta", difficulty = "normal" },
+	sombrio = { world = "floresta", difficulty = "sombrio" },
+	minas = { world = "minas", difficulty = "normal" },
+	minas_sombrio = { world = "minas", difficulty = "sombrio" },
+}
+
 return {
+	Worlds = worlds,
+	Portals = portals,
 	Difficulties = difficulties,
 	PartyHpPerExtra = 0.6,
 	PartyDamagePerExtra = 0.1,
@@ -67,8 +140,6 @@ return {
 	CellSize = 66,
 	Slots = 6,
 	SlotSpacing = 900,
-	CombatA = combatA,
-	CombatB = combatB,
 	Trap = { damage = 14, period = 3.0, warn = 0.8, up = 0.5 },
 	Chest = { goldMin = 35, goldMax = 70, crystalChance = 0.25, heal = 0.35 },
 	Altar = { hpCost = 0.25 },
@@ -79,7 +150,7 @@ return {
 ```
 
 5. **Dependências:** (nada)
-6. **Como testar:** Entrar pelos dois portais e comparar Normal e Sombrio.
+6. **Como testar:** Entrar por cada portal; comparar Normal e Sombrio; nas Minas, com menos de 5 de nível.
 7. **Resultado esperado:** Grupos de inimigos, armadilhas, baú, altar, reviver e dificuldades seguem estes valores.
 
 ---
@@ -99,7 +170,7 @@ return {
 @local ReplicatedStorage > Shared > Config > EnemyConfig
 @etapa 3
 @depende (nada)
-@testar Entrar na Floresta Esquecida e lutar contra cada tipo.
+@testar Entrar na Floresta Esquecida e nas Minas Abandonadas e lutar contra cada tipo.
 @esperado Vida, dano, velocidade, alcance e recompensa de cada inimigo vêm daqui.
 ]]
 export type EnemyDef = {
@@ -121,6 +192,10 @@ export type EnemyDef = {
 	projectileSpeed: number?,
 	splitInto: string?,
 	splitCount: number?,
+	-- chefe: quem ele chama e o que avisa
+	summon: string?,
+	summonText: string?,
+	enrageText: string?,
 	boss: boolean?,
 	miniBoss: boolean?,
 	passive: boolean?,
@@ -223,6 +298,109 @@ local Enemies: { [string]: EnemyDef } = {
 		gold = 180,
 		crystals = 3,
 		boss = true,
+		summon = "cipo",
+		summonText = "A Mãe-Raiz chama os brotos!",
+		enrageText = "A Mãe-Raiz desperta de vez!",
+	},
+	mineiro = {
+		id = "mineiro",
+		name = "Mineiro Oco",
+		behavior = "melee",
+		hp = 74,
+		damage = 14,
+		speed = 11,
+		radius = 1.6,
+		detect = 48,
+		attackRange = 4.5,
+		windup = 0.6,
+		recover = 0.8,
+		xp = 22,
+		gold = 9,
+	},
+	atirador = {
+		id = "atirador",
+		name = "Atirador de Cristal",
+		behavior = "archer",
+		hp = 54,
+		damage = 13,
+		speed = 9,
+		radius = 1.6,
+		detect = 60,
+		attackRange = 34,
+		windup = 0.9,
+		recover = 1.4,
+		xp = 24,
+		gold = 11,
+		keepAway = 16,
+		projectileSpeed = 54,
+	},
+	besouro = {
+		id = "besouro",
+		name = "Besouro de Cristal",
+		behavior = "slime",
+		hp = 92,
+		damage = 16,
+		speed = 9,
+		radius = 2.2,
+		detect = 42,
+		attackRange = 4,
+		windup = 0.55,
+		recover = 0.9,
+		xp = 26,
+		gold = 10,
+		splitInto = "caco",
+		splitCount = 2,
+	},
+	caco = {
+		id = "caco",
+		name = "Caco Vivo",
+		behavior = "slime",
+		hp = 28,
+		damage = 9,
+		speed = 13,
+		radius = 1.2,
+		detect = 60,
+		attackRange = 2.5,
+		windup = 0.4,
+		recover = 0.8,
+		xp = 6,
+		gold = 3,
+	},
+	capataz = {
+		id = "capataz",
+		name = "Capataz de Ferro",
+		behavior = "knight",
+		hp = 620,
+		damage = 25,
+		speed = 10,
+		radius = 2.4,
+		detect = 70,
+		attackRange = 6,
+		windup = 0.65,
+		recover = 1.0,
+		xp = 170,
+		gold = 110,
+		miniBoss = true,
+	},
+	colosso = {
+		id = "colosso",
+		name = "Colosso de Cristal",
+		behavior = "rootmother",
+		hp = 2000,
+		damage = 28,
+		speed = 0,
+		radius = 5.5,
+		detect = 90,
+		attackRange = 11,
+		windup = 0.9,
+		recover = 1.3,
+		xp = 620,
+		gold = 340,
+		crystals = 5,
+		boss = true,
+		summon = "caco",
+		summonText = "O Colosso solta cacos vivos!",
+		enrageText = "O Colosso racha e acelera!",
 	},
 	espantalho = {
 		id = "espantalho",
@@ -256,13 +434,29 @@ local Enemies: { [string]: EnemyDef } = {
 		gold = 0,
 		passive = true,
 	},
+	entulho = {
+		id = "entulho",
+		name = "Entulho Rachado",
+		behavior = "dummy",
+		hp = 60,
+		damage = 0,
+		speed = 0,
+		radius = 5,
+		detect = 0,
+		attackRange = 0,
+		windup = 1,
+		recover = 1,
+		xp = 0,
+		gold = 0,
+		passive = true,
+	},
 }
 
 return Enemies
 ```
 
 5. **Dependências:** (nada)
-6. **Como testar:** Entrar na Floresta Esquecida e lutar contra cada tipo.
+6. **Como testar:** Entrar na Floresta Esquecida e nas Minas Abandonadas e lutar contra cada tipo.
 7. **Resultado esperado:** Vida, dano, velocidade, alcance e recompensa de cada inimigo vêm daqui.
 
 ---
@@ -410,7 +604,7 @@ export type Room = {
 	obstacles: { Obstacle },
 	event: string?,
 }
-export type Layout = { seed: number, rooms: { Room }, byId: { [string]: Room }, side: number }
+export type Layout = { seed: number, world: string, rooms: { Room }, byId: { [string]: Room }, side: number }
 
 local DungeonLayout = {}
 
@@ -496,7 +690,8 @@ local function link(a: Room, b: Room)
 	table.insert(b.links, a.id)
 end
 
-function DungeonLayout.generate(seed: number): Layout
+function DungeonLayout.generate(seed: number, worldId: string?): Layout
+	local world = DungeonConfig.Worlds[worldId or "floresta"]
 	local random = DungeonLayout.random(seed)
 	local side = if random() < 0.5 then -1 else 1
 	local rooms: { Room } = {}
@@ -528,16 +723,16 @@ function DungeonLayout.generate(seed: number): Layout
 
 	local taken: { { x: number, z: number } } = {}
 	grove.obstacles = obstacles(random, taken, 3 + math.floor(random() * 3))
-	grove.enemies = group(random, DungeonConfig.CombatA, taken)
+	grove.enemies = group(random, world.combatA, taken)
 	taken = {}
 	glade.obstacles = obstacles(random, taken, 3 + math.floor(random() * 3))
-	glade.enemies = group(random, DungeonConfig.CombatB, taken)
-	guardian.enemies = { { kind = "cavaleiro", x = 0, z = -10 } }
-	boss.enemies = { { kind = "maeraiz", x = 0, z = -16 } }
+	glade.enemies = group(random, world.combatB, taken)
+	guardian.enemies = { { kind = world.miniboss, x = 0, z = -10 } }
+	boss.enemies = { { kind = world.boss, x = 0, z = -16 } }
 	treasure.event = if random() < 0.5 then "altar" else "chest"
 	secret.event = "chest"
 
-	return { seed = seed, rooms = rooms, byId = byId, side = side }
+	return { seed = seed, world = world.id, rooms = rooms, byId = byId, side = side }
 end
 
 return DungeonLayout
@@ -862,7 +1057,7 @@ return Melee
 @local ServerScriptService > Server > Behaviors > RootMother
 @etapa 3
 @depende Logic.Geometry
-@testar Chefe: sair dos círculos, desviar da linha de espinhos; na fase 2, ficar perto do tronco no anel.
+@testar Mãe-Raiz e Colosso: sair dos círculos, desviar da linha de espinhos; na fase 2, ficar perto do tronco no anel.
 @esperado Três ataques com aviso, brotos em 66% e 33% da vida, fase 2 mais rápida com o anel.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -878,9 +1073,16 @@ local function sprout(enemy: any, api: any)
 	local ground = enemy.data.ground
 	for index, offset in { Vector3.new(-12, 0, 8), Vector3.new(12, 0, 8), Vector3.new(0, 0, 14) } do
 		local at = enemy.root.Position + offset
-		api.spawn("cipo", Vector3.new(at.X, ground, at.Z), enemy.zone, enemy.room, enemy.data.hpMult, enemy.data.damageMult)
+		api.spawn(
+			enemy.def.summon,
+			Vector3.new(at.X, ground, at.Z),
+			enemy.zone,
+			enemy.room,
+			enemy.data.hpMult,
+			enemy.data.damageMult
+		)
 		if index == 1 then
-			api.message(enemy.zone, "A Mãe-Raiz chama os brotos!")
+			api.message(enemy.zone, enemy.def.summonText)
 		end
 	end
 end
@@ -901,7 +1103,7 @@ function RootMother.step(enemy: any, api: any, now: number)
 	if phase2 and not enemy.data.phase2 then
 		enemy.data.phase2 = true
 		enemy.model:SetAttribute("Phase", 2)
-		api.message(enemy.zone, "A Mãe-Raiz desperta de vez!")
+		api.message(enemy.zone, enemy.def.enrageText)
 	end
 	for index, threshold in { 0.66, 0.33 } do
 		if ratio <= threshold and not enemy.data["sprout" .. index] then
@@ -966,7 +1168,7 @@ return RootMother
 ```
 
 5. **Dependências:** Logic.Geometry
-6. **Como testar:** Chefe: sair dos círculos, desviar da linha de espinhos; na fase 2, ficar perto do tronco no anel.
+6. **Como testar:** Mãe-Raiz e Colosso: sair dos círculos, desviar da linha de espinhos; na fase 2, ficar perto do tronco no anel.
 7. **Resultado esperado:** Três ataques com aviso, brotos em 66% e 33% da vida, fase 2 mais rápida com o anel.
 
 ---
@@ -1058,7 +1260,7 @@ return Slime
 @local ServerScriptService > Server > Services > DungeonService
 @etapa 3
 @depende PlayerService, PartyService, EnemyService, World.DungeonBuilder, Logic (DungeonLayout, UpgradeRoller), Config (Dungeon, Upgrade)
-@testar Ficar no círculo de um portal, limpar as salas, escolher bênçãos, derrotar a Mãe-Raiz.
+@testar Ficar no círculo de um portal, limpar as salas, escolher bênçãos, derrotar o chefe do mundo.
 @esperado Grupo entra junto, portões fecham no combate, recompensa individual, volta para a vila no fim.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1083,6 +1285,7 @@ type Run = {
 	zone: string,
 	slot: number,
 	difficulty: DungeonConfig.Difficulty,
+	world: DungeonConfig.World,
 	layout: DungeonLayout.Layout,
 	built: DungeonBuilder.Built,
 	members: { [State]: Earned },
@@ -1196,12 +1399,14 @@ local function freeSlot(): number?
 	return nil
 end
 
-function DungeonService.start(party: { State }, difficultyId: string): boolean
-	local difficulty = DungeonConfig.Difficulties[difficultyId]
-	local slot = freeSlot()
-	if not difficulty or #party == 0 then
+function DungeonService.start(party: { State }, portalId: string): boolean
+	local portal = DungeonConfig.Portals[portalId]
+	if not portal or #party == 0 then
 		return false
 	end
+	local difficulty = DungeonConfig.Difficulties[portal.difficulty]
+	local world = DungeonConfig.Worlds[portal.world]
+	local slot = freeSlot()
 	if not slot then
 		for _, state in party do
 			PlayerService.notify(state, "Todas as masmorras estão ocupadas. Tente em instantes.", "banner", 4)
@@ -1209,12 +1414,13 @@ function DungeonService.start(party: { State }, difficultyId: string): boolean
 		return false
 	end
 	local zone = "d" .. slot
-	local layout = DungeonLayout.generate(random:NextInteger(1, 1000000))
+	local layout = DungeonLayout.generate(random:NextInteger(1, 1000000), world.id)
 	local built = DungeonBuilder.build(layout, Vector3.new(1200 + (slot - 1) * DungeonConfig.SlotSpacing, 0, 0))
 	local run: Run = {
 		zone = zone,
 		slot = slot,
 		difficulty = difficulty,
+		world = world,
 		layout = layout,
 		built = built,
 		members = {},
@@ -1233,7 +1439,7 @@ function DungeonService.start(party: { State }, difficultyId: string): boolean
 		if gate.secret then
 			-- a parede de cipós no lugar do portão
 			local at = Vector3.new(gate.position.X, 0, gate.position.Z)
-			local wall = EnemyService.spawn("cipoal", at, zone, "segredo")
+			local wall = EnemyService.spawn(world.barrier, at, zone, "segredo")
 			if wall and gate.alongX then
 				wall.model:PivotTo(wall.model:GetPivot() * CFrame.Angles(0, math.pi / 2, 0))
 			end
@@ -1267,7 +1473,7 @@ function DungeonService.start(party: { State }, difficultyId: string): boolean
 			local gold = math.floor(random:NextInteger(chest.goldMin, chest.goldMax) * difficulty.reward)
 			local crystals = if random:NextNumber() < chest.crystalChance then 1 else 0
 			give(run, state, gold, 0, crystals)
-			InventoryService.loot(state, "chest", run.difficulty.id)
+			InventoryService.loot(state, "chest", run.difficulty.id, run.world.itemBonus)
 			PlayerService.heal(state, PlayerService.maxHp(state) * chest.heal)
 			PlayerService.sync(state)
 			PlayerService.notify(
@@ -1306,8 +1512,8 @@ function DungeonService.start(party: { State }, difficultyId: string): boolean
 	end
 	openChest(DungeonBuilder.chest(built.folder, built.centers.segredo))
 
-	banner(run, "Floresta Esquecida · " .. difficulty.name, 3.5)
-	objective(run, "Avance pela floresta")
+	banner(run, world.name .. " · " .. difficulty.name, 3.5)
+	objective(run, world.goal)
 	return true
 end
 
@@ -1339,6 +1545,7 @@ local function summary(run: Run, victory: boolean)
 		remotes.Summary:FireClient(state.player, {
 			victory = victory,
 			difficulty = run.difficulty.name,
+			world = run.world.name,
 			seconds = seconds,
 			gold = earned.gold,
 			xp = earned.xp,
@@ -1361,7 +1568,7 @@ local function finish(run: Run, victory: boolean)
 			give(run, state, math.floor(80 * run.difficulty.reward), math.floor(120 * run.difficulty.reward), 1)
 		end
 	end
-	objective(run, if victory then "A Mãe-Raiz caiu!" else "A floresta venceu desta vez")
+	objective(run, if victory then run.world.victory else run.world.defeat)
 	summary(run, victory)
 	run.closeAt = now() + (if victory then DungeonConfig.ReturnSeconds else 8)
 end
@@ -1426,11 +1633,14 @@ local function setRoomGates(run: Run, roomId: string, closed: boolean)
 	end
 end
 
-local ROOM_HINTS: { [string]: string } = {
-	combat = "Derrote os inimigos",
-	miniboss = "Derrote o Cavaleiro Musgoso",
-	boss = "Derrote a Mãe-Raiz",
-}
+local function hint(world: DungeonConfig.World, kind: string): string
+	if kind == "miniboss" then
+		return world.minibossHint
+	elseif kind == "boss" then
+		return world.bossHint
+	end
+	return if kind == "combat" then "Derrote os inimigos" else ""
+end
 
 local function activate(run: Run, room: DungeonLayout.Room)
 	run.status[room.id] = "active"
@@ -1445,9 +1655,9 @@ local function activate(run: Run, room: DungeonLayout.Room)
 		end
 	end
 	roomEnemies(run, room)
-	objective(run, ROOM_HINTS[room.kind] or "")
+	objective(run, hint(run.world, room.kind))
 	if room.kind == "boss" then
-		banner(run, "Mãe-Raiz", 3)
+		banner(run, run.world.bossTitle, 3)
 	end
 end
 
@@ -1575,6 +1785,20 @@ local function withGroups(standing: { State }): { State }
 	return party
 end
 
+-- quem ainda não tem nível para o mundo fica na vila, avisado
+local function ready(standing: { State }, portalId: string): { State }
+	local world = DungeonConfig.Worlds[DungeonConfig.Portals[portalId].world]
+	local list: { State } = {}
+	for _, state in standing do
+		if state.level >= world.level then
+			table.insert(list, state)
+		else
+			PlayerService.notify(state, world.name .. ": precisa do nível " .. world.level, "portal", 0.6)
+		end
+	end
+	return list
+end
+
 local function stepPortals(time: number)
 	for id, pad in portals do
 		local standing: { State } = {}
@@ -1588,7 +1812,7 @@ local function stepPortals(time: number)
 			return a.player.UserId < b.player.UserId
 		end)
 		-- o líder no círculo leva o grupo inteiro; o grupo tem a preferência das vagas
-		standing = withGroups(standing)
+		standing = ready(withGroups(standing), id)
 		if #standing == 0 then
 			countdown[id] = nil
 		else
@@ -1654,7 +1878,7 @@ function DungeonService.init(serverRemotes: Net.Remotes, hubPortals: { [string]:
 	EnemyService.Died:Connect(function(enemy: EnemyService.Enemy)
 		local run = runs[enemy.zone]
 		if not run or enemy.def.passive then
-			if run and enemy.kind == "cipoal" then
+			if run and enemy.kind == run.world.barrier then
 				banner(run, "Passagem secreta!", 2.5)
 			end
 			return
@@ -1676,7 +1900,7 @@ function DungeonService.init(serverRemotes: Net.Remotes, hubPortals: { [string]:
 			)
 			-- cada um recebe o próprio item
 			local source = if enemy.def.boss then "boss" elseif enemy.def.miniBoss then "miniboss" else "enemy"
-			InventoryService.loot(state, source, run.difficulty.id)
+			InventoryService.loot(state, source, run.difficulty.id, run.world.itemBonus)
 		end
 	end)
 	local limiter = RateLimiter.new(5, 10, os.clock)
@@ -1700,7 +1924,7 @@ return DungeonService
 ```
 
 5. **Dependências:** PlayerService, PartyService, EnemyService, World.DungeonBuilder, Logic (DungeonLayout, UpgradeRoller), Config (Dungeon, Upgrade)
-6. **Como testar:** Ficar no círculo de um portal, limpar as salas, escolher bênçãos, derrotar a Mãe-Raiz.
+6. **Como testar:** Ficar no círculo de um portal, limpar as salas, escolher bênçãos, derrotar o chefe do mundo.
 7. **Resultado esperado:** Grupo entra junto, portões fecham no combate, recompensa individual, volta para a vila no fim.
 
 ---
@@ -2239,7 +2463,7 @@ return EnemyService
 @local ServerScriptService > Server > World > DungeonBuilder
 @etapa 3
 @depende World.Build, Logic.DungeonLayout, Config.DungeonConfig
-@testar Entrar por um portal e percorrer a floresta.
+@testar Entrar por um portal da floresta e um das minas e comparar.
 @esperado Salas ligadas por passagens, portões que fecham no combate, armadilhas, obstáculos e árvores em volta.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -2278,6 +2502,57 @@ local FLOORS: { [string]: Color3 } = {
 	boss = rgb(52, 46, 66),
 }
 
+type Theme = {
+	floors: { [string]: Color3 },
+	ground: Enum.Material,
+	wall: Color3,
+	trim: Color3,
+	trimMaterial: Enum.Material,
+	block: Color3,
+	blockMaterial: Enum.Material,
+	cap: Color3,
+	capMaterial: Enum.Material,
+	glows: { Color3 },
+	bossGlow: Color3,
+}
+
+local THEMES: { [string]: Theme } = {
+	floresta = {
+		floors = FLOORS,
+		ground = GRASS,
+		wall = rgb(70, 60, 52),
+		trim = rgb(52, 92, 58),
+		trimMaterial = GRASS,
+		block = rgb(92, 66, 46),
+		blockMaterial = WOOD,
+		cap = rgb(70, 118, 66),
+		capMaterial = GRASS,
+		glows = { rgb(96, 224, 200), rgb(255, 176, 92) },
+		bossGlow = rgb(188, 96, 255),
+	},
+	minas = {
+		floors = {
+			entrance = rgb(96, 84, 72),
+			combat = rgb(80, 72, 68),
+			trap = rgb(94, 72, 56),
+			treasure = rgb(106, 92, 60),
+			secret = rgb(60, 68, 100),
+			miniboss = rgb(72, 62, 60),
+			boss = rgb(46, 46, 68),
+		},
+		ground = Enum.Material.Slate,
+		wall = rgb(76, 66, 60),
+		trim = rgb(124, 88, 56),
+		trimMaterial = WOOD,
+		block = rgb(108, 100, 98),
+		blockMaterial = ROCK,
+		cap = rgb(108, 208, 232),
+		capMaterial = NEON,
+		glows = { rgb(108, 208, 232), rgb(255, 176, 92) },
+		bossGlow = rgb(120, 150, 255),
+	},
+}
+
 local DungeonBuilder = {}
 
 local function mushroom(folder: Instance, at: Vector3, color: Color3)
@@ -2299,10 +2574,32 @@ local function outsideTree(folder: Instance, at: Vector3, height: number)
 	Build.part(folder, "Copa", v(8, 4, 8), CFrame.new(at + v(0, height + 1, 0)), rgb(36, 64, 52), GRASS, { CanCollide = false })
 end
 
+-- fora das paredes das minas: rocha empilhada e veios de cristal
+local function outsideRock(folder: Instance, at: Vector3, height: number)
+	Build.part(
+		folder,
+		"Rocha",
+		v(7, height, 7),
+		CFrame.new(at + v(0, height / 2, 0)),
+		rgb(62, 54, 52),
+		ROCK,
+		{ CanCollide = false }
+	)
+	Build.part(
+		folder,
+		"Veio",
+		v(1.4, 2.6, 1.4),
+		CFrame.new(at + v(0, height + 1, 0)) * CFrame.Angles(0.3, 0.6, 0.2),
+		rgb(108, 208, 232),
+		NEON,
+		{ CanCollide = false }
+	)
+end
+
 -- um lado da sala: parede inteira ou duas metades com o vão da porta
-local function side(folder: Instance, center: Vector3, dx: number, dz: number, open: boolean)
+local function side(folder: Instance, theme: Theme, center: Vector3, dx: number, dz: number, open: boolean)
 	local half = DungeonConfig.RoomSize / 2
-	local color = rgb(70, 60, 52)
+	local color = theme.wall
 	local function segment(from: number, to: number)
 		local length = to - from
 		local mid = (from + to) / 2
@@ -2310,7 +2607,8 @@ local function side(folder: Instance, center: Vector3, dx: number, dz: number, o
 		local offset = if dx ~= 0 then v(dx * (half + 1), WALL_HEIGHT / 2, mid) else v(mid, WALL_HEIGHT / 2, dz * (half + 1))
 		Build.part(folder, "Muro", size, CFrame.new(center + offset), color, ROCK)
 		local top = if dx ~= 0 then v(2.6, 1, length) else v(length, 1, 2.6)
-		Build.part(folder, "Hera", top, CFrame.new(center + offset + v(0, WALL_HEIGHT / 2 + 0.4, 0)), rgb(52, 92, 58), GRASS)
+		local above = CFrame.new(center + offset + v(0, WALL_HEIGHT / 2 + 0.4, 0))
+		Build.part(folder, "Hera", top, above, theme.trim, theme.trimMaterial)
 	end
 	if open then
 		segment(-half, -DOOR / 2)
@@ -2331,12 +2629,14 @@ function DungeonBuilder.build(layout: DungeonLayout.Layout, origin: Vector3): Bu
 	local gates: { Gate } = {}
 	local plates: { Part } = {}
 	local random = DungeonLayout.random(layout.seed + 7)
+	local theme = THEMES[layout.world] or THEMES.floresta
+	local mine = layout.world == "minas"
 
 	for _, room in layout.rooms do
 		local center = DungeonBuilder.centerOf(origin, room)
 		centers[room.id] = center
-		local floor = FLOORS[room.kind] or FLOORS.combat
-		Build.part(folder, "Piso", v(half * 2 + 4, 4, half * 2 + 4), CFrame.new(center + v(0, -2, 0)), floor, GRASS)
+		local floor = theme.floors[room.kind] or theme.floors.combat
+		Build.part(folder, "Piso", v(half * 2 + 4, 4, half * 2 + 4), CFrame.new(center + v(0, -2, 0)), floor, theme.ground)
 		-- manchas no chão, para não ficar uma placa lisa
 		for _ = 1, 14 do
 			local x, z = (random() - 0.5) * (half * 2 - 8), (random() - 0.5) * (half * 2 - 8)
@@ -2347,9 +2647,23 @@ function DungeonBuilder.build(layout: DungeonLayout.Layout, origin: Vector3): Bu
 				v(3 + random() * 5, 0.1, 3 + random() * 5),
 				CFrame.new(center + v(x, 0.02 + random() * 0.04, z)),
 				tone,
-				GRASS,
+				theme.ground,
 				{ CanCollide = false }
 			)
+		end
+		-- os trilhos que os mineiros deixaram
+		if mine and room.kind ~= "boss" then
+			for _, x in { -2, 2 } do
+				Build.part(
+					folder,
+					"Trilho",
+					v(0.4, 0.2, half * 2),
+					CFrame.new(center + v(x, 0.12, 0)),
+					rgb(150, 150, 160),
+					Enum.Material.Metal,
+					{ CanCollide = false }
+				)
+			end
 		end
 
 		local open = { e = false, w = false, n = false, s = false }
@@ -2365,37 +2679,38 @@ function DungeonBuilder.build(layout: DungeonLayout.Layout, origin: Vector3): Bu
 				open.s = true
 			end
 		end
-		side(folder, center, 1, 0, open.e)
-		side(folder, center, -1, 0, open.w)
-		side(folder, center, 0, -1, open.n)
-		side(folder, center, 0, 1, open.s)
+		side(folder, theme, center, 1, 0, open.e)
+		side(folder, theme, center, -1, 0, open.w)
+		side(folder, theme, center, 0, -1, open.n)
+		side(folder, theme, center, 0, 1, open.s)
 
 		for _, obstacle in room.obstacles do
 			local at = center + v(obstacle.x, obstacle.height / 2, obstacle.z)
-			Build.part(folder, "Toco", v(obstacle.size, obstacle.height, obstacle.size), CFrame.new(at), rgb(92, 66, 46), WOOD)
+			local size = v(obstacle.size, obstacle.height, obstacle.size)
+			Build.part(folder, "Toco", size, CFrame.new(at), theme.block, theme.blockMaterial)
+			-- musgo na floresta; na mina, um veio de cristal menor por cima
+			local lid = if mine then obstacle.size * 0.45 else obstacle.size + 0.4
 			Build.part(
 				folder,
 				"Musgo",
-				v(obstacle.size + 0.4, 0.5, obstacle.size + 0.4),
+				v(lid, if mine then 1 else 0.5, lid),
 				CFrame.new(at + v(0, obstacle.height / 2, 0)),
-				rgb(70, 118, 66),
-				GRASS
+				theme.cap,
+				theme.capMaterial
 			)
 		end
 
 		for _, corner in { v(1, 0, 1), v(-1, 0, 1), v(1, 0, -1), v(-1, 0, -1) } do
-			local color = if room.kind == "boss"
-				then rgb(188, 96, 255)
-				elseif random() < 0.5 then rgb(96, 224, 200)
-				else rgb(255, 176, 92)
+			local color = if room.kind == "boss" then theme.bossGlow elseif random() < 0.5 then theme.glows[1] else theme.glows[2]
 			mushroom(folder, center + corner * (half - 3), color)
 		end
+		local outside = if mine then outsideRock else outsideTree
 		for step = -1, 1 do
 			if not open.e then
-				outsideTree(folder, center + v(half + 7, 0, step * 20 + random() * 5), 9 + random() * 5)
+				outside(folder, center + v(half + 7, 0, step * 20 + random() * 5), 9 + random() * 5)
 			end
 			if not open.w then
-				outsideTree(folder, center + v(-half - 7, 0, step * 20 + random() * 5), 9 + random() * 5)
+				outside(folder, center + v(-half - 7, 0, step * 20 + random() * 5), 9 + random() * 5)
 			end
 		end
 
@@ -2436,7 +2751,7 @@ function DungeonBuilder.build(layout: DungeonLayout.Layout, origin: Vector3): Bu
 						then v(0, WALL_HEIGHT / 2, edge * (DOOR / 2 + 1))
 						else v(edge * (DOOR / 2 + 1), WALL_HEIGHT / 2, 0)
 					local post = if alongX then v(gap, WALL_HEIGHT, 2) else v(2, WALL_HEIGHT, gap)
-					Build.part(folder, "Batente", post, CFrame.new(middle + offset), rgb(70, 60, 52), ROCK)
+					Build.part(folder, "Batente", post, CFrame.new(middle + offset), theme.wall, ROCK)
 				end
 				local secret = layout.byId[otherId].kind == "secret" or room.kind == "secret"
 				local gateSize = if alongX then v(1.2, WALL_HEIGHT, DOOR) else v(DOOR, WALL_HEIGHT, 1.2)
@@ -2498,7 +2813,7 @@ return DungeonBuilder
 ```
 
 5. **Dependências:** World.Build, Logic.DungeonLayout, Config.DungeonConfig
-6. **Como testar:** Entrar por um portal e percorrer a floresta.
+6. **Como testar:** Entrar por um portal da floresta e um das minas e comparar.
 7. **Resultado esperado:** Salas ligadas por passagens, portões que fecham no combate, armadilhas, obstáculos e árvores em volta.
 
 ---
@@ -2745,18 +3060,9 @@ local function espantalho(): Model
 	return assemble("Espantalho", 0, v(2, 2, 1.4), list, true)
 end
 
-local function cipoal(): Model
-	local leaf = rgb(58, 104, 56)
-	local list = {
-		piece("Folhas", v(14, 7, 1.6), v(0, 3.5, 0), leaf, GRASS),
-		piece("Cipo1", v(1, 7.6, 1.9), v(-4, 3.8, 0), rgb(90, 66, 42), WOOD),
-		piece("Cipo2", v(1, 6.8, 1.9), v(1, 3.4, 0), rgb(90, 66, 42), WOOD),
-		piece("Cipo3", v(1, 7.4, 1.9), v(4.6, 3.7, 0), rgb(90, 66, 42), WOOD),
-		piece("Flor", v(0.5, 0.5, 0.3), v(-1.6, 4.6, -0.95), rgb(206, 150, 255), NEON),
-		piece("Flor2", v(0.5, 0.5, 0.3), v(2.8, 2.4, -0.95), rgb(206, 150, 255), NEON),
-	}
-	local model = assemble("Cipoal", 0, v(14, 2, 1.8), list, true)
-	-- a parede bloqueia o caminho até ser cortada
+-- o que fecha uma passagem: ancorado, inteiro, some quando é cortado
+local function wall(name: string, list: { Piece }): Model
+	local model = assemble(name, 0, v(14, 2, 1.8), list, true)
 	local root = model.PrimaryPart :: BasePart
 	root.CanCollide = true
 	root.Size = v(14, 7, 1.8)
@@ -2767,6 +3073,130 @@ local function cipoal(): Model
 			motorOrWeld:Destroy()
 			part.Anchored = true
 		end
+	end
+	return model
+end
+
+local function entulho(): Model
+	local rock = rgb(104, 94, 90)
+	return wall("Entulho", {
+		piece("Pedra1", v(14, 3, 1.6), v(0, 1.5, 0), rock, Enum.Material.Rock),
+		piece("Pedra2", v(9, 2.4, 1.8), v(-2, 4.1, 0), rgb(92, 82, 80), Enum.Material.Rock),
+		piece("Pedra3", v(5, 2, 1.7), v(3, 6, 0), rock, Enum.Material.Rock),
+		piece("Viga", v(1, 7, 1.9), v(-6, 3.5, 0), rgb(120, 86, 52), WOOD),
+		piece("Brilho", v(0.5, 1.4, 0.3), v(1.4, 3.2, -0.95), rgb(108, 208, 232), NEON),
+		piece("Brilho2", v(0.4, 1, 0.3), v(-3.4, 1.6, -0.95), rgb(108, 208, 232), NEON),
+	})
+end
+
+local function cipoal(): Model
+	local leaf = rgb(58, 104, 56)
+	local list = {
+		piece("Folhas", v(14, 7, 1.6), v(0, 3.5, 0), leaf, GRASS),
+		piece("Cipo1", v(1, 7.6, 1.9), v(-4, 3.8, 0), rgb(90, 66, 42), WOOD),
+		piece("Cipo2", v(1, 6.8, 1.9), v(1, 3.4, 0), rgb(90, 66, 42), WOOD),
+		piece("Cipo3", v(1, 7.4, 1.9), v(4.6, 3.7, 0), rgb(90, 66, 42), WOOD),
+		piece("Flor", v(0.5, 0.5, 0.3), v(-1.6, 4.6, -0.95), rgb(206, 150, 255), NEON),
+		piece("Flor2", v(0.5, 0.5, 0.3), v(2.8, 2.4, -0.95), rgb(206, 150, 255), NEON),
+	}
+	return wall("Cipoal", list)
+end
+
+-- minas ---------------------------------------------------------------------
+local crystal = rgb(108, 208, 232)
+
+local function mineiro(): Model
+	local bone, cloth, iron = rgb(214, 206, 188), rgb(92, 74, 60), rgb(128, 132, 142)
+	local list = {
+		piece("PernaE", v(0.55, 1.3, 0.55), v(-0.4, 0.65, 0), cloth, Enum.Material.Fabric),
+		piece("PernaD", v(0.55, 1.3, 0.55), v(0.4, 0.65, 0), cloth, Enum.Material.Fabric),
+		piece("Tronco", v(1.6, 1.6, 0.9), v(0, 2.1, 0), cloth, Enum.Material.Fabric),
+		jointed(piece("Cabeca", v(1.1, 1.0, 1.0), v(0, 3.45, 0), bone), v(0, 2.95, 0)),
+		heldBy(piece("Capacete", v(1.35, 0.5, 1.3), v(0, 4.1, 0), rgb(214, 170, 92), METAL), "Cabeca"),
+		heldBy(piece("Lanterna", v(0.4, 0.4, 0.2), v(0, 4.1, -0.72), rgb(255, 236, 160), NEON), "Cabeca"),
+		jointed(piece("Braco", v(0.45, 1.6, 0.45), v(1.05, 2.1, 0), bone), v(1.05, 2.8, 0)),
+		heldBy(piece("Cabo", v(0.3, 0.3, 2.4), v(1.05, 1.35, -0.9), rgb(120, 86, 52), WOOD), "Braco"),
+		heldBy(piece("Picareta", v(0.35, 1.8, 0.35), v(1.05, 1.35, -2), iron, METAL), "Braco"),
+		piece("BracoE", v(0.45, 1.5, 0.45), v(-1.05, 2.15, 0), bone),
+	}
+	append(list, eyes(3.45, -0.52, 0.27, crystal, "Cabeca"))
+	return assemble("Mineiro", 1.3, v(1.5, 1.6, 0.9), list, false)
+end
+
+local function atirador(): Model
+	local stone, dark = rgb(112, 104, 108), rgb(74, 68, 76)
+	local list = {
+		piece("PernaE", v(0.7, 0.9, 0.7), v(-0.5, 0.45, 0), dark, Enum.Material.Rock),
+		piece("PernaD", v(0.7, 0.9, 0.7), v(0.5, 0.45, 0), dark, Enum.Material.Rock),
+		piece("Tronco", v(2, 1.5, 1.4), v(0, 1.65, 0), stone, Enum.Material.Rock),
+		piece("Cristal1", v(0.5, 1.4, 0.5), v(-0.55, 2.9, 0.3), crystal, NEON),
+		piece("Cristal2", v(0.4, 1, 0.4), v(0.5, 2.75, 0.4), crystal, NEON),
+		jointed(piece("Cabeca", v(1.2, 0.9, 1.1), v(0, 2.85, -0.2), stone, Enum.Material.Rock), v(0, 2.4, 0)),
+		jointed(piece("Braco", v(0.5, 1.3, 0.5), v(1.3, 1.8, 0), dark, Enum.Material.Rock), v(1.3, 2.35, 0)),
+		heldBy(piece("Lasca", v(0.45, 0.45, 1.4), v(1.3, 1.15, -0.6), crystal, NEON), "Braco"),
+		piece("BracoE", v(0.5, 1.3, 0.5), v(-1.3, 1.8, 0), dark, Enum.Material.Rock),
+	}
+	append(list, eyes(2.9, -0.78, 0.3, rgb(255, 196, 104), "Cabeca"))
+	return assemble("Atirador", 0.9, v(2, 1.5, 1.3), list, false)
+end
+
+local function besouro(scale: number, name: string): Model
+	local shell, leg = rgb(58, 66, 92), rgb(40, 38, 52)
+	local list = {
+		jointed(piece("Corpo", v(3, 1.6, 3.4) * scale, v(0, 1.2 * scale, 0), shell, METAL), v(0, 0, 0)),
+		heldBy(piece("Cabeca", v(1.6, 1, 1) * scale, v(0, 1.1 * scale, -2.1 * scale), leg), "Corpo"),
+		heldBy(piece("Espinho", v(0.6, 1.5, 0.6) * scale, v(0, 2.7 * scale, -0.3 * scale), crystal, NEON), "Corpo"),
+		heldBy(piece("Espinho2", v(0.5, 1, 0.5) * scale, v(-0.8 * scale, 2.4 * scale, 0.7 * scale), crystal, NEON), "Corpo"),
+		heldBy(piece("Espinho3", v(0.5, 1, 0.5) * scale, v(0.8 * scale, 2.4 * scale, 0.9 * scale), crystal, NEON), "Corpo"),
+		heldBy(piece("PatasE", v(0.5, 0.6, 2.8) * scale, v(-1.7 * scale, 0.35 * scale, 0), leg), "Corpo"),
+		heldBy(piece("PatasD", v(0.5, 0.6, 2.8) * scale, v(1.7 * scale, 0.35 * scale, 0), leg), "Corpo"),
+	}
+	append(list, eyes(1.25 * scale, -2.64 * scale, 0.45 * scale, rgb(255, 120, 90), "Corpo"))
+	return assemble(name, 0.1, v(2.8, 1.8, 3) * scale, list, false)
+end
+
+local function capataz(): Model
+	local iron, rust, brass = rgb(84, 80, 86), rgb(150, 86, 56), rgb(214, 170, 92)
+	local list = {
+		piece("PernaE", v(1.1, 2, 1.1), v(-0.7, 1, 0), iron, METAL),
+		piece("PernaD", v(1.1, 2, 1.1), v(0.7, 1, 0), iron, METAL),
+		piece("Peito", v(3.2, 2.6, 1.8), v(0, 3.3, 0), iron, METAL),
+		piece("Avental", v(2.4, 2, 0.2), v(0, 2.7, -1), rust, Enum.Material.Fabric),
+		jointed(piece("Cabeca", v(1.6, 1.5, 1.5), v(0, 5.45, 0), iron, METAL), v(0, 4.8, 0)),
+		heldBy(piece("Capacete", v(2, 0.6, 2), v(0, 6.4, 0), brass, METAL), "Cabeca"),
+		heldBy(piece("Lanterna", v(0.6, 0.6, 0.3), v(0, 6.4, -1.1), rgb(255, 236, 160), NEON), "Cabeca"),
+		heldBy(piece("Fresta", v(1.2, 0.3, 0.15), v(0, 5.5, -0.78), rgb(255, 120, 60), NEON), "Cabeca"),
+		jointed(piece("Braco", v(0.9, 2.4, 0.9), v(2.1, 3.3, 0), iron, METAL), v(2.1, 4.4, 0)),
+		heldBy(piece("Cabo", v(0.4, 0.4, 3.6), v(2.1, 2.1, -1.6), rgb(96, 70, 48), WOOD), "Braco"),
+		heldBy(piece("Marreta", v(1.6, 1.6, 1.4), v(2.1, 2.1, -3.8), rgb(128, 132, 142), METAL), "Braco"),
+		piece("BracoE", v(0.9, 2.2, 0.9), v(-2.1, 3.3, 0), iron, METAL),
+	}
+	return assemble("Capataz", 2, v(2.6, 2.4, 1.5), list, false)
+end
+
+local function colosso(): Model
+	local rock, dark = rgb(86, 80, 92), rgb(58, 52, 68)
+	local list = {
+		piece("Tronco", v(8, 9, 6), v(0, 6, 0), rock, Enum.Material.Rock),
+		piece("Base", v(10, 3, 8), v(0, 1.5, 0), dark, Enum.Material.Rock),
+		piece("OmbroE", v(4, 4, 5), v(-5.5, 10, 0), dark, Enum.Material.Rock),
+		piece("OmbroD", v(4, 4, 5), v(5.5, 10, 0), dark, Enum.Material.Rock),
+		piece("Cabeca", v(4, 3.4, 4), v(0, 12.6, -0.4), rock, Enum.Material.Rock),
+		piece("Coroa", v(1.6, 4, 1.6), v(0, 15.8, 0), crystal, NEON),
+		piece("PontaE", v(1.2, 3.2, 1.2), v(-5.6, 13.4, 0), crystal, NEON),
+		piece("PontaD", v(1.2, 3.2, 1.2), v(5.6, 13.4, 0), crystal, NEON),
+		piece("Coracao", v(2.2, 2.2, 0.5), v(0, 6, -3.1), crystal, NEON),
+		piece("Rachadura", v(0.4, 4, 0.4), v(1.8, 7, -3.05), crystal, NEON),
+		jointed(piece("Braco", v(2.4, 2.4, 8), v(5.6, 8, -2.5), rock, Enum.Material.Rock), v(4, 9, 0)),
+		jointed(piece("Braco2", v(2.4, 2.4, 8), v(-5.6, 8, -2.5), rock, Enum.Material.Rock), v(-4, 9, 0)),
+		heldBy(piece("Punho", v(3.6, 3.6, 3), v(5.6, 8, -7.4), dark, Enum.Material.Rock), "Braco"),
+		heldBy(piece("Punho2", v(3.6, 3.6, 3), v(-5.6, 8, -7.4), dark, Enum.Material.Rock), "Braco2"),
+		piece("OlhoE", v(0.9, 0.5, 0.3), v(-0.9, 12.8, -2.45), rgb(255, 196, 104), NEON),
+		piece("OlhoD", v(0.9, 0.5, 0.3), v(0.9, 12.8, -2.45), rgb(255, 196, 104), NEON),
+	}
+	local model = assemble("Colosso", 0, v(8, 2, 6), list, true)
+	for _, name in { "Tronco", "Base" } do
+		(model:FindFirstChild(name) :: BasePart).CanCollide = true
 	end
 	return model
 end
@@ -2784,6 +3214,17 @@ local builders: { [string]: () -> Model } = {
 	maeraiz = maeraiz,
 	espantalho = espantalho,
 	cipoal = cipoal,
+	mineiro = mineiro,
+	atirador = atirador,
+	besouro = function(): Model
+		return besouro(1, "Besouro")
+	end,
+	caco = function(): Model
+		return besouro(0.5, "Caco")
+	end,
+	capataz = capataz,
+	colosso = colosso,
+	entulho = entulho,
 }
 
 function Models.enemy(kind: string): Model
