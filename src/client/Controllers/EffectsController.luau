@@ -15,6 +15,7 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Theme = require(script.Parent.Parent.UI.Theme)
+local ItemConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Config.ItemConfig)
 local AnimationController = require(script.Parent.AnimationController)
 local CameraController = require(script.Parent.CameraController)
 local HudController = require(script.Parent.HudController)
@@ -121,13 +122,13 @@ local function characterOf(userId: number): Model?
 	return player and player.Character
 end
 
-local function arc(character: Model, combo: number)
+local function arc(character: Model, combo: number, range: number, width: number)
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
 		return
 	end
-	local spread = if combo == 3 then 180 else 120
-	local radius = if combo == 3 then 6.5 else 5
+	local spread = math.min(width, 220)
+	local radius = math.max(3.5, range - 3)
 	local color = if combo == 3 then rgb(255, 204, 120) else rgb(226, 236, 255)
 	local segments = 9
 	for index = 0, segments do
@@ -260,6 +261,25 @@ local function hit(data: { [string]: any })
 	end
 end
 
+-- o tiro do arco e a onda do cajado
+local function bolt(data: { [string]: any })
+	local origin: Vector3, dir: Vector3 = data.position, data.dir
+	local length: number, width: number = data.length, data.width
+	local magic = data.kind == "cajado"
+	local color = if magic then rgb(186, 150, 255) else rgb(255, 232, 170)
+	local frame = CFrame.lookAt(origin, origin + dir)
+	local head = part(
+		v(if magic then width * 0.35 else 0.3, if magic then 0.9 else 0.3, if magic then 1.4 else 3),
+		frame * CFrame.new(0, 0.4, -2),
+		color,
+		0.05,
+		0.35
+	)
+	TweenService:Create(head, TweenInfo.new(0.16), { CFrame = frame * CFrame.new(0, 0.4, -length) }):Play()
+	local trail = part(v(width * 0.3, 0.15, length), frame * CFrame.new(0, 0.3, -length / 2), color, 0.6, 0.3)
+	fade(trail, 0.25)
+end
+
 function EffectsController.handle(data: { [string]: any })
 	local kind = data.type
 	local mine = data.userId == Players.LocalPlayer.UserId
@@ -269,7 +289,12 @@ function EffectsController.handle(data: { [string]: any })
 			if not mine then
 				AnimationController.swing(character, data.combo)
 			end
-			arc(character, data.combo)
+			local weapon = ItemConfig.Weapons[data.kind]
+			if weapon and weapon.ranged then
+				bolt(data)
+			else
+				arc(character, data.combo, data.range, data.arc)
+			end
 		end
 		EffectsController.sound("swing")
 	elseif kind == "hit" then

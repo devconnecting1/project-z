@@ -4,7 +4,7 @@
 @tipo ModuleScript
 @local ServerScriptService > Server > Services > HubService
 @etapa 2
-@depende PlayerService, EnemyService, Config.ProgressionConfig, Logic (Leveling, DamageMath, RateLimiter), Net
+@depende PlayerService, InventoryService, EnemyService, Config (Progression, Item), Logic (Inventory, ItemMath, RateLimiter), Net
 @testar Falar com o Mestre Bento (afiar) e a Capitã Iara (missões); bater no boneco de treino.
 @esperado O painel abre; o ouro é cobrado só se der; a missão paga uma vez.
 ]]
@@ -13,10 +13,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Progression = require(Shared.Config.ProgressionConfig)
-local DamageMath = require(Shared.Logic.DamageMath)
-local Leveling = require(Shared.Logic.Leveling)
 local RateLimiter = require(Shared.Logic.RateLimiter)
+local Inventory = require(Shared.Logic.Inventory)
+local ItemMath = require(Shared.Logic.ItemMath)
+local ItemConfig = require(Shared.Config.ItemConfig)
 local PlayerService = require(script.Parent.PlayerService)
+local InventoryService = require(script.Parent.InventoryService)
 local EnemyService = require(script.Parent.EnemyService)
 
 type State = PlayerService.State
@@ -35,17 +37,24 @@ local function questState(state: State, id: string): PlayerService.QuestState
 	return quest
 end
 
+-- o ferreiro afia a arma equipada
 local function sendForge(state: State)
-	local level = state.swordLevel
-	local current = DamageMath.attack(state.level, level, {})
+	local item = Inventory.weapon(state.inventory)
+	local after = table.clone(item)
+	after.plus += 1
+	local gain = ItemMath.totals({ after }).weapon - ItemMath.totals({ item }).weapon
+	local current = PlayerService.attackPower(state)
 	remotes.Panel:FireClient(state.player, {
 		panel = "forge",
-		level = level,
-		max = Progression.ForgeMax,
-		cost = Leveling.forgeCost(level),
+		name = ItemMath.name(item),
+		level = item.plus,
+		max = ItemConfig.MaxPlus,
+		cost = ItemMath.upgradeGold(item),
+		fragments = ItemMath.upgradeFragments(item),
+		haveFragments = state.inventory.fragments,
 		gold = state.gold,
 		damage = math.floor(current + 0.5),
-		nextDamage = math.floor(current + Progression.ForgeDamage + 0.5),
+		nextDamage = math.floor(current + gain * (1 + state.gear.damagePct) + 0.5),
 	})
 end
 
@@ -73,19 +82,7 @@ function HubService.forge(state: State)
 	if state.zone ~= "hub" or not position or (position - forgeAt).Magnitude > 18 then
 		return
 	end
-	if state.swordLevel >= Progression.ForgeMax then
-		return
-	end
-	local cost = Leveling.forgeCost(state.swordLevel)
-	if state.gold < cost then
-		PlayerService.notify(state, "Ouro insuficiente", "toast", 2)
-		return
-	end
-	state.gold -= cost
-	state.swordLevel += 1
-	PlayerService.sync(state)
-	PlayerService.fx(state.zone, { type = "forge", userId = state.player.UserId })
-	PlayerService.notify(state, "Espada afiada: +" .. state.swordLevel, "toast", 2)
+	InventoryService.upgrade(state, state.inventory.equipped.weapon)
 	sendForge(state)
 end
 

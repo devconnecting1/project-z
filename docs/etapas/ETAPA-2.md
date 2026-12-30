@@ -223,16 +223,14 @@ function DamageMath.maxHp(level: number, stacks: Stacks): number
 	return math.floor(base * (1 + DamageMath.bonus(stacks, "vida")) + 0.5)
 end
 
-function DamageMath.attack(level: number, swordLevel: number, stacks: Stacks): number
-	local base = Progression.BaseDamage
-		+ Progression.SwordDamage
-		+ Progression.DamagePerLevel * (level - 1)
-		+ Progression.ForgeDamage * swordLevel
-	return base * (1 + DamageMath.bonus(stacks, "dano"))
+-- `gear` é o dano da arma somado ao dano das outras peças; `gearPct` o bônus em porcentagem
+function DamageMath.attack(level: number, gear: number, stacks: Stacks, gearPct: number?): number
+	local base = Progression.BaseDamage + gear + Progression.DamagePerLevel * (level - 1)
+	return base * (1 + DamageMath.bonus(stacks, "dano") + (gearPct or 0))
 end
 
-function DamageMath.hit(level: number, swordLevel: number, stacks: Stacks, mult: number, crit: boolean): number
-	local value = DamageMath.attack(level, swordLevel, stacks) * mult
+function DamageMath.hit(attack: number, mult: number, crit: boolean): number
+	local value = attack * mult
 	if crit then
 		value *= CombatConfig.CritMult
 	end
@@ -399,10 +397,6 @@ function Leveling.add(level: number, xp: number, amount: number): (number, numbe
 		xp = 0
 	end
 	return level, xp, gained
-end
-
-function Leveling.forgeCost(swordLevel: number): number
-	return math.floor(Progression.ForgeBaseCost * (swordLevel + 1) ^ 1.5)
 end
 
 return Leveling
@@ -625,7 +619,7 @@ return Dummy
 @tipo Script
 @local ServerScriptService > Server > Main
 @etapa 2
-@depende Shared.Net, World.HubBuilder, Services (Player, Enemy, Combat, Dungeon, Hub)
+@depende Shared.Net, World.HubBuilder, Services (Player, Enemy, Combat, Inventory, Dungeon, Hub)
 @testar Apertar Play no Studio (ou entrar no jogo publicado).
 @esperado A vila é montada, os remotes aparecem e nenhum erro vermelho na saída.
 ]]
@@ -640,12 +634,14 @@ local EnemyService = require(Server.Services.EnemyService)
 local CombatService = require(Server.Services.CombatService)
 local DungeonService = require(Server.Services.DungeonService)
 local HubService = require(Server.Services.HubService)
+local InventoryService = require(Server.Services.InventoryService)
 
 local remotes = Net.create()
 EnemyService.init()
 local hub = HubBuilder.build()
 PlayerService.init(remotes, hub.spawn)
 CombatService.init(remotes)
+InventoryService.init(remotes)
 DungeonService.init(remotes, hub.portals)
 HubService.init(remotes, hub)
 
@@ -656,7 +652,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 end)
 ```
 
-5. **Dependências:** Shared.Net, World.HubBuilder, Services (Player, Enemy, Combat, Dungeon, Hub)
+5. **Dependências:** Shared.Net, World.HubBuilder, Services (Player, Enemy, Combat, Inventory, Dungeon, Hub)
 6. **Como testar:** Apertar Play no Studio (ou entrar no jogo publicado).
 7. **Resultado esperado:** A vila é montada, os remotes aparecem e nenhum erro vermelho na saída.
 
@@ -688,6 +684,8 @@ local CombatConfig = require(Shared.Config.CombatConfig)
 local DamageMath = require(Shared.Logic.DamageMath)
 local Geometry = require(Shared.Logic.Geometry)
 local RateLimiter = require(Shared.Logic.RateLimiter)
+local ItemConfig = require(Shared.Config.ItemConfig)
+local ItemMath = require(Shared.Logic.ItemMath)
 local PlayerService = require(script.Parent.PlayerService)
 local EnemyService = require(script.Parent.EnemyService)
 
@@ -724,7 +722,7 @@ local function rollCrit(state: PlayerService.State): boolean
 		state.parryCritUntil = 0
 		return true
 	end
-	return random:NextNumber() < CombatConfig.CritChance + DamageMath.bonus(state.upgrades, "foco")
+	return random:NextNumber() < CombatConfig.CritChance + DamageMath.bonus(state.upgrades, "foco") + state.gear.crit
 end
 
 local function hitEnemies(
@@ -736,22 +734,26 @@ local function hitEnemies(
 	stun: number?
 ): number
 	local crit = rollCrit(state)
-	local amount = DamageMath.hit(state.level, state.swordLevel, state.upgrades, mult, crit)
-	local burn = DamageMath.bonus(state.upgrades, "fogo")
+	local amount = DamageMath.hit(PlayerService.attackPower(state), mult, crit)
+	local burn = DamageMath.bonus(state.upgrades, "fogo") + state.gear.burn
 	local dealt, count = 0, 0
 	for _, enemy in EnemyService.list(state.zone) do
 		if enemy.alive and math.abs(enemy.root.Position.Y - origin.Y) < 14 and test(enemy) then
 			count += 1
+			local daze = stun
+			if not daze and state.gear.stun > 0 and random:NextNumber() < state.gear.stun then
+				daze = 0.6
+			end
 			dealt += EnemyService.damage(enemy, amount, state.player, {
 				crit = crit,
 				knockback = knockback,
 				from = origin,
-				stun = stun,
+				stun = daze,
 				burnDps = burn,
 			})
 		end
 	end
-	local steal = DamageMath.bonus(state.upgrades, "sanguessuga")
+	local steal = DamageMath.bonus(state.upgrades, "sanguessuga") + state.gear.lifesteal
 	if steal > 0 and dealt > 0 then
 		PlayerService.heal(state, dealt * steal)
 	end
@@ -770,14 +772,36 @@ function CombatService.attack(state: PlayerService.State, aim: Vector3)
 	else
 		state.combo = state.combo % #CombatConfig.Combo + 1
 	end
-	local step = CombatConfig.Combo[state.combo]
+	local kind = state.gear.weaponKind
+	local weapon = ItemConfig.Weapons[kind]
+	local step = ItemMath.comboStep(kind, state.combo)
 	state.lastAttackAt = now
 	state.attackReadyAt = now + step.delay
-	PlayerService.fx(state.zone, { type = "swing", userId = state.player.UserId, combo = state.combo })
 	local origin = root.Position
-	hitEnemies(state, origin, function(enemy)
-		return Geometry.inArc(origin, aim, enemy.root.Position, step.range, step.arc, enemy.def.radius)
-	end, step.mult, step.knockback, nil)
+	-- arco e cajado acertam numa linha; o resto, num leque na frente
+	local length, width = weapon.length, weapon.width * (if state.combo == 3 then 1.6 else 1)
+	PlayerService.fx(state.zone, {
+		type = "swing",
+		userId = state.player.UserId,
+		combo = state.combo,
+		kind = kind,
+		position = origin,
+		dir = aim,
+		length = length,
+		width = width,
+		range = step.range,
+		arc = step.arc,
+	})
+	if weapon.ranged then
+		local finish = origin + aim * length
+		hitEnemies(state, origin, function(enemy)
+			return Geometry.inSegment(origin, finish, width, enemy.root.Position, enemy.def.radius)
+		end, step.mult, step.knockback, nil)
+	else
+		hitEnemies(state, origin, function(enemy)
+			return Geometry.inArc(origin, aim, enemy.root.Position, step.range, step.arc, enemy.def.radius)
+		end, step.mult, step.knockback, nil)
+	end
 end
 
 function CombatService.block(state: PlayerService.State, on: boolean)
@@ -911,7 +935,7 @@ return CombatService
 @tipo ModuleScript
 @local ServerScriptService > Server > Services > HubService
 @etapa 2
-@depende PlayerService, EnemyService, Config.ProgressionConfig, Logic (Leveling, DamageMath, RateLimiter), Net
+@depende PlayerService, InventoryService, EnemyService, Config (Progression, Item), Logic (Inventory, ItemMath, RateLimiter), Net
 @testar Falar com o Mestre Bento (afiar) e a Capitã Iara (missões); bater no boneco de treino.
 @esperado O painel abre; o ouro é cobrado só se der; a missão paga uma vez.
 ]]
@@ -920,10 +944,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local Progression = require(Shared.Config.ProgressionConfig)
-local DamageMath = require(Shared.Logic.DamageMath)
-local Leveling = require(Shared.Logic.Leveling)
 local RateLimiter = require(Shared.Logic.RateLimiter)
+local Inventory = require(Shared.Logic.Inventory)
+local ItemMath = require(Shared.Logic.ItemMath)
+local ItemConfig = require(Shared.Config.ItemConfig)
 local PlayerService = require(script.Parent.PlayerService)
+local InventoryService = require(script.Parent.InventoryService)
 local EnemyService = require(script.Parent.EnemyService)
 
 type State = PlayerService.State
@@ -942,17 +968,24 @@ local function questState(state: State, id: string): PlayerService.QuestState
 	return quest
 end
 
+-- o ferreiro afia a arma equipada
 local function sendForge(state: State)
-	local level = state.swordLevel
-	local current = DamageMath.attack(state.level, level, {})
+	local item = Inventory.weapon(state.inventory)
+	local after = table.clone(item)
+	after.plus += 1
+	local gain = ItemMath.totals({ after }).weapon - ItemMath.totals({ item }).weapon
+	local current = PlayerService.attackPower(state)
 	remotes.Panel:FireClient(state.player, {
 		panel = "forge",
-		level = level,
-		max = Progression.ForgeMax,
-		cost = Leveling.forgeCost(level),
+		name = ItemMath.name(item),
+		level = item.plus,
+		max = ItemConfig.MaxPlus,
+		cost = ItemMath.upgradeGold(item),
+		fragments = ItemMath.upgradeFragments(item),
+		haveFragments = state.inventory.fragments,
 		gold = state.gold,
 		damage = math.floor(current + 0.5),
-		nextDamage = math.floor(current + Progression.ForgeDamage + 0.5),
+		nextDamage = math.floor(current + gain * (1 + state.gear.damagePct) + 0.5),
 	})
 end
 
@@ -980,19 +1013,7 @@ function HubService.forge(state: State)
 	if state.zone ~= "hub" or not position or (position - forgeAt).Magnitude > 18 then
 		return
 	end
-	if state.swordLevel >= Progression.ForgeMax then
-		return
-	end
-	local cost = Leveling.forgeCost(state.swordLevel)
-	if state.gold < cost then
-		PlayerService.notify(state, "Ouro insuficiente", "toast", 2)
-		return
-	end
-	state.gold -= cost
-	state.swordLevel += 1
-	PlayerService.sync(state)
-	PlayerService.fx(state.zone, { type = "forge", userId = state.player.UserId })
-	PlayerService.notify(state, "Espada afiada: +" .. state.swordLevel, "toast", 2)
+	InventoryService.upgrade(state, state.inventory.equipped.weapon)
 	sendForge(state)
 end
 
@@ -1069,7 +1090,7 @@ end
 return HubService
 ```
 
-5. **Dependências:** PlayerService, EnemyService, Config.ProgressionConfig, Logic (Leveling, DamageMath, RateLimiter), Net
+5. **Dependências:** PlayerService, InventoryService, EnemyService, Config (Progression, Item), Logic (Inventory, ItemMath, RateLimiter), Net
 6. **Como testar:** Falar com o Mestre Bento (afiar) e a Capitã Iara (missões); bater no boneco de treino.
 7. **Resultado esperado:** O painel abre; o ouro é cobrado só se der; a missão paga uma vez.
 
@@ -1103,6 +1124,9 @@ local CombatConfig = require(Shared.Config.CombatConfig)
 local Progression = require(Shared.Config.ProgressionConfig)
 local DamageMath = require(Shared.Logic.DamageMath)
 local Leveling = require(Shared.Logic.Leveling)
+local ItemConfig = require(Shared.Config.ItemConfig)
+local Inventory = require(Shared.Logic.Inventory)
+local ItemMath = require(Shared.Logic.ItemMath)
 local Models = require(script.Parent.Parent.World.Models)
 
 export type QuestState = { progress: number, claimed: boolean }
@@ -1113,7 +1137,9 @@ export type State = {
 	xp: number,
 	gold: number,
 	crystals: number,
-	swordLevel: number,
+	inventory: Inventory.Inventory,
+	gear: ItemMath.Totals,
+	weaponLook: string,
 	hp: number,
 	energy: number,
 	lastSpendAt: number,
@@ -1192,7 +1218,11 @@ function PlayerService.members(zone: string): { State }
 end
 
 function PlayerService.maxHp(state: State): number
-	return DamageMath.maxHp(state.level, state.upgrades)
+	return DamageMath.maxHp(state.level, state.upgrades) + math.floor(state.gear.hp)
+end
+
+function PlayerService.attackPower(state: State): number
+	return DamageMath.attack(state.level, state.gear.weapon + state.gear.damage, state.upgrades, state.gear.damagePct)
 end
 
 function PlayerService.fx(zone: string, payload: { [string]: any })
@@ -1203,8 +1233,8 @@ function PlayerService.fx(zone: string, payload: { [string]: any })
 	end
 end
 
-function PlayerService.notify(state: State, text: string, kind: string?, seconds: number?)
-	remotes.Notice:FireClient(state.player, { text = text, kind = kind or "toast", seconds = seconds or 3 })
+function PlayerService.notify(state: State, text: string, kind: string?, seconds: number?, color: Color3?)
+	remotes.Notice:FireClient(state.player, { text = text, kind = kind or "toast", seconds = seconds or 3, color = color })
 end
 
 function PlayerService.sync(state: State)
@@ -1223,14 +1253,18 @@ function PlayerService.sync(state: State)
 	set("XPNext", Leveling.xpToNext(state.level))
 	set("Gold", state.gold)
 	set("Crystals", state.crystals)
-	set("SwordLevel", state.swordLevel)
+	local weapon = Inventory.weapon(state.inventory)
+	set("WeaponName", ItemMath.name(weapon))
+	set("WeaponKind", weapon.kind)
+	set("WeaponPlus", weapon.plus)
+	set("Defense", state.gear.defense)
 	set("Zone", state.zone)
 	set("Downed", state.downed)
 	set("DownedUntil", if state.downed then state.downedUntil else 0)
 	set("Blocking", state.blocking)
 	set("DashReadyAt", state.dashReadyAt)
-	set("Attack", math.floor(DamageMath.attack(state.level, state.swordLevel, state.upgrades) + 0.5))
-	set("Crit", CombatConfig.CritChance + DamageMath.bonus(state.upgrades, "foco"))
+	set("Attack", math.floor(PlayerService.attackPower(state) + 0.5))
+	set("Crit", CombatConfig.CritChance + DamageMath.bonus(state.upgrades, "foco") + state.gear.crit)
 	for index in CombatConfig.Skills do
 		set("Skill" .. index .. "ReadyAt", state.skillReadyAt[index] or 0)
 	end
@@ -1246,7 +1280,7 @@ function PlayerService.walkSpeed(state: State, now: number): number
 	if state.downed or now < state.stunnedUntil then
 		return 0
 	end
-	local speed = Progression.BaseSpeed * (1 + DamageMath.bonus(state.upgrades, "velocidade"))
+	local speed = Progression.BaseSpeed * (1 + DamageMath.bonus(state.upgrades, "velocidade") + state.gear.speed)
 	if state.blocking then
 		return speed * CombatConfig.Block.moveMult
 	end
@@ -1286,7 +1320,7 @@ end
 
 -- devolve o ouro realmente recebido (a Fita da Sorte aumenta)
 function PlayerService.reward(state: State, gold: number, xp: number, crystals: number): number
-	local bonus = math.floor(gold * (1 + DamageMath.bonus(state.upgrades, "sorte")) + 0.5)
+	local bonus = math.floor(gold * (1 + DamageMath.bonus(state.upgrades, "sorte") + state.gear.gold) + 0.5)
 	state.gold += bonus
 	state.crystals += crystals
 	PlayerService.addXp(state, xp)
@@ -1334,7 +1368,7 @@ function PlayerService.damage(state: State, amount: number): (string, number)
 	if state.downed or not position then
 		return "evade", 0
 	end
-	local taken, energy, outcome = DamageMath.incoming(amount, {
+	local taken, energy, outcome = DamageMath.incoming(amount * (1 - state.gear.defense), {
 		invulnerable = now < state.invulnerableUntil,
 		blocking = state.blocking,
 		sinceBlock = now - state.blockStartedAt,
@@ -1399,26 +1433,49 @@ function PlayerService.backToHub(state: State)
 	PlayerService.teleport(state, hubSpawn)
 end
 
-local function attachSword(character: Model)
+-- a arma equipada vai para a mão; troca quando muda o tipo ou a raridade
+local function attachWeapon(state: State, character: Model)
 	local hand = character:FindFirstChild("RightHand") or character:WaitForChild("RightHand", 3)
 	local offset = CFrame.new(0, -0.15, 0)
 	if not hand then
 		hand = character:FindFirstChild("Right Arm")
 		offset = CFrame.new(0, -1, 0)
 	end
-	if not hand or character:FindFirstChild("Lamina") then
+	if not hand or state.player.Character ~= character then
 		return
 	end
-	local sword = Models.sword()
-	local handle = sword.PrimaryPart :: BasePart
+	local item = Inventory.weapon(state.inventory)
+	local look = item.kind .. ":" .. item.rarity .. (if item.starter then ":inicial" else "")
+	local old = character:FindFirstChild("Arma")
+	if old and state.weaponLook == look then
+		return
+	end
+	if old then
+		old:Destroy()
+	end
+	state.weaponLook = look
+	local tint = if item.starter then Color3.fromRGB(255, 196, 104) else ItemConfig.Rarities[item.rarity].color
+	local model = Models.weapon(item.kind, tint)
+	local handle = model.PrimaryPart :: BasePart
 	local weld = Instance.new("Weld")
 	weld.Name = "Empunhadura"
 	weld.Part0 = hand :: BasePart
 	weld.Part1 = handle
-	-- a lâmina sai para a frente da mão
+	-- a arma sai para a frente da mão
 	weld.C0 = offset * CFrame.Angles(math.rad(-90), 0, 0)
 	weld.Parent = handle
-	sword.Parent = character
+	model.Parent = character
+end
+
+-- recalcula os bônus do equipamento depois de qualquer mudança na mochila
+function PlayerService.refreshGear(state: State)
+	state.gear = ItemMath.totals(Inventory.equipped(state.inventory))
+	state.hp = math.min(state.hp, PlayerService.maxHp(state))
+	local character = state.player.Character
+	if character then
+		task.spawn(attachWeapon, state, character)
+	end
+	PlayerService.sync(state)
 end
 
 local function onCharacter(state: State, character: Model)
@@ -1439,7 +1496,8 @@ local function onCharacter(state: State, character: Model)
 			PlayerService.teleport(state, state.checkpoint :: CFrame)
 		end
 	end)
-	task.spawn(attachSword, character)
+	state.weaponLook = ""
+	task.spawn(attachWeapon, state, character)
 	PlayerService.sync(state)
 end
 
@@ -1453,7 +1511,9 @@ local function onPlayer(player: Player)
 		xp = 0,
 		gold = 0,
 		crystals = 0,
-		swordLevel = 0,
+		inventory = Inventory.new(),
+		gear = ItemMath.empty(),
+		weaponLook = "",
 		hp = DamageMath.maxHp(1, {}),
 		energy = Progression.BaseEnergy,
 		lastSpendAt = 0,
@@ -1477,6 +1537,7 @@ local function onPlayer(player: Player)
 		checkpoint = nil,
 		quests = {},
 	}
+	state.gear = ItemMath.totals(Inventory.equipped(state.inventory))
 	PlayerService.states[player] = state
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(state, character)
@@ -1516,7 +1577,7 @@ function PlayerService.step(dt: number)
 					state.sprinting = false
 				end
 			elseif now - state.lastSpendAt >= Progression.EnergyRegenDelay and not state.blocking then
-				local regen = Progression.EnergyRegen * (1 + DamageMath.bonus(state.upgrades, "folego"))
+				local regen = Progression.EnergyRegen * (1 + DamageMath.bonus(state.upgrades, "folego") + state.gear.energy)
 				state.energy = math.min(Progression.BaseEnergy, state.energy + regen * dt)
 			end
 			if state.zone == "hub" and not state.downed then
@@ -1937,6 +1998,8 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local CombatConfig = require(Shared.Config.CombatConfig)
+local ItemConfig = require(Shared.Config.ItemConfig)
+local ItemMath = require(Shared.Logic.ItemMath)
 local AnimationController = require(script.Parent.AnimationController)
 local EffectsController = require(script.Parent.EffectsController)
 
@@ -2034,10 +2097,11 @@ function ActionController.attack()
 	else
 		combo = combo % #CombatConfig.Combo + 1
 	end
-	local step = CombatConfig.Combo[combo]
+	local kind = tostring(player:GetAttribute("WeaponKind") or "espada")
+	local weapon = ItemConfig.Weapons[kind] or ItemConfig.Weapons.espada
 	lastAttack = now
-	nextAttack = now + step.delay
-	local direction = ActionController.aim(16)
+	nextAttack = now + ItemMath.comboStep(kind, combo).delay
+	local direction = ActionController.aim(if weapon.ranged then weapon.length else 16)
 	face(direction)
 	remotes.Combat:FireServer("attack", direction)
 	local character = player.Character
@@ -2461,6 +2525,7 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Theme = require(script.Parent.Parent.UI.Theme)
+local ItemConfig = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Config.ItemConfig)
 local AnimationController = require(script.Parent.AnimationController)
 local CameraController = require(script.Parent.CameraController)
 local HudController = require(script.Parent.HudController)
@@ -2567,13 +2632,13 @@ local function characterOf(userId: number): Model?
 	return player and player.Character
 end
 
-local function arc(character: Model, combo: number)
+local function arc(character: Model, combo: number, range: number, width: number)
 	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
 		return
 	end
-	local spread = if combo == 3 then 180 else 120
-	local radius = if combo == 3 then 6.5 else 5
+	local spread = math.min(width, 220)
+	local radius = math.max(3.5, range - 3)
 	local color = if combo == 3 then rgb(255, 204, 120) else rgb(226, 236, 255)
 	local segments = 9
 	for index = 0, segments do
@@ -2706,6 +2771,25 @@ local function hit(data: { [string]: any })
 	end
 end
 
+-- o tiro do arco e a onda do cajado
+local function bolt(data: { [string]: any })
+	local origin: Vector3, dir: Vector3 = data.position, data.dir
+	local length: number, width: number = data.length, data.width
+	local magic = data.kind == "cajado"
+	local color = if magic then rgb(186, 150, 255) else rgb(255, 232, 170)
+	local frame = CFrame.lookAt(origin, origin + dir)
+	local head = part(
+		v(if magic then width * 0.35 else 0.3, if magic then 0.9 else 0.3, if magic then 1.4 else 3),
+		frame * CFrame.new(0, 0.4, -2),
+		color,
+		0.05,
+		0.35
+	)
+	TweenService:Create(head, TweenInfo.new(0.16), { CFrame = frame * CFrame.new(0, 0.4, -length) }):Play()
+	local trail = part(v(width * 0.3, 0.15, length), frame * CFrame.new(0, 0.3, -length / 2), color, 0.6, 0.3)
+	fade(trail, 0.25)
+end
+
 function EffectsController.handle(data: { [string]: any })
 	local kind = data.type
 	local mine = data.userId == Players.LocalPlayer.UserId
@@ -2715,7 +2799,12 @@ function EffectsController.handle(data: { [string]: any })
 			if not mine then
 				AnimationController.swing(character, data.combo)
 			end
-			arc(character, data.combo)
+			local weapon = ItemConfig.Weapons[data.kind]
+			if weapon and weapon.ranged then
+				bolt(data)
+			else
+				arc(character, data.combo, data.range, data.arc)
+			end
 		end
 		EffectsController.sound("swing")
 	elseif kind == "hit" then
@@ -2896,8 +2985,8 @@ function HudController.flash()
 	TweenService:Create(damageFlash, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
 end
 
-local function toast(text: string, seconds: number)
-	local label = Widgets.label(text, 16, Theme.cream, Theme.body, {
+local function toast(text: string, seconds: number, color: Color3?)
+	local label = Widgets.label(text, 16, color or Theme.cream, Theme.body, {
 		Size = UDim2.new(1, 0, 0, 32),
 		BackgroundTransparency = 0.15,
 		BackgroundColor3 = Theme.panel,
@@ -2909,7 +2998,7 @@ local function toast(text: string, seconds: number)
 	end)
 end
 
-function HudController.notice(data: { text: string, kind: string, seconds: number })
+function HudController.notice(data: { text: string, kind: string, seconds: number, color: Color3? })
 	if data.kind == "objective" then
 		objectiveLabel.Text = data.text
 		objectiveLabel.Visible = data.text ~= ""
@@ -2930,7 +3019,7 @@ function HudController.notice(data: { text: string, kind: string, seconds: numbe
 		portalLabel.Visible = true
 		portalUntil = os.clock() + data.seconds
 	elseif data.text ~= "" then
-		toast(data.text, data.seconds)
+		toast(data.text, data.seconds, data.color)
 	end
 end
 
@@ -3254,7 +3343,7 @@ local SKILL_KEYS: { [Enum.KeyCode]: number } = {
 function InputController.start()
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if input.KeyCode == Enum.KeyCode.Tab then
-			PanelController.toggleCharacter()
+			PanelController.toggleBag()
 			return
 		end
 		if processed then
@@ -3306,8 +3395,8 @@ return InputController
 @tipo ModuleScript
 @local StarterPlayer > StarterPlayerScripts > Client > Controllers > PanelController
 @etapa 2
-@depende UI (Theme, Widgets, PixelIcon), Config (Upgrade), Net (Ui, Offer, Panel, Summary)
-@testar Limpar uma sala (cartas), falar com o ferreiro e a capitã, apertar Tab, terminar uma corrida.
+@depende UI (Theme, Widgets, PixelIcon), Config (Upgrade, Item), Logic (ItemMath), Net (Ui, Offer, Panel, Summary)
+@testar Limpar uma sala (cartas), falar com o ferreiro e a capitã, apertar Tab (mochila), terminar uma corrida.
 @esperado Um painel por vez; todo botão faz alguma coisa; fechar volta ao jogo.
 ]]
 local Players = game:GetService("Players")
@@ -3316,6 +3405,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local UpgradeConfig = require(Shared.Config.UpgradeConfig)
+local ItemConfig = require(Shared.Config.ItemConfig)
+local ItemMath = require(Shared.Logic.ItemMath)
 local UI = script.Parent.Parent.UI
 local Theme = require(UI.Theme)
 local Widgets = require(UI.Widgets)
@@ -3330,6 +3421,8 @@ local gui: ScreenGui
 local current: Frame? = nil
 local currentName = ""
 local token = 0
+local selected = 0
+local waitingBag = false
 
 local function viewport(): Vector2
 	local camera = workspace.CurrentCamera
@@ -3494,6 +3587,14 @@ end
 
 local function character()
 	local panel = open("character", 440, 420, "Seu Candeeiro", true)
+	Widgets.button(
+		"Mochila",
+		{ Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(92, 34), TextSize = 15, Parent = panel },
+		function()
+			waitingBag = true
+			remotes.Ui:FireServer("bag")
+		end
+	)
 	local function number(name: string): number
 		local value = player:GetAttribute(name)
 		return if type(value) == "number" then value else 0
@@ -3501,7 +3602,17 @@ local function character()
 	text(panel, "Nível " .. number("Level") .. " · XP " .. number("XP") .. "/" .. number("XPNext"), 58, 24, Theme.gold)
 	text(panel, "Vida máxima: " .. number("MaxHP"), 90, 22)
 	text(panel, "Dano: " .. number("Attack") .. "  ·  Crítico: " .. math.floor(number("Crit") * 100 + 0.5) .. "%", 114, 22)
-	text(panel, "Lâmina da Candeia +" .. number("SwordLevel"), 138, 22)
+	text(
+		panel,
+		tostring(player:GetAttribute("WeaponName"))
+			.. " +"
+			.. number("WeaponPlus")
+			.. "  ·  Defesa "
+			.. math.floor(number("Defense") * 100 + 0.5)
+			.. "%",
+		138,
+		22
+	)
 	local names: { string } = {}
 	local list = player:GetAttribute("Upgrades")
 	if type(list) == "string" then
@@ -3550,27 +3661,262 @@ local function character()
 	end
 end
 
-function PanelController.toggleCharacter()
-	if currentName == "character" then
-		PanelController.close()
-	elseif currentName ~= "offer" and currentName ~= "summary" then
-		character()
+-- mochila -------------------------------------------------------------------
+type Bag = {
+	items: { ItemMath.Item },
+	equipped: { [string]: number },
+	fragments: number,
+	gold: number,
+	crystals: number,
+	hub: boolean,
+}
+
+local SLOT_NAMES: { [string]: string } = {
+	weapon = "Arma",
+	capacete = "Elmo",
+	peitoral = "Peitoral",
+	calcas = "Calças",
+	botas = "Botas",
+	anel = "Anel",
+	amuleto = "Amuleto",
+}
+
+local function iconOf(kind: string): string
+	if kind == "capacete" then
+		return "elmo"
+	elseif kind == "botas" then
+		return "bota"
+	end
+	return kind
+end
+
+local function cell(parent: GuiObject, item: ItemMath.Item?, size: number, position: UDim2, chosen: boolean): TextButton
+	local button = Instance.new("TextButton")
+	button.Text = ""
+	button.BorderSizePixel = 0
+	button.BackgroundColor3 = if chosen then Theme.raised else Theme.ink
+	button.Position = position
+	button.Size = UDim2.fromOffset(size, size)
+	Widgets.corner(button, 6)
+	if item then
+		local color = ItemConfig.Rarities[item.rarity].color
+		Widgets.stroke(button, color, if chosen then 3 else 1.5, 0)
+		PixelIcon.draw(button, iconOf(item.kind), 0.72)
+	else
+		Widgets.stroke(button, Theme.muted, 1, 0.7)
+	end
+	button.Parent = parent
+	return button
+end
+
+local renderBag: (data: Bag) -> ()
+
+local function details(panel: Frame, data: Bag, item: ItemMath.Item)
+	local rarity = ItemConfig.Rarities[item.rarity]
+	local worn = data.equipped[item.slot] == item.id
+	local x, width = 422, 244
+	local function line(value: string, y: number, height: number, color: Color3, size: number, font: Enum.Font?)
+		return Widgets.label(value, size, color, font or Theme.body, {
+			Position = UDim2.fromOffset(x, y),
+			Size = UDim2.fromOffset(width, height),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Parent = panel,
+		})
+	end
+	line(ItemMath.name(item), 58, 44, rarity.color, 18, Theme.title)
+	line(rarity.name .. " · Nv " .. item.level .. (if item.plus > 0 then " · +" .. item.plus else ""), 102, 18, Theme.muted, 14)
+
+	local power = ItemMath.power(item)
+	local current: ItemMath.Item? = nil
+	for _, other in data.items do
+		if other.id == data.equipped[item.slot] then
+			current = other
+		end
+	end
+	local delta = power - (if current then ItemMath.power(current) else 0)
+	local compare = if worn then "  (equipado)" elseif delta >= 0 then "  (+" .. delta .. ")" else "  (" .. delta .. ")"
+	line(
+		"Poder " .. power .. compare,
+		122,
+		18,
+		if worn then Theme.cream elseif delta >= 0 then Theme.good else Theme.hp,
+		15,
+		Theme.bold
+	)
+	local stats: { string } = {}
+	for _, entry in ItemMath.lines(item) do
+		table.insert(stats, ItemMath.format(entry))
+	end
+	for _, enchant in ItemConfig.Enchants do
+		if enchant.id == item.enchant then
+			table.insert(stats, "Encanto " .. enchant.name .. ": " .. enchant.desc)
+		end
+	end
+	line(table.concat(stats, "\n"), 144, 120, Theme.cream, 14)
+
+	local y = 270
+	local function action(label: string, enabled: boolean, kind: string, value: any)
+		Widgets.button(label, {
+			Position = UDim2.fromOffset(x, y),
+			Size = UDim2.fromOffset(width, 34),
+			TextSize = 15,
+			BackgroundColor3 = if enabled then Theme.raised else Theme.ink,
+			Parent = panel,
+		}, function()
+			waitingBag = true
+			remotes.Ui:FireServer(kind, value)
+		end)
+		y += 40
+	end
+	if not worn then
+		action("Equipar", true, "equip", item.id)
+		if not item.starter then
+			action("Desmontar (+" .. ItemMath.fragments(item) .. " fragmentos)", true, "dismantle", item.id)
+		end
+	elseif item.slot ~= "weapon" then
+		action("Tirar", true, "unequip", item.slot)
+	end
+	if data.hub then
+		if item.plus < ItemConfig.MaxPlus then
+			local cost, fragments = ItemMath.upgradeGold(item), ItemMath.upgradeFragments(item)
+			local price = cost .. " de ouro" .. (if fragments > 0 then " · " .. fragments .. " frag." else "")
+			action("Aprimorar: " .. price, data.gold >= cost and data.fragments >= fragments, "upgrade", item.id)
+		end
+		if item.slot == "weapon" then
+			local fragments = ItemMath.enchantFragments(item)
+			local price = ItemConfig.EnchantCrystals .. " cristais · " .. fragments .. " frag."
+			action(
+				"Encantar: " .. price,
+				data.crystals >= ItemConfig.EnchantCrystals and data.fragments >= fragments,
+				"enchant",
+				item.id
+			)
+		end
+	else
+		line("Aprimorar e encantar: na vila", y + 4, 20, Theme.muted, 13)
 	end
 end
 
-local function forge(data: { level: number, max: number, cost: number, gold: number, damage: number, nextDamage: number })
+renderBag = function(data: Bag)
+	local panel = open("bag", 680, 470, "Mochila", true)
+	local byId: { [number]: ItemMath.Item } = {}
+	for _, item in data.items do
+		byId[item.id] = item
+	end
+	if not byId[selected] then
+		selected = data.equipped.weapon
+	end
+	local function choose(item: ItemMath.Item)
+		selected = item.id
+		renderBag(data)
+	end
+	-- o que está vestido, à esquerda
+	for index, slot in ItemConfig.Slots do
+		local y = 58 + (index - 1) * 48
+		local item = byId[data.equipped[slot] or 0]
+		local box = cell(panel, item, 44, UDim2.fromOffset(14, y), item ~= nil and item.id == selected)
+		box.Name = "Slot_" .. slot
+		Widgets.label(
+			if item then ItemMath.name(item) else SLOT_NAMES[slot],
+			13,
+			if item then ItemConfig.Rarities[item.rarity].color else Theme.muted,
+			Theme.body,
+			{
+				Position = UDim2.fromOffset(64, y),
+				Size = UDim2.fromOffset(106, 44),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Parent = panel,
+			}
+		)
+		if item then
+			box.Activated:Connect(function()
+				choose(item)
+			end)
+		end
+	end
+	-- o resto, numa grade: melhores primeiro
+	local loose: { ItemMath.Item } = {}
+	for _, item in data.items do
+		if data.equipped[item.slot] ~= item.id then
+			table.insert(loose, item)
+		end
+	end
+	table.sort(loose, function(a, b)
+		if a.rarity ~= b.rarity then
+			return a.rarity > b.rarity
+		end
+		local left, right = ItemMath.power(a), ItemMath.power(b)
+		return if left ~= right then left > right else a.id < b.id
+	end)
+	for index = 1, ItemConfig.Capacity do
+		local item = loose[index]
+		local column, row = (index - 1) % 5, (index - 1) // 5
+		local position = UDim2.fromOffset(180 + column * 46, 58 + row * 46)
+		local box = cell(panel, item, 42, position, item ~= nil and item.id == selected)
+		box.Name = "Item_" .. index
+		if item then
+			box.Activated:Connect(function()
+				choose(item)
+			end)
+		end
+	end
+	local chosen = byId[selected]
+	if chosen then
+		details(panel, data, chosen)
+	end
+	Widgets.label(
+		"Fragmentos " .. data.fragments .. "  ·  Ouro " .. data.gold .. "  ·  Cristais " .. data.crystals,
+		14,
+		Theme.gold,
+		Theme.body,
+		{
+			Position = UDim2.fromOffset(14, 432),
+			Size = UDim2.fromOffset(390, 28),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = panel,
+		}
+	)
+	Widgets.button(
+		"Personagem",
+		{ Position = UDim2.fromOffset(530, 428), Size = UDim2.fromOffset(136, 34), TextSize = 15, Parent = panel },
+		character
+	)
+end
+
+function PanelController.toggleBag()
+	if currentName == "bag" or currentName == "character" then
+		PanelController.close()
+	elseif currentName ~= "offer" and currentName ~= "summary" then
+		waitingBag = true
+		remotes.Ui:FireServer("bag")
+	end
+end
+
+local function forge(data: {
+	name: string,
+	level: number,
+	max: number,
+	cost: number,
+	fragments: number,
+	haveFragments: number,
+	gold: number,
+	damage: number,
+	nextDamage: number,
+})
 	local panel = open("forge", 400, 250, "Mestre Bento", true)
-	text(panel, "Lâmina da Candeia +" .. data.level, 62, 26, Theme.gold, 20)
+	text(panel, data.name .. " +" .. data.level, 62, 26, Theme.gold, 20)
 	if data.level >= data.max then
-		text(panel, "Dano " .. data.damage .. ". Essa lâmina já está no máximo.", 100, 60)
+		text(panel, "Dano " .. data.damage .. ". Essa arma já está no máximo.", 100, 60)
 		return
 	end
 	text(panel, "Dano " .. data.damage .. "  →  " .. data.nextDamage, 96, 26)
-	text(panel, "Você tem " .. data.gold .. " de ouro", 126, 24, Theme.muted)
-	Widgets.button("Afiar (" .. data.cost .. " de ouro)", {
+	text(panel, "Você tem " .. data.gold .. " de ouro e " .. data.haveFragments .. " fragmentos", 126, 24, Theme.muted, 15)
+	local price = data.cost .. " de ouro" .. (if data.fragments > 0 then " · " .. data.fragments .. " frag." else "")
+	Widgets.button("Afiar (" .. price .. ")", {
 		Position = UDim2.new(0.5, -130, 1, -70),
 		Size = UDim2.fromOffset(260, 48),
-		BackgroundColor3 = if data.gold >= data.cost then Theme.raised else Theme.ink,
+		BackgroundColor3 = if data.gold >= data.cost and data.haveFragments >= data.fragments then Theme.raised else Theme.ink,
 		Parent = panel,
 	}, function()
 		remotes.Ui:FireServer("forge")
@@ -3652,13 +3998,18 @@ function PanelController.start(serverRemotes: Net.Remotes, shared: { sound: bool
 	remotes.Panel.OnClientEvent:Connect(function(data: any)
 		if data.panel == "forge" then
 			forge(data)
+		elseif data.panel == "bag" then
+			if waitingBag or currentName == "bag" then
+				waitingBag = false
+				renderBag(data)
+			end
 		elseif data.panel == "quests" then
 			quests(data)
 		end
 	end)
 	-- mudou de zona (portal ou volta): fecha painéis da vila
 	player:GetAttributeChangedSignal("Zone"):Connect(function()
-		if currentName == "forge" or currentName == "quests" then
+		if currentName == "forge" or currentName == "quests" or currentName == "bag" then
 			PanelController.close()
 		end
 	end)
@@ -3667,8 +4018,8 @@ end
 return PanelController
 ```
 
-5. **Dependências:** UI (Theme, Widgets, PixelIcon), Config (Upgrade), Net (Ui, Offer, Panel, Summary)
-6. **Como testar:** Limpar uma sala (cartas), falar com o ferreiro e a capitã, apertar Tab, terminar uma corrida.
+5. **Dependências:** UI (Theme, Widgets, PixelIcon), Config (Upgrade, Item), Logic (ItemMath), Net (Ui, Offer, Panel, Summary)
+6. **Como testar:** Limpar uma sala (cartas), falar com o ferreiro e a capitã, apertar Tab (mochila), terminar uma corrida.
 7. **Resultado esperado:** Um painel por vez; todo botão faz alguma coisa; fechar volta ao jogo.
 
 ---
@@ -3806,7 +4157,7 @@ function TouchController.start()
 	local bag = button(layer, "mochila", 54, 42, 0, Theme.gold)
 	bag.AnchorPoint = Vector2.new(1, 0)
 	bag.Position = UDim2.new(1, -14, 0, 6) -- acima do escudo
-	bag.Activated:Connect(PanelController.toggleCharacter)
+	bag.Activated:Connect(PanelController.toggleBag)
 
 	UserInputService.InputEnded:Connect(function(input: InputObject)
 		local release = holds[input]
@@ -3912,6 +4263,198 @@ local STEEL, GOLD, WOOD, RED, TEAL, PURPLE, ORANGE, GREEN =
 type Icon = { rows: { string }, a: Color3, b: Color3 }
 
 local ICONS: { [string]: Icon } = {
+	espadao = {
+		a = STEEL,
+		b = GOLD,
+		rows = {
+			".......###",
+			"......####",
+			".....####.",
+			"....####..",
+			"+..####...",
+			"++####....",
+			".+###.....",
+			"..+++.....",
+			".++.++....",
+			"++....+...",
+		},
+	},
+	adaga = {
+		a = STEEL,
+		b = WOOD,
+		rows = {
+			"..........",
+			"..........",
+			".....##...",
+			"....###...",
+			"...###....",
+			"+.###.....",
+			".+##......",
+			"..++......",
+			".++.+.....",
+			"++........",
+		},
+	},
+	lanca = {
+		a = STEEL,
+		b = WOOD,
+		rows = {
+			".......###",
+			".......###",
+			"......###.",
+			".....+#...",
+			"....++....",
+			"...++.....",
+			"..++......",
+			".++.......",
+			"++........",
+			"+.........",
+		},
+	},
+	machado = {
+		a = STEEL,
+		b = WOOD,
+		rows = {
+			"....##....",
+			"....###...",
+			"...+####..",
+			"..++#####.",
+			".++.#####.",
+			"++...###..",
+			"+.....#...",
+			"..........",
+			"..........",
+			"..........",
+		},
+	},
+	arco = {
+		a = GOLD,
+		b = STEEL,
+		rows = {
+			"..##......",
+			"..+.##....",
+			"..+...##..",
+			"..+....#..",
+			"..+....##.",
+			"..+....##.",
+			"..+....#..",
+			"..+...##..",
+			"..+.##....",
+			"..##......",
+		},
+	},
+	cajado = {
+		a = PURPLE,
+		b = WOOD,
+		rows = {
+			"......###.",
+			".....#####",
+			".....#####",
+			".....+###.",
+			"....++....",
+			"...++.....",
+			"..++......",
+			".++.......",
+			"++........",
+			"+.........",
+		},
+	},
+	manopla = {
+		a = STEEL,
+		b = GOLD,
+		rows = {
+			"..##.##...",
+			"..##.##.##",
+			"..##.##.##",
+			"..########",
+			".#########",
+			".########.",
+			"..######..",
+			"..++++++..",
+			"..++++++..",
+			"..........",
+		},
+	},
+	elmo = {
+		a = STEEL,
+		b = GOLD,
+		rows = {
+			"....++....",
+			"..######..",
+			".########.",
+			".###++###.",
+			".##....##.",
+			".##.++.##.",
+			".##.++.##.",
+			".##....##.",
+			".#......#.",
+			"..........",
+		},
+	},
+	peitoral = {
+		a = STEEL,
+		b = GOLD,
+		rows = {
+			".##....##.",
+			"###....###",
+			"##########",
+			"##########",
+			".###++###.",
+			".##++++##.",
+			".###++###.",
+			".########.",
+			"..++++++..",
+			"..........",
+		},
+	},
+	calcas = {
+		a = STEEL,
+		b = WOOD,
+		rows = {
+			".++++++++.",
+			".++++++++.",
+			".########.",
+			".###..###.",
+			".###..###.",
+			".##....##.",
+			".##....##.",
+			".##....##.",
+			".###..###.",
+			"..........",
+		},
+	},
+	anel = {
+		a = GOLD,
+		b = PURPLE,
+		rows = {
+			"....++....",
+			"...++++...",
+			"....++....",
+			"...####...",
+			"..##..##..",
+			".##....##.",
+			".##....##.",
+			".##....##.",
+			"..##..##..",
+			"...####...",
+		},
+	},
+	amuleto = {
+		a = GOLD,
+		b = TEAL,
+		rows = {
+			"#........#",
+			".#......#.",
+			".#......#.",
+			"..#....#..",
+			"...#..#...",
+			"....##....",
+			"...++++...",
+			"..++++++..",
+			"...++++...",
+			"....++....",
+		},
+	},
 	espada = {
 		a = STEEL,
 		b = GOLD,

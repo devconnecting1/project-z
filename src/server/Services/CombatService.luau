@@ -16,6 +16,8 @@ local CombatConfig = require(Shared.Config.CombatConfig)
 local DamageMath = require(Shared.Logic.DamageMath)
 local Geometry = require(Shared.Logic.Geometry)
 local RateLimiter = require(Shared.Logic.RateLimiter)
+local ItemConfig = require(Shared.Config.ItemConfig)
+local ItemMath = require(Shared.Logic.ItemMath)
 local PlayerService = require(script.Parent.PlayerService)
 local EnemyService = require(script.Parent.EnemyService)
 
@@ -52,7 +54,7 @@ local function rollCrit(state: PlayerService.State): boolean
 		state.parryCritUntil = 0
 		return true
 	end
-	return random:NextNumber() < CombatConfig.CritChance + DamageMath.bonus(state.upgrades, "foco")
+	return random:NextNumber() < CombatConfig.CritChance + DamageMath.bonus(state.upgrades, "foco") + state.gear.crit
 end
 
 local function hitEnemies(
@@ -64,22 +66,26 @@ local function hitEnemies(
 	stun: number?
 ): number
 	local crit = rollCrit(state)
-	local amount = DamageMath.hit(state.level, state.swordLevel, state.upgrades, mult, crit)
-	local burn = DamageMath.bonus(state.upgrades, "fogo")
+	local amount = DamageMath.hit(PlayerService.attackPower(state), mult, crit)
+	local burn = DamageMath.bonus(state.upgrades, "fogo") + state.gear.burn
 	local dealt, count = 0, 0
 	for _, enemy in EnemyService.list(state.zone) do
 		if enemy.alive and math.abs(enemy.root.Position.Y - origin.Y) < 14 and test(enemy) then
 			count += 1
+			local daze = stun
+			if not daze and state.gear.stun > 0 and random:NextNumber() < state.gear.stun then
+				daze = 0.6
+			end
 			dealt += EnemyService.damage(enemy, amount, state.player, {
 				crit = crit,
 				knockback = knockback,
 				from = origin,
-				stun = stun,
+				stun = daze,
 				burnDps = burn,
 			})
 		end
 	end
-	local steal = DamageMath.bonus(state.upgrades, "sanguessuga")
+	local steal = DamageMath.bonus(state.upgrades, "sanguessuga") + state.gear.lifesteal
 	if steal > 0 and dealt > 0 then
 		PlayerService.heal(state, dealt * steal)
 	end
@@ -98,14 +104,36 @@ function CombatService.attack(state: PlayerService.State, aim: Vector3)
 	else
 		state.combo = state.combo % #CombatConfig.Combo + 1
 	end
-	local step = CombatConfig.Combo[state.combo]
+	local kind = state.gear.weaponKind
+	local weapon = ItemConfig.Weapons[kind]
+	local step = ItemMath.comboStep(kind, state.combo)
 	state.lastAttackAt = now
 	state.attackReadyAt = now + step.delay
-	PlayerService.fx(state.zone, { type = "swing", userId = state.player.UserId, combo = state.combo })
 	local origin = root.Position
-	hitEnemies(state, origin, function(enemy)
-		return Geometry.inArc(origin, aim, enemy.root.Position, step.range, step.arc, enemy.def.radius)
-	end, step.mult, step.knockback, nil)
+	-- arco e cajado acertam numa linha; o resto, num leque na frente
+	local length, width = weapon.length, weapon.width * (if state.combo == 3 then 1.6 else 1)
+	PlayerService.fx(state.zone, {
+		type = "swing",
+		userId = state.player.UserId,
+		combo = state.combo,
+		kind = kind,
+		position = origin,
+		dir = aim,
+		length = length,
+		width = width,
+		range = step.range,
+		arc = step.arc,
+	})
+	if weapon.ranged then
+		local finish = origin + aim * length
+		hitEnemies(state, origin, function(enemy)
+			return Geometry.inSegment(origin, finish, width, enemy.root.Position, enemy.def.radius)
+		end, step.mult, step.knockback, nil)
+	else
+		hitEnemies(state, origin, function(enemy)
+			return Geometry.inArc(origin, aim, enemy.root.Position, step.range, step.arc, enemy.def.radius)
+		end, step.mult, step.knockback, nil)
+	end
 end
 
 function CombatService.block(state: PlayerService.State, on: boolean)

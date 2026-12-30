@@ -123,7 +123,7 @@ function TouchController.start()
 	local bag = button(layer, "mochila", 54, 42, 0, Theme.gold)
 	bag.AnchorPoint = Vector2.new(1, 0)
 	bag.Position = UDim2.new(1, -14, 0, 6) -- acima do escudo
-	bag.Activated:Connect(PanelController.toggleCharacter)
+	bag.Activated:Connect(PanelController.toggleBag)
 
 	UserInputService.InputEnded:Connect(function(input: InputObject)
 		local release = holds[input]

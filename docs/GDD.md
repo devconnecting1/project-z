@@ -96,10 +96,10 @@ individuais; aliado caído pode ser levantado. Convites de grupo, guildas, raids
 ## 12. Etapas
 | Etapa | Conteúdo | Situação |
 | --- | --- | --- |
-| 1 | GDD e arquitetura | neste PR |
-| 2 | vila, personagem, câmera, controles, combate | neste PR (primeira versão) |
-| 3 | masmorra, inimigos, bênçãos, chefe | neste PR (primeira versão) |
-| 4 | inventário, loot, raridades, equipamentos, talentos | depois |
+| 1 | GDD e arquitetura | pronto (PR 155) |
+| 2 | vila, personagem, câmera, controles, combate | pronto (PR 155) |
+| 3 | masmorra, inimigos, bênçãos, chefe | pronto (PR 155) |
+| 4 | inventário, loot, raridades, equipamentos, talentos | mochila e loot neste PR; talentos depois |
 | 5 | grupos com convite, guildas | parte (portal em grupo, escala, reviver) |
 | 6 | polimento de interface e animações | parte |
 | 7 | salvar com DataStore | depois (**hoje o progresso zera ao sair**) |

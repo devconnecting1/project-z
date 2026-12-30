@@ -25,7 +25,7 @@ local SKILL_KEYS: { [Enum.KeyCode]: number } = {
 function InputController.start()
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		if input.KeyCode == Enum.KeyCode.Tab then
-			PanelController.toggleCharacter()
+			PanelController.toggleBag()
 			return
 		end
 		if processed then

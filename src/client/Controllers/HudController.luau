@@ -84,8 +84,8 @@ function HudController.flash()
 	TweenService:Create(damageFlash, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
 end
 
-local function toast(text: string, seconds: number)
-	local label = Widgets.label(text, 16, Theme.cream, Theme.body, {
+local function toast(text: string, seconds: number, color: Color3?)
+	local label = Widgets.label(text, 16, color or Theme.cream, Theme.body, {
 		Size = UDim2.new(1, 0, 0, 32),
 		BackgroundTransparency = 0.15,
 		BackgroundColor3 = Theme.panel,
@@ -97,7 +97,7 @@ local function toast(text: string, seconds: number)
 	end)
 end
 
-function HudController.notice(data: { text: string, kind: string, seconds: number })
+function HudController.notice(data: { text: string, kind: string, seconds: number, color: Color3? })
 	if data.kind == "objective" then
 		objectiveLabel.Text = data.text
 		objectiveLabel.Visible = data.text ~= ""
@@ -118,7 +118,7 @@ function HudController.notice(data: { text: string, kind: string, seconds: numbe
 		portalLabel.Visible = true
 		portalUntil = os.clock() + data.seconds
 	elseif data.text ~= "" then
-		toast(data.text, data.seconds)
+		toast(data.text, data.seconds, data.color)
 	end
 end
 

@@ -31,16 +31,14 @@ function DamageMath.maxHp(level: number, stacks: Stacks): number
 	return math.floor(base * (1 + DamageMath.bonus(stacks, "vida")) + 0.5)
 end
 
-function DamageMath.attack(level: number, swordLevel: number, stacks: Stacks): number
-	local base = Progression.BaseDamage
-		+ Progression.SwordDamage
-		+ Progression.DamagePerLevel * (level - 1)
-		+ Progression.ForgeDamage * swordLevel
-	return base * (1 + DamageMath.bonus(stacks, "dano"))
+-- `gear` é o dano da arma somado ao dano das outras peças; `gearPct` o bônus em porcentagem
+function DamageMath.attack(level: number, gear: number, stacks: Stacks, gearPct: number?): number
+	local base = Progression.BaseDamage + gear + Progression.DamagePerLevel * (level - 1)
+	return base * (1 + DamageMath.bonus(stacks, "dano") + (gearPct or 0))
 end
 
-function DamageMath.hit(level: number, swordLevel: number, stacks: Stacks, mult: number, crit: boolean): number
-	local value = DamageMath.attack(level, swordLevel, stacks) * mult
+function DamageMath.hit(attack: number, mult: number, crit: boolean): number
+	local value = attack * mult
 	if crit then
 		value *= CombatConfig.CritMult
 	end

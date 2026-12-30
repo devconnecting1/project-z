@@ -279,35 +279,124 @@ function Models.enemy(kind: string): Model
 	return make()
 end
 
--- a Lâmina da Candeia: a peça "Cabo" é soldada na mão
-function Models.sword(): Model
-	local model = Build.model(nil, "Lamina")
-	local function add(name: string, size: Vector3, offset: Vector3, color: Color3, material: Enum.Material): Part
+type Bit = { n: string, s: Vector3, o: Vector3, c: Color3, m: Enum.Material?, ball: boolean?, tilt: number? }
+
+local steel, brass, leather = rgb(190, 200, 214), rgb(214, 170, 92), rgb(86, 58, 40)
+
+local function bit(n: string, s: Vector3, o: Vector3, c: Color3, m: Enum.Material?): Bit
+	return { n = n, s = s, o = o, c = c, m = m }
+end
+
+-- +Y aponta para a frente da mão; a primeira peça é o cabo, soldado na mão
+local weapons: { [string]: (Color3) -> { Bit } } = {
+	espada = function(tint)
+		return {
+			bit("Cabo", v(0.3, 1, 0.3), v(0, 0, 0), leather, WOOD),
+			bit("Guarda", v(1.2, 0.25, 0.45), v(0, 0.62, 0), brass, METAL),
+			bit("Fio", v(0.42, 2.9, 0.14), v(0, 2.2, 0), steel, METAL),
+			bit("Ponta", v(0.22, 0.4, 0.14), v(0, 3.85, 0), steel, METAL),
+			bit("Brilho", v(0.1, 2.4, 0.18), v(0, 2.1, 0), tint, NEON),
+			bit("Pomo", v(0.45, 0.3, 0.45), v(0, -0.6, 0), brass, METAL),
+		}
+	end,
+	espadao = function(tint)
+		return {
+			bit("Cabo", v(0.35, 1.5, 0.35), v(0, 0, 0), leather, WOOD),
+			bit("Guarda", v(2, 0.35, 0.55), v(0, 0.9, 0), brass, METAL),
+			bit("Fio", v(0.8, 4, 0.18), v(0, 3.05, 0), steel, METAL),
+			bit("Ponta", v(0.45, 0.5, 0.18), v(0, 5.3, 0), steel, METAL),
+			bit("Brilho", v(0.18, 3.4, 0.22), v(0, 2.9, 0), tint, NEON),
+			bit("Pomo", v(0.55, 0.4, 0.55), v(0, -0.9, 0), brass, METAL),
+		}
+	end,
+	adaga = function(tint)
+		return {
+			bit("Cabo", v(0.25, 0.8, 0.25), v(0, 0, 0), leather, WOOD),
+			bit("Guarda", v(0.8, 0.2, 0.35), v(0, 0.48, 0), brass, METAL),
+			bit("Fio", v(0.34, 1.4, 0.12), v(0, 1.28, 0), steel, METAL),
+			bit("Ponta", v(0.16, 0.35, 0.12), v(0, 2.15, 0), steel, METAL),
+			bit("Brilho", v(0.08, 1.1, 0.16), v(0, 1.2, 0), tint, NEON),
+		}
+	end,
+	lanca = function(tint)
+		return {
+			bit("Cabo", v(0.25, 5, 0.25), v(0, 0.8, 0), rgb(120, 86, 52), WOOD),
+			bit("Anel", v(0.45, 0.3, 0.45), v(0, 3.3, 0), brass, METAL),
+			bit("Fita", v(0.7, 0.5, 0.1), v(0.35, 3, 0), tint, nil),
+			bit("Folha", v(0.55, 1.1, 0.14), v(0, 4, 0), steel, METAL),
+			bit("Ponta", v(0.24, 0.5, 0.14), v(0, 4.75, 0), steel, METAL),
+			bit("Brilho", v(0.1, 0.9, 0.18), v(0, 4, 0), tint, NEON),
+		}
+	end,
+	machado = function(tint)
+		return {
+			bit("Cabo", v(0.3, 3.4, 0.3), v(0, 0.9, 0), leather, WOOD),
+			bit("Cabeca", v(1.2, 1, 0.3), v(0.6, 2.2, 0), steel, METAL),
+			bit("Corte", v(0.3, 1.6, 0.22), v(1.3, 2.2, 0), steel, METAL),
+			bit("Costas", v(0.5, 0.5, 0.3), v(-0.35, 2.2, 0), steel, METAL),
+			bit("Brilho", v(0.9, 0.16, 0.34), v(0.6, 2.2, 0), tint, NEON),
+		}
+	end,
+	arco = function(tint)
+		local upper = bit("BracoA", v(0.22, 0.24, 1.5), v(0, 0.12, 0.95), rgb(120, 86, 52), WOOD)
+		local lower = bit("BracoB", v(0.22, 0.24, 1.5), v(0, 0.12, -0.95), rgb(120, 86, 52), WOOD)
+		upper.tilt, lower.tilt = 0.28, -0.28
+		return {
+			bit("Cabo", v(0.32, 0.4, 0.6), v(0, 0.3, 0), leather, WOOD),
+			upper,
+			lower,
+			bit("PontaA", v(0.28, 0.28, 0.28), v(0, -0.1, 1.7), tint, NEON),
+			bit("PontaB", v(0.28, 0.28, 0.28), v(0, -0.1, -1.7), tint, NEON),
+			bit("Corda", v(0.06, 0.06, 3.3), v(0, -0.15, 0), rgb(232, 226, 210), nil),
+		}
+	end,
+	cajado = function(tint)
+		local orb = bit("Orbe", v(0.9, 0.9, 0.9), v(0, 3.4, 0), tint, NEON)
+		orb.ball = true
+		return {
+			bit("Cabo", v(0.28, 4.2, 0.28), v(0, 0.8, 0), rgb(92, 66, 44), WOOD),
+			bit("Garra", v(0.9, 0.2, 0.9), v(0, 2.9, 0), brass, METAL),
+			orb,
+			bit("Pomo", v(0.4, 0.4, 0.4), v(0, -1.4, 0), brass, METAL),
+		}
+	end,
+	manopla = function(tint)
+		return {
+			bit("Cabo", v(1.15, 1.1, 1.15), v(0, 0, 0), rgb(98, 104, 120), METAL),
+			bit("Punho", v(1.3, 0.35, 1.3), v(0, -0.6, 0), brass, METAL),
+			bit("Placa", v(1.25, 0.3, 1.0), v(0, 0.6, 0), steel, METAL),
+			bit("CravoA", v(0.25, 0.4, 0.25), v(-0.3, 0.85, 0), tint, NEON),
+			bit("CravoB", v(0.25, 0.4, 0.25), v(0.3, 0.85, 0), tint, NEON),
+		}
+	end,
+}
+
+function Models.weapon(kind: string, tint: Color3): Model
+	local model = Build.model(nil, "Arma")
+	local make = weapons[kind] or weapons.espada
+	local handle: Part? = nil
+	for _, piece in make(tint) do
 		local part = Instance.new("Part")
-		part.Name = name
-		part.Size = size
-		part.CFrame = CFrame.new(offset)
-		part.Color = color
-		part.Material = material
+		part.Name = if handle then piece.n else "Cabo"
+		part.Size = piece.s
+		part.CFrame = CFrame.new(piece.o) * CFrame.Angles(piece.tilt or 0, 0, 0)
+		part.Color = piece.c
+		part.Material = piece.m or Enum.Material.SmoothPlastic
+		if piece.ball then
+			part.Shape = Enum.PartType.Ball
+		end
 		part.CanCollide = false
 		part.CanQuery = false
 		part.Massless = true
 		part.Parent = model
-		return part
-	end
-	local handle = add("Cabo", v(0.3, 1, 0.3), v(0, 0, 0), rgb(86, 58, 40), WOOD)
-	local rest = {
-		add("Guarda", v(1.2, 0.25, 0.45), v(0, 0.62, 0), rgb(214, 170, 92), METAL),
-		add("Fio", v(0.42, 2.9, 0.14), v(0, 2.2, 0), rgb(190, 200, 214), METAL),
-		add("Ponta", v(0.22, 0.4, 0.14), v(0, 3.85, 0), rgb(190, 200, 214), METAL),
-		add("Chama", v(0.1, 2.4, 0.18), v(0, 2.1, 0), rgb(255, 196, 104), NEON),
-		add("Pomo", v(0.45, 0.3, 0.45), v(0, -0.6, 0), rgb(214, 170, 92), METAL),
-	}
-	for _, part in rest do
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = handle
-		weld.Part1 = part
-		weld.Parent = part
+		if handle then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = handle
+			weld.Part1 = part
+			weld.Parent = part
+		else
+			handle = part
+		end
 	end
 	model.PrimaryPart = handle
 	return model
