@@ -343,12 +343,13 @@ try {
 			check(
 				JSON.stringify(mentions) ===
 					JSON.stringify([
+						"ECLIPSE_PUBLISH_API_KEY",
 						"ROBLOX_API_KEY",
 						"ROBLOX_PLACE_ID",
 						"ROBLOX_PUBLISH_API_KEY",
 						"ROBLOX_UNIVERSE_ID",
 					]),
-				"the only secrets named are the two keys and the two ids, once each",
+				"the only secrets named are the two keys, Eclipse's own key and the two ids, once each",
 				mentions.join(","),
 			);
 			const keyLines = text.split("\n").filter(l => /secrets\.ROBLOX_(PUBLISH_)?API_KEY/.test(l));
@@ -371,6 +372,19 @@ try {
 			check(
 				/head_branch == 'main'/.test(text) || /event\.workflow_run\.head_branch/.test(text),
 				"only a CI run of main is deployed",
+			);
+			check(
+				/options: \[Last Town, Eclipse Dungeon\]\n\s+default: Last Town/.test(text),
+				"two games to choose from, Last Town unless the owner picks Eclipse",
+			);
+			check(
+				/eclipse_live:[\s\S]{0,240}?default: false/.test(text),
+				"Eclipse is only saved unless its own live box is ticked",
+			);
+			check(
+				/BRANCH: \$\{\{ inputs\.game == 'Eclipse Dungeon' && 'eclipse-dungeon' \|\| 'main' \}\}/.test(text) &&
+					/r\.head_branch !== process\.env\.BRANCH/.test(text),
+				"each game is taken from a CI run of its own branch",
 			);
 			check(
 				/concurrency:/.test(text) && /cancel-in-progress: false/.test(text),

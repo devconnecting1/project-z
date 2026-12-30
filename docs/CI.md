@@ -62,6 +62,19 @@ nome, e a chave é `ROBLOX_PUBLISH_API_KEY` ou, sem ela, a `ROBLOX_API_KEY`. Ent
 Se o passo 1 falhar com **403**, a `ROBLOX_API_KEY` (feita só para subir arte e som) não tem permissão de publicar. Não
 alargue essa chave: crie uma própria (abaixo).
 
+### Os dois jogos no mesmo botão
+
+**Run workflow → game** escolhe o jogo: `Last Town` (padrão, como sempre) ou `Eclipse Dungeon` (o outro jogo, da branch
+`eclipse-dungeon`, com a CI dele). O run diz no resumo qual jogo foi para qual place.
+
+- O Eclipse **só salva** uma versão, a não ser que **eclipse_live** esteja marcado (e `save_only` desmarcado).
+- Sem as variáveis `ECLIPSE_UNIVERSE_ID` e `ECLIPSE_PLACE_ID`, ele vai para o **place do Last Town**. Publicado ao vivo,
+  os jogadores passam a receber o Eclipse no lugar do Last Town, com o nome, o ícone e os passes do Last Town na página,
+  e os servidores reiniciam.
+- **Para voltar ao Last Town:** Run workflow com `game: Last Town`, `save_only` desmarcado e `restart` marcado.
+- Os saves não se misturam: o Eclipse só usa DataStores dele (nomes começando com `Eclipse`).
+- Com experiência própria para o Eclipse: crie as duas variáveis e o secret `ECLIPSE_PUBLISH_API_KEY`.
+
 ### Recomendações
 
 - **Uma chave só para publicar** (menor privilégio: quem sobe arte não deveria poder publicar o jogo, e vice-versa).
