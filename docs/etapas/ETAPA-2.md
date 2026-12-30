@@ -2245,12 +2245,14 @@ local function animateEnemy(model: Model, dt: number, clock: number)
 		return
 	end
 	local state = tostring(model:GetAttribute("State") or "idle")
-	local memory = stateSince[model]
-	if not memory or memory.state ~= state then
-		memory = { state = state, at = clock }
-		stateSince[model] = memory
+	local previous = stateSince[model]
+	local since = clock
+	if previous and previous.state == state then
+		since = previous.at
+	else
+		stateSince[model] = { state = state, at = clock }
 	end
-	local age = clock - (memory :: { state: string, at: number }).at
+	local age = clock - since
 	local walking = state == "chase" or root.AssemblyLinearVelocity.Magnitude > 2
 	for _, motor in root:GetChildren() do
 		if motor:IsA("Motor6D") then
