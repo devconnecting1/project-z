@@ -246,7 +246,7 @@ function DungeonBuilder.build(layout: DungeonLayout.Layout, origin: Vector3): Bu
 			local color = if room.kind == "boss" then theme.bossGlow elseif random() < 0.5 then theme.glows[1] else theme.glows[2]
 			mushroom(folder, center + corner * (half - 3), color)
 		end
-		local outside = if mine then outsideRock else outsideTree
+		local outside: (Instance, Vector3, number) -> () = if mine then outsideRock else outsideTree
 		for step = -1, 1 do
 			if not open.e then
 				outside(folder, center + v(half + 7, 0, step * 20 + random() * 5), 9 + random() * 5)
