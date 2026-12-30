@@ -164,7 +164,7 @@ local function kasa(p: Palette): { Box }
 		box(v(0.1, 0.03, 2.9), v(0.75, 0.535, 0), p.strawDark),
 		box(v(0.1, 0.03, 2.9), v(-0.75, 0.535, 0), p.strawDark),
 	}
-	for index = -2, 2 do
+	for _, index in { -1.5, 0, 1.5 } do
 		local at = index * 0.55
 		add(list, {
 			box(v(0.22, 0.03, 0.14), v(at + 0.14, 0.525, -1.28), p.strawLight),
