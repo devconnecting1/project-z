@@ -404,6 +404,24 @@ return function(test)
 		assert(lia:GetAttribute("Party") == 0 and caio:GetAttribute("Party") == 0, "grupo de um não se desfez")
 	end)
 
+	test("o avatar do Roblox some e aparece o samurai, com o nome sobre a cabeça", function()
+		local solo = boot()
+		local lia = join(solo, "Lia", 101, false)
+		local character = lia.Character
+		local costume = character:FindFirstChild("Visual")
+		assert(costume and #costume:GetChildren() > 60, "sem o samurai")
+		for _, item in costume:GetChildren() do
+			local joint = item:FindFirstChild("Costura")
+			assert(joint and joint.Part0.Parent == character and not item.CanCollide and item.Massless, "peça solta")
+		end
+		for _, name in { "Head", "UpperTorso", "LeftHand", "RightFoot" } do
+			assert(character[name].Transparency == 1, "o avatar ainda aparece: " .. name)
+		end
+		assert(character.Head.Placa.Nome.Text == "Lia  [1]", character.Head.Placa.Nome.Text)
+		assert(character.Arma:FindFirstChild("Aro"), "sem a katana")
+		assert(#costume:GetChildren() < 160, "peças demais para o celular: " .. #costume:GetChildren())
+	end)
+
 	test("o progresso é salvo ao sair e volta em outro servidor", function()
 		local stores = {}
 		local first = boot({ stores = stores })
