@@ -1,0 +1,87 @@
+name: CI
+
+# Eclipse Dungeon: tudo é conferido aqui, no pull request (nada de teste na sessão). O push na eclipse-dungeon e o
+# workflow de publicação rodam o mesmo caminho; o arquivo do place só sai se tudo passar.
+on:
+  pull_request:
+    branches: [eclipse-dungeon]
+  push:
+    branches: [eclipse-dungeon]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eclipse-ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  ci-ok:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Ferramentas (versões fixas)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/tools"
+          mkdir -p "$tools/bin"
+          fetch() {
+            gh release download "$2" --repo "$1" --pattern "$3" --dir "$tools/$4"
+            for zip in "$tools/$4"/*.zip; do unzip -oq "$zip" -d "$tools/bin"; done
+          }
+          fetch rojo-rbx/rojo v7.7.0 'rojo-*-linux-x86_64.zip' rojo
+          fetch lune-org/lune v0.11.2 'lune-*-linux-x86_64.zip' lune
+          fetch JohnnyMorganz/StyLua v2.7.0 'stylua-linux-x86_64.zip' stylua
+          fetch Kampfkarren/selene 0.33.0 'selene-0*-linux.zip' selene
+          fetch JohnnyMorganz/luau-lsp 1.70.0 'luau-lsp-linux*x86_64*.zip' lsp
+          chmod +x "$tools/bin"/*
+          echo "$tools/bin" >> "$GITHUB_PATH"
+
+      - name: Scripts de ferramentas sem erro de sintaxe
+        run: node --check tools/publish.mjs && node --check tools/gen-docs.mjs
+
+      - name: Formato (stylua)
+        run: stylua --check src tests
+
+      - name: Lint (selene)
+        run: selene --allow-warnings src
+
+      - name: Tipos (luau-lsp com as definições do Roblox)
+        run: |
+          set -euo pipefail
+          rojo sourcemap default.project.json --output sourcemap.json
+          curl -fsSL -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.70.0/scripts/globalTypes.d.luau
+          luau-lsp analyze --sourcemap=sourcemap.json --definitions=globalTypes.d.luau src
+
+      - name: Testes (regras e partida simulada)
+        run: lune run tests/run
+
+      # peças, câmera e telas anotadas em alguns momentos da partida; tools/previews/render.py desenha
+      - name: Dados para as imagens do jogo
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: lune run tools/previews/export
+
+      - name: Documentos por script em dia
+        run: node tools/gen-docs.mjs --check
+
+      - name: Montar o place
+        run: rojo build default.project.json -o EclipseDungeon.rbxl
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eclipse-place
+          path: EclipseDungeon.rbxl
+          if-no-files-found: error

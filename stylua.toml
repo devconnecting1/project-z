@@ -1,0 +1,5 @@
+column_width = 130
+indent_type = "Tabs"
+quote_style = "AutoPreferDouble"
+call_parentheses = "Always"
+syntax = "Luau"
