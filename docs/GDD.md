@@ -102,5 +102,5 @@ individuais; aliado caído pode ser levantado. Convites de grupo, guildas, raids
 | 4 | inventário, loot, raridades, equipamentos, talentos | mochila e loot neste PR; talentos depois |
 | 5 | grupos com convite, guildas | parte (portal em grupo, escala, reviver) |
 | 6 | polimento de interface e animações | parte |
-| 7 | salvar com DataStore | depois (**hoje o progresso zera ao sair**) |
+| 7 | salvar com DataStore | neste PR |
 | 8 | otimização, testes e correções | contínuo |
