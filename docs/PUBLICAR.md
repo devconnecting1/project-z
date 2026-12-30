@@ -1,27 +1,28 @@
-# Publicar o Eclipse Dungeon (pelo navegador, sem tocar no Last Town)
+# Publicar o Eclipse Dungeon (pelo navegador)
 
-Uma vez só:
+**Actions → Publish to Roblox → Run workflow**, deixando "Use workflow from" em `main`:
 
-1. **Experiência nova.** Em create.roblox.com → Creations, use uma experiência **diferente** da do Last Town e deixe-a
-   privada. Se o botão de criar só abrir o Studio e você não tiver computador, veja se a sua conta já tem um lugar
-   padrão sobrando (costuma se chamar "<seu nome>'s Place").
-2. **Os dois números.** No menu (⋯) dessa experiência: **Copy Universe ID** e **Copy Start Place ID**.
-3. **No GitHub** (Settings → Secrets and variables → Actions → aba **Variables** → New repository variable):
-   `ECLIPSE_UNIVERSE_ID` e `ECLIPSE_PLACE_ID` com esses números.
-4. **Chave só do Eclipse.** create.roblox.com/dashboard/credentials → **Create API Key**, nome `eclipse-publish`, e em
-   Access Permissions, **só para a experiência do Eclipse**: Universe Places (Write) e Universe (Write e Publish).
-   Sem restrição de IP.
-5. **No GitHub**, aba **Secrets** → New repository secret: `ECLIPSE_PUBLISH_API_KEY`. Cole a chave só ali, nunca em
-   conversa, commit ou issue.
+1. **game:** `Eclipse Dungeon`.
+2. **eclipse_live:** marque para os jogadores receberem. Sem marcar, o Roblox só guarda a versão, e ela **não dá para
+   jogar pelo celular**.
+3. **save_only:** desmarcado. **restart:** marcado.
 
-Toda vez que quiser publicar (depois que o código já estiver na `eclipse-dungeon`):
+O place que sobe é o da última CI verde da `eclipse-dungeon`.
 
-**Actions → Publish to Roblox → Run workflow → "Use workflow from": `eclipse-dungeon`.**
-Com "Só SALVAR a versão" marcado, o Roblox guarda a versão e **não dá para jogá-la pelo celular**. Para testar no
-celular, deixe a experiência **privada**, **desmarque** essa caixa e abra a experiência no app do Roblox: só quem tem
-acesso entra.
+## Enquanto o Eclipse usa o place do Last Town
+Sem as variáveis `ECLIPSE_UNIVERSE_ID` e `ECLIPSE_PLACE_ID`, o Eclipse vai para o place do Last Town:
 
-O workflow roda os testes antes, recusa outra branch e recusa os ids do Last Town.
+- quem entrar recebe o Eclipse no lugar do Last Town (nome, ícone, imagens e passes da página continuam os do Last Town);
+- os servidores abertos reiniciam;
+- os saves não se misturam (o Eclipse usa DataStores dele).
+
+**Voltar para o Last Town:** o mesmo Run workflow com **game** `Last Town`, **save_only** desmarcado e **restart**
+marcado.
+
+## Se um dia o Eclipse tiver experiência própria
+Crie as variáveis `ECLIPSE_UNIVERSE_ID` e `ECLIPSE_PLACE_ID` e, se a chave for outra, o secret
+`ECLIPSE_PUBLISH_API_KEY` (Universe Places: Write; Universe: Write e Publish). Criar uma experiência nova costuma pedir
+o Roblox Studio, num computador.
 
 ## Testar no Studio (se tiver um computador)
 Baixe o artefato **eclipse-place** do último run verde da CI e abra o `EclipseDungeon.rbxl` no Roblox Studio → Play.

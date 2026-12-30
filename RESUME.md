@@ -6,7 +6,7 @@
 - Etapa 1: `docs/GDD.md`, `docs/ARQUITETURA.md`.
 - Etapas 2 e 3 (primeira versão): vila, combate, controles PC e celular, Floresta Esquecida, 4 inimigos,
   minichefe, chefe, bênçãos, baús, altar, armadilhas, reviver, ferreiro, missões, resumo.
-- CI no PR, publicação isolada (`docs/PUBLICAR.md`), documentos por script (`docs/etapas/`).
+- CI no PR, publicação pelo Publish to Roblox da `main` (`docs/PUBLICAR.md`), documentos por script (`docs/etapas/`).
 
 ## Falta
 - Testar no Roblox (o dono publica) e ajustar o que o jogo de verdade mostrar.

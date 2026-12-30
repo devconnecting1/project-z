@@ -25,6 +25,10 @@
 				"Health": { "$path": "src/character/Health.server.luau" }
 			}
 		},
+		"Players": {
+			"$className": "Players",
+			"$properties": { "BanningEnabled": true }
+		},
 		"Workspace": {
 			"$className": "Workspace",
 			"$properties": { "StreamingEnabled": false }

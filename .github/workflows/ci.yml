@@ -50,7 +50,7 @@ jobs:
           echo "$tools/bin" >> "$GITHUB_PATH"
 
       - name: Scripts de ferramentas sem erro de sintaxe
-        run: node --check tools/publish.mjs && node --check tools/gen-docs.mjs
+        run: node --check tools/gen-docs.mjs
 
       - name: Formato (stylua)
         run: stylua --check src tests
