@@ -543,6 +543,29 @@ return function(test)
 		assert(tail == 2, "o cachecol sem as duas pontas soltas: " .. tail)
 	end)
 
+	test("câmera do jogador em terceira pessoa e golpe virando para o inimigo à frente", function()
+		local solo = boot()
+		local lia = join(solo, "Lia", 101, true)
+		local engine = solo.engine
+		engine.run(2)
+		local camera = engine.workspace.CurrentCamera
+		assert(camera.CameraType == engine.Enum.CameraType.Custom, "câmera presa pelo jogo")
+		assert(camera.CameraSubject == lia.Character:FindFirstChildOfClass("Humanoid"), "sem seguir o personagem")
+		assert(lia.CameraMinZoomDistance == 8 and lia.CameraMaxZoomDistance == 28, "zoom")
+		local dummy = solo.EnemyService.list("hub")[1]
+		assert(dummy, "sem boneco de treino")
+		local at = dummy.root.Position
+		-- de costas para a câmera, o golpe procura quem está à frente dela, não o mouse
+		move(lia, v(at.X, 3, at.Z + 9))
+		camera.CFrame = CFrame.lookAt(v(at.X, 10, at.Z + 26), v(at.X, 3, at.Z))
+		local aim = solo.Actions.aim(16)
+		assert(aim.Z < -0.9, "não mirou no boneco: " .. tostring(aim))
+		-- olhando para o lado oposto, o inimigo longe atrás não puxa o golpe
+		camera.CFrame = CFrame.lookAt(v(at.X, 10, at.Z - 8), v(at.X, 3, at.Z + 30))
+		aim = solo.Actions.aim(16)
+		assert(aim.Z > 0.9, "virou para trás: " .. tostring(aim))
+	end)
+
 	test("o progresso é salvo ao sair e volta em outro servidor", function()
 		local stores = {}
 		local first = boot({ stores = stores })

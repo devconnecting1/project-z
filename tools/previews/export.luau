@@ -122,6 +122,16 @@ end
 local function capture(engine, name, options)
 	options = options or {}
 	local camera = engine.workspace.CurrentCamera
+	-- a câmera em terceira pessoa é a do próprio Roblox: no desenho ela vai para trás do personagem
+	local viewer = engine.players.LocalPlayer
+	local body = viewer and viewer.Character and viewer.Character:FindFirstChild("HumanoidRootPart")
+	if body and not options.clean then
+		local look = body.CFrame.LookVector
+		local behind = v(look.X, 0, look.Z).Unit * -19
+		camera.CFrame = CFrame.lookAt(body.Position + behind + v(0, 10, 0), body.Position + v(0, 1.5, 0))
+		camera.Focus = body.CFrame
+		camera.FieldOfView = 70
+	end
 	local scene = {
 		name = name,
 		viewport = { camera.ViewportSize.X, camera.ViewportSize.Y },
@@ -269,13 +279,6 @@ local function key(world, code)
 	world.engine.input.InputEnded:Fire(input, false)
 end
 
-local function zoom(world, amount)
-	world.engine.input.InputChanged:Fire({
-		UserInputType = world.Enum.UserInputType.MouseWheel,
-		Position = v(0, 0, -amount),
-	}, false)
-end
-
 local function nearest(world, player, zone)
 	local root = player.Character.HumanoidRootPart
 	local best, bestDistance = nil, math.huge
@@ -372,7 +375,6 @@ end
 do
 	local world = boot()
 	local player, state = join(world, "Lia", 101)
-	zoom(world, 4)
 	move(player, v(16, 3, -22), v(34, 3, -30))
 	world.engine.run(3)
 	shot(world, "vila", { title = "Vila Candeia (computador)" })
@@ -429,7 +431,6 @@ do
 	local player = join(world, "Lia", 101)
 	local friend = world.engine.addPlayer("Caio", 202, false)
 	world.engine.run(1)
-	zoom(world, 4)
 	move(player, v(16, 3, -22), v(34, 3, -30))
 	move(friend, v(22, 3, -26), v(16, 3, -22))
 	world.PartyService.invite(world.PlayerService.get(friend), 101)
@@ -511,7 +512,6 @@ do
 	local boss = run.built.centers.raiz
 	state.invulnerableUntil = engine.now + 60
 	move(player, boss + v(0, 3, 14), boss)
-	zoom(world, 5)
 	engine.run(4) -- o nome do chefe sai da tela
 	engine.run(20, function()
 		for _, enemy in world.EnemyService.list(zone) do
