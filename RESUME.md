@@ -1,8 +1,9 @@
 # Onde o trabalho está
 
-**Branch base:** `eclipse-dungeon` (etapas 1 a 5 e 7, samurai Rônin, conserto da katana, animações e câmera normal de terceira pessoa juntados). O dono publica; juntar e publicar só com o ok dele.
-**Trabalho atual:** botão "Equipar melhor" em `eclipse/equipar-melhor`. Animações nas juntas novas (PR 168) juntadas; o dono ainda vai conferir no Roblox.
-Depois: armaduras completas e armas, só depois de segunda 4/1 (limite de uso) ou se o dono pedir.
+**Branch base:** `eclipse-dungeon` (a14254c). Juntados em 30/12: Rônin, katana na mão, animações (também nas juntas novas do avatar), câmera normal, 3 dificuldades com nível dos inimigos, botão "Equipar melhor". O dono publica; juntar e publicar só com o ok dele.
+**Parado em 30/12** por causa do limite semanal (renova seg 4/1, 18h de São Paulo). Retomar antes só se o dono pedir.
+**Próximo passo:** armaduras completas e armas (abaixo), começando pelo Rônin e a katana, com desenho antes das outras três.
+**Falta conferir no Roblox (o dono publica):** animações; se o boneco seguir duro, pedir o print do console (aviso "[Eclipse] sem juntas para animar").
 
 ## Feito
 - Etapa 1: `docs/GDD.md`, `docs/ARQUITETURA.md`.
@@ -11,7 +12,7 @@ Depois: armaduras completas e armas, só depois de segunda 4/1 (limite de uso) o
 - CI no PR, publicação pelo Publish to Roblox da `main` (`docs/PUBLICAR.md`), documentos por script (`docs/etapas/`).
 
 ## Falta
-- Ordem pedida pelo dono (30/12), o que falta: 1) animação no jogo real; 2) botão "Equipar melhor" pelo atributo escolhido para arma e para armadura (padrão Poder, anel e amuleto por Poder, lembra a escolha, respeita o nível, o servidor equipa); 3) armaduras completas (um espaço "Armadura" no lugar de Elmo/Peitoral/Calças/Botas, itens salvos convertidos, nunca apagados, dizer como) e armas com visual e atributos, paleta de 3 cores (principal, escuro, destaque), Rônin e a arma primeiro, desenho antes das outras três (defesa em aço, velocidade em verde escuro, dano em vinho). Chapéu do Rônin fica como está.
+- Armaduras completas (um espaço "Armadura" no lugar de Elmo/Peitoral/Calças/Botas, itens salvos convertidos, nunca apagados, dizer como) e armas com visual e atributos, paleta de 3 cores (principal, escuro, destaque), Rônin e a arma primeiro, desenho antes das outras três (defesa em aço, velocidade em verde escuro, dano em vinho). Chapéu do Rônin fica como está. O "Equipar melhor" terá de considerar o novo espaço.
 - Desenho rotulado antes de pedir merge. Modelos voxel próprios, sem copiar outro jogo, sem itens pagos.
 - Mundo 2 (Minas) pausado em `eclipse/minas` (PR 162, correção de tipo enviada, falta conferir a CI).
 - Testar no Roblox (o dono publica) e ajustar o que o jogo de verdade mostrar.
