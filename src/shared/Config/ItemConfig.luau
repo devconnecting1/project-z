@@ -32,6 +32,7 @@ export type Armor = {
 }
 export type Affix = { id: string, name: string, min: number, max: number, percent: boolean }
 export type Enchant = { id: string, name: string, desc: string, burn: number, lifesteal: number, stun: number, gold: number }
+export type Drop = { chance: number, weights: { number } }
 
 local rgb = Color3.fromRGB
 
@@ -129,6 +130,14 @@ local enchants: { Enchant } = {
 	{ id = "fortuna", name = "Fortuna", desc = "+15% de ouro", burn = 0, lifesteal = 0, stun = 0, gold = 0.15 },
 }
 
+-- chance de cair e peso de cada raridade (Comum → Celestial) por origem
+local drops: { [string]: Drop } = {
+	enemy = { chance = 0.08, weights = { 60, 28, 10, 2, 0, 0, 0 } },
+	chest = { chance = 1, weights = { 35, 35, 20, 8, 2, 0, 0 } },
+	miniboss = { chance = 1, weights = { 15, 35, 33, 14, 3, 0, 0 } },
+	boss = { chance = 1, weights = { 0, 20, 40, 28, 10, 1.8, 0.2 } },
+}
+
 return {
 	Rarities = rarities,
 	Weapons = weapons,
@@ -142,13 +151,7 @@ return {
 	Capacity = 40,
 	MaxPlus = 10,
 	EnchantCrystals = 2,
-	-- peso de cada raridade (Comum → Celestial) por origem
-	Drops = {
-		enemy = { chance = 0.08, weights = { 60, 28, 10, 2, 0, 0, 0 } },
-		chest = { chance = 1, weights = { 35, 35, 20, 8, 2, 0, 0 } },
-		miniboss = { chance = 1, weights = { 15, 35, 33, 14, 3, 0, 0 } },
-		boss = { chance = 1, weights = { 0, 20, 40, 28, 10, 1.8, 0.2 } },
-	},
+	Drops = drops,
 	-- na dificuldade Sombrio, do Raro para cima pesa mais
 	SombrioBonus = 1.8,
 }

@@ -55,7 +55,7 @@ function InventoryService.give(state: State, item: ItemMath.Item)
 	end
 end
 
-function InventoryService.loot(state: State, source: ItemRoller.Source, difficulty: string)
+function InventoryService.loot(state: State, source: string, difficulty: string)
 	if ItemRoller.drops(source, rand) then
 		InventoryService.give(state, ItemRoller.roll(source, difficulty, state.level, rand))
 	end

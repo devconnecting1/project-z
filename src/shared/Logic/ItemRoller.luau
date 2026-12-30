@@ -13,14 +13,12 @@ local ItemMath = require(script.Parent.ItemMath)
 
 local ItemRoller = {}
 
-export type Source = "enemy" | "chest" | "miniboss" | "boss"
-
 local function pick(rand: () -> number, count: number): number
 	return math.clamp(math.floor(rand() * count) + 1, 1, count)
 end
 
-local function rarity(source: Source, difficulty: string, rand: () -> number): number
-	local weights = table.clone(ItemConfig.Drops[source].weights)
+local function rarity(source: string, difficulty: string, rand: () -> number): number
+	local weights: { number } = table.clone(ItemConfig.Drops[source].weights)
 	if difficulty == "sombrio" then
 		for index = 3, #weights do
 			weights[index] *= ItemConfig.SombrioBonus
@@ -40,11 +38,11 @@ local function rarity(source: Source, difficulty: string, rand: () -> number): n
 	return 1
 end
 
-function ItemRoller.drops(source: Source, rand: () -> number): boolean
+function ItemRoller.drops(source: string, rand: () -> number): boolean
 	return rand() < ItemConfig.Drops[source].chance
 end
 
-function ItemRoller.roll(source: Source, difficulty: string, level: number, rand: () -> number): ItemMath.Item
+function ItemRoller.roll(source: string, difficulty: string, level: number, rand: () -> number): ItemMath.Item
 	local grade = rarity(source, difficulty, rand)
 	local slot = "weapon"
 	local kind: string

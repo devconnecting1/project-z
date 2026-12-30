@@ -52,6 +52,7 @@ export type Armor = {
 }
 export type Affix = { id: string, name: string, min: number, max: number, percent: boolean }
 export type Enchant = { id: string, name: string, desc: string, burn: number, lifesteal: number, stun: number, gold: number }
+export type Drop = { chance: number, weights: { number } }
 
 local rgb = Color3.fromRGB
 
@@ -149,6 +150,14 @@ local enchants: { Enchant } = {
 	{ id = "fortuna", name = "Fortuna", desc = "+15% de ouro", burn = 0, lifesteal = 0, stun = 0, gold = 0.15 },
 }
 
+-- chance de cair e peso de cada raridade (Comum → Celestial) por origem
+local drops: { [string]: Drop } = {
+	enemy = { chance = 0.08, weights = { 60, 28, 10, 2, 0, 0, 0 } },
+	chest = { chance = 1, weights = { 35, 35, 20, 8, 2, 0, 0 } },
+	miniboss = { chance = 1, weights = { 15, 35, 33, 14, 3, 0, 0 } },
+	boss = { chance = 1, weights = { 0, 20, 40, 28, 10, 1.8, 0.2 } },
+}
+
 return {
 	Rarities = rarities,
 	Weapons = weapons,
@@ -162,13 +171,7 @@ return {
 	Capacity = 40,
 	MaxPlus = 10,
 	EnchantCrystals = 2,
-	-- peso de cada raridade (Comum → Celestial) por origem
-	Drops = {
-		enemy = { chance = 0.08, weights = { 60, 28, 10, 2, 0, 0, 0 } },
-		chest = { chance = 1, weights = { 35, 35, 20, 8, 2, 0, 0 } },
-		miniboss = { chance = 1, weights = { 15, 35, 33, 14, 3, 0, 0 } },
-		boss = { chance = 1, weights = { 0, 20, 40, 28, 10, 1.8, 0.2 } },
-	},
+	Drops = drops,
 	-- na dificuldade Sombrio, do Raro para cima pesa mais
 	SombrioBonus = 1.8,
 }
@@ -624,14 +627,12 @@ local ItemMath = require(script.Parent.ItemMath)
 
 local ItemRoller = {}
 
-export type Source = "enemy" | "chest" | "miniboss" | "boss"
-
 local function pick(rand: () -> number, count: number): number
 	return math.clamp(math.floor(rand() * count) + 1, 1, count)
 end
 
-local function rarity(source: Source, difficulty: string, rand: () -> number): number
-	local weights = table.clone(ItemConfig.Drops[source].weights)
+local function rarity(source: string, difficulty: string, rand: () -> number): number
+	local weights: { number } = table.clone(ItemConfig.Drops[source].weights)
 	if difficulty == "sombrio" then
 		for index = 3, #weights do
 			weights[index] *= ItemConfig.SombrioBonus
@@ -651,11 +652,11 @@ local function rarity(source: Source, difficulty: string, rand: () -> number): n
 	return 1
 end
 
-function ItemRoller.drops(source: Source, rand: () -> number): boolean
+function ItemRoller.drops(source: string, rand: () -> number): boolean
 	return rand() < ItemConfig.Drops[source].chance
 end
 
-function ItemRoller.roll(source: Source, difficulty: string, level: number, rand: () -> number): ItemMath.Item
+function ItemRoller.roll(source: string, difficulty: string, level: number, rand: () -> number): ItemMath.Item
 	local grade = rarity(source, difficulty, rand)
 	local slot = "weapon"
 	local kind: string
@@ -765,7 +766,7 @@ function InventoryService.give(state: State, item: ItemMath.Item)
 	end
 end
 
-function InventoryService.loot(state: State, source: ItemRoller.Source, difficulty: string)
+function InventoryService.loot(state: State, source: string, difficulty: string)
 	if ItemRoller.drops(source, rand) then
 		InventoryService.give(state, ItemRoller.roll(source, difficulty, state.level, rand))
 	end
