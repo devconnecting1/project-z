@@ -593,7 +593,8 @@ function Engine.new(options)
 			end
 		end
 		local instance = create(class, name)
-		sources[instance] = path
+		-- lê agora: fs.readFile pausa a corrotina no lune, e um `require` não pode pausar
+		sources[instance] = { path = path, code = fs.readFile(path) }
 		setParent(instance, parent)
 		return instance
 	end
@@ -672,14 +673,24 @@ function Engine.new(options)
 		assert(type(instance) == "table" and sources[instance], "require de algo que não é script")
 		local entry = cache[instance]
 		if entry then
+			if entry.failure then
+				error(entry.failure, 0)
+			end
 			assert(entry.done, "require circular: " .. instance.Name)
 			return entry.value
 		end
 		entry = { done = false }
 		cache[instance] = entry
-		local path = sources[instance]
-		local chunk = luau.load(fs.readFile(path), { debugName = path, environment = environment(instance) })
-		entry.value = chunk()
+		local source = sources[instance]
+		local ok, result = pcall(function()
+			local chunk = luau.load(source.code, { debugName = source.path, environment = environment(instance) })
+			return chunk()
+		end)
+		if not ok then
+			entry.failure = source.path .. ": " .. tostring(result)
+			error(entry.failure, 0)
+		end
+		entry.value = result
 		entry.done = true
 		return entry.value
 	end
