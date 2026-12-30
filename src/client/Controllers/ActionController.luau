@@ -124,7 +124,7 @@ function ActionController.attack()
 	face(direction)
 	remotes.Combat:FireServer("attack", direction)
 	local character = player.Character
-	AnimationController.swing(character, combo)
+	AnimationController.swing(character, combo, kind)
 end
 
 -- segurar o botão repete o combo
@@ -182,6 +182,7 @@ function ActionController.dash()
 	end
 	ActionController.block(false)
 	remotes.Combat:FireServer("dash")
+	AnimationController.act(player.Character, "esquiva")
 	push(Vector3.new(direction.X, 0, direction.Z).Unit, CombatConfig.Dash.speed, CombatConfig.Dash.duration)
 end
 
@@ -200,7 +201,7 @@ function ActionController.skill(index: number)
 	local direction = ActionController.aim(skill.length or skill.radius or 20)
 	face(direction)
 	remotes.Combat:FireServer("skill", index, direction)
-	AnimationController.swing(player.Character, 3)
+	AnimationController.act(player.Character, skill.id)
 	if skill.id == "investida" then
 		push(direction, (skill.length or 20) / 0.22, 0.22)
 	end

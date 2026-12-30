@@ -234,6 +234,11 @@ function PlayerService.reward(state: State, gold: number, xp: number, crystals: 
 	return bonus
 end
 
+local function setJump(humanoid: Humanoid, allowed: boolean)
+	humanoid.JumpPower = if allowed then 50 else 0
+	humanoid.JumpHeight = if allowed then 7.2 else 0
+end
+
 function PlayerService.down(state: State)
 	if state.downed then
 		return
@@ -245,7 +250,8 @@ function PlayerService.down(state: State)
 	state.sprinting = false
 	local _, humanoid = PlayerService.character(state)
 	if humanoid then
-		humanoid.PlatformStand = true
+		-- fica de joelhos (animado no cliente), sem andar nem pular
+		setJump(humanoid, false)
 	end
 	PlayerService.sync(state)
 	PlayerService.fx(state.zone, { type = "downed", userId = state.player.UserId })
@@ -258,7 +264,7 @@ function PlayerService.revive(state: State, fraction: number)
 	state.invulnerableUntil = PlayerService.now() + 2
 	local _, humanoid, root = PlayerService.character(state)
 	if humanoid then
-		humanoid.PlatformStand = false
+		setJump(humanoid, true)
 	end
 	local prompt = root and root:FindFirstChild("Reviver")
 	if prompt then
@@ -333,7 +339,7 @@ function PlayerService.backToHub(state: State)
 	state.hp = PlayerService.maxHp(state)
 	local _, humanoid = PlayerService.character(state)
 	if humanoid then
-		humanoid.PlatformStand = false
+		setJump(humanoid, true)
 	end
 	PlayerService.setZone(state, "hub", nil)
 	PlayerService.teleport(state, hubSpawn)
