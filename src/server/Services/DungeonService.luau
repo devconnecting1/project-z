@@ -21,6 +21,7 @@ local UpgradeRoller = require(Shared.Logic.UpgradeRoller)
 local PlayerService = require(script.Parent.PlayerService)
 local EnemyService = require(script.Parent.EnemyService)
 local DungeonBuilder = require(script.Parent.Parent.World.DungeonBuilder)
+local InventoryService = require(script.Parent.InventoryService)
 
 type State = PlayerService.State
 type Earned = { gold: number, xp: number, crystals: number }
@@ -212,6 +213,7 @@ function DungeonService.start(party: { State }, difficultyId: string): boolean
 			local gold = math.floor(random:NextInteger(chest.goldMin, chest.goldMax) * difficulty.reward)
 			local crystals = if random:NextNumber() < chest.crystalChance then 1 else 0
 			give(run, state, gold, 0, crystals)
+			InventoryService.loot(state, "chest", run.difficulty.id)
 			PlayerService.heal(state, PlayerService.maxHp(state) * chest.heal)
 			PlayerService.sync(state)
 			PlayerService.notify(
@@ -593,6 +595,9 @@ function DungeonService.init(serverRemotes: Net.Remotes, hubPortals: { [string]:
 				math.floor(enemy.def.xp * run.difficulty.reward),
 				math.floor((enemy.def.crystals or 0) * run.difficulty.reward)
 			)
+			-- cada um recebe o próprio item
+			local source = if enemy.def.boss then "boss" elseif enemy.def.miniBoss then "miniboss" else "enemy"
+			InventoryService.loot(state, source, run.difficulty.id)
 		end
 	end)
 	local limiter = RateLimiter.new(5, 10, os.clock)

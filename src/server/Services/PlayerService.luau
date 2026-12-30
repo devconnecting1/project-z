@@ -18,6 +18,9 @@ local CombatConfig = require(Shared.Config.CombatConfig)
 local Progression = require(Shared.Config.ProgressionConfig)
 local DamageMath = require(Shared.Logic.DamageMath)
 local Leveling = require(Shared.Logic.Leveling)
+local ItemConfig = require(Shared.Config.ItemConfig)
+local Inventory = require(Shared.Logic.Inventory)
+local ItemMath = require(Shared.Logic.ItemMath)
 local Models = require(script.Parent.Parent.World.Models)
 
 export type QuestState = { progress: number, claimed: boolean }
@@ -28,7 +31,9 @@ export type State = {
 	xp: number,
 	gold: number,
 	crystals: number,
-	swordLevel: number,
+	inventory: Inventory.Inventory,
+	gear: ItemMath.Totals,
+	weaponLook: string,
 	hp: number,
 	energy: number,
 	lastSpendAt: number,
@@ -107,7 +112,11 @@ function PlayerService.members(zone: string): { State }
 end
 
 function PlayerService.maxHp(state: State): number
-	return DamageMath.maxHp(state.level, state.upgrades)
+	return DamageMath.maxHp(state.level, state.upgrades) + math.floor(state.gear.hp)
+end
+
+function PlayerService.attackPower(state: State): number
+	return DamageMath.attack(state.level, state.gear.weapon + state.gear.damage, state.upgrades, state.gear.damagePct)
 end
 
 function PlayerService.fx(zone: string, payload: { [string]: any })
@@ -118,8 +127,8 @@ function PlayerService.fx(zone: string, payload: { [string]: any })
 	end
 end
 
-function PlayerService.notify(state: State, text: string, kind: string?, seconds: number?)
-	remotes.Notice:FireClient(state.player, { text = text, kind = kind or "toast", seconds = seconds or 3 })
+function PlayerService.notify(state: State, text: string, kind: string?, seconds: number?, color: Color3?)
+	remotes.Notice:FireClient(state.player, { text = text, kind = kind or "toast", seconds = seconds or 3, color = color })
 end
 
 function PlayerService.sync(state: State)
@@ -138,14 +147,18 @@ function PlayerService.sync(state: State)
 	set("XPNext", Leveling.xpToNext(state.level))
 	set("Gold", state.gold)
 	set("Crystals", state.crystals)
-	set("SwordLevel", state.swordLevel)
+	local weapon = Inventory.weapon(state.inventory)
+	set("WeaponName", ItemMath.name(weapon))
+	set("WeaponKind", weapon.kind)
+	set("WeaponPlus", weapon.plus)
+	set("Defense", state.gear.defense)
 	set("Zone", state.zone)
 	set("Downed", state.downed)
 	set("DownedUntil", if state.downed then state.downedUntil else 0)
 	set("Blocking", state.blocking)
 	set("DashReadyAt", state.dashReadyAt)
-	set("Attack", math.floor(DamageMath.attack(state.level, state.swordLevel, state.upgrades) + 0.5))
-	set("Crit", CombatConfig.CritChance + DamageMath.bonus(state.upgrades, "foco"))
+	set("Attack", math.floor(PlayerService.attackPower(state) + 0.5))
+	set("Crit", CombatConfig.CritChance + DamageMath.bonus(state.upgrades, "foco") + state.gear.crit)
 	for index in CombatConfig.Skills do
 		set("Skill" .. index .. "ReadyAt", state.skillReadyAt[index] or 0)
 	end
@@ -161,7 +174,7 @@ function PlayerService.walkSpeed(state: State, now: number): number
 	if state.downed or now < state.stunnedUntil then
 		return 0
 	end
-	local speed = Progression.BaseSpeed * (1 + DamageMath.bonus(state.upgrades, "velocidade"))
+	local speed = Progression.BaseSpeed * (1 + DamageMath.bonus(state.upgrades, "velocidade") + state.gear.speed)
 	if state.blocking then
 		return speed * CombatConfig.Block.moveMult
 	end
@@ -201,7 +214,7 @@ end
 
 -- devolve o ouro realmente recebido (a Fita da Sorte aumenta)
 function PlayerService.reward(state: State, gold: number, xp: number, crystals: number): number
-	local bonus = math.floor(gold * (1 + DamageMath.bonus(state.upgrades, "sorte")) + 0.5)
+	local bonus = math.floor(gold * (1 + DamageMath.bonus(state.upgrades, "sorte") + state.gear.gold) + 0.5)
 	state.gold += bonus
 	state.crystals += crystals
 	PlayerService.addXp(state, xp)
@@ -249,7 +262,7 @@ function PlayerService.damage(state: State, amount: number): (string, number)
 	if state.downed or not position then
 		return "evade", 0
 	end
-	local taken, energy, outcome = DamageMath.incoming(amount, {
+	local taken, energy, outcome = DamageMath.incoming(amount * (1 - state.gear.defense), {
 		invulnerable = now < state.invulnerableUntil,
 		blocking = state.blocking,
 		sinceBlock = now - state.blockStartedAt,
@@ -314,26 +327,49 @@ function PlayerService.backToHub(state: State)
 	PlayerService.teleport(state, hubSpawn)
 end
 
-local function attachSword(character: Model)
+-- a arma equipada vai para a mão; troca quando muda o tipo ou a raridade
+local function attachWeapon(state: State, character: Model)
 	local hand = character:FindFirstChild("RightHand") or character:WaitForChild("RightHand", 3)
 	local offset = CFrame.new(0, -0.15, 0)
 	if not hand then
 		hand = character:FindFirstChild("Right Arm")
 		offset = CFrame.new(0, -1, 0)
 	end
-	if not hand or character:FindFirstChild("Lamina") then
+	if not hand or state.player.Character ~= character then
 		return
 	end
-	local sword = Models.sword()
-	local handle = sword.PrimaryPart :: BasePart
+	local item = Inventory.weapon(state.inventory)
+	local look = item.kind .. ":" .. item.rarity .. (if item.starter then ":inicial" else "")
+	local old = character:FindFirstChild("Arma")
+	if old and state.weaponLook == look then
+		return
+	end
+	if old then
+		old:Destroy()
+	end
+	state.weaponLook = look
+	local tint = if item.starter then Color3.fromRGB(255, 196, 104) else ItemConfig.Rarities[item.rarity].color
+	local model = Models.weapon(item.kind, tint)
+	local handle = model.PrimaryPart :: BasePart
 	local weld = Instance.new("Weld")
 	weld.Name = "Empunhadura"
 	weld.Part0 = hand :: BasePart
 	weld.Part1 = handle
-	-- a lâmina sai para a frente da mão
+	-- a arma sai para a frente da mão
 	weld.C0 = offset * CFrame.Angles(math.rad(-90), 0, 0)
 	weld.Parent = handle
-	sword.Parent = character
+	model.Parent = character
+end
+
+-- recalcula os bônus do equipamento depois de qualquer mudança na mochila
+function PlayerService.refreshGear(state: State)
+	state.gear = ItemMath.totals(Inventory.equipped(state.inventory))
+	state.hp = math.min(state.hp, PlayerService.maxHp(state))
+	local character = state.player.Character
+	if character then
+		task.spawn(attachWeapon, state, character)
+	end
+	PlayerService.sync(state)
 end
 
 local function onCharacter(state: State, character: Model)
@@ -354,7 +390,8 @@ local function onCharacter(state: State, character: Model)
 			PlayerService.teleport(state, state.checkpoint :: CFrame)
 		end
 	end)
-	task.spawn(attachSword, character)
+	state.weaponLook = ""
+	task.spawn(attachWeapon, state, character)
 	PlayerService.sync(state)
 end
 
@@ -368,7 +405,9 @@ local function onPlayer(player: Player)
 		xp = 0,
 		gold = 0,
 		crystals = 0,
-		swordLevel = 0,
+		inventory = Inventory.new(),
+		gear = ItemMath.empty(),
+		weaponLook = "",
 		hp = DamageMath.maxHp(1, {}),
 		energy = Progression.BaseEnergy,
 		lastSpendAt = 0,
@@ -392,6 +431,7 @@ local function onPlayer(player: Player)
 		checkpoint = nil,
 		quests = {},
 	}
+	state.gear = ItemMath.totals(Inventory.equipped(state.inventory))
 	PlayerService.states[player] = state
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(state, character)
@@ -431,7 +471,7 @@ function PlayerService.step(dt: number)
 					state.sprinting = false
 				end
 			elseif now - state.lastSpendAt >= Progression.EnergyRegenDelay and not state.blocking then
-				local regen = Progression.EnergyRegen * (1 + DamageMath.bonus(state.upgrades, "folego"))
+				local regen = Progression.EnergyRegen * (1 + DamageMath.bonus(state.upgrades, "folego") + state.gear.energy)
 				state.energy = math.min(Progression.BaseEnergy, state.energy + regen * dt)
 			end
 			if state.zone == "hub" and not state.downed then

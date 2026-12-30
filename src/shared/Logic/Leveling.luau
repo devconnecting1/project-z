@@ -30,8 +30,4 @@ function Leveling.add(level: number, xp: number, amount: number): (number, numbe
 	return level, xp, gained
 end
 
-function Leveling.forgeCost(swordLevel: number): number
-	return math.floor(Progression.ForgeBaseCost * (swordLevel + 1) ^ 1.5)
-end
-
 return Leveling

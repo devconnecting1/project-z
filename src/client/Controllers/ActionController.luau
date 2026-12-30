@@ -17,6 +17,8 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local CombatConfig = require(Shared.Config.CombatConfig)
+local ItemConfig = require(Shared.Config.ItemConfig)
+local ItemMath = require(Shared.Logic.ItemMath)
 local AnimationController = require(script.Parent.AnimationController)
 local EffectsController = require(script.Parent.EffectsController)
 
@@ -114,10 +116,11 @@ function ActionController.attack()
 	else
 		combo = combo % #CombatConfig.Combo + 1
 	end
-	local step = CombatConfig.Combo[combo]
+	local kind = tostring(player:GetAttribute("WeaponKind") or "espada")
+	local weapon = ItemConfig.Weapons[kind] or ItemConfig.Weapons.espada
 	lastAttack = now
-	nextAttack = now + step.delay
-	local direction = ActionController.aim(16)
+	nextAttack = now + ItemMath.comboStep(kind, combo).delay
+	local direction = ActionController.aim(if weapon.ranged then weapon.length else 16)
 	face(direction)
 	remotes.Combat:FireServer("attack", direction)
 	local character = player.Character

@@ -12,6 +12,7 @@ local function boot(options)
 	world.PlayerService = engine.require(engine.server.Services.PlayerService)
 	world.EnemyService = engine.require(engine.server.Services.EnemyService)
 	world.DungeonService = engine.require(engine.server.Services.DungeonService)
+	world.InventoryService = engine.require(engine.server.Services.InventoryService)
 	return world
 end
 
@@ -90,7 +91,7 @@ return function(test)
 		assert(state and state.zone == "hub", "sem estado")
 		assert(player:GetAttribute("HP") == 110 and player:GetAttribute("MaxHP") == 110, "vida inicial")
 		assert(player.PlayerGui:FindFirstChild("EclipseHud"), "sem HUD")
-		assert(player.Character:FindFirstChild("Lamina"), "sem espada")
+		assert(player.Character:FindFirstChild("Arma"), "sem espada")
 		assert(world.engine.workspace:FindFirstChild("VilaCandeia"), "sem vila")
 		assert(#world.EnemyService.list("hub") == 2, "bonecos de treino")
 	end)
@@ -128,13 +129,16 @@ return function(test)
 		assert((world.fx.dash or 0) == 1, "esquiva")
 	end)
 
-	test("Tab abre e fecha o painel do personagem", function()
+	test("Tab abre a mochila e o personagem, e fecha", function()
 		key(world, "Tab", true)
 		world.engine.run(0.2)
-		assert(panel(player, "character"), "não abriu")
+		assert(panel(player, "bag"), "não abriu a mochila")
+		button(panel(player, "bag"), "Personagem").Activated:Fire()
+		world.engine.run(0.2)
+		assert(panel(player, "character"), "não abriu o personagem")
 		key(world, "Tab", true)
 		world.engine.run(0.2)
-		assert(not panel(player, "character"), "não fechou")
+		assert(not panel(player, "character") and not panel(player, "bag"), "não fechou")
 	end)
 
 	test("uma corrida inteira: portal, salas, bênçãos, baús, segredo e chefe", function()
@@ -147,7 +151,8 @@ return function(test)
 		local run = world.DungeonService.runs()[zone]
 		assert(run, "sem corrida")
 		state.level = 12
-		state.swordLevel = 10
+		state.inventory.items[1].plus = 10
+		world.PlayerService.refreshGear(state)
 		local started = engine.now
 		local rooms = { "bosque", "espinhos", "clareira", "guardiao", "raiz" }
 		local offers, chests = 0, {}
@@ -204,6 +209,7 @@ return function(test)
 		assert(next(state.upgrades) ~= nil, "bênçãos ativas")
 		assert(state.gold > 100, "ouro: " .. state.gold)
 		assert(state.crystals >= 1, "cristais")
+		assert(#state.inventory.items >= 3, "itens caídos: " .. #state.inventory.items)
 		assert((world.fx.telegraph or 0) > 3, "avisos no chão")
 		assert((world.fx.playerHit or 0) > 0, "os inimigos batem")
 		openChests()
@@ -240,7 +246,8 @@ return function(test)
 
 	test("ferreiro e missões pagam e cobram", function()
 		local engine = world.engine
-		state.swordLevel = 0
+		state.inventory.items[1].plus = 0
+		world.PlayerService.refreshGear(state)
 		move(player, v(42, 3, 0))
 		engine.run(0.3)
 		prompt(world, "Afiar espada").Triggered:Fire(player)
@@ -248,7 +255,7 @@ return function(test)
 		local gold = state.gold
 		button(panel(player, "forge"), "Afiar (").Activated:Fire()
 		engine.run(0.3)
-		assert(state.swordLevel == 1 and state.gold < gold, "não afiou")
+		assert(state.inventory.items[1].plus == 1 and state.gold < gold, "não afiou")
 		prompt(world, "Ver missões").Triggered:Fire(player)
 		engine.run(0.3)
 		local claim = button(panel(player, "quests"), "Receber")
@@ -257,6 +264,53 @@ return function(test)
 		claim.Activated:Fire()
 		engine.run(0.3)
 		assert(state.gold > gold, "sem pagamento")
+	end)
+
+	test("equipar pela mochila troca a arma na mão e os atributos", function()
+		local engine = world.engine
+		local bag = state.inventory
+		bag.items = { bag.items[1] }
+		bag.equipped = { weapon = 1 }
+		world.InventoryService.give(state, {
+			id = 0,
+			kind = "machado",
+			slot = "weapon",
+			rarity = 5,
+			level = 12,
+			plus = 0,
+			affixes = { { id = "vida", value = 15 } },
+			enchant = "chama",
+		})
+		local health = player:GetAttribute("MaxHP")
+		key(world, "Tab", true)
+		engine.run(0.2)
+		panel(player, "bag"):FindFirstChild("Item_1").Activated:Fire()
+		button(panel(player, "bag"), "Equipar").Activated:Fire()
+		engine.run(0.3)
+		assert(player:GetAttribute("WeaponKind") == "machado", "não equipou")
+		assert(player:GetAttribute("MaxHP") == health + 15, "bônus de vida")
+		assert(player.Character.Arma:FindFirstChild("Corte"), "arma na mão não trocou")
+		key(world, "Tab", true)
+		engine.run(0.2)
+		for _, kind in { "arco", "cajado" } do
+			world.InventoryService.give(state, {
+				id = 0,
+				kind = kind,
+				slot = "weapon",
+				rarity = 2,
+				level = 5,
+				plus = 0,
+				affixes = {},
+			})
+			local item = bag.items[#bag.items]
+			engine.game:GetService("ReplicatedStorage").EclipseRemotes.Ui:FireServer("equip", item.id)
+			engine.run(1)
+			move(player, v(30, 3, -27))
+			local hits = world.fx.hit or 0
+			world.Actions.attack()
+			engine.run(1)
+			assert((world.fx.hit or 0) > hits, kind .. " não acertou o boneco de longe")
+		end
 	end)
 
 	test("dois jogadores no Sombrio: entram juntos, um levanta o outro, derrota volta para a vila", function()
@@ -308,6 +362,6 @@ return function(test)
 		assert(phone.fx.swing == swings, "soltar o botão tem de parar o ataque")
 		layer:FindFirstChild("Botao_mochila").Activated:Fire()
 		phone.engine.run(0.3)
-		assert(panel(nina, "character"), "mochila não abre")
+		assert(panel(nina, "bag"), "mochila não abre")
 	end)
 end

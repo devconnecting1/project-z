@@ -4,8 +4,8 @@
 @tipo ModuleScript
 @local StarterPlayer > StarterPlayerScripts > Client > Controllers > PanelController
 @etapa 2
-@depende UI (Theme, Widgets, PixelIcon), Config (Upgrade), Net (Ui, Offer, Panel, Summary)
-@testar Limpar uma sala (cartas), falar com o ferreiro e a capitã, apertar Tab, terminar uma corrida.
+@depende UI (Theme, Widgets, PixelIcon), Config (Upgrade, Item), Logic (ItemMath), Net (Ui, Offer, Panel, Summary)
+@testar Limpar uma sala (cartas), falar com o ferreiro e a capitã, apertar Tab (mochila), terminar uma corrida.
 @esperado Um painel por vez; todo botão faz alguma coisa; fechar volta ao jogo.
 ]]
 local Players = game:GetService("Players")
@@ -14,6 +14,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
 local UpgradeConfig = require(Shared.Config.UpgradeConfig)
+local ItemConfig = require(Shared.Config.ItemConfig)
+local ItemMath = require(Shared.Logic.ItemMath)
 local UI = script.Parent.Parent.UI
 local Theme = require(UI.Theme)
 local Widgets = require(UI.Widgets)
@@ -28,6 +30,8 @@ local gui: ScreenGui
 local current: Frame? = nil
 local currentName = ""
 local token = 0
+local selected = 0
+local waitingBag = false
 
 local function viewport(): Vector2
 	local camera = workspace.CurrentCamera
@@ -192,6 +196,14 @@ end
 
 local function character()
 	local panel = open("character", 440, 420, "Seu Candeeiro", true)
+	Widgets.button(
+		"Mochila",
+		{ Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(92, 34), TextSize = 15, Parent = panel },
+		function()
+			waitingBag = true
+			remotes.Ui:FireServer("bag")
+		end
+	)
 	local function number(name: string): number
 		local value = player:GetAttribute(name)
 		return if type(value) == "number" then value else 0
@@ -199,7 +211,17 @@ local function character()
 	text(panel, "Nível " .. number("Level") .. " · XP " .. number("XP") .. "/" .. number("XPNext"), 58, 24, Theme.gold)
 	text(panel, "Vida máxima: " .. number("MaxHP"), 90, 22)
 	text(panel, "Dano: " .. number("Attack") .. "  ·  Crítico: " .. math.floor(number("Crit") * 100 + 0.5) .. "%", 114, 22)
-	text(panel, "Lâmina da Candeia +" .. number("SwordLevel"), 138, 22)
+	text(
+		panel,
+		tostring(player:GetAttribute("WeaponName"))
+			.. " +"
+			.. number("WeaponPlus")
+			.. "  ·  Defesa "
+			.. math.floor(number("Defense") * 100 + 0.5)
+			.. "%",
+		138,
+		22
+	)
 	local names: { string } = {}
 	local list = player:GetAttribute("Upgrades")
 	if type(list) == "string" then
@@ -248,27 +270,262 @@ local function character()
 	end
 end
 
-function PanelController.toggleCharacter()
-	if currentName == "character" then
-		PanelController.close()
-	elseif currentName ~= "offer" and currentName ~= "summary" then
-		character()
+-- mochila -------------------------------------------------------------------
+type Bag = {
+	items: { ItemMath.Item },
+	equipped: { [string]: number },
+	fragments: number,
+	gold: number,
+	crystals: number,
+	hub: boolean,
+}
+
+local SLOT_NAMES: { [string]: string } = {
+	weapon = "Arma",
+	capacete = "Elmo",
+	peitoral = "Peitoral",
+	calcas = "Calças",
+	botas = "Botas",
+	anel = "Anel",
+	amuleto = "Amuleto",
+}
+
+local function iconOf(kind: string): string
+	if kind == "capacete" then
+		return "elmo"
+	elseif kind == "botas" then
+		return "bota"
+	end
+	return kind
+end
+
+local function cell(parent: GuiObject, item: ItemMath.Item?, size: number, position: UDim2, chosen: boolean): TextButton
+	local button = Instance.new("TextButton")
+	button.Text = ""
+	button.BorderSizePixel = 0
+	button.BackgroundColor3 = if chosen then Theme.raised else Theme.ink
+	button.Position = position
+	button.Size = UDim2.fromOffset(size, size)
+	Widgets.corner(button, 6)
+	if item then
+		local color = ItemConfig.Rarities[item.rarity].color
+		Widgets.stroke(button, color, if chosen then 3 else 1.5, 0)
+		PixelIcon.draw(button, iconOf(item.kind), 0.72)
+	else
+		Widgets.stroke(button, Theme.muted, 1, 0.7)
+	end
+	button.Parent = parent
+	return button
+end
+
+local renderBag: (data: Bag) -> ()
+
+local function details(panel: Frame, data: Bag, item: ItemMath.Item)
+	local rarity = ItemConfig.Rarities[item.rarity]
+	local worn = data.equipped[item.slot] == item.id
+	local x, width = 422, 244
+	local function line(value: string, y: number, height: number, color: Color3, size: number, font: Enum.Font?)
+		return Widgets.label(value, size, color, font or Theme.body, {
+			Position = UDim2.fromOffset(x, y),
+			Size = UDim2.fromOffset(width, height),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			Parent = panel,
+		})
+	end
+	line(ItemMath.name(item), 58, 44, rarity.color, 18, Theme.title)
+	line(rarity.name .. " · Nv " .. item.level .. (if item.plus > 0 then " · +" .. item.plus else ""), 102, 18, Theme.muted, 14)
+
+	local power = ItemMath.power(item)
+	local current: ItemMath.Item? = nil
+	for _, other in data.items do
+		if other.id == data.equipped[item.slot] then
+			current = other
+		end
+	end
+	local delta = power - (if current then ItemMath.power(current) else 0)
+	local compare = if worn then "  (equipado)" elseif delta >= 0 then "  (+" .. delta .. ")" else "  (" .. delta .. ")"
+	line(
+		"Poder " .. power .. compare,
+		122,
+		18,
+		if worn then Theme.cream elseif delta >= 0 then Theme.good else Theme.hp,
+		15,
+		Theme.bold
+	)
+	local stats: { string } = {}
+	for _, entry in ItemMath.lines(item) do
+		table.insert(stats, ItemMath.format(entry))
+	end
+	for _, enchant in ItemConfig.Enchants do
+		if enchant.id == item.enchant then
+			table.insert(stats, "Encanto " .. enchant.name .. ": " .. enchant.desc)
+		end
+	end
+	line(table.concat(stats, "\n"), 144, 120, Theme.cream, 14)
+
+	local y = 270
+	local function action(label: string, enabled: boolean, kind: string, value: any)
+		Widgets.button(label, {
+			Position = UDim2.fromOffset(x, y),
+			Size = UDim2.fromOffset(width, 34),
+			TextSize = 15,
+			BackgroundColor3 = if enabled then Theme.raised else Theme.ink,
+			Parent = panel,
+		}, function()
+			waitingBag = true
+			remotes.Ui:FireServer(kind, value)
+		end)
+		y += 40
+	end
+	if not worn then
+		action("Equipar", true, "equip", item.id)
+		if not item.starter then
+			action("Desmontar (+" .. ItemMath.fragments(item) .. " fragmentos)", true, "dismantle", item.id)
+		end
+	elseif item.slot ~= "weapon" then
+		action("Tirar", true, "unequip", item.slot)
+	end
+	if data.hub then
+		if item.plus < ItemConfig.MaxPlus then
+			local cost, fragments = ItemMath.upgradeGold(item), ItemMath.upgradeFragments(item)
+			local price = cost .. " de ouro" .. (if fragments > 0 then " · " .. fragments .. " frag." else "")
+			action("Aprimorar: " .. price, data.gold >= cost and data.fragments >= fragments, "upgrade", item.id)
+		end
+		if item.slot == "weapon" then
+			local fragments = ItemMath.enchantFragments(item)
+			local price = ItemConfig.EnchantCrystals .. " cristais · " .. fragments .. " frag."
+			action(
+				"Encantar: " .. price,
+				data.crystals >= ItemConfig.EnchantCrystals and data.fragments >= fragments,
+				"enchant",
+				item.id
+			)
+		end
+	else
+		line("Aprimorar e encantar: na vila", y + 4, 20, Theme.muted, 13)
 	end
 end
 
-local function forge(data: { level: number, max: number, cost: number, gold: number, damage: number, nextDamage: number })
+renderBag = function(data: Bag)
+	local panel = open("bag", 680, 470, "Mochila", true)
+	local byId: { [number]: ItemMath.Item } = {}
+	for _, item in data.items do
+		byId[item.id] = item
+	end
+	if not byId[selected] then
+		selected = data.equipped.weapon
+	end
+	local function choose(item: ItemMath.Item)
+		selected = item.id
+		renderBag(data)
+	end
+	-- o que está vestido, à esquerda
+	for index, slot in ItemConfig.Slots do
+		local y = 58 + (index - 1) * 48
+		local item = byId[data.equipped[slot] or 0]
+		local box = cell(panel, item, 44, UDim2.fromOffset(14, y), item ~= nil and item.id == selected)
+		box.Name = "Slot_" .. slot
+		Widgets.label(
+			if item then ItemMath.name(item) else SLOT_NAMES[slot],
+			13,
+			if item then ItemConfig.Rarities[item.rarity].color else Theme.muted,
+			Theme.body,
+			{
+				Position = UDim2.fromOffset(64, y),
+				Size = UDim2.fromOffset(106, 44),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Parent = panel,
+			}
+		)
+		if item then
+			box.Activated:Connect(function()
+				choose(item)
+			end)
+		end
+	end
+	-- o resto, numa grade: melhores primeiro
+	local loose: { ItemMath.Item } = {}
+	for _, item in data.items do
+		if data.equipped[item.slot] ~= item.id then
+			table.insert(loose, item)
+		end
+	end
+	table.sort(loose, function(a, b)
+		if a.rarity ~= b.rarity then
+			return a.rarity > b.rarity
+		end
+		local left, right = ItemMath.power(a), ItemMath.power(b)
+		return if left ~= right then left > right else a.id < b.id
+	end)
+	for index = 1, ItemConfig.Capacity do
+		local item = loose[index]
+		local column, row = (index - 1) % 5, (index - 1) // 5
+		local position = UDim2.fromOffset(180 + column * 46, 58 + row * 46)
+		local box = cell(panel, item, 42, position, item ~= nil and item.id == selected)
+		box.Name = "Item_" .. index
+		if item then
+			box.Activated:Connect(function()
+				choose(item)
+			end)
+		end
+	end
+	local chosen = byId[selected]
+	if chosen then
+		details(panel, data, chosen)
+	end
+	Widgets.label(
+		"Fragmentos " .. data.fragments .. "  ·  Ouro " .. data.gold .. "  ·  Cristais " .. data.crystals,
+		14,
+		Theme.gold,
+		Theme.body,
+		{
+			Position = UDim2.fromOffset(14, 432),
+			Size = UDim2.fromOffset(390, 28),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = panel,
+		}
+	)
+	Widgets.button(
+		"Personagem",
+		{ Position = UDim2.fromOffset(530, 428), Size = UDim2.fromOffset(136, 34), TextSize = 15, Parent = panel },
+		character
+	)
+end
+
+function PanelController.toggleBag()
+	if currentName == "bag" or currentName == "character" then
+		PanelController.close()
+	elseif currentName ~= "offer" and currentName ~= "summary" then
+		waitingBag = true
+		remotes.Ui:FireServer("bag")
+	end
+end
+
+local function forge(data: {
+	name: string,
+	level: number,
+	max: number,
+	cost: number,
+	fragments: number,
+	haveFragments: number,
+	gold: number,
+	damage: number,
+	nextDamage: number,
+})
 	local panel = open("forge", 400, 250, "Mestre Bento", true)
-	text(panel, "Lâmina da Candeia +" .. data.level, 62, 26, Theme.gold, 20)
+	text(panel, data.name .. " +" .. data.level, 62, 26, Theme.gold, 20)
 	if data.level >= data.max then
-		text(panel, "Dano " .. data.damage .. ". Essa lâmina já está no máximo.", 100, 60)
+		text(panel, "Dano " .. data.damage .. ". Essa arma já está no máximo.", 100, 60)
 		return
 	end
 	text(panel, "Dano " .. data.damage .. "  →  " .. data.nextDamage, 96, 26)
-	text(panel, "Você tem " .. data.gold .. " de ouro", 126, 24, Theme.muted)
-	Widgets.button("Afiar (" .. data.cost .. " de ouro)", {
+	text(panel, "Você tem " .. data.gold .. " de ouro e " .. data.haveFragments .. " fragmentos", 126, 24, Theme.muted, 15)
+	local price = data.cost .. " de ouro" .. (if data.fragments > 0 then " · " .. data.fragments .. " frag." else "")
+	Widgets.button("Afiar (" .. price .. ")", {
 		Position = UDim2.new(0.5, -130, 1, -70),
 		Size = UDim2.fromOffset(260, 48),
-		BackgroundColor3 = if data.gold >= data.cost then Theme.raised else Theme.ink,
+		BackgroundColor3 = if data.gold >= data.cost and data.haveFragments >= data.fragments then Theme.raised else Theme.ink,
 		Parent = panel,
 	}, function()
 		remotes.Ui:FireServer("forge")
@@ -350,13 +607,18 @@ function PanelController.start(serverRemotes: Net.Remotes, shared: { sound: bool
 	remotes.Panel.OnClientEvent:Connect(function(data: any)
 		if data.panel == "forge" then
 			forge(data)
+		elseif data.panel == "bag" then
+			if waitingBag or currentName == "bag" then
+				waitingBag = false
+				renderBag(data)
+			end
 		elseif data.panel == "quests" then
 			quests(data)
 		end
 	end)
 	-- mudou de zona (portal ou volta): fecha painéis da vila
 	player:GetAttributeChangedSignal("Zone"):Connect(function()
-		if currentName == "forge" or currentName == "quests" then
+		if currentName == "forge" or currentName == "quests" or currentName == "bag" then
 			PanelController.close()
 		end
 	end)

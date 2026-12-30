@@ -14,6 +14,85 @@ return function(test)
 	local RateLimiter = engine.require(Logic.RateLimiter)
 	local DungeonLayout = engine.require(Logic.DungeonLayout)
 	local UpgradeConfig = engine.require(engine.shared.Config.UpgradeConfig)
+	local ItemConfig = engine.require(engine.shared.Config.ItemConfig)
+	local ItemMath = engine.require(Logic.ItemMath)
+	local ItemRoller = engine.require(Logic.ItemRoller)
+	local Inventory = engine.require(Logic.Inventory)
+
+	local function sequence(seed)
+		local state = seed
+		return function()
+			state = (state * 48271) % 2147483647
+			return state / 2147483647
+		end
+	end
+
+	test("itens: a arma inicial mantém o dano, raridade e aprimoramento somam", function()
+		local bag = Inventory.new()
+		local starter = Inventory.weapon(bag)
+		assert(ItemMath.totals({ starter }).weapon == 8, "dano inicial")
+		local sharp = table.clone(starter)
+		sharp.plus = 10
+		local rare = table.clone(starter)
+		rare.starter, rare.rarity = nil, 4
+		assert(ItemMath.totals({ rare }).weapon > 8, "raridade")
+		assert(ItemMath.totals({ sharp }).weapon > ItemMath.totals({ rare }).weapon, "comum +10 passa o épico +0")
+		assert(ItemMath.comboStep("adaga", 1).delay < ItemMath.comboStep("espadao", 1).delay, "velocidade")
+		assert(ItemMath.comboStep("lanca", 1).range > ItemMath.comboStep("espada", 1).range, "alcance")
+	end)
+
+	test("sorteio: a origem decide a raridade e lendário ou melhor vem encantado", function()
+		local rand = sequence(7)
+		local seen = {}
+		for _ = 1, 600 do
+			local item = ItemRoller.roll("boss", "sombrio", 10, rand)
+			assert(item.rarity >= 2 and item.rarity <= #ItemConfig.Rarities, "chefe nunca dá comum")
+			assert(#item.affixes == ItemConfig.Rarities[item.rarity].affixes, "bônus")
+			assert((item.enchant ~= nil) == (item.rarity >= 5 and item.slot == "weapon"), "encanto")
+			assert(ItemMath.power(item) > 0, "sem atributo: " .. item.kind)
+			seen[item.kind] = true
+			local common = ItemRoller.roll("enemy", "normal", 1, rand)
+			assert(common.rarity <= 4, "inimigo comum não dá lendário")
+		end
+		for _, kind in ItemConfig.WeaponOrder do
+			assert(seen[kind], "nunca caiu " .. kind)
+		end
+		for _, kind in ItemConfig.ArmorOrder do
+			assert(seen[kind], "nunca caiu " .. kind)
+		end
+	end)
+
+	test("mochila: equipar, desmontar, aprimorar, encantar e limite", function()
+		local rand = sequence(11)
+		local bag = Inventory.new()
+		local item = ItemRoller.roll("chest", "normal", 3, rand)
+		assert(Inventory.add(bag, item) and item.id == 2)
+		assert(Inventory.dismantle(bag, 1) == nil, "a arma inicial fica")
+		assert(Inventory.equip(bag, item.id))
+		assert(Inventory.dismantle(bag, item.id) == nil, "equipado não desmonta")
+		assert(not Inventory.unequip(bag, "weapon"), "nunca sem arma")
+		local spare = ItemRoller.roll("chest", "normal", 3, rand)
+		Inventory.add(bag, spare)
+		if Inventory.isEquipped(bag, spare.id) == false then
+			local gained = Inventory.dismantle(bag, spare.id)
+			assert(gained and gained > 0 and bag.fragments == gained, "fragmentos")
+		end
+		local cost = Inventory.upgrade(bag, 1, 1000)
+		assert(cost == 40 and Inventory.weapon(bag) ~= nil, "primeiro aprimoramento")
+		local nothing, reason = Inventory.upgrade(bag, 1, 0)
+		assert(nothing == nil and reason == "Ouro insuficiente")
+		bag.fragments = 100
+		local crystals = Inventory.enchant(bag, 1, 5, rand)
+		local first = Inventory.get(bag, 1).enchant
+		assert(crystals == ItemConfig.EnchantCrystals and first ~= nil)
+		Inventory.enchant(bag, 1, 5, rand)
+		assert(Inventory.get(bag, 1).enchant ~= first, "troca de encanto")
+		while not Inventory.full(bag) do
+			Inventory.add(bag, ItemRoller.roll("enemy", "normal", 1, rand))
+		end
+		assert(not Inventory.add(bag, ItemRoller.roll("enemy", "normal", 1, rand)), "limite")
+		assert(#bag.items == ItemConfig.Capacity)
+	end)
 
 	test("leque: acerta na frente, não nas costas", function()
 		local origin, forward = v(0, 0, 0), v(0, 0, -1)
@@ -31,12 +110,17 @@ return function(test)
 		assert(Geometry.inRing(v(0, 0, 0), 10, 20, v(15, 0, 0), 0))
 	end)
 
-	test("dano: nível, ferreiro, bênçãos e crítico aumentam", function()
-		local base = DamageMath.hit(1, 0, {}, 1, false)
-		assert(DamageMath.hit(5, 0, {}, 1, false) > base)
-		assert(DamageMath.hit(1, 3, {}, 1, false) > base)
-		assert(DamageMath.hit(1, 0, { dano = 2 }, 1, false) > base)
-		assert(DamageMath.hit(1, 0, {}, 1, true) > base)
+	test("dano: nível, arma, bênçãos e crítico aumentam", function()
+		local function hit(level, gear, stacks, crit, percent)
+			return DamageMath.hit(DamageMath.attack(level, gear, stacks, percent), 1, crit)
+		end
+		local base = hit(1, 8, {}, false)
+		assert(base == 16, "dano inicial")
+		assert(hit(5, 8, {}, false) > base)
+		assert(hit(1, 15, {}, false) > base)
+		assert(hit(1, 8, { dano = 2 }, false) > base)
+		assert(hit(1, 8, {}, false, 0.2) > base)
+		assert(hit(1, 8, {}, true) > base)
 	end)
 
 	test("defesa: esquiva, aparo, bloqueio e guarda quebrada", function()

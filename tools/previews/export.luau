@@ -150,7 +150,7 @@ local function capture(engine, name, options)
 			table.insert(scene.avatars, matrix(body.CFrame))
 		end
 		-- a espada é soldada na mão: calcula a posição que o Roblox daria
-		local sword = character:FindFirstChild("Lamina")
+		local sword = character:FindFirstChild("Arma")
 		local hand = character:FindFirstChild("RightHand")
 		local handle = sword and sword:FindFirstChild("Cabo")
 		local weld = handle and handle:FindFirstChild("Empunhadura")
@@ -214,6 +214,8 @@ local function boot(options)
 		PlayerService = engine.require(engine.server.Services.PlayerService),
 		EnemyService = engine.require(engine.server.Services.EnemyService),
 		DungeonService = engine.require(engine.server.Services.DungeonService),
+		InventoryService = engine.require(engine.server.Services.InventoryService),
+		ItemRoller = engine.require(engine.shared.Logic.ItemRoller),
 	}
 end
 
@@ -285,9 +287,25 @@ do
 	move(player, v(16, 3, -22), v(34, 3, -30))
 	world.engine.run(3)
 	shot(world, "vila", { title = "Vila Candeia (computador)" })
+	local seed = 2027
+	local function rand()
+		seed = (seed * 48271) % 2147483647
+		return seed / 2147483647
+	end
+	state.level = 9
+	for _ = 1, 14 do
+		world.InventoryService.give(state, world.ItemRoller.roll("boss", "normal", 9, rand))
+	end
+	world.PlayerService.sync(state)
+	world.engine.run(4)
 	key(world, "Tab")
+	world.engine.run(0.3)
+	local bag = panel(player, "bag")
+	if bag then
+		bag:FindFirstChild("Item_1").Activated:Fire()
+	end
 	world.engine.run(0.5)
-	shot(world, "mochila", { title = "Mochila e personagem" })
+	shot(world, "mochila", { title = "Mochila: itens, raridades e comparação" })
 	key(world, "Tab")
 	move(player, v(42, 3, 0), v(42, 3, -10))
 	world.engine.run(0.5)
@@ -302,7 +320,8 @@ do
 	local player, state = join(world, "Lia", 101)
 	local engine = world.engine
 	state.level = 12
-	state.swordLevel = 10
+	state.inventory.items[1].plus = 10
+	world.PlayerService.refreshGear(state)
 	move(player, v(-16, 3, -61))
 	engine.run(12, function()
 		return state.zone ~= "hub"
