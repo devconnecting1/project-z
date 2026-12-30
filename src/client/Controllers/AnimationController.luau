@@ -17,7 +17,7 @@ local AnimationController = {}
 type Swing = { start: number, duration: number, combo: number }
 
 local swings: { [Model]: Swing } = {}
-local blocking: { [Model]: boolean } = {}
+local blocking: { [Model]: boolean? } = {}
 local angles: { [Motor6D]: number } = {}
 local stateSince: { [Model]: { state: string, at: number } } = {}
 
@@ -88,13 +88,13 @@ local function animateEnemy(model: Model, dt: number, clock: number)
 	if not root then
 		return
 	end
-	local state = model:GetAttribute("State") or "idle"
+	local state = tostring(model:GetAttribute("State") or "idle")
 	local memory = stateSince[model]
 	if not memory or memory.state ~= state then
-		memory = { state = state :: string, at = clock }
+		memory = { state = state, at = clock }
 		stateSince[model] = memory
 	end
-	local age = clock - memory.at
+	local age = clock - (memory :: { state: string, at: number }).at
 	local walking = state == "chase" or root.AssemblyLinearVelocity.Magnitude > 2
 	for _, motor in root:GetChildren() do
 		if motor:IsA("Motor6D") then
