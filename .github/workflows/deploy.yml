@@ -1,6 +1,12 @@
 name: Publish to Roblox
+run-name: Publish ${{ inputs.game || 'Last Town' }} to Roblox
 
 # The place that CI built, sent to Roblox through Open Cloud (docs/CI.md has the one-time setup, step by step).
+#
+#   two games   Run workflow asks which one: `Last Town` (main, the default) or `Eclipse Dungeon` (the branch
+#               eclipse-dungeon, its own CI). Eclipse goes to ECLIPSE_UNIVERSE_ID / ECLIPSE_PLACE_ID when both
+#               variables exist (with ECLIPSE_PUBLISH_API_KEY, if any); without them it goes to Last Town's place, so
+#               while it is live players get Eclipse instead. It is only saved unless "eclipse_live" is ticked.
 #
 #   by hand     Actions -> Publish to Roblox -> Run workflow: pick `production` (the game) or `staging` (a test
 #               experience, if you made one) and tick "save_only" to only SAVE a version. This is the way to go live:
@@ -23,6 +29,15 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      game:
+        description: "Which game: Last Town (main) or Eclipse Dungeon (branch eclipse-dungeon)"
+        type: choice
+        options: [Last Town, Eclipse Dungeon]
+        default: Last Town
+      eclipse_live:
+        description: "Eclipse only: publish it LIVE (without its own ids it REPLACES Last Town for players). Unticked: saved only"
+        type: boolean
+        default: false
       target:
         description: "Where to publish (an environment of this repository)"
         type: choice
@@ -61,8 +76,16 @@ jobs:
       cancel-in-progress: false
     env:
       # ids are not credentials: a variable, or the secret of the same name that the repository already has
-      ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID || secrets.ROBLOX_UNIVERSE_ID }}
-      ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID || secrets.ROBLOX_PLACE_ID }}
+      ROBLOX_UNIVERSE_ID: ${{ inputs.game == 'Eclipse Dungeon' && vars.ECLIPSE_UNIVERSE_ID || vars.ROBLOX_UNIVERSE_ID || secrets.ROBLOX_UNIVERSE_ID }}
+      ROBLOX_PLACE_ID: ${{ inputs.game == 'Eclipse Dungeon' && vars.ECLIPSE_PLACE_ID || vars.ROBLOX_PLACE_ID || secrets.ROBLOX_PLACE_ID }}
+      GAME: ${{ inputs.game || 'Last Town' }}
+      ECLIPSE_LIVE: ${{ inputs.eclipse_live }}
+      ECLIPSE_OWN_IDS: ${{ vars.ECLIPSE_UNIVERSE_ID != '' && vars.ECLIPSE_PLACE_ID != '' }}
+      ECLIPSE_HALF_IDS: ${{ (vars.ECLIPSE_UNIVERSE_ID != '') != (vars.ECLIPSE_PLACE_ID != '') }}
+      # where each game's place comes from: the branch of its CI run, the artifact and the file inside it
+      BRANCH: ${{ inputs.game == 'Eclipse Dungeon' && 'eclipse-dungeon' || 'main' }}
+      ARTIFACT: ${{ inputs.game == 'Eclipse Dungeon' && 'eclipse-place' || 'place' }}
+      PLACE_FILE: ${{ inputs.game == 'Eclipse Dungeon' && 'EclipseDungeon.rbxl' || 'LastTown-ci.rbxl' }}
       AUTO_PUBLISH: ${{ vars.AUTO_PUBLISH }}
       VAR_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}
       GH_TOKEN: ${{ github.token }}
@@ -79,6 +102,10 @@ jobs:
         run: |
           ready=true
           live=false
+          if [ "$GAME" = "Eclipse Dungeon" ] && [ "$ECLIPSE_HALF_IDS" = "true" ]; then
+            echo "::error title=Publish to Roblox::set BOTH variables ECLIPSE_UNIVERSE_ID and ECLIPSE_PLACE_ID, or neither"
+            exit 1
+          fi
           if [ -z "$ROBLOX_UNIVERSE_ID" ] || [ -z "$ROBLOX_PLACE_ID" ]; then
             echo "::notice title=Publish to Roblox::no ROBLOX_UNIVERSE_ID / ROBLOX_PLACE_ID (variable or secret) in this environment: nothing published (docs/CI.md)"
             ready=false
@@ -94,8 +121,20 @@ jobs:
                 fi ;;
               *) echo "::notice title=Publish to Roblox::automatic publishing is off (set the variable AUTO_PUBLISH to saved or live): nothing published"; ready=false ;;
             esac
+          elif [ "$GAME" = "Eclipse Dungeon" ]; then
+            if [ "$ECLIPSE_LIVE" = "true" ] && [ "$SAVE_ONLY" != "true" ]; then live=true; fi
           elif [ "$SAVE_ONLY" != "true" ]; then
             live=true
+          fi
+          # say plainly which game goes to which place
+          if [ "$ready" = "true" ]; then
+            how="saved only (players do not get it)"
+            if [ "$live" = "true" ]; then how="LIVE"; fi
+            where="the place of $GAME"
+            if [ "$GAME" = "Eclipse Dungeon" ] && [ "$ECLIPSE_OWN_IDS" != "true" ]; then
+              where="Last Town's place: while it is live, players get Eclipse instead of Last Town"
+            fi
+            echo "::notice title=Publish to Roblox::$GAME to place $ROBLOX_PLACE_ID ($where), $how"
           fi
           {
             echo "ready=$ready"
@@ -103,7 +142,8 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       # which CI run: the one that just finished (automatic), the one typed (a number only), or the latest green one;
-      # then the same checks for all three -- a green CI run of THIS repository's main, on a push or a Run workflow
+      # then the same checks for all three -- a green CI run of THIS repository, of the chosen game's branch, on a push or
+      # a Run workflow
       - name: The CI run to publish (verified)
         id: run
         if: steps.cfg.outputs.ready == 'true'
@@ -113,18 +153,18 @@ jobs:
           if [ "$TRIGGER" = "workflow_dispatch" ]; then
             id="$INPUT_RUN_ID"
             case "$id" in
-              "") id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=success&per_page=30" \
+              "") id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=$BRANCH&status=success&per_page=30" \
                     --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch") | select(.head_repository.full_name == "'"$GITHUB_REPOSITORY"'")][0].id // empty') ;;
               *[!0-9]*) echo "::error::run_id must be a whole number"; exit 1 ;;
             esac
           fi
-          [ -n "$id" ] || { echo "::error::no green CI run of main to publish"; exit 1; }
+          [ -n "$id" ] || { echo "::error::no green CI run of $BRANCH to publish"; exit 1; }
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" > run.json
           node -e '
             const r = JSON.parse(require("fs").readFileSync("run.json", "utf8"));
             const bad = [];
             if (r.path !== ".github/workflows/ci.yml") bad.push("not the CI workflow (" + r.path + ")");
-            if (r.head_branch !== "main") bad.push("not main (" + r.head_branch + ")");
+            if (r.head_branch !== process.env.BRANCH) bad.push("not " + process.env.BRANCH + " (" + r.head_branch + ")");
             if (r.event !== "push" && r.event !== "workflow_dispatch") bad.push("event " + r.event);
             if (r.head_repository?.full_name !== process.env.GITHUB_REPOSITORY) bad.push("another repository");
             if (r.conclusion !== "success") bad.push("not green (" + r.conclusion + ")");
@@ -133,11 +173,12 @@ jobs:
             require("fs").appendFileSync(out, "id=" + r.id + "\nsha=" + r.head_sha + "\n");
           '
 
-      # the tools of the commit that run tested; no token left on disk
+      # the tools of the commit that run tested (for Eclipse: main's own, its branch only supplies the place file);
+      # no token left on disk
       - uses: actions/checkout@v7
         if: steps.cfg.outputs.ready == 'true'
         with:
-          ref: ${{ steps.run.outputs.sha }}
+          ref: ${{ inputs.game == 'Eclipse Dungeon' && github.sha || steps.run.outputs.sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@v7
@@ -149,21 +190,26 @@ jobs:
         if: steps.cfg.outputs.ready == 'true'
         uses: actions/download-artifact@v8
         with:
-          name: place
+          name: ${{ env.ARTIFACT }}
           run-id: ${{ steps.run.outputs.id }}
           github-token: ${{ github.token }}
 
       # --live as decided above; --restart only after a live publish. The inputs reach the script through the env.
       # The only step that sees a key; without a key of its own tools/cloud.mjs falls back to ROBLOX_API_KEY and says so
-      - name: Publish (node tools/cloud.mjs publish --file LastTown-ci.rbxl --ci)
+      - name: Publish (node tools/cloud.mjs publish --file <place> --ci)
         if: steps.cfg.outputs.ready == 'true'
         env:
           ROBLOX_PUBLISH_API_KEY: ${{ secrets.ROBLOX_PUBLISH_API_KEY }}
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ECLIPSE_PUBLISH_API_KEY: ${{ secrets.ECLIPSE_PUBLISH_API_KEY }}
           PZ_PLACE_COMMIT: ${{ steps.run.outputs.sha }}
           LIVE: ${{ steps.cfg.outputs.live }}
         run: |
-          set -- --file LastTown-ci.rbxl --ci
+          # Eclipse's own key only goes with Eclipse's own place
+          if [ "$GAME" = "Eclipse Dungeon" ] && [ "$ECLIPSE_OWN_IDS" = "true" ] && [ -n "$ECLIPSE_PUBLISH_API_KEY" ]; then
+            export ROBLOX_PUBLISH_API_KEY="$ECLIPSE_PUBLISH_API_KEY"
+          fi
+          set -- --file "$PLACE_FILE" --ci
           if [ "$LIVE" = "true" ]; then
             set -- "$@" --live
             if [ "$RESTART" = "true" ]; then set -- "$@" --restart; fi
