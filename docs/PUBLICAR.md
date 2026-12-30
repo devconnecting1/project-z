@@ -21,9 +21,6 @@ Com "Só SALVAR a versão" marcado, o Roblox guarda a versão e **não dá para 
 celular, deixe a experiência **privada**, **desmarque** essa caixa e abra a experiência no app do Roblox: só quem tem
 acesso entra.
 
-**Atenção:** a `main` tem um workflow com o mesmo nome, do Last Town. Se o formulário mostrar o campo **target**, a
-branch escolhida é a `main` e o que será publicado é o Last Town: troque para `eclipse-dungeon` antes de rodar.
-
 O workflow roda os testes antes, recusa outra branch e recusa os ids do Last Town.
 
 ## Testar no Studio (se tiver um computador)
