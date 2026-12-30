@@ -24,7 +24,7 @@ recompensa → voltar mais forte.
 | --- | --- | --- |
 | Andar | WASD | alavanca do Roblox |
 | Ataque (combo de 3) | botão esquerdo (segurar repete) | botão grande de espada |
-| Bloquear / aparar | botão direito ou F (segurar) | botão de escudo |
+| Bloquear / aparar | F (segurar) | botão de escudo |
 | Esquiva (dash) | Q | botão de esquiva |
 | Correr | Shift (segurar) | botão de corrida (liga/desliga) |
 | Habilidades | 1, 2, 3, 4 | quatro botões em arco |

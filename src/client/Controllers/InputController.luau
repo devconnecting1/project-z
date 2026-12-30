@@ -5,7 +5,7 @@
 @local StarterPlayer > StarterPlayerScripts > Client > Controllers > InputController
 @etapa 2
 @depende ActionController, PanelController
-@testar No PC: clique, botão direito/F, Q, Shift, 1 a 4 e Tab.
+@testar No PC: clique, F, Q, Shift, 1 a 4 e Tab; o botão direito arrastado gira a câmera.
 @esperado Cada tecla faz a ação da tabela do GDD; digitar no chat não ataca.
 ]]
 local UserInputService = game:GetService("UserInputService")
@@ -33,7 +33,7 @@ function InputController.start()
 		end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			ActionController.hold(true)
-		elseif input.UserInputType == Enum.UserInputType.MouseButton2 or input.KeyCode == Enum.KeyCode.F then
+		elseif input.KeyCode == Enum.KeyCode.F then
 			ActionController.block(true)
 		elseif input.KeyCode == Enum.KeyCode.Q then
 			ActionController.dash()
@@ -46,7 +46,7 @@ function InputController.start()
 	UserInputService.InputEnded:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			ActionController.hold(false)
-		elseif input.UserInputType == Enum.UserInputType.MouseButton2 or input.KeyCode == Enum.KeyCode.F then
+		elseif input.KeyCode == Enum.KeyCode.F then
 			ActionController.block(false)
 		elseif input.KeyCode == Enum.KeyCode.LeftShift then
 			ActionController.sprint(false)

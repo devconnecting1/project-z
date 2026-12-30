@@ -2059,14 +2059,13 @@ return HubBuilder
 @local StarterPlayer > StarterPlayerScripts > Client > Controllers > ActionController
 @etapa 2
 @depende Net (Combat), AnimationController, EffectsController, Config.CombatConfig
-@testar Atacar mirando com o mouse (PC) ou perto de um inimigo (celular); dar dash enquanto anda.
+@testar Atacar perto de um inimigo (o personagem vira para quem está à frente); dar dash enquanto anda.
 @esperado O personagem vira para o alvo, anima na hora e o servidor confirma o dano.
 ]]
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
@@ -2104,49 +2103,48 @@ local function number(name: string): number
 	return if type(value) == "number" then value else 0
 end
 
--- no celular: o inimigo mais perto
-local function nearestEnemy(origin: Vector3, range: number): Vector3?
-	local zone = player:GetAttribute("Zone")
-	local best: Vector3? = nil
-	local bestDistance = range
-	for _, instance in CollectionService:GetTagged("EclipseEnemy") do
-		local model = instance :: Model
-		local root = model.PrimaryPart
-		if root and model:GetAttribute("Zone") == zone and model:GetAttribute("State") ~= "dead" then
-			local distance = Vector3.new(root.Position.X - origin.X, 0, root.Position.Z - origin.Z).Magnitude
-			if distance < bestDistance then
-				best, bestDistance = root.Position, distance
-			end
-		end
-	end
-	return best
+local function flat(value: Vector3): Vector3
+	return Vector3.new(value.X, 0, value.Z)
 end
 
+-- para onde o golpe vai: o inimigo mais perto à frente (na direção em que anda ou em que a câmera olha);
+-- sem inimigo ao alcance, essa própria direção
 function ActionController.aim(range: number): Vector3
-	local _, _, root = parts()
+	local _, humanoid, root = parts()
 	if not root then
 		return Vector3.new(0, 0, -1)
 	end
-	local target: Vector3? = nil
 	local camera = workspace.CurrentCamera
-	if UserInputService.MouseEnabled and camera then
-		local mouse = UserInputService:GetMouseLocation()
-		local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
-		if ray.Direction.Y < -0.01 then
-			local t = (root.Position.Y - ray.Origin.Y) / ray.Direction.Y
-			target = ray.Origin + ray.Direction * t
-		end
-	else
-		target = nearestEnemy(root.Position, range)
+	local forward = flat(if camera then camera.CFrame.LookVector else root.CFrame.LookVector)
+	local walking = flat(if humanoid then humanoid.MoveDirection else Vector3.zero)
+	if walking.Magnitude > 0.1 then
+		forward = walking
+	elseif forward.Magnitude < 0.1 then
+		forward = flat(root.CFrame.LookVector)
 	end
-	if target then
-		local flat = Vector3.new(target.X - root.Position.X, 0, target.Z - root.Position.Z)
-		if flat.Magnitude > 0.5 then
-			return flat.Unit
+	forward = forward.Unit
+	local zone = player:GetAttribute("Zone")
+	local best: Vector3? = nil
+	local bestScore = math.huge
+	for _, instance in CollectionService:GetTagged("EclipseEnemy") do
+		local model = instance :: Model
+		local body = model.PrimaryPart
+		if body and model:GetAttribute("Zone") == zone and model:GetAttribute("State") ~= "dead" then
+			local to = flat(body.Position - root.Position)
+			local distance = to.Magnitude
+			if distance > 0.5 and distance < range then
+				local facing = to.Unit:Dot(forward)
+				-- na frente (até uns 100 graus para cada lado) ou colado no jogador
+				if facing > -0.2 or distance < 7 then
+					local score = distance * (2 - facing)
+					if score < bestScore then
+						best, bestScore = to.Unit, score
+					end
+				end
+			end
 		end
 	end
-	local look = root.CFrame.LookVector
-	return Vector3.new(look.X, 0, look.Z).Unit
+	return best or forward
 end
 
 local function face(direction: Vector3)
@@ -2279,7 +2277,7 @@ return ActionController
 ```
 
 5. **Dependências:** Net (Combat), AnimationController, EffectsController, Config.CombatConfig
-6. **Como testar:** Atacar mirando com o mouse (PC) ou perto de um inimigo (celular); dar dash enquanto anda.
+6. **Como testar:** Atacar perto de um inimigo (o personagem vira para quem está à frente); dar dash enquanto anda.
 7. **Resultado esperado:** O personagem vira para o alvo, anima na hora e o servidor confirma o dano.
 
 ---
@@ -2624,20 +2622,18 @@ return AnimationController
 @local StarterPlayer > StarterPlayerScripts > Client > Controllers > CameraController
 @etapa 2
 @depende (nada)
-@testar Andar, girar a roda do mouse (ou pinçar no celular) e levar um golpe.
-@esperado Câmera de cima e de trás que segue suave, com zoom e um leve tremor nos impactos.
+@testar Girar a câmera (botão direito no PC, arrastar no celular), aproximar (roda ou pinça), entrar num portal e levar um golpe.
+@esperado A câmera normal do Roblox, em terceira pessoa, que o jogador gira; depois do portal ela fica atrás do personagem.
 ]]
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-
-local OFFSET = Vector3.new(0, 31, 24)
 
 local CameraController = {}
 
-local zoom = 1
+local MIN_ZOOM, START_ZOOM, MAX_ZOOM = 8, 17, 28
+
+local player = Players.LocalPlayer
 local shake = 0
-local focus: Vector3? = nil
 local settings: { shake: boolean } = { shake = true }
 
 function CameraController.shake(strength: number)
@@ -2646,65 +2642,65 @@ function CameraController.shake(strength: number)
 	end
 end
 
-local function update(dt: number)
+-- depois de um teleporte, a câmera volta para trás do personagem
+local function behind()
 	local camera = workspace.CurrentCamera
-	local character = Players.LocalPlayer.Character
+	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not camera or not root then
 		return
 	end
-	camera.CameraType = Enum.CameraType.Scriptable
-	camera.FieldOfView = 60
-	local goal = root.Position + Vector3.new(0, 2, 0)
-	local current: Vector3 = focus or goal
-	-- teleporte (portal, volta para a vila): pula direto
-	if (goal - current).Magnitude > 60 then
-		current = goal
+	local look = root.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude < 0.1 then
+		return
 	end
-	current = current:Lerp(goal, 1 - math.exp(-12 * dt))
-	focus = current
-	local jitter = Vector3.zero
-	if shake > 0.01 then
-		jitter = Vector3.new(math.sin(os.clock() * 71), math.sin(os.clock() * 93), 0) * shake * 0.6
-		shake *= math.exp(-9 * dt)
-	end
-	camera.CFrame = CFrame.lookAt(current + OFFSET * zoom + jitter, current + jitter)
-	camera.Focus = CFrame.new(current)
+	local from = root.Position - flat.Unit * START_ZOOM + Vector3.new(0, 7, 0)
+	camera.CFrame = CFrame.lookAt(from, root.Position + Vector3.new(0, 2, 0))
 end
 
-local function setZoom(value: number)
-	zoom = math.clamp(value, 0.6, 1.5)
+local function update(dt: number)
+	local camera = workspace.CurrentCamera
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not camera or not humanoid then
+		return
+	end
+	if camera.CameraType ~= Enum.CameraType.Custom then
+		camera.CameraType = Enum.CameraType.Custom
+	end
+	if camera.CameraSubject ~= humanoid then
+		camera.CameraSubject = humanoid
+	end
+	-- o tremor dos golpes mexe só no ponto que a câmera segue
+	local jitter = Vector3.zero
+	if shake > 0.01 then
+		jitter = Vector3.new(math.sin(os.clock() * 71), math.sin(os.clock() * 93), 0) * shake * 0.5
+		shake *= math.exp(-9 * dt)
+	end
+	humanoid.CameraOffset = jitter
 end
 
 function CameraController.start(shared: { shake: boolean })
 	settings = shared
-	RunService:BindToRenderStep("EclipseCamera", Enum.RenderPriority.Camera.Value + 1, update)
-	UserInputService.InputChanged:Connect(function(input: InputObject, processed: boolean)
-		if not processed and input.UserInputType == Enum.UserInputType.MouseWheel then
-			setZoom(zoom - input.Position.Z * 0.1)
-		end
+	-- começa um pouco afastada; o jogador aproxima e afasta à vontade depois
+	player.CameraMaxZoomDistance = MAX_ZOOM
+	player.CameraMinZoomDistance = START_ZOOM
+	task.delay(1, function()
+		player.CameraMinZoomDistance = MIN_ZOOM
 	end)
-	local pinchStart = 1
-	UserInputService.TouchPinch:Connect(
-		function(_positions, scale: number, _velocity, state: Enum.UserInputState, processed: boolean)
-			if processed then
-				return
-			end
-			if state == Enum.UserInputState.Begin then
-				pinchStart = zoom
-			else
-				setZoom(pinchStart / math.max(scale, 0.1))
-			end
-		end
-	)
+	RunService:BindToRenderStep("EclipseCamera", Enum.RenderPriority.Camera.Value - 1, update)
+	player:GetAttributeChangedSignal("Zone"):Connect(function()
+		task.delay(0.2, behind)
+	end)
 end
 
 return CameraController
 ```
 
 5. **Dependências:** (nada)
-6. **Como testar:** Andar, girar a roda do mouse (ou pinçar no celular) e levar um golpe.
-7. **Resultado esperado:** Câmera de cima e de trás que segue suave, com zoom e um leve tremor nos impactos.
+6. **Como testar:** Girar a câmera (botão direito no PC, arrastar no celular), aproximar (roda ou pinça), entrar num portal e levar um golpe.
+7. **Resultado esperado:** A câmera normal do Roblox, em terceira pessoa, que o jogador gira; depois do portal ela fica atrás do personagem.
 
 ---
 
@@ -3600,7 +3596,7 @@ return HudController
 @local StarterPlayer > StarterPlayerScripts > Client > Controllers > InputController
 @etapa 2
 @depende ActionController, PanelController
-@testar No PC: clique, botão direito/F, Q, Shift, 1 a 4 e Tab.
+@testar No PC: clique, F, Q, Shift, 1 a 4 e Tab; o botão direito arrastado gira a câmera.
 @esperado Cada tecla faz a ação da tabela do GDD; digitar no chat não ataca.
 ]]
 local UserInputService = game:GetService("UserInputService")
@@ -3628,7 +3624,7 @@ function InputController.start()
 		end
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			ActionController.hold(true)
-		elseif input.UserInputType == Enum.UserInputType.MouseButton2 or input.KeyCode == Enum.KeyCode.F then
+		elseif input.KeyCode == Enum.KeyCode.F then
 			ActionController.block(true)
 		elseif input.KeyCode == Enum.KeyCode.Q then
 			ActionController.dash()
@@ -3641,7 +3637,7 @@ function InputController.start()
 	UserInputService.InputEnded:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 then
 			ActionController.hold(false)
-		elseif input.UserInputType == Enum.UserInputType.MouseButton2 or input.KeyCode == Enum.KeyCode.F then
+		elseif input.KeyCode == Enum.KeyCode.F then
 			ActionController.block(false)
 		elseif input.KeyCode == Enum.KeyCode.LeftShift then
 			ActionController.sprint(false)
@@ -3653,7 +3649,7 @@ return InputController
 ```
 
 5. **Dependências:** ActionController, PanelController
-6. **Como testar:** No PC: clique, botão direito/F, Q, Shift, 1 a 4 e Tab.
+6. **Como testar:** No PC: clique, F, Q, Shift, 1 a 4 e Tab; o botão direito arrastado gira a câmera.
 7. **Resultado esperado:** Cada tecla faz a ação da tabela do GDD; digitar no chat não ataca.
 
 ---

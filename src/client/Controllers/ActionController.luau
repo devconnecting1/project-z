@@ -5,14 +5,13 @@
 @local StarterPlayer > StarterPlayerScripts > Client > Controllers > ActionController
 @etapa 2
 @depende Net (Combat), AnimationController, EffectsController, Config.CombatConfig
-@testar Atacar mirando com o mouse (PC) ou perto de um inimigo (celular); dar dash enquanto anda.
+@testar Atacar perto de um inimigo (o personagem vira para quem está à frente); dar dash enquanto anda.
 @esperado O personagem vira para o alvo, anima na hora e o servidor confirma o dano.
 ]]
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared.Net)
@@ -50,49 +49,48 @@ local function number(name: string): number
 	return if type(value) == "number" then value else 0
 end
 
--- no celular: o inimigo mais perto
-local function nearestEnemy(origin: Vector3, range: number): Vector3?
-	local zone = player:GetAttribute("Zone")
-	local best: Vector3? = nil
-	local bestDistance = range
-	for _, instance in CollectionService:GetTagged("EclipseEnemy") do
-		local model = instance :: Model
-		local root = model.PrimaryPart
-		if root and model:GetAttribute("Zone") == zone and model:GetAttribute("State") ~= "dead" then
-			local distance = Vector3.new(root.Position.X - origin.X, 0, root.Position.Z - origin.Z).Magnitude
-			if distance < bestDistance then
-				best, bestDistance = root.Position, distance
-			end
-		end
-	end
-	return best
+local function flat(value: Vector3): Vector3
+	return Vector3.new(value.X, 0, value.Z)
 end
 
+-- para onde o golpe vai: o inimigo mais perto à frente (na direção em que anda ou em que a câmera olha);
+-- sem inimigo ao alcance, essa própria direção
 function ActionController.aim(range: number): Vector3
-	local _, _, root = parts()
+	local _, humanoid, root = parts()
 	if not root then
 		return Vector3.new(0, 0, -1)
 	end
-	local target: Vector3? = nil
 	local camera = workspace.CurrentCamera
-	if UserInputService.MouseEnabled and camera then
-		local mouse = UserInputService:GetMouseLocation()
-		local ray = camera:ViewportPointToRay(mouse.X, mouse.Y)
-		if ray.Direction.Y < -0.01 then
-			local t = (root.Position.Y - ray.Origin.Y) / ray.Direction.Y
-			target = ray.Origin + ray.Direction * t
-		end
-	else
-		target = nearestEnemy(root.Position, range)
+	local forward = flat(if camera then camera.CFrame.LookVector else root.CFrame.LookVector)
+	local walking = flat(if humanoid then humanoid.MoveDirection else Vector3.zero)
+	if walking.Magnitude > 0.1 then
+		forward = walking
+	elseif forward.Magnitude < 0.1 then
+		forward = flat(root.CFrame.LookVector)
 	end
-	if target then
-		local flat = Vector3.new(target.X - root.Position.X, 0, target.Z - root.Position.Z)
-		if flat.Magnitude > 0.5 then
-			return flat.Unit
+	forward = forward.Unit
+	local zone = player:GetAttribute("Zone")
+	local best: Vector3? = nil
+	local bestScore = math.huge
+	for _, instance in CollectionService:GetTagged("EclipseEnemy") do
+		local model = instance :: Model
+		local body = model.PrimaryPart
+		if body and model:GetAttribute("Zone") == zone and model:GetAttribute("State") ~= "dead" then
+			local to = flat(body.Position - root.Position)
+			local distance = to.Magnitude
+			if distance > 0.5 and distance < range then
+				local facing = to.Unit:Dot(forward)
+				-- na frente (até uns 100 graus para cada lado) ou colado no jogador
+				if facing > -0.2 or distance < 7 then
+					local score = distance * (2 - facing)
+					if score < bestScore then
+						best, bestScore = to.Unit, score
+					end
+				end
+			end
 		end
 	end
-	local look = root.CFrame.LookVector
-	return Vector3.new(look.X, 0, look.Z).Unit
+	return best or forward
 end
 
 local function face(direction: Vector3)
