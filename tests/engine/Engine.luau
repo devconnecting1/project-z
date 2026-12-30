@@ -15,7 +15,8 @@ local Enum = setmetatable({}, {
 		local enum = roblox.Enum[name]
 		local cache = setmetatable({}, {
 			__index = function(items, item)
-				local value = enum[item]
+				-- a base de dados do lune não traz KeyCode.Unknown, que o Roblox tem
+				local value = if name == "KeyCode" and item == "Unknown" then { Name = item } else enum[item]
 				rawset(items, item, value)
 				return value
 			end,
