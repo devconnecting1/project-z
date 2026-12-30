@@ -21,6 +21,8 @@ local Leveling = require(Shared.Logic.Leveling)
 local ItemConfig = require(Shared.Config.ItemConfig)
 local Inventory = require(Shared.Logic.Inventory)
 local ItemMath = require(Shared.Logic.ItemMath)
+local SaveData = require(Shared.Logic.SaveData)
+local TalentTree = require(Shared.Logic.TalentTree)
 local Models = require(script.Parent.Parent.World.Models)
 
 export type QuestState = { progress: number, claimed: boolean }
@@ -33,6 +35,7 @@ export type State = {
 	crystals: number,
 	inventory: Inventory.Inventory,
 	gear: ItemMath.Totals,
+	talents: TalentTree.Talents,
 	weaponLook: string,
 	hp: number,
 	energy: number,
@@ -56,6 +59,7 @@ export type State = {
 	offerDeadline: number,
 	checkpoint: CFrame?,
 	quests: { [string]: QuestState },
+	canSave: boolean,
 }
 
 local PlayerService = {}
@@ -168,6 +172,7 @@ function PlayerService.sync(state: State)
 	end
 	table.sort(parts)
 	set("Upgrades", table.concat(parts, ","))
+	set("TalentPoints", TalentTree.available(state.talents, state.level))
 end
 
 function PlayerService.walkSpeed(state: State, now: number): number
@@ -208,7 +213,7 @@ function PlayerService.addXp(state: State, amount: number)
 	if gained > 0 then
 		state.hp = PlayerService.maxHp(state)
 		PlayerService.fx(state.zone, { type = "levelup", userId = state.player.UserId })
-		PlayerService.notify(state, "Nível " .. state.level .. "!", "banner", 2.5)
+		PlayerService.notify(state, "Nível " .. state.level .. "! +" .. gained .. " de talento", "banner", 2.5)
 	end
 end
 
@@ -361,9 +366,14 @@ local function attachWeapon(state: State, character: Model)
 	model.Parent = character
 end
 
--- recalcula os bônus do equipamento depois de qualquer mudança na mochila
+-- equipamento vestido mais talentos comprados
+local function bonuses(state: State): ItemMath.Totals
+	return TalentTree.apply(ItemMath.totals(Inventory.equipped(state.inventory)), state.talents)
+end
+
+-- recalcula depois de qualquer mudança na mochila ou nos talentos
 function PlayerService.refreshGear(state: State)
-	state.gear = ItemMath.totals(Inventory.equipped(state.inventory))
+	state.gear = bonuses(state)
 	state.hp = math.min(state.hp, PlayerService.maxHp(state))
 	local character = state.player.Character
 	if character then
@@ -395,9 +405,24 @@ local function onCharacter(state: State, character: Model)
 	PlayerService.sync(state)
 end
 
+-- ligado pelo Main ao DataService: devolve o perfil salvo e se é seguro gravar
+PlayerService.loader = nil :: ((Player) -> (SaveData.Profile?, boolean))?
+local loading: { [Player]: boolean } = {}
+
 local function onPlayer(player: Player)
-	if PlayerService.states[player] then
+	if PlayerService.states[player] or loading[player] then
 		return
+	end
+	local profile: SaveData.Profile? = nil
+	local canSave = false
+	local loader = PlayerService.loader
+	if loader then
+		loading[player] = true
+		profile, canSave = loader(player)
+		loading[player] = nil
+		if player.Parent ~= Players then
+			return
+		end
 	end
 	local state: State = {
 		player = player,
@@ -407,6 +432,7 @@ local function onPlayer(player: Player)
 		crystals = 0,
 		inventory = Inventory.new(),
 		gear = ItemMath.empty(),
+		talents = {},
 		weaponLook = "",
 		hp = DamageMath.maxHp(1, {}),
 		energy = Progression.BaseEnergy,
@@ -430,8 +456,18 @@ local function onPlayer(player: Player)
 		offerDeadline = 0,
 		checkpoint = nil,
 		quests = {},
+		canSave = canSave,
 	}
-	state.gear = ItemMath.totals(Inventory.equipped(state.inventory))
+	if profile then
+		state.level, state.xp = profile.level, profile.xp
+		state.gold, state.crystals = profile.gold, profile.crystals
+		state.inventory = profile.inventory
+		state.quests = profile.quests
+		state.talents = profile.talents
+	end
+	state.gear = bonuses(state)
+	state.hp = PlayerService.maxHp(state)
+	player:SetAttribute("Saving", canSave)
 	PlayerService.states[player] = state
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(state, character)
@@ -440,6 +476,9 @@ local function onPlayer(player: Player)
 		task.spawn(onCharacter, state, player.Character)
 	end
 	PlayerService.sync(state)
+	if not canSave then
+		PlayerService.notify(state, "Não deu para carregar seu progresso: nada será salvo agora", "toast", 8)
+	end
 end
 
 function PlayerService.init(serverRemotes: Net.Remotes, spawnAt: CFrame)
@@ -454,7 +493,7 @@ function PlayerService.init(serverRemotes: Net.Remotes, spawnAt: CFrame)
 		end
 	end)
 	for _, player in Players:GetPlayers() do
-		onPlayer(player)
+		task.spawn(onPlayer, player)
 	end
 end
 

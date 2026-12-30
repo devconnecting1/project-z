@@ -313,6 +313,34 @@ return function(test)
 		end
 	end)
 
+	test("talentos: comprar pelo personagem muda os atributos e refazer cobra ouro", function()
+		local engine = world.engine
+		state.level, state.talents, state.gold = 5, {}, 200
+		world.PlayerService.refreshGear(state)
+		assert(player:GetAttribute("TalentPoints") == 4, "pontos")
+		local health = player:GetAttribute("MaxHP")
+		key(world, "Tab", true)
+		engine.run(0.2)
+		button(panel(player, "bag"), "Personagem").Activated:Fire()
+		button(panel(player, "character"), "Talentos (4").Activated:Fire()
+		engine.run(0.3)
+		assert(panel(player, "talents"), "não abriu os talentos")
+		panel(player, "talents"):FindFirstChild("Talento_couro").Activated:Fire()
+		engine.run(0.3)
+		panel(player, "talents"):FindFirstChild("Talento_guarda").Activated:Fire()
+		engine.run(0.3)
+		assert(player:GetAttribute("MaxHP") == health + 8, "vida do talento")
+		assert(state.talents.couro == 1 and not state.talents.guarda, "exigência ignorada")
+		assert(player:GetAttribute("TalentPoints") == 3)
+		button(panel(player, "talents"), "Refazer (25").Activated:Fire()
+		engine.run(0.3)
+		assert(state.gold == 175 and next(state.talents) == nil, "não refez")
+		assert(player:GetAttribute("MaxHP") == health and player:GetAttribute("TalentPoints") == 4)
+		key(world, "Tab", true)
+		engine.run(0.2)
+		assert(not panel(player, "talents"), "Tab não fechou")
+	end)
+
 	test("dois jogadores no Sombrio: entram juntos, um levanta o outro, derrota volta para a vila", function()
 		local duo = boot()
 		local lia, liaState = join(duo, "Lia", 101, true)
@@ -342,6 +370,58 @@ return function(test)
 		assert(not caioState.downed and caioState.hp > 0)
 		duo.engine.removePlayer(caio)
 		duo.engine.run(0.5)
+	end)
+
+	test("o progresso é salvo ao sair e volta em outro servidor", function()
+		local stores = {}
+		local first = boot({ stores = stores })
+		local lia, liaState = join(first, "Lia", 101, false)
+		assert(lia:GetAttribute("Saving") == true, "não está salvando")
+		liaState.gold, liaState.level = 500, 7
+		liaState.talents = { couro = 2 }
+		first.InventoryService.give(liaState, {
+			id = 0,
+			kind = "anel",
+			slot = "anel",
+			rarity = 3,
+			level = 7,
+			plus = 0,
+			affixes = { { id = "vida", value = 9 } },
+		})
+		first.engine.removePlayer(lia)
+		first.engine.run(1)
+
+		local second = boot({ stores = stores, jobId = "servidor-2" })
+		local _, again = join(second, "Lia", 101, false)
+		assert(again.gold == 500 and again.level == 7, "ouro e nível")
+		assert(#again.inventory.items == 2 and again.inventory.items[2].kind == "anel", "mochila")
+		assert(again.talents.couro == 2, "talentos")
+		again.gold = 900
+		second.engine.close()
+		second.engine.run(1)
+		assert(stores.EclipsePlayers_v1.p_101.profile.gold == 900, "não salvou ao fechar o servidor")
+		assert(stores.EclipsePlayers_v1.p_101.session == nil, "sessão presa")
+		-- o jogo pode morar na mesma experiência do Last Town: nada fora do prefixo dele
+		for name in stores do
+			assert(string.sub(name, 1, 7) == "Eclipse", "DataStore sem o prefixo do jogo: " .. name)
+		end
+	end)
+
+	test("se o DataStore falha, dá para jogar e nada é sobrescrito", function()
+		local stores = { EclipsePlayers_v1 = { p_101 = { profile = { version = 99, items = {} } } } }
+		local world101 = boot({ stores = stores })
+		local lia, liaState = join(world101, "Lia", 101, false)
+		assert(liaState and lia:GetAttribute("Saving") == false, "versão desconhecida não pode ser gravada")
+		world101.engine.removePlayer(lia)
+		world101.engine.run(1)
+		assert(stores.EclipsePlayers_v1.p_101.profile.version == 99, "sobrescreveu")
+
+		world101.engine.dataStoreDown = true
+		local caio = world101.engine.addPlayer("Caio", 202, false)
+		world101.engine.run(12)
+		assert(world101.PlayerService.get(caio), "não entrou sem o DataStore")
+		assert(caio:GetAttribute("Saving") == false)
+		assert(stores.EclipsePlayers_v1.p_202 == nil)
 	end)
 
 	test("celular: botões de toque aparecem e atacam", function()

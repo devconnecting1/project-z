@@ -442,6 +442,8 @@ function Engine.new(options)
 	service("Debris")
 	service("CollectionService")
 	service("PathfindingService")
+	service("DataStoreService")
+	game.JobId = options.jobId or "servidor-1"
 
 	function methods:GetService(name)
 		assert(self == game, "GetService fora do game")
@@ -562,6 +564,34 @@ function Engine.new(options)
 		end
 		return table.unpack(args, 1, args.n)
 	end
+	-- DataStore em memória; `stores` pode ser passado a outro Engine para imitar outro servidor
+	local stores = options.stores or {}
+	engine.stores = stores
+	function methods:GetDataStore(name)
+		assert(rawget(self, "_class") == "DataStoreService", "GetDataStore fora do serviço")
+		stores[name] = stores[name] or {}
+		local data = stores[name]
+		return {
+			UpdateAsync = function(_, key, transform)
+				assert(not engine.dataStoreDown, "DataStore fora do ar")
+				local result = transform(copy(data[key]))
+				if result ~= nil then
+					data[key] = copy(result)
+				end
+				return copy(data[key])
+			end,
+		}
+	end
+	local closers = {}
+	function methods:BindToClose(handler)
+		table.insert(closers, handler)
+	end
+	function engine.close()
+		for _, handler in closers do
+			task.spawn(handler)
+		end
+	end
+
 	function methods:FireServer(...)
 		self.OnServerEvent:Fire(players.LocalPlayer, packed(...))
 	end

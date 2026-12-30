@@ -1,6 +1,6 @@
 # Onde o trabalho está
 
-**Branch base:** `eclipse-dungeon` (etapas 1 a 3 juntadas no PR 155). **Trabalho atual:** `eclipse/loot` (etapa 4).
+**Branch base:** `eclipse-dungeon` (etapas 1 a 4, PRs 155, 158 e 156). **Trabalho atual:** `eclipse/save` (etapa 7, PR 159).
 
 ## Feito
 - Etapa 1: `docs/GDD.md`, `docs/ARQUITETURA.md`.
@@ -10,6 +10,7 @@
 
 ## Falta
 - Testar no Roblox (o dono publica) e ajustar o que o jogo de verdade mostrar.
-- Etapa 4: mochila, loot, 7 raridades, 8 armas, 6 peças, aprimorar, encantar e desmontar feitos; falta a árvore de talentos.
-- Etapa 5: convites de grupo. Etapa 6: polimento. Etapa 7: DataStore (hoje nada é salvo). Etapa 8.
+- Etapa 4: mochila, loot, 7 raridades, 8 armas, 6 peças, aprimorar, encantar, desmontar e talentos feitos.
+- Etapa 5: convites de grupo. Etapa 6: polimento. Etapa 8.
+- Etapa 7 (DataStore com trava de sessão) feita em `eclipse/save`.
 - Sons e música próprios (hoje: sons embutidos do Roblox, provisórios).

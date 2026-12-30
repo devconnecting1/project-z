@@ -82,7 +82,8 @@ Inventário, comparar, equipar, desmontar, aprimorar e encantar.
 - **XP e nível:** cada nível dá vida e dano.
 - **Ouro:** Mestre Bento afia a espada (+dano) na vila.
 - **Cristais de Eclipse:** caem dos chefes; guardados para aprimoramentos raros.
-- **Missões:** com a Capitã Iara. Conquistas, árvore de talentos e recompensa diária vêm nas próximas etapas.
+- **Missões:** com a Capitã Iara. Conquistas e recompensa diária vêm nas próximas etapas.
+- **Talentos:** um ponto por nível em três ramos (Força, Vigor e Agilidade). São 42 níveis de talento para no máximo 29 pontos, então é preciso escolher. Refazer custa ouro, na vila.
 - Valores e chances ficam em `src/shared/Config/`.
 
 ## 10. Cidade (Vila Candeia)
@@ -99,8 +100,8 @@ individuais; aliado caído pode ser levantado. Convites de grupo, guildas, raids
 | 1 | GDD e arquitetura | pronto (PR 155) |
 | 2 | vila, personagem, câmera, controles, combate | pronto (PR 155) |
 | 3 | masmorra, inimigos, bênçãos, chefe | pronto (PR 155) |
-| 4 | inventário, loot, raridades, equipamentos, talentos | mochila e loot neste PR; talentos depois |
+| 4 | inventário, loot, raridades, equipamentos, talentos | mochila, loot e talentos feitos |
 | 5 | grupos com convite, guildas | parte (portal em grupo, escala, reviver) |
 | 6 | polimento de interface e animações | parte |
-| 7 | salvar com DataStore | depois (**hoje o progresso zera ao sair**) |
+| 7 | salvar com DataStore | feito (ninguém testou no Roblox) |
 | 8 | otimização, testes e correções | contínuo |

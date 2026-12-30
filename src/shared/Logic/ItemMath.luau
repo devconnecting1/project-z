@@ -131,14 +131,19 @@ local function addStats(totals: Totals, item: Item)
 	end
 end
 
+-- tetos, para nenhuma soma de bônus quebrar o jogo
+function ItemMath.cap(totals: Totals): Totals
+	totals.defense = math.min(totals.defense, 0.5)
+	totals.speed = math.min(totals.speed, 0.3)
+	return totals
+end
+
 function ItemMath.totals(items: { Item }): Totals
 	local totals = ItemMath.empty()
 	for _, item in items do
 		addStats(totals, item)
 	end
-	totals.defense = math.min(totals.defense, 0.5)
-	totals.speed = math.min(totals.speed, 0.3)
-	return totals
+	return ItemMath.cap(totals)
 end
 
 export type Line = { label: string, value: number, percent: boolean }

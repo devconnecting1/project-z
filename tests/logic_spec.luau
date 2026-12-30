@@ -18,6 +18,54 @@ return function(test)
 	local ItemMath = engine.require(Logic.ItemMath)
 	local ItemRoller = engine.require(Logic.ItemRoller)
 	local Inventory = engine.require(Logic.Inventory)
+	local SaveData = engine.require(Logic.SaveData)
+	local TalentTree = engine.require(Logic.TalentTree)
+	local TalentConfig = engine.require(engine.shared.Config.TalentConfig)
+
+	test("talentos: um ponto por nível, exigências, tetos e árvore estragada", function()
+		local talents = {}
+		assert(TalentTree.available(talents, 1) == 0 and not TalentTree.buy(talents, 1, "fio"), "sem ponto no nível 1")
+		assert(not TalentTree.buy(talents, 10, "olho"), "exige 3 pontos no ramo")
+		assert(not TalentTree.buy(talents, 10, "nada"))
+		for _ = 1, 5 do
+			assert(TalentTree.buy(talents, 10, "fio"))
+		end
+		assert(not TalentTree.buy(talents, 10, "fio"), "passou do máximo")
+		assert(TalentTree.buy(talents, 10, "olho"))
+		local totals = TalentTree.apply(ItemMath.empty(), talents)
+		assert(math.abs(totals.damagePct - 0.15) < 1e-9 and math.abs(totals.crit - 0.02) < 1e-9, "bônus")
+		local total = 0
+		for _, branch in TalentConfig.Branches do
+			for _, talent in branch.talents do
+				total += talent.max
+			end
+		end
+		assert(total > 29, "a árvore precisa obrigar a escolher")
+		local fast = ItemMath.empty()
+		fast.speed = 0.29
+		assert(TalentTree.apply(fast, { passo = 5 }).speed == 0.3, "teto de velocidade")
+		local clean = TalentTree.clean({ fio = 99, furia = 1, xyz = 3, olho = "2" }, 4)
+		assert(clean.fio == 3 and not clean.furia and not clean.xyz and not clean.olho, "árvore estragada")
+		assert(next(TalentTree.clean("x", 30)) == nil)
+	end)
+
+	test("salvar: ida e volta, e dados estragados não entram", function()
+		local bag = Inventory.new()
+		bag.fragments = 12
+		local profile = { level = 4, xp = 10, gold = 77, crystals = 2, inventory = bag, quests = {}, talents = { fio = 2 } }
+		local saved = SaveData.encode(profile)
+		local back = SaveData.decode(saved)
+		assert(back.gold == 77 and back.inventory.fragments == 12 and back.inventory.equipped.weapon == 1)
+		assert(back.talents.fio == 2, "talentos")
+		saved.gold, saved.level = -5, 9999
+		table.insert(saved.items, { id = 2, kind = "canhao", slot = "weapon" })
+		table.insert(saved.items, { id = 1, kind = "anel", slot = "anel" })
+		saved.equipped = { weapon = 42 }
+		back = SaveData.decode(saved)
+		assert(back.gold == 0 and back.level == 30, "limites")
+		assert(#back.inventory.items == 1 and back.inventory.equipped.weapon == 1, "itens inválidos ou repetidos")
+		assert(SaveData.decode({ version = 2, items = {} }) == nil and SaveData.decode("x") == nil)
+	end)
 
 	local function sequence(seed)
 		local state = seed
