@@ -575,7 +575,7 @@ function Engine.new(options)
 	end
 
 	workspace.CurrentCamera = create("Camera", "Camera")
-	workspace.CurrentCamera.ViewportSize = Vector2.new(1280, 720)
+	workspace.CurrentCamera.ViewportSize = options.viewport or Vector2.new(1280, 720)
 	workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 30, 24), Vector3.zero)
 	setParent(workspace.CurrentCamera, workspace)
 	input.TouchEnabled = options.touch == true

@@ -68,6 +68,12 @@ jobs:
       - name: Testes (regras e partida simulada)
         run: lune run tests/run
 
+      # peças, câmera e telas anotadas em alguns momentos da partida; tools/previews/render.py desenha
+      - name: Dados para as imagens do jogo
+        if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: lune run tools/previews/export
+
       - name: Documentos por script em dia
         run: node tools/gen-docs.mjs --check
 
