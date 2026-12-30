@@ -18,6 +18,24 @@ return function(test)
 	local ItemMath = engine.require(Logic.ItemMath)
 	local ItemRoller = engine.require(Logic.ItemRoller)
 	local Inventory = engine.require(Logic.Inventory)
+	local SaveData = engine.require(Logic.SaveData)
+
+	test("salvar: ida e volta, e dados estragados não entram", function()
+		local bag = Inventory.new()
+		bag.fragments = 12
+		local profile = { level = 4, xp = 10, gold = 77, crystals = 2, inventory = bag, quests = {} }
+		local saved = SaveData.encode(profile)
+		local back = SaveData.decode(saved)
+		assert(back.gold == 77 and back.inventory.fragments == 12 and back.inventory.equipped.weapon == 1)
+		saved.gold, saved.level = -5, 9999
+		table.insert(saved.items, { id = 2, kind = "canhao", slot = "weapon" })
+		table.insert(saved.items, { id = 1, kind = "anel", slot = "anel" })
+		saved.equipped = { weapon = 42 }
+		back = SaveData.decode(saved)
+		assert(back.gold == 0 and back.level == 30, "limites")
+		assert(#back.inventory.items == 1 and back.inventory.equipped.weapon == 1, "itens inválidos ou repetidos")
+		assert(SaveData.decode({ version = 2, items = {} }) == nil and SaveData.decode("x") == nil)
+	end)
 
 	local function sequence(seed)
 		local state = seed

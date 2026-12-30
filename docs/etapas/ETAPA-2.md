@@ -619,7 +619,7 @@ return Dummy
 @tipo Script
 @local ServerScriptService > Server > Main
 @etapa 2
-@depende Shared.Net, World.HubBuilder, Services (Player, Enemy, Combat, Inventory, Dungeon, Hub)
+@depende Shared.Net, World.HubBuilder, Services (Data, Player, Enemy, Combat, Inventory, Dungeon, Hub)
 @testar Apertar Play no Studio (ou entrar no jogo publicado).
 @esperado A vila é montada, os remotes aparecem e nenhum erro vermelho na saída.
 ]]
@@ -635,10 +635,13 @@ local CombatService = require(Server.Services.CombatService)
 local DungeonService = require(Server.Services.DungeonService)
 local HubService = require(Server.Services.HubService)
 local InventoryService = require(Server.Services.InventoryService)
+local DataService = require(Server.Services.DataService)
 
 local remotes = Net.create()
 EnemyService.init()
 local hub = HubBuilder.build()
+DataService.init()
+PlayerService.loader = DataService.load
 PlayerService.init(remotes, hub.spawn)
 CombatService.init(remotes)
 InventoryService.init(remotes)
@@ -652,7 +655,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 end)
 ```
 
-5. **Dependências:** Shared.Net, World.HubBuilder, Services (Player, Enemy, Combat, Inventory, Dungeon, Hub)
+5. **Dependências:** Shared.Net, World.HubBuilder, Services (Data, Player, Enemy, Combat, Inventory, Dungeon, Hub)
 6. **Como testar:** Apertar Play no Studio (ou entrar no jogo publicado).
 7. **Resultado esperado:** A vila é montada, os remotes aparecem e nenhum erro vermelho na saída.
 
@@ -1127,6 +1130,7 @@ local Leveling = require(Shared.Logic.Leveling)
 local ItemConfig = require(Shared.Config.ItemConfig)
 local Inventory = require(Shared.Logic.Inventory)
 local ItemMath = require(Shared.Logic.ItemMath)
+local SaveData = require(Shared.Logic.SaveData)
 local Models = require(script.Parent.Parent.World.Models)
 
 export type QuestState = { progress: number, claimed: boolean }
@@ -1162,6 +1166,7 @@ export type State = {
 	offerDeadline: number,
 	checkpoint: CFrame?,
 	quests: { [string]: QuestState },
+	canSave: boolean,
 }
 
 local PlayerService = {}
@@ -1501,9 +1506,24 @@ local function onCharacter(state: State, character: Model)
 	PlayerService.sync(state)
 end
 
+-- ligado pelo Main ao DataService: devolve o perfil salvo e se é seguro gravar
+PlayerService.loader = nil :: ((Player) -> (SaveData.Profile?, boolean))?
+local loading: { [Player]: boolean } = {}
+
 local function onPlayer(player: Player)
-	if PlayerService.states[player] then
+	if PlayerService.states[player] or loading[player] then
 		return
+	end
+	local profile: SaveData.Profile? = nil
+	local canSave = false
+	local loader = PlayerService.loader
+	if loader then
+		loading[player] = true
+		profile, canSave = loader(player)
+		loading[player] = nil
+		if player.Parent ~= Players then
+			return
+		end
 	end
 	local state: State = {
 		player = player,
@@ -1536,8 +1556,17 @@ local function onPlayer(player: Player)
 		offerDeadline = 0,
 		checkpoint = nil,
 		quests = {},
+		canSave = canSave,
 	}
+	if profile then
+		state.level, state.xp = profile.level, profile.xp
+		state.gold, state.crystals = profile.gold, profile.crystals
+		state.inventory = profile.inventory
+		state.quests = profile.quests
+	end
 	state.gear = ItemMath.totals(Inventory.equipped(state.inventory))
+	state.hp = PlayerService.maxHp(state)
+	player:SetAttribute("Saving", canSave)
 	PlayerService.states[player] = state
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(state, character)
@@ -1546,6 +1575,9 @@ local function onPlayer(player: Player)
 		task.spawn(onCharacter, state, player.Character)
 	end
 	PlayerService.sync(state)
+	if not canSave then
+		PlayerService.notify(state, "Não deu para carregar seu progresso: nada será salvo agora", "toast", 8)
+	end
 end
 
 function PlayerService.init(serverRemotes: Net.Remotes, spawnAt: CFrame)
@@ -1560,7 +1592,7 @@ function PlayerService.init(serverRemotes: Net.Remotes, spawnAt: CFrame)
 		end
 	end)
 	for _, player in Players:GetPlayers() do
-		onPlayer(player)
+		task.spawn(onPlayer, player)
 	end
 end
 
@@ -3657,7 +3689,15 @@ local function character()
 			end
 		)
 	else
-		text(panel, "O progresso ainda não é salvo nesta versão.", 346, 40, Theme.muted, 14)
+		local saving = player:GetAttribute("Saving") == true
+		text(
+			panel,
+			if saving then "Seu progresso é salvo sozinho." else "Sem salvar: o progresso não carregou.",
+			346,
+			40,
+			if saving then Theme.muted else Theme.hp,
+			14
+		)
 	end
 end
 

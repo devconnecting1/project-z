@@ -21,6 +21,7 @@ local Leveling = require(Shared.Logic.Leveling)
 local ItemConfig = require(Shared.Config.ItemConfig)
 local Inventory = require(Shared.Logic.Inventory)
 local ItemMath = require(Shared.Logic.ItemMath)
+local SaveData = require(Shared.Logic.SaveData)
 local Models = require(script.Parent.Parent.World.Models)
 
 export type QuestState = { progress: number, claimed: boolean }
@@ -56,6 +57,7 @@ export type State = {
 	offerDeadline: number,
 	checkpoint: CFrame?,
 	quests: { [string]: QuestState },
+	canSave: boolean,
 }
 
 local PlayerService = {}
@@ -395,9 +397,24 @@ local function onCharacter(state: State, character: Model)
 	PlayerService.sync(state)
 end
 
+-- ligado pelo Main ao DataService: devolve o perfil salvo e se é seguro gravar
+PlayerService.loader = nil :: ((Player) -> (SaveData.Profile?, boolean))?
+local loading: { [Player]: boolean } = {}
+
 local function onPlayer(player: Player)
-	if PlayerService.states[player] then
+	if PlayerService.states[player] or loading[player] then
 		return
+	end
+	local profile: SaveData.Profile? = nil
+	local canSave = false
+	local loader = PlayerService.loader
+	if loader then
+		loading[player] = true
+		profile, canSave = loader(player)
+		loading[player] = nil
+		if player.Parent ~= Players then
+			return
+		end
 	end
 	local state: State = {
 		player = player,
@@ -430,8 +447,17 @@ local function onPlayer(player: Player)
 		offerDeadline = 0,
 		checkpoint = nil,
 		quests = {},
+		canSave = canSave,
 	}
+	if profile then
+		state.level, state.xp = profile.level, profile.xp
+		state.gold, state.crystals = profile.gold, profile.crystals
+		state.inventory = profile.inventory
+		state.quests = profile.quests
+	end
 	state.gear = ItemMath.totals(Inventory.equipped(state.inventory))
+	state.hp = PlayerService.maxHp(state)
+	player:SetAttribute("Saving", canSave)
 	PlayerService.states[player] = state
 	player.CharacterAdded:Connect(function(character)
 		onCharacter(state, character)
@@ -440,6 +466,9 @@ local function onPlayer(player: Player)
 		task.spawn(onCharacter, state, player.Character)
 	end
 	PlayerService.sync(state)
+	if not canSave then
+		PlayerService.notify(state, "Não deu para carregar seu progresso: nada será salvo agora", "toast", 8)
+	end
 end
 
 function PlayerService.init(serverRemotes: Net.Remotes, spawnAt: CFrame)
@@ -454,7 +483,7 @@ function PlayerService.init(serverRemotes: Net.Remotes, spawnAt: CFrame)
 		end
 	end)
 	for _, player in Players:GetPlayers() do
-		onPlayer(player)
+		task.spawn(onPlayer, player)
 	end
 end
 

@@ -266,7 +266,15 @@ local function character()
 			end
 		)
 	else
-		text(panel, "O progresso ainda não é salvo nesta versão.", 346, 40, Theme.muted, 14)
+		local saving = player:GetAttribute("Saving") == true
+		text(
+			panel,
+			if saving then "Seu progresso é salvo sozinho." else "Sem salvar: o progresso não carregou.",
+			346,
+			40,
+			if saving then Theme.muted else Theme.hp,
+			14
+		)
 	end
 end
 

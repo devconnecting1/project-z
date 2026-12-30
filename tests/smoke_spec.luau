@@ -344,6 +344,52 @@ return function(test)
 		duo.engine.run(0.5)
 	end)
 
+	test("o progresso é salvo ao sair e volta em outro servidor", function()
+		local stores = {}
+		local first = boot({ stores = stores })
+		local lia, liaState = join(first, "Lia", 101, false)
+		assert(lia:GetAttribute("Saving") == true, "não está salvando")
+		liaState.gold, liaState.level = 500, 7
+		first.InventoryService.give(liaState, {
+			id = 0,
+			kind = "anel",
+			slot = "anel",
+			rarity = 3,
+			level = 7,
+			plus = 0,
+			affixes = { { id = "vida", value = 9 } },
+		})
+		first.engine.removePlayer(lia)
+		first.engine.run(1)
+
+		local second = boot({ stores = stores, jobId = "servidor-2" })
+		local _, again = join(second, "Lia", 101, false)
+		assert(again.gold == 500 and again.level == 7, "ouro e nível")
+		assert(#again.inventory.items == 2 and again.inventory.items[2].kind == "anel", "mochila")
+		again.gold = 900
+		second.engine.close()
+		second.engine.run(1)
+		assert(stores.EclipsePlayers_v1.p_101.profile.gold == 900, "não salvou ao fechar o servidor")
+		assert(stores.EclipsePlayers_v1.p_101.session == nil, "sessão presa")
+	end)
+
+	test("se o DataStore falha, dá para jogar e nada é sobrescrito", function()
+		local stores = { EclipsePlayers_v1 = { p_101 = { profile = { version = 99, items = {} } } } }
+		local world101 = boot({ stores = stores })
+		local lia, liaState = join(world101, "Lia", 101, false)
+		assert(liaState and lia:GetAttribute("Saving") == false, "versão desconhecida não pode ser gravada")
+		world101.engine.removePlayer(lia)
+		world101.engine.run(1)
+		assert(stores.EclipsePlayers_v1.p_101.profile.version == 99, "sobrescreveu")
+
+		world101.engine.dataStoreDown = true
+		local caio = world101.engine.addPlayer("Caio", 202, false)
+		world101.engine.run(12)
+		assert(world101.PlayerService.get(caio), "não entrou sem o DataStore")
+		assert(caio:GetAttribute("Saving") == false)
+		assert(stores.EclipsePlayers_v1.p_202 == nil)
+	end)
+
 	test("celular: botões de toque aparecem e atacam", function()
 		local phone = boot({ touch = true })
 		local nina = join(phone, "Nina", 303, true)
