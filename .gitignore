@@ -1,0 +1,9 @@
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+sourcemap.json
+globalTypes.d.luau
+roblox.yml
+.env
+.env.*
+/build/
