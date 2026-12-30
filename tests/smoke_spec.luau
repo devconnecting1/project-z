@@ -371,6 +371,10 @@ return function(test)
 		second.engine.run(1)
 		assert(stores.EclipsePlayers_v1.p_101.profile.gold == 900, "não salvou ao fechar o servidor")
 		assert(stores.EclipsePlayers_v1.p_101.session == nil, "sessão presa")
+		-- o jogo pode morar na mesma experiência do Last Town: nada fora do prefixo dele
+		for name in stores do
+			assert(string.sub(name, 1, 7) == "Eclipse", "DataStore sem o prefixo do jogo: " .. name)
+		end
 	end)
 
 	test("se o DataStore falha, dá para jogar e nada é sobrescrito", function()
