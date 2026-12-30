@@ -438,6 +438,46 @@ do
 	shot(world, "chefe", { title = "Mãe-Raiz, chefe da Floresta" })
 end
 
+-- 2b. as Minas Abandonadas
+do
+	local world = boot()
+	local player, state = join(world, "Lia", 101)
+	local engine = world.engine
+	state.level = 14
+	state.inventory.items[1].plus = 10
+	world.PlayerService.refreshGear(state)
+	move(player, v(-46, 3, -62))
+	engine.run(12, function()
+		return state.zone ~= "hub"
+	end, "o portal das minas")
+	local zone = state.zone
+	local run = world.DungeonService.runs()[zone]
+	local center = run.built.centers.bosque
+	state.invulnerableUntil = engine.now + 30
+	move(player, center + v(0, 3, 12), center)
+	engine.run(4)
+	world.Actions.attack()
+	engine.run(0.12)
+	shot(world, "minas", { title = "Minas Abandonadas, mundo 2" })
+
+	local boss = run.built.centers.raiz
+	state.invulnerableUntil = engine.now + 60
+	move(player, boss + v(0, 3, 14), boss)
+	zoom(world, 5)
+	engine.run(4)
+	engine.run(20, function()
+		for _, enemy in world.EnemyService.list(zone) do
+			if enemy.def.boss then
+				move(player, enemy.root.Position + v(0, 1, 11), enemy.root.Position)
+				return enemy.state == "windup"
+			end
+		end
+		return false
+	end, "o Colosso preparar um golpe")
+	engine.run(0.25)
+	shot(world, "colosso", { title = "Colosso de Cristal, chefe das Minas" })
+end
+
 -- 3. celular deitado
 do
 	local world = boot({ touch = true, viewport = Vector2.new(844, 390) })

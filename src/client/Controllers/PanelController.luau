@@ -162,6 +162,7 @@ end
 local function summary(data: {
 	victory: boolean,
 	difficulty: string,
+	world: string,
 	seconds: number,
 	gold: number,
 	xp: number,
@@ -169,7 +170,7 @@ local function summary(data: {
 	returnIn: number,
 })
 	local panel = open("summary", 420, 320, if data.victory then "Vitória!" else "Derrota", false)
-	text(panel, "Floresta Esquecida · " .. data.difficulty, 56, 24, Theme.muted)
+	text(panel, data.world .. " · " .. data.difficulty, 56, 24, Theme.muted)
 	text(panel, string.format("Tempo: %d min %02d s", data.seconds // 60, data.seconds % 60), 90, 24)
 	text(panel, "Ouro: " .. data.gold, 120, 24, Theme.gold, 20)
 	text(panel, "Experiência: " .. data.xp, 148, 24, Theme.xp, 20)

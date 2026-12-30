@@ -111,6 +111,7 @@ function HubBuilder.build(): Hub
 	Build.part(folder, "CaminhoNorte", v(14, 0.4, 44), CFrame.new(0, 0.04, -42), rgb(130, 120, 126), COBBLE)
 	Build.part(folder, "CaminhoLeste", v(30, 0.4, 10), CFrame.new(36, 0.03, 0), rgb(130, 120, 126), COBBLE)
 	Build.part(folder, "CaminhoOeste", v(30, 0.4, 10), CFrame.new(-36, 0.03, 0), rgb(130, 120, 126), COBBLE)
+	Build.part(folder, "CaminhoPortais", v(104, 0.4, 8), CFrame.new(0, 0.03, -50), rgb(130, 120, 126), COBBLE)
 
 	-- muro invisível e floresta em volta
 	for _, wall in
@@ -183,6 +184,8 @@ function HubBuilder.build(): Hub
 	local portals = {
 		normal = portal(folder, v(-16, 0, -62), rgb(96, 208, 150), "Floresta Esquecida · Normal"),
 		sombrio = portal(folder, v(16, 0, -62), rgb(170, 90, 236), "Floresta Esquecida · Sombrio"),
+		minas = portal(folder, v(-46, 0, -62), rgb(108, 208, 232), "Minas Abandonadas · Nível 5"),
+		minas_sombrio = portal(folder, v(46, 0, -62), rgb(232, 110, 90), "Minas Sombrias · Nível 5"),
 	}
 
 	-- área de treino (sudeste)

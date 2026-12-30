@@ -404,6 +404,67 @@ return function(test)
 		assert(lia:GetAttribute("Party") == 0 and caio:GetAttribute("Party") == 0, "grupo de um não se desfez")
 	end)
 
+	test("Minas Abandonadas: pede nível 5 e dá para descer até o Colosso", function()
+		local mine = boot()
+		local lia, liaState = join(mine, "Lia", 101, true)
+		move(lia, v(-46, 3, -62))
+		mine.engine.run(12)
+		assert(liaState.zone == "hub", "entrou sem nível")
+		liaState.level = 12
+		mine.PlayerService.refreshGear(liaState)
+		mine.engine.run(12, function()
+			return liaState.zone ~= "hub"
+		end, "entrar nas minas")
+		local zone = liaState.zone
+		local run = mine.DungeonService.runs()[zone]
+		assert(run.world.id == "minas" and run.difficulty.id == "normal", "mundo errado")
+		local seen = {}
+		local nextAct = 0
+		mine.engine.run(150, function()
+			if run.finished then
+				return true
+			end
+			liaState.invulnerableUntil = mine.engine.now + 5
+			if mine.engine.now < nextAct then
+				return false
+			end
+			nextAct = mine.engine.now + 1.5
+			local foe = nearestHostile(mine, lia, zone)
+			if foe then
+				seen[foe.kind] = true
+				move(lia, foe.root.Position + v(0, 1, if foe.def.boss then 9 else 4))
+				if foe.def.boss and foe.hp == foe.maxHp then
+					-- metade da vida e um tempo para ele chamar os cacos e atacar
+					mine.EnemyService.damage(foe, foe.maxHp * 0.6, lia, {})
+					nextAct = mine.engine.now + 8
+				else
+					mine.EnemyService.damage(foe, 100000, lia, {})
+				end
+				return false
+			end
+			for _, id in { "bosque", "espinhos", "clareira", "guardiao", "raiz" } do
+				local room = run.layout.byId[id]
+				if run.status[id] ~= "clear" and (room.kind ~= "trap" or not seen.trap) then
+					if room.kind == "trap" then
+						seen.trap = true
+					end
+					move(lia, run.built.centers[id] + v(0, 3, if room.kind == "trap" then 0 else 18))
+					break
+				end
+			end
+			return false
+		end, "vencer o Colosso")
+		assert(seen.mineiro and seen.capataz and seen.colosso and seen.caco, "inimigos das minas")
+		assert(panel(lia, "summary"), "sem resumo")
+		assert(liaState.quests.calar_colosso.progress == 1, "missão do Colosso")
+		for _, enemy in mine.EnemyService.list(zone) do
+			if enemy.kind == "entulho" then
+				mine.EnemyService.damage(enemy, 1000, lia, {})
+				assert(not enemy.alive, "entulho não quebrou")
+			end
+		end
+	end)
+
 	test("o progresso é salvo ao sair e volta em outro servidor", function()
 		local stores = {}
 		local first = boot({ stores = stores })

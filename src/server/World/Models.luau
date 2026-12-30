@@ -232,18 +232,9 @@ local function espantalho(): Model
 	return assemble("Espantalho", 0, v(2, 2, 1.4), list, true)
 end
 
-local function cipoal(): Model
-	local leaf = rgb(58, 104, 56)
-	local list = {
-		piece("Folhas", v(14, 7, 1.6), v(0, 3.5, 0), leaf, GRASS),
-		piece("Cipo1", v(1, 7.6, 1.9), v(-4, 3.8, 0), rgb(90, 66, 42), WOOD),
-		piece("Cipo2", v(1, 6.8, 1.9), v(1, 3.4, 0), rgb(90, 66, 42), WOOD),
-		piece("Cipo3", v(1, 7.4, 1.9), v(4.6, 3.7, 0), rgb(90, 66, 42), WOOD),
-		piece("Flor", v(0.5, 0.5, 0.3), v(-1.6, 4.6, -0.95), rgb(206, 150, 255), NEON),
-		piece("Flor2", v(0.5, 0.5, 0.3), v(2.8, 2.4, -0.95), rgb(206, 150, 255), NEON),
-	}
-	local model = assemble("Cipoal", 0, v(14, 2, 1.8), list, true)
-	-- a parede bloqueia o caminho até ser cortada
+-- o que fecha uma passagem: ancorado, inteiro, some quando é cortado
+local function wall(name: string, list: { Piece }): Model
+	local model = assemble(name, 0, v(14, 2, 1.8), list, true)
 	local root = model.PrimaryPart :: BasePart
 	root.CanCollide = true
 	root.Size = v(14, 7, 1.8)
@@ -254,6 +245,130 @@ local function cipoal(): Model
 			motorOrWeld:Destroy()
 			part.Anchored = true
 		end
+	end
+	return model
+end
+
+local function entulho(): Model
+	local rock = rgb(104, 94, 90)
+	return wall("Entulho", {
+		piece("Pedra1", v(14, 3, 1.6), v(0, 1.5, 0), rock, Enum.Material.Rock),
+		piece("Pedra2", v(9, 2.4, 1.8), v(-2, 4.1, 0), rgb(92, 82, 80), Enum.Material.Rock),
+		piece("Pedra3", v(5, 2, 1.7), v(3, 6, 0), rock, Enum.Material.Rock),
+		piece("Viga", v(1, 7, 1.9), v(-6, 3.5, 0), rgb(120, 86, 52), WOOD),
+		piece("Brilho", v(0.5, 1.4, 0.3), v(1.4, 3.2, -0.95), rgb(108, 208, 232), NEON),
+		piece("Brilho2", v(0.4, 1, 0.3), v(-3.4, 1.6, -0.95), rgb(108, 208, 232), NEON),
+	})
+end
+
+local function cipoal(): Model
+	local leaf = rgb(58, 104, 56)
+	local list = {
+		piece("Folhas", v(14, 7, 1.6), v(0, 3.5, 0), leaf, GRASS),
+		piece("Cipo1", v(1, 7.6, 1.9), v(-4, 3.8, 0), rgb(90, 66, 42), WOOD),
+		piece("Cipo2", v(1, 6.8, 1.9), v(1, 3.4, 0), rgb(90, 66, 42), WOOD),
+		piece("Cipo3", v(1, 7.4, 1.9), v(4.6, 3.7, 0), rgb(90, 66, 42), WOOD),
+		piece("Flor", v(0.5, 0.5, 0.3), v(-1.6, 4.6, -0.95), rgb(206, 150, 255), NEON),
+		piece("Flor2", v(0.5, 0.5, 0.3), v(2.8, 2.4, -0.95), rgb(206, 150, 255), NEON),
+	}
+	return wall("Cipoal", list)
+end
+
+-- minas ---------------------------------------------------------------------
+local crystal = rgb(108, 208, 232)
+
+local function mineiro(): Model
+	local bone, cloth, iron = rgb(214, 206, 188), rgb(92, 74, 60), rgb(128, 132, 142)
+	local list = {
+		piece("PernaE", v(0.55, 1.3, 0.55), v(-0.4, 0.65, 0), cloth, Enum.Material.Fabric),
+		piece("PernaD", v(0.55, 1.3, 0.55), v(0.4, 0.65, 0), cloth, Enum.Material.Fabric),
+		piece("Tronco", v(1.6, 1.6, 0.9), v(0, 2.1, 0), cloth, Enum.Material.Fabric),
+		jointed(piece("Cabeca", v(1.1, 1.0, 1.0), v(0, 3.45, 0), bone), v(0, 2.95, 0)),
+		heldBy(piece("Capacete", v(1.35, 0.5, 1.3), v(0, 4.1, 0), rgb(214, 170, 92), METAL), "Cabeca"),
+		heldBy(piece("Lanterna", v(0.4, 0.4, 0.2), v(0, 4.1, -0.72), rgb(255, 236, 160), NEON), "Cabeca"),
+		jointed(piece("Braco", v(0.45, 1.6, 0.45), v(1.05, 2.1, 0), bone), v(1.05, 2.8, 0)),
+		heldBy(piece("Cabo", v(0.3, 0.3, 2.4), v(1.05, 1.35, -0.9), rgb(120, 86, 52), WOOD), "Braco"),
+		heldBy(piece("Picareta", v(0.35, 1.8, 0.35), v(1.05, 1.35, -2), iron, METAL), "Braco"),
+		piece("BracoE", v(0.45, 1.5, 0.45), v(-1.05, 2.15, 0), bone),
+	}
+	append(list, eyes(3.45, -0.52, 0.27, crystal, "Cabeca"))
+	return assemble("Mineiro", 1.3, v(1.5, 1.6, 0.9), list, false)
+end
+
+local function atirador(): Model
+	local stone, dark = rgb(112, 104, 108), rgb(74, 68, 76)
+	local list = {
+		piece("PernaE", v(0.7, 0.9, 0.7), v(-0.5, 0.45, 0), dark, Enum.Material.Rock),
+		piece("PernaD", v(0.7, 0.9, 0.7), v(0.5, 0.45, 0), dark, Enum.Material.Rock),
+		piece("Tronco", v(2, 1.5, 1.4), v(0, 1.65, 0), stone, Enum.Material.Rock),
+		piece("Cristal1", v(0.5, 1.4, 0.5), v(-0.55, 2.9, 0.3), crystal, NEON),
+		piece("Cristal2", v(0.4, 1, 0.4), v(0.5, 2.75, 0.4), crystal, NEON),
+		jointed(piece("Cabeca", v(1.2, 0.9, 1.1), v(0, 2.85, -0.2), stone, Enum.Material.Rock), v(0, 2.4, 0)),
+		jointed(piece("Braco", v(0.5, 1.3, 0.5), v(1.3, 1.8, 0), dark, Enum.Material.Rock), v(1.3, 2.35, 0)),
+		heldBy(piece("Lasca", v(0.45, 0.45, 1.4), v(1.3, 1.15, -0.6), crystal, NEON), "Braco"),
+		piece("BracoE", v(0.5, 1.3, 0.5), v(-1.3, 1.8, 0), dark, Enum.Material.Rock),
+	}
+	append(list, eyes(2.9, -0.78, 0.3, rgb(255, 196, 104), "Cabeca"))
+	return assemble("Atirador", 0.9, v(2, 1.5, 1.3), list, false)
+end
+
+local function besouro(scale: number, name: string): Model
+	local shell, leg = rgb(58, 66, 92), rgb(40, 38, 52)
+	local list = {
+		jointed(piece("Corpo", v(3, 1.6, 3.4) * scale, v(0, 1.2 * scale, 0), shell, METAL), v(0, 0, 0)),
+		heldBy(piece("Cabeca", v(1.6, 1, 1) * scale, v(0, 1.1 * scale, -2.1 * scale), leg), "Corpo"),
+		heldBy(piece("Espinho", v(0.6, 1.5, 0.6) * scale, v(0, 2.7 * scale, -0.3 * scale), crystal, NEON), "Corpo"),
+		heldBy(piece("Espinho2", v(0.5, 1, 0.5) * scale, v(-0.8 * scale, 2.4 * scale, 0.7 * scale), crystal, NEON), "Corpo"),
+		heldBy(piece("Espinho3", v(0.5, 1, 0.5) * scale, v(0.8 * scale, 2.4 * scale, 0.9 * scale), crystal, NEON), "Corpo"),
+		heldBy(piece("PatasE", v(0.5, 0.6, 2.8) * scale, v(-1.7 * scale, 0.35 * scale, 0), leg), "Corpo"),
+		heldBy(piece("PatasD", v(0.5, 0.6, 2.8) * scale, v(1.7 * scale, 0.35 * scale, 0), leg), "Corpo"),
+	}
+	append(list, eyes(1.25 * scale, -2.64 * scale, 0.45 * scale, rgb(255, 120, 90), "Corpo"))
+	return assemble(name, 0.1, v(2.8, 1.8, 3) * scale, list, false)
+end
+
+local function capataz(): Model
+	local iron, rust, brass = rgb(84, 80, 86), rgb(150, 86, 56), rgb(214, 170, 92)
+	local list = {
+		piece("PernaE", v(1.1, 2, 1.1), v(-0.7, 1, 0), iron, METAL),
+		piece("PernaD", v(1.1, 2, 1.1), v(0.7, 1, 0), iron, METAL),
+		piece("Peito", v(3.2, 2.6, 1.8), v(0, 3.3, 0), iron, METAL),
+		piece("Avental", v(2.4, 2, 0.2), v(0, 2.7, -1), rust, Enum.Material.Fabric),
+		jointed(piece("Cabeca", v(1.6, 1.5, 1.5), v(0, 5.45, 0), iron, METAL), v(0, 4.8, 0)),
+		heldBy(piece("Capacete", v(2, 0.6, 2), v(0, 6.4, 0), brass, METAL), "Cabeca"),
+		heldBy(piece("Lanterna", v(0.6, 0.6, 0.3), v(0, 6.4, -1.1), rgb(255, 236, 160), NEON), "Cabeca"),
+		heldBy(piece("Fresta", v(1.2, 0.3, 0.15), v(0, 5.5, -0.78), rgb(255, 120, 60), NEON), "Cabeca"),
+		jointed(piece("Braco", v(0.9, 2.4, 0.9), v(2.1, 3.3, 0), iron, METAL), v(2.1, 4.4, 0)),
+		heldBy(piece("Cabo", v(0.4, 0.4, 3.6), v(2.1, 2.1, -1.6), rgb(96, 70, 48), WOOD), "Braco"),
+		heldBy(piece("Marreta", v(1.6, 1.6, 1.4), v(2.1, 2.1, -3.8), rgb(128, 132, 142), METAL), "Braco"),
+		piece("BracoE", v(0.9, 2.2, 0.9), v(-2.1, 3.3, 0), iron, METAL),
+	}
+	return assemble("Capataz", 2, v(2.6, 2.4, 1.5), list, false)
+end
+
+local function colosso(): Model
+	local rock, dark = rgb(86, 80, 92), rgb(58, 52, 68)
+	local list = {
+		piece("Tronco", v(8, 9, 6), v(0, 6, 0), rock, Enum.Material.Rock),
+		piece("Base", v(10, 3, 8), v(0, 1.5, 0), dark, Enum.Material.Rock),
+		piece("OmbroE", v(4, 4, 5), v(-5.5, 10, 0), dark, Enum.Material.Rock),
+		piece("OmbroD", v(4, 4, 5), v(5.5, 10, 0), dark, Enum.Material.Rock),
+		piece("Cabeca", v(4, 3.4, 4), v(0, 12.6, -0.4), rock, Enum.Material.Rock),
+		piece("Coroa", v(1.6, 4, 1.6), v(0, 15.8, 0), crystal, NEON),
+		piece("PontaE", v(1.2, 3.2, 1.2), v(-5.6, 13.4, 0), crystal, NEON),
+		piece("PontaD", v(1.2, 3.2, 1.2), v(5.6, 13.4, 0), crystal, NEON),
+		piece("Coracao", v(2.2, 2.2, 0.5), v(0, 6, -3.1), crystal, NEON),
+		piece("Rachadura", v(0.4, 4, 0.4), v(1.8, 7, -3.05), crystal, NEON),
+		jointed(piece("Braco", v(2.4, 2.4, 8), v(5.6, 8, -2.5), rock, Enum.Material.Rock), v(4, 9, 0)),
+		jointed(piece("Braco2", v(2.4, 2.4, 8), v(-5.6, 8, -2.5), rock, Enum.Material.Rock), v(-4, 9, 0)),
+		heldBy(piece("Punho", v(3.6, 3.6, 3), v(5.6, 8, -7.4), dark, Enum.Material.Rock), "Braco"),
+		heldBy(piece("Punho2", v(3.6, 3.6, 3), v(-5.6, 8, -7.4), dark, Enum.Material.Rock), "Braco2"),
+		piece("OlhoE", v(0.9, 0.5, 0.3), v(-0.9, 12.8, -2.45), rgb(255, 196, 104), NEON),
+		piece("OlhoD", v(0.9, 0.5, 0.3), v(0.9, 12.8, -2.45), rgb(255, 196, 104), NEON),
+	}
+	local model = assemble("Colosso", 0, v(8, 2, 6), list, true)
+	for _, name in { "Tronco", "Base" } do
+		(model:FindFirstChild(name) :: BasePart).CanCollide = true
 	end
 	return model
 end
@@ -271,6 +386,17 @@ local builders: { [string]: () -> Model } = {
 	maeraiz = maeraiz,
 	espantalho = espantalho,
 	cipoal = cipoal,
+	mineiro = mineiro,
+	atirador = atirador,
+	besouro = function(): Model
+		return besouro(1, "Besouro")
+	end,
+	caco = function(): Model
+		return besouro(0.5, "Caco")
+	end,
+	capataz = capataz,
+	colosso = colosso,
+	entulho = entulho,
 }
 
 function Models.enemy(kind: string): Model

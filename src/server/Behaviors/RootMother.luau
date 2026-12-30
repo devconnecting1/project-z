@@ -5,7 +5,7 @@
 @local ServerScriptService > Server > Behaviors > RootMother
 @etapa 3
 @depende Logic.Geometry
-@testar Chefe: sair dos círculos, desviar da linha de espinhos; na fase 2, ficar perto do tronco no anel.
+@testar Mãe-Raiz e Colosso: sair dos círculos, desviar da linha de espinhos; na fase 2, ficar perto do tronco no anel.
 @esperado Três ataques com aviso, brotos em 66% e 33% da vida, fase 2 mais rápida com o anel.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,9 +21,16 @@ local function sprout(enemy: any, api: any)
 	local ground = enemy.data.ground
 	for index, offset in { Vector3.new(-12, 0, 8), Vector3.new(12, 0, 8), Vector3.new(0, 0, 14) } do
 		local at = enemy.root.Position + offset
-		api.spawn("cipo", Vector3.new(at.X, ground, at.Z), enemy.zone, enemy.room, enemy.data.hpMult, enemy.data.damageMult)
+		api.spawn(
+			enemy.def.summon,
+			Vector3.new(at.X, ground, at.Z),
+			enemy.zone,
+			enemy.room,
+			enemy.data.hpMult,
+			enemy.data.damageMult
+		)
 		if index == 1 then
-			api.message(enemy.zone, "A Mãe-Raiz chama os brotos!")
+			api.message(enemy.zone, enemy.def.summonText)
 		end
 	end
 end
@@ -44,7 +51,7 @@ function RootMother.step(enemy: any, api: any, now: number)
 	if phase2 and not enemy.data.phase2 then
 		enemy.data.phase2 = true
 		enemy.model:SetAttribute("Phase", 2)
-		api.message(enemy.zone, "A Mãe-Raiz desperta de vez!")
+		api.message(enemy.zone, enemy.def.enrageText)
 	end
 	for index, threshold in { 0.66, 0.33 } do
 		if ratio <= threshold and not enemy.data["sprout" .. index] then

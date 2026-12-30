@@ -5,7 +5,7 @@
 @local ServerScriptService > Server > World > DungeonBuilder
 @etapa 3
 @depende World.Build, Logic.DungeonLayout, Config.DungeonConfig
-@testar Entrar por um portal e percorrer a floresta.
+@testar Entrar por um portal da floresta e um das minas e comparar.
 @esperado Salas ligadas por passagens, portões que fecham no combate, armadilhas, obstáculos e árvores em volta.
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,6 +44,57 @@ local FLOORS: { [string]: Color3 } = {
 	boss = rgb(52, 46, 66),
 }
 
+type Theme = {
+	floors: { [string]: Color3 },
+	ground: Enum.Material,
+	wall: Color3,
+	trim: Color3,
+	trimMaterial: Enum.Material,
+	block: Color3,
+	blockMaterial: Enum.Material,
+	cap: Color3,
+	capMaterial: Enum.Material,
+	glows: { Color3 },
+	bossGlow: Color3,
+}
+
+local THEMES: { [string]: Theme } = {
+	floresta = {
+		floors = FLOORS,
+		ground = GRASS,
+		wall = rgb(70, 60, 52),
+		trim = rgb(52, 92, 58),
+		trimMaterial = GRASS,
+		block = rgb(92, 66, 46),
+		blockMaterial = WOOD,
+		cap = rgb(70, 118, 66),
+		capMaterial = GRASS,
+		glows = { rgb(96, 224, 200), rgb(255, 176, 92) },
+		bossGlow = rgb(188, 96, 255),
+	},
+	minas = {
+		floors = {
+			entrance = rgb(96, 84, 72),
+			combat = rgb(80, 72, 68),
+			trap = rgb(94, 72, 56),
+			treasure = rgb(106, 92, 60),
+			secret = rgb(60, 68, 100),
+			miniboss = rgb(72, 62, 60),
+			boss = rgb(46, 46, 68),
+		},
+		ground = Enum.Material.Slate,
+		wall = rgb(76, 66, 60),
+		trim = rgb(124, 88, 56),
+		trimMaterial = WOOD,
+		block = rgb(108, 100, 98),
+		blockMaterial = ROCK,
+		cap = rgb(108, 208, 232),
+		capMaterial = NEON,
+		glows = { rgb(108, 208, 232), rgb(255, 176, 92) },
+		bossGlow = rgb(120, 150, 255),
+	},
+}
+
 local DungeonBuilder = {}
 
 local function mushroom(folder: Instance, at: Vector3, color: Color3)
@@ -65,10 +116,32 @@ local function outsideTree(folder: Instance, at: Vector3, height: number)
 	Build.part(folder, "Copa", v(8, 4, 8), CFrame.new(at + v(0, height + 1, 0)), rgb(36, 64, 52), GRASS, { CanCollide = false })
 end
 
+-- fora das paredes das minas: rocha empilhada e veios de cristal
+local function outsideRock(folder: Instance, at: Vector3, height: number)
+	Build.part(
+		folder,
+		"Rocha",
+		v(7, height, 7),
+		CFrame.new(at + v(0, height / 2, 0)),
+		rgb(62, 54, 52),
+		ROCK,
+		{ CanCollide = false }
+	)
+	Build.part(
+		folder,
+		"Veio",
+		v(1.4, 2.6, 1.4),
+		CFrame.new(at + v(0, height + 1, 0)) * CFrame.Angles(0.3, 0.6, 0.2),
+		rgb(108, 208, 232),
+		NEON,
+		{ CanCollide = false }
+	)
+end
+
 -- um lado da sala: parede inteira ou duas metades com o vão da porta
-local function side(folder: Instance, center: Vector3, dx: number, dz: number, open: boolean)
+local function side(folder: Instance, theme: Theme, center: Vector3, dx: number, dz: number, open: boolean)
 	local half = DungeonConfig.RoomSize / 2
-	local color = rgb(70, 60, 52)
+	local color = theme.wall
 	local function segment(from: number, to: number)
 		local length = to - from
 		local mid = (from + to) / 2
@@ -76,7 +149,8 @@ local function side(folder: Instance, center: Vector3, dx: number, dz: number, o
 		local offset = if dx ~= 0 then v(dx * (half + 1), WALL_HEIGHT / 2, mid) else v(mid, WALL_HEIGHT / 2, dz * (half + 1))
 		Build.part(folder, "Muro", size, CFrame.new(center + offset), color, ROCK)
 		local top = if dx ~= 0 then v(2.6, 1, length) else v(length, 1, 2.6)
-		Build.part(folder, "Hera", top, CFrame.new(center + offset + v(0, WALL_HEIGHT / 2 + 0.4, 0)), rgb(52, 92, 58), GRASS)
+		local above = CFrame.new(center + offset + v(0, WALL_HEIGHT / 2 + 0.4, 0))
+		Build.part(folder, "Hera", top, above, theme.trim, theme.trimMaterial)
 	end
 	if open then
 		segment(-half, -DOOR / 2)
@@ -97,12 +171,14 @@ function DungeonBuilder.build(layout: DungeonLayout.Layout, origin: Vector3): Bu
 	local gates: { Gate } = {}
 	local plates: { Part } = {}
 	local random = DungeonLayout.random(layout.seed + 7)
+	local theme = THEMES[layout.world] or THEMES.floresta
+	local mine = layout.world == "minas"
 
 	for _, room in layout.rooms do
 		local center = DungeonBuilder.centerOf(origin, room)
 		centers[room.id] = center
-		local floor = FLOORS[room.kind] or FLOORS.combat
-		Build.part(folder, "Piso", v(half * 2 + 4, 4, half * 2 + 4), CFrame.new(center + v(0, -2, 0)), floor, GRASS)
+		local floor = theme.floors[room.kind] or theme.floors.combat
+		Build.part(folder, "Piso", v(half * 2 + 4, 4, half * 2 + 4), CFrame.new(center + v(0, -2, 0)), floor, theme.ground)
 		-- manchas no chão, para não ficar uma placa lisa
 		for _ = 1, 14 do
 			local x, z = (random() - 0.5) * (half * 2 - 8), (random() - 0.5) * (half * 2 - 8)
@@ -113,9 +189,23 @@ function DungeonBuilder.build(layout: DungeonLayout.Layout, origin: Vector3): Bu
 				v(3 + random() * 5, 0.1, 3 + random() * 5),
 				CFrame.new(center + v(x, 0.02 + random() * 0.04, z)),
 				tone,
-				GRASS,
+				theme.ground,
 				{ CanCollide = false }
 			)
+		end
+		-- os trilhos que os mineiros deixaram
+		if mine and room.kind ~= "boss" then
+			for _, x in { -2, 2 } do
+				Build.part(
+					folder,
+					"Trilho",
+					v(0.4, 0.2, half * 2),
+					CFrame.new(center + v(x, 0.12, 0)),
+					rgb(150, 150, 160),
+					Enum.Material.Metal,
+					{ CanCollide = false }
+				)
+			end
 		end
 
 		local open = { e = false, w = false, n = false, s = false }
@@ -131,37 +221,38 @@ function DungeonBuilder.build(layout: DungeonLayout.Layout, origin: Vector3): Bu
 				open.s = true
 			end
 		end
-		side(folder, center, 1, 0, open.e)
-		side(folder, center, -1, 0, open.w)
-		side(folder, center, 0, -1, open.n)
-		side(folder, center, 0, 1, open.s)
+		side(folder, theme, center, 1, 0, open.e)
+		side(folder, theme, center, -1, 0, open.w)
+		side(folder, theme, center, 0, -1, open.n)
+		side(folder, theme, center, 0, 1, open.s)
 
 		for _, obstacle in room.obstacles do
 			local at = center + v(obstacle.x, obstacle.height / 2, obstacle.z)
-			Build.part(folder, "Toco", v(obstacle.size, obstacle.height, obstacle.size), CFrame.new(at), rgb(92, 66, 46), WOOD)
+			local size = v(obstacle.size, obstacle.height, obstacle.size)
+			Build.part(folder, "Toco", size, CFrame.new(at), theme.block, theme.blockMaterial)
+			-- musgo na floresta; na mina, um veio de cristal menor por cima
+			local lid = if mine then obstacle.size * 0.45 else obstacle.size + 0.4
 			Build.part(
 				folder,
 				"Musgo",
-				v(obstacle.size + 0.4, 0.5, obstacle.size + 0.4),
+				v(lid, if mine then 1 else 0.5, lid),
 				CFrame.new(at + v(0, obstacle.height / 2, 0)),
-				rgb(70, 118, 66),
-				GRASS
+				theme.cap,
+				theme.capMaterial
 			)
 		end
 
 		for _, corner in { v(1, 0, 1), v(-1, 0, 1), v(1, 0, -1), v(-1, 0, -1) } do
-			local color = if room.kind == "boss"
-				then rgb(188, 96, 255)
-				elseif random() < 0.5 then rgb(96, 224, 200)
-				else rgb(255, 176, 92)
+			local color = if room.kind == "boss" then theme.bossGlow elseif random() < 0.5 then theme.glows[1] else theme.glows[2]
 			mushroom(folder, center + corner * (half - 3), color)
 		end
+		local outside: (Instance, Vector3, number) -> () = if mine then outsideRock else outsideTree
 		for step = -1, 1 do
 			if not open.e then
-				outsideTree(folder, center + v(half + 7, 0, step * 20 + random() * 5), 9 + random() * 5)
+				outside(folder, center + v(half + 7, 0, step * 20 + random() * 5), 9 + random() * 5)
 			end
 			if not open.w then
-				outsideTree(folder, center + v(-half - 7, 0, step * 20 + random() * 5), 9 + random() * 5)
+				outside(folder, center + v(-half - 7, 0, step * 20 + random() * 5), 9 + random() * 5)
 			end
 		end
 
@@ -202,7 +293,7 @@ function DungeonBuilder.build(layout: DungeonLayout.Layout, origin: Vector3): Bu
 						then v(0, WALL_HEIGHT / 2, edge * (DOOR / 2 + 1))
 						else v(edge * (DOOR / 2 + 1), WALL_HEIGHT / 2, 0)
 					local post = if alongX then v(gap, WALL_HEIGHT, 2) else v(2, WALL_HEIGHT, gap)
-					Build.part(folder, "Batente", post, CFrame.new(middle + offset), rgb(70, 60, 52), ROCK)
+					Build.part(folder, "Batente", post, CFrame.new(middle + offset), theme.wall, ROCK)
 				end
 				local secret = layout.byId[otherId].kind == "secret" or room.kind == "secret"
 				local gateSize = if alongX then v(1.2, WALL_HEIGHT, DOOR) else v(DOOR, WALL_HEIGHT, 1.2)

@@ -993,9 +993,9 @@ function InventoryService.give(state: State, item: ItemMath.Item)
 	end
 end
 
-function InventoryService.loot(state: State, source: string, difficulty: string)
+function InventoryService.loot(state: State, source: string, difficulty: string, bonus: number?)
 	if ItemRoller.drops(source, rand) then
-		InventoryService.give(state, ItemRoller.roll(source, difficulty, state.level, rand))
+		InventoryService.give(state, ItemRoller.roll(source, difficulty, state.level + (bonus or 0), rand))
 	end
 end
 

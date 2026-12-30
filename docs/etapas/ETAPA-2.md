@@ -155,6 +155,26 @@ local quests: { Quest } = {
 		xp = 120,
 		crystals = 2,
 	},
+	{
+		id = "desentulhar",
+		name = "Turno Encerrado",
+		desc = "Derrote 12 Mineiros Ocos nas Minas.",
+		target = "mineiro",
+		count = 12,
+		gold = 180,
+		xp = 220,
+		crystals = 1,
+	},
+	{
+		id = "calar_colosso",
+		name = "Quebrar o Colosso",
+		desc = "Derrote o Colosso de Cristal.",
+		target = "colosso",
+		count = 1,
+		gold = 320,
+		xp = 340,
+		crystals = 4,
+	},
 }
 
 return {
@@ -1883,6 +1903,7 @@ function HubBuilder.build(): Hub
 	Build.part(folder, "CaminhoNorte", v(14, 0.4, 44), CFrame.new(0, 0.04, -42), rgb(130, 120, 126), COBBLE)
 	Build.part(folder, "CaminhoLeste", v(30, 0.4, 10), CFrame.new(36, 0.03, 0), rgb(130, 120, 126), COBBLE)
 	Build.part(folder, "CaminhoOeste", v(30, 0.4, 10), CFrame.new(-36, 0.03, 0), rgb(130, 120, 126), COBBLE)
+	Build.part(folder, "CaminhoPortais", v(104, 0.4, 8), CFrame.new(0, 0.03, -50), rgb(130, 120, 126), COBBLE)
 
 	-- muro invisível e floresta em volta
 	for _, wall in
@@ -1955,6 +1976,8 @@ function HubBuilder.build(): Hub
 	local portals = {
 		normal = portal(folder, v(-16, 0, -62), rgb(96, 208, 150), "Floresta Esquecida · Normal"),
 		sombrio = portal(folder, v(16, 0, -62), rgb(170, 90, 236), "Floresta Esquecida · Sombrio"),
+		minas = portal(folder, v(-46, 0, -62), rgb(108, 208, 232), "Minas Abandonadas · Nível 5"),
+		minas_sombrio = portal(folder, v(46, 0, -62), rgb(232, 110, 90), "Minas Sombrias · Nível 5"),
 	}
 
 	-- área de treino (sudeste)
@@ -3120,7 +3143,12 @@ end
 local function addEnemyBar(instance: Instance)
 	local model = instance :: Model
 	local root = model.PrimaryPart or model:WaitForChild("HumanoidRootPart", 5) :: BasePart?
-	if not root or model:GetAttribute("Boss") == true or model:GetAttribute("Kind") == "cipoal" then
+	if
+		not root
+		or model:GetAttribute("Boss") == true
+		or model:GetAttribute("Kind") == "cipoal"
+		or model:GetAttribute("Kind") == "entulho"
+	then
 		return
 	end
 	local billboard = Instance.new("BillboardGui")
@@ -3663,6 +3691,7 @@ end
 local function summary(data: {
 	victory: boolean,
 	difficulty: string,
+	world: string,
 	seconds: number,
 	gold: number,
 	xp: number,
@@ -3670,7 +3699,7 @@ local function summary(data: {
 	returnIn: number,
 })
 	local panel = open("summary", 420, 320, if data.victory then "Vitória!" else "Derrota", false)
-	text(panel, "Floresta Esquecida · " .. data.difficulty, 56, 24, Theme.muted)
+	text(panel, data.world .. " · " .. data.difficulty, 56, 24, Theme.muted)
 	text(panel, string.format("Tempo: %d min %02d s", data.seconds // 60, data.seconds % 60), 90, 24)
 	text(panel, "Ouro: " .. data.gold, 120, 24, Theme.gold, 20)
 	text(panel, "Experiência: " .. data.xp, 148, 24, Theme.xp, 20)
