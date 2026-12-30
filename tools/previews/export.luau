@@ -166,8 +166,13 @@ local function capture(engine, name, options)
 		if hand and weld then
 			for _, item in sword:GetDescendants() do
 				if item:IsA("BasePart") then
-					local relative = handle.CFrame:Inverse() * item.CFrame
-					table.insert(scene.parts, partEntry(item, hand.CFrame * weld.C0 * relative))
+					-- cada peça onde a junta dela mandaria, como o Roblox faz
+					local joint = item:FindFirstChild("Montagem")
+					local place = hand.CFrame * weld.C0
+					if joint then
+						place *= joint.C0
+					end
+					table.insert(scene.parts, partEntry(item, place))
 				end
 			end
 		end

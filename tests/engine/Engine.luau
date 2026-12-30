@@ -821,6 +821,15 @@ function Engine.new(options)
 		return player
 	end
 
+	-- renascer: o personagem antigo sai e um novo entra
+	function engine.respawn(player)
+		if player.Character then
+			player.Character:Destroy()
+		end
+		player.Character = makeCharacter(player)
+		player.CharacterAdded:Fire(player.Character)
+	end
+
 	function engine.removePlayer(player)
 		players.PlayerRemoving:Fire(player)
 		if player.Character then
