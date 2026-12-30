@@ -422,6 +422,46 @@ return function(test)
 		assert(#costume:GetChildren() < 160, "peças demais para o celular: " .. #costume:GetChildren())
 	end)
 
+	test("a katana inteira fica na mão de cada jogador, também depois de renascer", function()
+		local duo = boot()
+		local lia = join(duo, "Lia", 101, true)
+		local caio = join(duo, "Caio", 102, false)
+		local engine = duo.engine
+		local function check(player)
+			local character = player.Character
+			local swords, handle = 0, nil
+			for _, child in character:GetChildren() do
+				if child.Name == "Arma" then
+					swords += 1
+					handle = child.PrimaryPart
+				end
+			end
+			assert(swords == 1, player.Name .. ": espadas " .. swords)
+			local grip = handle:FindFirstChild("Empunhadura")
+			assert(grip.Part0 == character.RightHand and grip.Part1 == handle, player.Name .. ": cabo fora da mão")
+			local pieces = 0
+			for _, part in handle.Parent:GetDescendants() do
+				assert(not part:IsA("WeldConstraint"), "solda que depende da ordem de entrada")
+				if part:IsA("BasePart") and part ~= handle then
+					pieces += 1
+					local joint = part:FindFirstChild("Montagem")
+					assert(joint and joint.Part0 == handle and joint.Part1 == part, part.Name .. " solta")
+					assert(joint.C0.Position.Magnitude < 6, part.Name .. " longe do cabo")
+				end
+			end
+			assert(pieces > 5, player.Name .. ": peças " .. pieces)
+		end
+		check(lia)
+		check(caio)
+		engine.respawn(lia)
+		engine.run(2)
+		check(lia)
+		check(caio)
+		for _, item in engine.workspace:GetChildren() do
+			assert(item.Name ~= "Arma", "espada largada no mapa")
+		end
+	end)
+
 	test("o progresso é salvo ao sair e volta em outro servidor", function()
 		local stores = {}
 		local first = boot({ stores = stores })

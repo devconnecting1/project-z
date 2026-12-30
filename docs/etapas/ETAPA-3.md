@@ -2924,9 +2924,13 @@ function Models.weapon(kind: string, tint: Color3): Model
 		part.Massless = true
 		part.Parent = model
 		if handle then
-			local weld = Instance.new("WeldConstraint")
+			-- a posição vai escrita na junta. Com WeldConstraint o Roblox media a distância só quando a peça
+			-- entrava no jogo, depois de o cabo já ter ido para a mão, e a lâmina ficava solta no mapa
+			local weld = Instance.new("Weld")
+			weld.Name = "Montagem"
 			weld.Part0 = handle
 			weld.Part1 = part
+			weld.C0 = handle.CFrame:ToObjectSpace(part.CFrame)
 			weld.Parent = part
 		else
 			handle = part

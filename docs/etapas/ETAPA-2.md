@@ -1483,6 +1483,8 @@ local function attachWeapon(state: State, character: Model)
 	-- a arma sai para a frente da mão
 	weld.C0 = offset * CFrame.Angles(math.rad(-90), 0, 0)
 	weld.Parent = handle
+	-- a arma já entra no jogo dentro da mão, não na origem do mapa
+	model:PivotTo((hand :: BasePart).CFrame * weld.C0)
 	model.Parent = character
 end
 
