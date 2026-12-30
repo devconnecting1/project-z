@@ -196,6 +196,43 @@ function ItemMath.power(item: Item): number
 	)
 end
 
+-- o que o botão "Equipar melhor" pode levar em conta (anel e amuleto vão sempre por Poder)
+ItemMath.Priorities = {
+	weapon = { "poder", "dano", "critico" },
+	armor = { "poder", "vida", "defesa", "velocidade" },
+} :: { [string]: { string } }
+
+export type Choice = { weapon: string, armor: string }
+
+-- a escolha guardada ou a que veio do cliente, sempre válida
+function ItemMath.choice(value: any): Choice
+	local function pick(group: string): string
+		local wanted = if type(value) == "table" then value[group] else nil
+		return if table.find(ItemMath.Priorities[group], wanted) then wanted else "poder"
+	end
+	return { weapon = pick("weapon"), armor = pick("armor") }
+end
+
+function ItemMath.score(item: Item, by: string): number
+	if by == "poder" then
+		return ItemMath.power(item)
+	end
+	local totals = ItemMath.totals({ item })
+	if by == "dano" then
+		local weapon = ItemConfig.Weapons[item.kind]
+		return (totals.weapon + totals.damage) * (1 + totals.damagePct) / (if weapon then weapon.delay else 1)
+	elseif by == "critico" then
+		return totals.crit
+	elseif by == "vida" then
+		return totals.hp
+	elseif by == "defesa" then
+		return totals.defense
+	elseif by == "velocidade" then
+		return totals.speed
+	end
+	return ItemMath.power(item)
+end
+
 function ItemMath.fragments(item: Item): number
 	return ItemConfig.Rarities[item.rarity].fragments + item.plus
 end

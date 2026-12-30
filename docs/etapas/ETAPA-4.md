@@ -392,6 +392,30 @@ function Inventory.equip(bag: Inventory, id: number): boolean
 	return true
 end
 
+-- veste, em cada espaço, o que mais tem do atributo escolhido; no empate vale o Poder e, igual, fica o atual
+function Inventory.equipBest(bag: Inventory, choice: ItemMath.Choice): number
+	local changed = 0
+	for _, slot in ItemConfig.Slots do
+		local by = if slot == "weapon" then choice.weapon elseif slot == "anel" or slot == "amuleto" then "poder" else choice.armor
+		local best = Inventory.get(bag, bag.equipped[slot] or 0)
+		local bestScore = if best then ItemMath.score(best, by) else -1
+		local bestPower = if best then ItemMath.power(best) else -1
+		for _, item in bag.items do
+			if item.slot == slot then
+				local score, power = ItemMath.score(item, by), ItemMath.power(item)
+				if score > bestScore or (score == bestScore and power > bestPower) then
+					best, bestScore, bestPower = item, score, power
+				end
+			end
+		end
+		if best and best.id ~= bag.equipped[slot] then
+			bag.equipped[slot] = best.id
+			changed += 1
+		end
+	end
+	return changed
+end
+
 -- a arma nunca fica vazia
 function Inventory.unequip(bag: Inventory, slot: string): boolean
 	if slot == "weapon" or not bag.equipped[slot] then
@@ -671,6 +695,43 @@ function ItemMath.power(item: Item): number
 			+ totals.burn * 5
 			+ totals.stun * 80
 	)
+end
+
+-- o que o botão "Equipar melhor" pode levar em conta (anel e amuleto vão sempre por Poder)
+ItemMath.Priorities = {
+	weapon = { "poder", "dano", "critico" },
+	armor = { "poder", "vida", "defesa", "velocidade" },
+} :: { [string]: { string } }
+
+export type Choice = { weapon: string, armor: string }
+
+-- a escolha guardada ou a que veio do cliente, sempre válida
+function ItemMath.choice(value: any): Choice
+	local function pick(group: string): string
+		local wanted = if type(value) == "table" then value[group] else nil
+		return if table.find(ItemMath.Priorities[group], wanted) then wanted else "poder"
+	end
+	return { weapon = pick("weapon"), armor = pick("armor") }
+end
+
+function ItemMath.score(item: Item, by: string): number
+	if by == "poder" then
+		return ItemMath.power(item)
+	end
+	local totals = ItemMath.totals({ item })
+	if by == "dano" then
+		local weapon = ItemConfig.Weapons[item.kind]
+		return (totals.weapon + totals.damage) * (1 + totals.damagePct) / (if weapon then weapon.delay else 1)
+	elseif by == "critico" then
+		return totals.crit
+	elseif by == "vida" then
+		return totals.hp
+	elseif by == "defesa" then
+		return totals.defense
+	elseif by == "velocidade" then
+		return totals.speed
+	end
+	return ItemMath.power(item)
 end
 
 function ItemMath.fragments(item: Item): number
@@ -970,6 +1031,7 @@ function InventoryService.snapshot(state: State)
 	remotes.Panel:FireClient(state.player, {
 		panel = "bag",
 		items = state.inventory.items,
+		best = state.best,
 		equipped = state.inventory.equipped,
 		fragments = state.inventory.fragments,
 		gold = state.gold,
@@ -1022,6 +1084,14 @@ local function act(state: State, kind: string, value: any)
 	local inHub = state.zone == "hub"
 	if kind == "equip" and type(value) == "number" then
 		Inventory.equip(bag, value)
+	elseif kind == "best" then
+		state.best = ItemMath.choice(value)
+		local changed = Inventory.equipBest(bag, state.best)
+		local text = if changed == 0
+			then "Você já está com o melhor"
+			elseif changed == 1 then "1 item melhor equipado"
+			else changed .. " itens melhores equipados"
+		PlayerService.notify(state, text, "toast", 2)
 	elseif kind == "unequip" and type(value) == "string" then
 		Inventory.unequip(bag, value)
 	elseif kind == "dismantle" and type(value) == "number" then
@@ -1043,7 +1113,7 @@ local function act(state: State, kind: string, value: any)
 end
 
 local ACTIONS: { [string]: boolean } =
-	{ bag = true, equip = true, unequip = true, dismantle = true, upgrade = true, enchant = true }
+	{ bag = true, best = true, equip = true, unequip = true, dismantle = true, upgrade = true, enchant = true }
 
 function InventoryService.init(serverRemotes: Net.Remotes)
 	remotes = serverRemotes

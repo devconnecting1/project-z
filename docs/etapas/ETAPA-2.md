@@ -1150,6 +1150,7 @@ export type State = {
 	inventory: Inventory.Inventory,
 	gear: ItemMath.Totals,
 	talents: TalentTree.Talents,
+	best: ItemMath.Choice,
 	weaponLook: string,
 	hp: number,
 	energy: number,
@@ -1599,6 +1600,7 @@ local function onPlayer(player: Player)
 		checkpoint = nil,
 		quests = {},
 		clears = {},
+		best = ItemMath.choice(nil),
 		canSave = canSave,
 	}
 	if profile then
@@ -1608,6 +1610,7 @@ local function onPlayer(player: Player)
 		state.quests = profile.quests
 		state.talents = profile.talents
 		state.clears = profile.clears
+		state.best = profile.best
 	end
 	state.gear = bonuses(state)
 	state.hp = PlayerService.maxHp(state)
@@ -4065,6 +4068,7 @@ type Bag = {
 	gold: number,
 	crystals: number,
 	hub: boolean,
+	best: ItemMath.Choice?,
 }
 
 local SLOT_NAMES: { [string]: string } = {
@@ -4194,6 +4198,50 @@ local function details(panel: Frame, data: Bag, item: ItemMath.Item)
 	end
 end
 
+local PRIORITY_NAMES = {
+	poder = "Poder",
+	dano = "Dano",
+	critico = "Crítico",
+	vida = "Vida",
+	defesa = "Defesa",
+	velocidade = "Velocidade",
+}
+-- o que o "Equipar melhor" leva em conta; começa pelo que o servidor guardou
+local bestChoice: ItemMath.Choice? = nil
+
+-- o botão e as duas escolhas, embaixo da grade
+local function equipBestRow(panel: Frame, data: Bag)
+	local choice = bestChoice or ItemMath.choice(data.best)
+	bestChoice = choice
+	local function button(label: string, x: number, width: number, color: Color3, onTap: () -> ())
+		Widgets.button(label, {
+			Position = UDim2.fromOffset(x, 428),
+			Size = UDim2.fromOffset(width, 34),
+			TextSize = 13,
+			BackgroundColor3 = color,
+			Parent = panel,
+		}, onTap)
+	end
+	local function cycle(group: "weapon" | "armor")
+		local list = ItemMath.Priorities[group]
+		local index = table.find(list, (choice :: any)[group]) or 1
+		local after: any = table.clone(choice)
+		after[group] = list[index % #list + 1]
+		bestChoice = after
+		renderBag(data)
+	end
+	button("Equipar melhor", 14, 134, Theme.raised, function()
+		waitingBag = true
+		remotes.Ui:FireServer("best", choice)
+	end)
+	button("Arma: " .. PRIORITY_NAMES[choice.weapon], 154, 112, Theme.ink, function()
+		cycle("weapon")
+	end)
+	button("Armadura: " .. PRIORITY_NAMES[choice.armor], 272, 134, Theme.ink, function()
+		cycle("armor")
+	end)
+end
+
 renderBag = function(data: Bag)
 	local panel = open("bag", 680, 470, "Mochila", true)
 	local byId: { [number]: ItemMath.Item } = {}
@@ -4261,14 +4309,15 @@ renderBag = function(data: Bag)
 	if chosen then
 		details(panel, data, chosen)
 	end
+	equipBestRow(panel, data)
 	Widgets.label(
 		"Fragmentos " .. data.fragments .. "  ·  Ouro " .. data.gold .. "  ·  Cristais " .. data.crystals,
 		14,
 		Theme.gold,
 		Theme.body,
 		{
-			Position = UDim2.fromOffset(14, 432),
-			Size = UDim2.fromOffset(390, 28),
+			Position = UDim2.fromOffset(14, 14),
+			Size = UDim2.fromOffset(264, 30),
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Parent = panel,
 		}

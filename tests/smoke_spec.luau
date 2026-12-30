@@ -629,6 +629,24 @@ return function(test)
 		end
 	end)
 
+	test("equipar melhor pela mochila veste o melhor e guarda a escolha", function()
+		local solo = boot()
+		local _, liaState = join(solo, "Lia", 101, true)
+		local best
+		for _, rarity in { 1, 3, 2 } do
+			local ring = { id = 0, kind = "anel", slot = "anel", rarity = rarity, level = 1, plus = 0, affixes = {} }
+			solo.InventoryService.give(liaState, ring)
+			if rarity == 3 then
+				best = liaState.inventory.items[#liaState.inventory.items].id
+			end
+		end
+		local remotes = solo.engine.game:GetService("ReplicatedStorage").EclipseRemotes
+		remotes.Ui:FireServer("best", { weapon = "dano", armor = "vida" })
+		solo.engine.run(0.5)
+		assert(liaState.inventory.equipped.anel == best, "não vestiu o melhor anel")
+		assert(liaState.best.weapon == "dano" and liaState.best.armor == "vida", "não guardou a escolha")
+	end)
+
 	test("o progresso é salvo ao sair e volta em outro servidor", function()
 		local stores = {}
 		local first = boot({ stores = stores })

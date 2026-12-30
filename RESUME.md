@@ -1,8 +1,8 @@
 # Onde o trabalho está
 
 **Branch base:** `eclipse-dungeon` (etapas 1 a 5 e 7, samurai Rônin, conserto da katana, animações e câmera normal de terceira pessoa juntados). O dono publica; juntar e publicar só com o ok dele.
-**Trabalho atual:** boneco parado no jogo publicado (`eclipse/juntas`): o código só procurava Motor6D e o avatar novo do Roblox usa AnimationConstraint (causa provável, não conferida no Roblox). Dificuldades já juntadas (PR 166).
-Depois: "Equipar melhor". Armaduras só depois de segunda 4/1 (limite de uso) ou se o dono pedir.
+**Trabalho atual:** botão "Equipar melhor" em `eclipse/equipar-melhor`. Animações nas juntas novas (PR 168) juntadas; o dono ainda vai conferir no Roblox.
+Depois: armaduras completas e armas, só depois de segunda 4/1 (limite de uso) ou se o dono pedir.
 
 ## Feito
 - Etapa 1: `docs/GDD.md`, `docs/ARQUITETURA.md`.
