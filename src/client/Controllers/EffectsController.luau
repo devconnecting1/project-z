@@ -195,7 +195,7 @@ local function skill(data: { [string]: any })
 	local position: Vector3 = data.position
 	local mine = data.userId == Players.LocalPlayer.UserId
 	if not mine then
-		AnimationController.swing(characterOf(data.userId), 3)
+		AnimationController.act(characterOf(data.userId), data.skill)
 	end
 	EffectsController.sound("skill")
 	if data.skill == "redemoinho" then
@@ -287,7 +287,7 @@ function EffectsController.handle(data: { [string]: any })
 		local character = characterOf(data.userId)
 		if character then
 			if not mine then
-				AnimationController.swing(character, data.combo)
+				AnimationController.swing(character, data.combo, data.kind)
 			end
 			local weapon = ItemConfig.Weapons[data.kind]
 			if weapon and weapon.ranged then
@@ -301,6 +301,8 @@ function EffectsController.handle(data: { [string]: any })
 		hit(data)
 	elseif kind == "playerHit" then
 		local position: Vector3 = data.position
+		local reaction = { parry = "aparar", block = "recuo", guardbreak = "quebra" }
+		AnimationController.act(characterOf(data.userId), reaction[data.outcome] or "dano")
 		if data.outcome == "parry" then
 			EffectsController.number(position, "APAROU!", Theme.energy, 26)
 			burst(position, Theme.energy, 10)
@@ -350,6 +352,9 @@ function EffectsController.handle(data: { [string]: any })
 		end
 		EffectsController.sound("good")
 	elseif kind == "dash" then
+		if not mine then
+			AnimationController.act(characterOf(data.userId), "esquiva")
+		end
 		local ghost = part(v(2, 4, 1), CFrame.new(data.position), rgb(170, 220, 255), 0.55, 0.35)
 		fade(ghost, 0.3)
 	end

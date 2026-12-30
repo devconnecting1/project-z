@@ -18,6 +18,7 @@ type Box = {
 	color: Color3,
 	tilt: Vector3?, -- graus
 	glow: boolean?,
+	sway: boolean?, -- balança com o movimento (o cachecol)
 }
 
 local rgb = Color3.fromRGB
@@ -25,6 +26,11 @@ local v = Vector3.new
 
 local function box(size: Vector3, at: Vector3, color: Color3, tilt: Vector3?, glow: boolean?): Box
 	return { size = size, at = at, color = color, tilt = tilt, glow = glow }
+end
+
+local function swaying(value: Box): Box
+	value.sway = true
+	return value
 end
 
 local function add(list: { Box }, more: { Box })
@@ -44,6 +50,7 @@ local function mirrored(list: { Box }): { Box }
 			color = value.color,
 			tilt = if tilt then v(tilt.X, -tilt.Y, -tilt.Z) else nil,
 			glow = value.glow,
+			sway = value.sway,
 		})
 	end
 	return copy
@@ -187,8 +194,8 @@ local function chest(p: Palette): { Box }
 		-- cachecol e as duas pontas soltas
 		box(v(1.34, 0.26, 1.16), v(0, 0.8, 0), p.sash),
 		box(v(1.36, 0.08, 1.18), v(0, 0.72, 0), p.sashDark),
-		box(v(0.34, 0.86, 0.1), v(0.4, 0.4, 0.72), p.sash, v(14, 0, -10)),
-		box(v(0.26, 0.66, 0.08), v(0.08, 0.46, 0.76), p.sashLight, v(20, 0, 8)),
+		swaying(box(v(0.34, 0.86, 0.1), v(0.4, 0.4, 0.72), p.sash, v(14, 0, -10))),
+		swaying(box(v(0.26, 0.66, 0.08), v(0.08, 0.46, 0.76), p.sashLight, v(20, 0, 8))),
 	}
 	add(list, crest(0.55, 0.3, -0.5))
 	add(list, crest(-0.3, -0.28, 0.51))
@@ -366,6 +373,9 @@ local function weld(folder: Instance, limb: BasePart, value: Box, scale: Vector3
 	local offset = CFrame.new(value.at * scale + v(0, lift, 0))
 		* CFrame.Angles(math.rad(tilt.X), math.rad(tilt.Y), math.rad(tilt.Z))
 	part.CFrame = limb.CFrame * offset
+	if value.sway then
+		part:SetAttribute("Balanca", true)
+	end
 	local joint = Instance.new("Weld")
 	joint.Name = "Costura"
 	joint.Part0 = limb

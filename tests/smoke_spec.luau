@@ -477,6 +477,69 @@ return function(test)
 		check(again)
 	end)
 
+	test("o samurai se mexe: parado, atacando, bloqueando, andando, caindo e levantando", function()
+		local duo = boot()
+		local lia, liaState = join(duo, "Lia", 101, true)
+		local caio = join(duo, "Caio", 102, false)
+		local engine = duo.engine
+		local character = lia.Character
+		local function motor(part, name)
+			return character[part][name]
+		end
+		-- para onde aponta o braço da espada: (0, -1, 0) é solto ao lado do corpo
+		local function arm()
+			return motor("RightUpperArm", "RightShoulder").Transform:VectorToWorldSpace(v(0, -1, 0))
+		end
+		engine.run(1)
+		assert(arm().Y < -0.8, "parado, o braço fica baixo: " .. tostring(arm()))
+		local resting = motor("UpperTorso", "Waist").Transform
+		engine.run(0.6)
+		assert(motor("UpperTorso", "Waist").Transform ~= resting, "parado, não respira")
+		local other = caio.Character.LeftLowerLeg.LeftKnee.Transform
+		assert(other ~= CFrame.new(), "o outro jogador não é animado")
+
+		duo.Actions.attack()
+		engine.run(0.08)
+		assert(arm().Y > 0.2, "o golpe não levantou o braço: " .. tostring(arm()))
+		engine.run(1.2)
+		assert(arm().Y < -0.8, "o braço não voltou")
+
+		duo.Actions.block(true)
+		engine.run(0.5)
+		assert(arm().Z < -0.4, "a guarda não pôs o braço à frente: " .. tostring(arm()))
+		duo.Actions.block(false)
+		engine.run(0.5)
+
+		local root = character.HumanoidRootPart
+		local lowest, highest = 1, -1
+		for _ = 1, 60 do
+			root.AssemblyLinearVelocity = v(0, 0, -16)
+			engine.step(1 / 30)
+			local leg = motor("RightUpperLeg", "RightHip").Transform:VectorToWorldSpace(v(0, -1, 0))
+			lowest, highest = math.min(lowest, leg.Z), math.max(highest, leg.Z)
+		end
+		assert(lowest < -0.3 and highest > 0.3, "as pernas não andam: " .. lowest .. " " .. highest)
+		engine.run(0.6)
+
+		duo.PlayerService.down(liaState)
+		engine.run(1.4)
+		local hips = motor("LowerTorso", "Root").Transform.Position.Y
+		assert(hips < -0.9, "caído, o corpo não desce: " .. hips)
+		assert(character:FindFirstChildOfClass("Humanoid").JumpPower == 0, "caído, ainda pula")
+		duo.PlayerService.revive(liaState, 0.5)
+		engine.run(1.5)
+		hips = motor("LowerTorso", "Root").Transform.Position.Y
+		assert(hips > -0.3, "não levantou: " .. hips)
+		assert(character:FindFirstChildOfClass("Humanoid").JumpPower == 50, "não voltou a pular")
+		local tail = 0
+		for _, part in character.Visual:GetChildren() do
+			if part:GetAttribute("Balanca") then
+				tail += 1
+			end
+		end
+		assert(tail == 2, "o cachecol sem as duas pontas soltas: " .. tail)
+	end)
+
 	test("o progresso é salvo ao sair e volta em outro servidor", function()
 		local stores = {}
 		local first = boot({ stores = stores })

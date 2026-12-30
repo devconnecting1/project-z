@@ -1347,6 +1347,11 @@ function PlayerService.reward(state: State, gold: number, xp: number, crystals: 
 	return bonus
 end
 
+local function setJump(humanoid: Humanoid, allowed: boolean)
+	humanoid.JumpPower = if allowed then 50 else 0
+	humanoid.JumpHeight = if allowed then 7.2 else 0
+end
+
 function PlayerService.down(state: State)
 	if state.downed then
 		return
@@ -1358,7 +1363,8 @@ function PlayerService.down(state: State)
 	state.sprinting = false
 	local _, humanoid = PlayerService.character(state)
 	if humanoid then
-		humanoid.PlatformStand = true
+		-- fica de joelhos (animado no cliente), sem andar nem pular
+		setJump(humanoid, false)
 	end
 	PlayerService.sync(state)
 	PlayerService.fx(state.zone, { type = "downed", userId = state.player.UserId })
@@ -1371,7 +1377,7 @@ function PlayerService.revive(state: State, fraction: number)
 	state.invulnerableUntil = PlayerService.now() + 2
 	local _, humanoid, root = PlayerService.character(state)
 	if humanoid then
-		humanoid.PlatformStand = false
+		setJump(humanoid, true)
 	end
 	local prompt = root and root:FindFirstChild("Reviver")
 	if prompt then
@@ -1446,7 +1452,7 @@ function PlayerService.backToHub(state: State)
 	state.hp = PlayerService.maxHp(state)
 	local _, humanoid = PlayerService.character(state)
 	if humanoid then
-		humanoid.PlatformStand = false
+		setJump(humanoid, true)
 	end
 	PlayerService.setZone(state, "hub", nil)
 	PlayerService.teleport(state, hubSpawn)
@@ -2172,7 +2178,7 @@ function ActionController.attack()
 	face(direction)
 	remotes.Combat:FireServer("attack", direction)
 	local character = player.Character
-	AnimationController.swing(character, combo)
+	AnimationController.swing(character, combo, kind)
 end
 
 -- segurar o botão repete o combo
@@ -2230,6 +2236,7 @@ function ActionController.dash()
 	end
 	ActionController.block(false)
 	remotes.Combat:FireServer("dash")
+	AnimationController.act(player.Character, "esquiva")
 	push(Vector3.new(direction.X, 0, direction.Z).Unit, CombatConfig.Dash.speed, CombatConfig.Dash.duration)
 end
 
@@ -2248,7 +2255,7 @@ function ActionController.skill(index: number)
 	local direction = ActionController.aim(skill.length or skill.radius or 20)
 	face(direction)
 	remotes.Combat:FireServer("skill", index, direction)
-	AnimationController.swing(player.Character, 3)
+	AnimationController.act(player.Character, skill.id)
 	if skill.id == "investida" then
 		push(direction, (skill.length or 20) / 0.22, 0.22)
 	end
@@ -2291,39 +2298,123 @@ return ActionController
 @tipo ModuleScript
 @local StarterPlayer > StarterPlayerScripts > Client > Controllers > AnimationController
 @etapa 2
-@depende (nada)
-@testar Atacar em combo, bloquear e olhar os inimigos se movendo.
-@esperado Animações feitas em código (sem upload): golpes, guarda, braços que avisam, gosma que salta.
+@depende Logic (Poses, ItemMath)
+@testar Ficar parado, andar, correr, pular, atacar em combo, usar as habilidades, esquivar, bloquear, apanhar, cair e ser levantado; olhar os inimigos se movendo.
+@esperado Animações feitas em código (sem upload) para todos os jogadores: cada um é animado na tela de quem olha.
 ]]
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Poses = require(Shared.Logic.Poses)
+local ItemMath = require(Shared.Logic.ItemMath)
 
 local AnimationController = {}
 
-type Swing = { start: number, duration: number, combo: number }
+type Scarf = { joint: Weld, base: CFrame, half: number }
 
-local swings: { [Model]: Swing } = {}
+type Rig = {
+	motors: { [Motor6D]: { key: string, rest: CFrame } },
+	scarves: { Scarf },
+	pose: Poses.Pose,
+	scanAt: number,
+	found: boolean,
+	phase: number,
+	airborne: boolean,
+	calm: number, -- há quanto tempo parou de subir ou cair
+	landedAt: number?,
+	downedAt: number?,
+	risenAt: number?,
+	action: string?,
+	actionAt: number,
+	duration: number,
+}
+
+local rigs: { [Model]: Rig } = {}
 local blocking: { [Model]: boolean? } = {}
 local angles: { [Motor6D]: number } = {}
 local stateSince: { [Model]: { state: string, at: number } } = {}
 
-local function shoulder(character: Model): (Motor6D?, boolean)
-	local upper = character:FindFirstChild("RightUpperArm")
-	if upper then
-		return upper:FindFirstChild("RightShoulder") :: Motor6D?, false
+-- reações que um golpe já começado não deixa passar por cima
+local WEAK = { dano = true, recuo = true }
+
+local function rigOf(character: Model): Rig
+	local rig = rigs[character]
+	if not rig then
+		local made: Rig = {
+			motors = {},
+			scarves = {},
+			pose = {},
+			scanAt = 0,
+			found = false,
+			phase = 0,
+			airborne = false,
+			calm = 0,
+			actionAt = 0,
+			duration = 0,
+		}
+		rigs[character] = made
+		return made
 	end
-	local torso = character:FindFirstChild("Torso")
-	if torso then
-		return torso:FindFirstChild("Right Shoulder") :: Motor6D?, true
-	end
-	return nil, false
+	return rig
 end
 
-function AnimationController.swing(character: Model?, combo: number)
-	if character then
-		swings[character] = { start = os.clock(), duration = if combo == 3 then 0.34 else 0.24, combo = combo }
+-- as juntas e o cachecol podem chegar depois do personagem: procura de novo até achar
+local function scan(rig: Rig, player: Player, character: Model)
+	for _, item in character:GetDescendants() do
+		if item:IsA("Motor6D") then
+			local key = Poses.Motors[item.Name]
+			if key and not rig.motors[item] then
+				rig.motors[item] = { key = key, rest = item.C0 - item.C0.Position }
+				rig.found = true
+			end
+		end
 	end
+	if #rig.scarves == 0 then
+		local costume = character:FindFirstChild("Visual")
+		if costume then
+			for _, part in costume:GetChildren() do
+				local joint = part:FindFirstChild("Costura")
+				if joint and part:IsA("BasePart") and part:GetAttribute("Balanca") then
+					local weld = joint :: Weld
+					table.insert(rig.scarves, { joint = weld, base = weld.C0, half = part.Size.Y / 2 })
+				end
+			end
+		end
+	end
+	-- a animação padrão do Roblox só gastaria processador: estas poses cobrem todas as juntas
+	if player == Players.LocalPlayer then
+		local animate = character:FindFirstChild("Animate")
+		if animate and animate:IsA("LocalScript") then
+			animate.Enabled = false
+		end
+	end
+end
+
+function AnimationController.act(character: Model?, name: string, seconds: number?)
+	if not character then
+		return
+	end
+	local rig = rigOf(character)
+	local now = os.clock()
+	if WEAK[name] and rig.action and not WEAK[rig.action] and now - rig.actionAt < rig.duration then
+		return
+	end
+	if name == "quebra" then
+		blocking[character] = nil
+	end
+	rig.action = name
+	rig.actionAt = now
+	rig.duration = seconds or Poses.Durations[name] or 0.3
+end
+
+function AnimationController.swing(character: Model?, combo: number, kind: string?)
+	local weapon = kind or "espada"
+	local name = Poses.forSwing(weapon, combo)
+	-- a arma pesada bate mais devagar, e o desenho do golpe acompanha
+	AnimationController.act(character, name, ItemMath.comboStep(weapon, combo).delay)
 end
 
 function AnimationController.block(character: Model?, on: boolean)
@@ -2332,35 +2423,91 @@ function AnimationController.block(character: Model?, on: boolean)
 	end
 end
 
-local function pose(character: Model): CFrame?
-	local motor, classic = shoulder(character)
-	if not motor then
-		return nil
+local function animatePlayer(player: Player, character: Model, dt: number, clock: number)
+	local root = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return
 	end
-	local function raise(forward: number, side: number): CFrame
-		-- R6 tem o ombro girado: o "para a frente" é o eixo Z
-		if classic then
-			return CFrame.Angles(0, math.rad(side), math.rad(forward))
+	local rig = rigOf(character)
+	if clock >= rig.scanAt then
+		rig.scanAt = clock + (if rig.found and #rig.scarves > 0 then 2 else 0.3)
+		scan(rig, player, character)
+	end
+	if not rig.found then
+		return
+	end
+	local velocity = root.AssemblyLinearVelocity
+	local speed = math.sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z)
+	local vertical = velocity.Y
+	if math.abs(vertical) > (if rig.airborne then 2 else 10) then
+		rig.airborne = true
+		rig.calm = 0
+	elseif rig.airborne then
+		rig.calm += dt
+		-- no alto do pulo a velocidade passa por zero: só conta como chão se ficar parada um instante
+		if rig.calm > 0.1 then
+			rig.airborne = false
+			rig.landedAt = clock
 		end
-		return CFrame.Angles(math.rad(forward), math.rad(side), 0)
 	end
-	local swing = swings[character]
-	if swing then
-		local t = (os.clock() - swing.start) / swing.duration
-		if t >= 1 then
-			swings[character] = nil
-		elseif swing.combo == 1 then
-			return raise(160 - 140 * t, -20 * t)
-		elseif swing.combo == 2 then
-			return raise(90, -70 + 150 * t)
-		else
-			return raise(185 - 170 * math.min(1, t * 1.4), 0)
+	local down = player:GetAttribute("Downed") == true
+	if down and not rig.downedAt then
+		rig.downedAt = clock
+		rig.action = nil
+		blocking[character] = nil
+	elseif not down and rig.downedAt then
+		rig.downedAt = nil
+		rig.risenAt = clock
+	end
+	local run = math.clamp((speed - 17) / 5, 0, 1)
+	rig.phase = (rig.phase + dt * 2 * math.pi * speed / (7 + 3 * run)) % (2 * math.pi)
+	local action = rig.action
+	local progress = 0
+	if action then
+		progress = (clock - rig.actionAt) / rig.duration
+		if progress >= 1 then
+			rig.action = nil
+			action = nil
 		end
 	end
-	if blocking[character] then
-		return raise(85, 55)
+	local guard = blocking[character] == true
+	if player ~= Players.LocalPlayer then
+		guard = player:GetAttribute("Blocking") == true
 	end
-	return nil
+	local target = Poses.sample({
+		clock = clock,
+		phase = rig.phase,
+		speed = speed,
+		airborne = rig.airborne,
+		vertical = vertical,
+		landed = if rig.landedAt then clock - rig.landedAt else nil,
+		action = action,
+		progress = progress,
+		blocking = guard,
+		downed = if rig.downedAt then clock - rig.downedAt else nil,
+		risen = if rig.risenAt then clock - rig.risenAt else nil,
+	})
+	-- transições suaves; nos golpes, quase sem atraso
+	local alpha = 1 - math.exp(-(if action then 34 else 14) * dt)
+	for key, goal in target do
+		local current = rig.pose[key] or goal
+		local delta = goal - current
+		if key == "root" then
+			-- uma volta inteira do redemoinho termina onde começou
+			delta = Vector3.new(delta.X, (delta.Y + 180) % 360 - 180, delta.Z)
+		end
+		rig.pose[key] = current + delta * alpha
+	end
+	for motor, info in rig.motors do
+		motor.Transform = Poses.transform(rig.pose, info.key, info.rest)
+	end
+	-- o cachecol voa para trás conforme a velocidade
+	local lift = math.min(62, speed * 2.8) + (if rig.airborne then math.clamp(-vertical, -8, 30) else 0)
+	for index, scarf in rig.scarves do
+		local flutter = math.sin(clock * (2.6 + speed * 0.35) + index * 1.9) * (3 + speed * 0.25)
+		local angle = -math.rad(math.clamp(4 + lift + flutter, -3, 80))
+		scarf.joint.C0 = scarf.base * CFrame.new(0, scarf.half, 0) * CFrame.Angles(angle, 0, 0) * CFrame.new(0, -scarf.half, 0)
+	end
 end
 
 local function approach(motor: Motor6D, goal: number, dt: number): number
@@ -2426,19 +2573,19 @@ end
 
 function AnimationController.start()
 	RunService.Stepped:Connect(function(_time: number, dt: number)
+		local clock = os.clock()
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
 			if character then
-				local transform = pose(character)
-				if transform then
-					local motor = shoulder(character)
-					if motor then
-						motor.Transform = transform
-					end
-				end
+				animatePlayer(player, character, dt, clock)
 			end
 		end
-		local clock = os.clock()
+		for character in rigs do
+			if not character.Parent then
+				rigs[character] = nil
+				blocking[character] = nil
+			end
+		end
 		for _, model in CollectionService:GetTagged("EclipseEnemy") do
 			animateEnemy(model :: Model, dt, clock)
 		end
@@ -2451,20 +2598,14 @@ function AnimationController.start()
 			end
 		end
 	end)
-	Players.PlayerRemoving:Connect(function(player: Player)
-		if player.Character then
-			swings[player.Character] = nil
-			blocking[player.Character] = nil
-		end
-	end)
 end
 
 return AnimationController
 ```
 
-5. **Dependências:** (nada)
-6. **Como testar:** Atacar em combo, bloquear e olhar os inimigos se movendo.
-7. **Resultado esperado:** Animações feitas em código (sem upload): golpes, guarda, braços que avisam, gosma que salta.
+5. **Dependências:** Logic (Poses, ItemMath)
+6. **Como testar:** Ficar parado, andar, correr, pular, atacar em combo, usar as habilidades, esquivar, bloquear, apanhar, cair e ser levantado; olhar os inimigos se movendo.
+7. **Resultado esperado:** Animações feitas em código (sem upload) para todos os jogadores: cada um é animado na tela de quem olha.
 
 ---
 
@@ -2772,7 +2913,7 @@ local function skill(data: { [string]: any })
 	local position: Vector3 = data.position
 	local mine = data.userId == Players.LocalPlayer.UserId
 	if not mine then
-		AnimationController.swing(characterOf(data.userId), 3)
+		AnimationController.act(characterOf(data.userId), data.skill)
 	end
 	EffectsController.sound("skill")
 	if data.skill == "redemoinho" then
@@ -2864,7 +3005,7 @@ function EffectsController.handle(data: { [string]: any })
 		local character = characterOf(data.userId)
 		if character then
 			if not mine then
-				AnimationController.swing(character, data.combo)
+				AnimationController.swing(character, data.combo, data.kind)
 			end
 			local weapon = ItemConfig.Weapons[data.kind]
 			if weapon and weapon.ranged then
@@ -2878,6 +3019,8 @@ function EffectsController.handle(data: { [string]: any })
 		hit(data)
 	elseif kind == "playerHit" then
 		local position: Vector3 = data.position
+		local reaction = { parry = "aparar", block = "recuo", guardbreak = "quebra" }
+		AnimationController.act(characterOf(data.userId), reaction[data.outcome] or "dano")
 		if data.outcome == "parry" then
 			EffectsController.number(position, "APAROU!", Theme.energy, 26)
 			burst(position, Theme.energy, 10)
@@ -2927,6 +3070,9 @@ function EffectsController.handle(data: { [string]: any })
 		end
 		EffectsController.sound("good")
 	elseif kind == "dash" then
+		if not mine then
+			AnimationController.act(characterOf(data.userId), "esquiva")
+		end
 		local ghost = part(v(2, 4, 1), CFrame.new(data.position), rgb(170, 220, 255), 0.55, 0.35)
 		fade(ghost, 0.3)
 	end

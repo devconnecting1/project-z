@@ -284,4 +284,50 @@ return function(test)
 			end
 		end
 	end)
+
+	test("poses: toda ação fica inteira do começo ao fim e os golpes seguem a arma", function()
+		local Poses = engine.require(Logic.Poses)
+		local joints = 0
+		local seen = {}
+		for _, key in Poses.Motors do
+			if not seen[key] then
+				seen[key] = true
+				joints += 1
+			end
+		end
+		assert(joints == 15, "juntas: " .. joints)
+		local function check(input, what)
+			local pose = Poses.sample(input)
+			for key in seen do
+				local value = pose[key]
+				assert(value and value.X == value.X and math.abs(value.X) < 400, what .. ": " .. key)
+			end
+			assert(pose.offset and math.abs(pose.offset.Y) < 2, what .. ": corpo fora do lugar")
+		end
+		local input = { clock = 3, phase = 1, speed = 0, airborne = false, vertical = 0, blocking = false }
+		check(input, "parado")
+		for name in Poses.Durations do
+			for _, progress in { 0, 0.3, 0.55, 1 } do
+				input.action, input.progress = name, progress
+				check(input, name)
+				input.speed = 20
+				check(input, name .. " correndo")
+				input.speed = 0
+			end
+		end
+		input.action = nil
+		input.airborne, input.vertical = true, 30
+		check(input, "pulo")
+		input.vertical = -30
+		check(input, "queda")
+		input.airborne, input.downed = false, 2
+		check(input, "caído")
+		for _, kind in ItemConfig.WeaponOrder do
+			for combo = 1, 3 do
+				local name = Poses.forSwing(kind, combo)
+				assert(Poses.Durations[name], kind .. " sem pose: " .. name)
+			end
+		end
+		assert(Poses.forSwing("espada", 3) == "golpe3" and Poses.forSwing("arco", 1) == "tiro")
+	end)
 end

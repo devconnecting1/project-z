@@ -193,7 +193,7 @@ local function capture(engine, name, options)
 		table.insert(scene.billboards, node)
 	end
 	for _, item in engine.workspace:GetDescendants() do
-		if item:IsA("BillboardGui") then
+		if item:IsA("BillboardGui") and not options.noPlates then
 			billboard(item)
 		end
 	end
@@ -311,6 +311,61 @@ do
 	end
 	portrait("samurai", v(4.5, 2, -10.5), "Rônin da Candeia (de frente)")
 	portrait("samurai_costas", v(-5, 4, 10), "Rônin da Candeia (de costas)")
+
+	-- as poses principais: a mesma conta do jogo, aplicada junta a junta como o Roblox faria
+	local Poses = engine.require(engine.shared.Logic.Poses)
+	local character = player.Character
+	local chain = {
+		{ "LowerTorso", "Root" },
+		{ "UpperTorso", "Waist" },
+		{ "Head", "Neck" },
+	}
+	for _, side in { "Right", "Left" } do
+		for _, pair in
+			{
+				{ "UpperArm", "Shoulder" },
+				{ "LowerArm", "Elbow" },
+				{ "Hand", "Wrist" },
+				{ "UpperLeg", "Hip" },
+				{ "LowerLeg", "Knee" },
+				{ "Foot", "Ankle" },
+			}
+		do
+			table.insert(chain, { side .. pair[1], side .. pair[2] })
+		end
+	end
+	local function posed(name, title, input, lift)
+		local pose = Poses.sample(input)
+		for _, pair in chain do
+			local part = character[pair[1]]
+			local motor = part[pair[2]]
+			motor.Transform = Poses.transform(pose, Poses.Motors[pair[2]], CFrame.new())
+			part.CFrame = motor.Part0.CFrame * motor.C0 * motor.Transform * motor.C1:Inverse()
+		end
+		camera.FieldOfView = 38
+		camera.CFrame = CFrame.lookAt(root.CFrame:PointToWorldSpace(v(8, 2.2, -9)), root.Position + v(0, -0.4 + (lift or 0), 0))
+		camera.Focus = root.CFrame
+		shot(world, name, { title = title, clean = true, noPlates = true })
+	end
+	local function state(extra)
+		local input = { clock = 1, phase = 1.2, speed = 0, airborne = false, vertical = 0, blocking = false }
+		for key, value in extra do
+			input[key] = value
+		end
+		return input
+	end
+	posed("pose_01", "parado", state({}))
+	posed("pose_02", "andando", state({ speed = 16 }))
+	posed("pose_03", "correndo", state({ speed = 23, phase = 1.5 }))
+	posed("pose_04", "pulando", state({ airborne = true, vertical = 30 }))
+	posed("pose_05", "golpe 1", state({ action = "golpe1", progress = 0.2 }))
+	posed("pose_06", "golpe 2", state({ action = "golpe2", progress = 0.46 }))
+	posed("pose_07", "golpe final (no alto)", state({ action = "golpe3", progress = 0.34 }))
+	posed("pose_08", "golpe final (descendo)", state({ action = "golpe3", progress = 0.52 }))
+	posed("pose_09", "esquiva", state({ action = "esquiva", progress = 0.3 }))
+	posed("pose_10", "guarda", state({ blocking = true }))
+	posed("pose_11", "apanhando", state({ action = "dano", progress = 0.28 }))
+	posed("pose_12", "caído", state({ downed = 2 }))
 end
 
 -- 1. vila e painéis no computador
