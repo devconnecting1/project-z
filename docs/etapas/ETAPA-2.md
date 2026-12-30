@@ -3063,7 +3063,7 @@ function HudController.start()
 
 	-- moedas, no alto à esquerda (abaixo da barra do Roblox)
 	local purse = Widgets.panel({
-		Position = UDim2.fromOffset(12, 62),
+		Position = UDim2.fromOffset(12, 8),
 		Size = UDim2.fromOffset(190, 34),
 		BackgroundTransparency = 0.15,
 		Parent = root,
@@ -3097,7 +3097,7 @@ function HudController.start()
 
 	objectiveLabel = Widgets.label("", 17, Theme.cream, Theme.body, {
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 62),
+		Position = UDim2.new(0.5, 0, 0, 8),
 		Size = UDim2.fromOffset(420, 24),
 		TextStrokeTransparency = 0.3,
 		Visible = false,
@@ -3106,7 +3106,7 @@ function HudController.start()
 	bossFrame = Widgets.frame({
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, 90),
+		Position = UDim2.new(0.5, 0, 0, 36),
 		Size = UDim2.fromOffset(460, 40),
 		Visible = false,
 		Parent = root,
@@ -3138,7 +3138,7 @@ function HudController.start()
 	toastList = Widgets.frame({
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0, 0),
-		Position = UDim2.fromOffset(12, 104),
+		Position = UDim2.fromOffset(12, 50),
 		Size = UDim2.fromOffset(280, 180),
 		Parent = root,
 	})
@@ -3805,7 +3805,7 @@ function TouchController.start()
 
 	local bag = button(layer, "mochila", 54, 42, 0, Theme.gold)
 	bag.AnchorPoint = Vector2.new(1, 0)
-	bag.Position = UDim2.new(1, -14, 0, 62)
+	bag.Position = UDim2.new(1, -14, 0, 6) -- acima do escudo
 	bag.Activated:Connect(PanelController.toggleCharacter)
 
 	UserInputService.InputEnded:Connect(function(input: InputObject)

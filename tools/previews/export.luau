@@ -315,7 +315,7 @@ do
 	local center = run.built.centers.bosque
 	state.invulnerableUntil = engine.now + 30
 	move(player, center + v(0, 3, 12), center)
-	engine.run(2.2)
+	engine.run(4) -- espera o nome da masmorra sair da tela
 	world.Actions.attack()
 	engine.run(0.12)
 	shot(world, "masmorra", { title = "Primeira sala de combate" })
@@ -344,12 +344,13 @@ do
 	-- direto para a sala do chefe
 	local boss = run.built.centers.raiz
 	state.invulnerableUntil = engine.now + 60
-	move(player, boss + v(0, 3, 18), boss)
-	engine.run(1)
+	move(player, boss + v(0, 3, 14), boss)
+	zoom(world, 5)
+	engine.run(4) -- o nome do chefe sai da tela
 	engine.run(20, function()
 		for _, enemy in world.EnemyService.list(zone) do
 			if enemy.def.boss then
-				move(player, enemy.root.Position + v(0, 1, 16), enemy.root.Position)
+				move(player, enemy.root.Position + v(0, 1, 11), enemy.root.Position)
 				return enemy.state == "windup"
 			end
 		end
