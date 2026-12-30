@@ -521,6 +521,8 @@ return function(test)
 		assert(lowest < -0.3 and highest > 0.3, "as pernas não andam: " .. lowest .. " " .. highest)
 		engine.run(0.6)
 
+		-- na vila o servidor levanta na hora: o teste cai fora dela
+		liaState.zone = "treino"
 		duo.PlayerService.down(liaState)
 		engine.run(1.4)
 		local hips = motor("LowerTorso", "Root").Transform.Position.Y
@@ -531,6 +533,7 @@ return function(test)
 		hips = motor("LowerTorso", "Root").Transform.Position.Y
 		assert(hips > -0.3, "não levantou: " .. hips)
 		assert(character:FindFirstChildOfClass("Humanoid").JumpPower == 50, "não voltou a pular")
+		liaState.zone = "hub"
 		local tail = 0
 		for _, part in character.Visual:GetChildren() do
 			if part:GetAttribute("Balanca") then
