@@ -285,47 +285,29 @@ local function quests(data: { quests: { any } })
 			Size = UDim2.new(1, -32, 0, 102),
 			Parent = panel,
 		})
-		Widgets.label(
-			quest.name,
-			18,
-			Theme.cream,
-			Theme.title,
-			{
-				Position = UDim2.fromOffset(12, 6),
-				Size = UDim2.new(1, -24, 0, 24),
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Parent = box,
-			}
-		)
-		Widgets.label(
-			quest.desc .. " (" .. quest.progress .. "/" .. quest.count .. ")",
-			14,
-			Theme.muted,
-			Theme.body,
-			{
-				Position = UDim2.fromOffset(12, 30),
-				Size = UDim2.new(1, -24, 0, 22),
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Parent = box,
-			}
-		)
+		Widgets.label(quest.name, 18, Theme.cream, Theme.title, {
+			Position = UDim2.fromOffset(12, 6),
+			Size = UDim2.new(1, -24, 0, 24),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = box,
+		})
+		Widgets.label(quest.desc .. " (" .. quest.progress .. "/" .. quest.count .. ")", 14, Theme.muted, Theme.body, {
+			Position = UDim2.fromOffset(12, 30),
+			Size = UDim2.new(1, -24, 0, 22),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = box,
+		})
 		local reward = quest.gold
 			.. " de ouro · "
 			.. quest.xp
 			.. " XP"
 			.. (if quest.crystals > 0 then " · " .. quest.crystals .. " cristais" else "")
-		Widgets.label(
-			reward,
-			14,
-			Theme.gold,
-			Theme.body,
-			{
-				Position = UDim2.fromOffset(12, 66),
-				Size = UDim2.new(1, -160, 0, 24),
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Parent = box,
-			}
-		)
+		Widgets.label(reward, 14, Theme.gold, Theme.body, {
+			Position = UDim2.fromOffset(12, 66),
+			Size = UDim2.new(1, -160, 0, 24),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = box,
+		})
 		if quest.claimed then
 			Widgets.label(
 				"Recebida",

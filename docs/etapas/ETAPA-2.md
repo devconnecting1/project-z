@@ -3073,18 +3073,12 @@ function HudController.start()
 		Parent = purse,
 	})
 	PixelIcon.draw(coin, "moeda", 1)
-	goldLabel = Widgets.label(
-		"0",
-		16,
-		Theme.cream,
-		Theme.bold,
-		{
-			Position = UDim2.fromOffset(36, 0),
-			Size = UDim2.fromOffset(62, 34),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Parent = purse,
-		}
-	)
+	goldLabel = Widgets.label("0", 16, Theme.cream, Theme.bold, {
+		Position = UDim2.fromOffset(36, 0),
+		Size = UDim2.fromOffset(62, 34),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = purse,
+	})
 	local gem = Widgets.frame({
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(104, 4),
@@ -3092,18 +3086,12 @@ function HudController.start()
 		Parent = purse,
 	})
 	PixelIcon.draw(gem, "cristal", 1)
-	crystalLabel = Widgets.label(
-		"0",
-		16,
-		Theme.cream,
-		Theme.bold,
-		{
-			Position = UDim2.fromOffset(134, 0),
-			Size = UDim2.fromOffset(52, 34),
-			TextXAlignment = Enum.TextXAlignment.Left,
-			Parent = purse,
-		}
-	)
+	crystalLabel = Widgets.label("0", 16, Theme.cream, Theme.bold, {
+		Position = UDim2.fromOffset(134, 0),
+		Size = UDim2.fromOffset(52, 34),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = purse,
+	})
 
 	objectiveLabel = Widgets.label("", 17, Theme.cream, Theme.body, {
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -3163,18 +3151,12 @@ function HudController.start()
 		Visible = false,
 		Parent = gui,
 	})
-	downedLabel = Widgets.label(
-		"",
-		24,
-		Theme.cream,
-		Theme.title,
-		{
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.42),
-			Size = UDim2.new(0.9, 0, 0, 80),
-			Parent = downedFrame,
-		}
-	)
+	downedLabel = Widgets.label("", 24, Theme.cream, Theme.title, {
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.42),
+		Size = UDim2.new(0.9, 0, 0, 80),
+		Parent = downedFrame,
+	})
 
 	if not HudController.touchOnly() then
 		skillBar(root)
@@ -3603,47 +3585,29 @@ local function quests(data: { quests: { any } })
 			Size = UDim2.new(1, -32, 0, 102),
 			Parent = panel,
 		})
-		Widgets.label(
-			quest.name,
-			18,
-			Theme.cream,
-			Theme.title,
-			{
-				Position = UDim2.fromOffset(12, 6),
-				Size = UDim2.new(1, -24, 0, 24),
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Parent = box,
-			}
-		)
-		Widgets.label(
-			quest.desc .. " (" .. quest.progress .. "/" .. quest.count .. ")",
-			14,
-			Theme.muted,
-			Theme.body,
-			{
-				Position = UDim2.fromOffset(12, 30),
-				Size = UDim2.new(1, -24, 0, 22),
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Parent = box,
-			}
-		)
+		Widgets.label(quest.name, 18, Theme.cream, Theme.title, {
+			Position = UDim2.fromOffset(12, 6),
+			Size = UDim2.new(1, -24, 0, 24),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = box,
+		})
+		Widgets.label(quest.desc .. " (" .. quest.progress .. "/" .. quest.count .. ")", 14, Theme.muted, Theme.body, {
+			Position = UDim2.fromOffset(12, 30),
+			Size = UDim2.new(1, -24, 0, 22),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = box,
+		})
 		local reward = quest.gold
 			.. " de ouro · "
 			.. quest.xp
 			.. " XP"
 			.. (if quest.crystals > 0 then " · " .. quest.crystals .. " cristais" else "")
-		Widgets.label(
-			reward,
-			14,
-			Theme.gold,
-			Theme.body,
-			{
-				Position = UDim2.fromOffset(12, 66),
-				Size = UDim2.new(1, -160, 0, 24),
-				TextXAlignment = Enum.TextXAlignment.Left,
-				Parent = box,
-			}
-		)
+		Widgets.label(reward, 14, Theme.gold, Theme.body, {
+			Position = UDim2.fromOffset(12, 66),
+			Size = UDim2.new(1, -160, 0, 24),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = box,
+		})
 		if quest.claimed then
 			Widgets.label(
 				"Recebida",
