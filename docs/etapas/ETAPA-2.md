@@ -619,7 +619,7 @@ return Dummy
 @tipo Script
 @local ServerScriptService > Server > Main
 @etapa 2
-@depende Shared.Net, World.HubBuilder, Services (Data, Player, Enemy, Combat, Inventory, Talent, Dungeon, Hub)
+@depende Shared.Net, World.HubBuilder, Services (Data, Player, Enemy, Combat, Inventory, Talent, Party, Dungeon, Hub)
 @testar Apertar Play no Studio (ou entrar no jogo publicado).
 @esperado A vila é montada, os remotes aparecem e nenhum erro vermelho na saída.
 ]]
@@ -636,6 +636,7 @@ local DungeonService = require(Server.Services.DungeonService)
 local HubService = require(Server.Services.HubService)
 local InventoryService = require(Server.Services.InventoryService)
 local TalentService = require(Server.Services.TalentService)
+local PartyService = require(Server.Services.PartyService)
 local DataService = require(Server.Services.DataService)
 
 local remotes = Net.create()
@@ -647,6 +648,7 @@ PlayerService.init(remotes, hub.spawn)
 CombatService.init(remotes)
 InventoryService.init(remotes)
 TalentService.init(remotes)
+PartyService.init(remotes)
 DungeonService.init(remotes, hub.portals)
 HubService.init(remotes, hub)
 
@@ -657,7 +659,7 @@ RunService.Heartbeat:Connect(function(dt: number)
 end)
 ```
 
-5. **Dependências:** Shared.Net, World.HubBuilder, Services (Data, Player, Enemy, Combat, Inventory, Talent, Dungeon, Hub)
+5. **Dependências:** Shared.Net, World.HubBuilder, Services (Data, Player, Enemy, Combat, Inventory, Talent, Party, Dungeon, Hub)
 6. **Como testar:** Apertar Play no Studio (ou entrar no jogo publicado).
 7. **Resultado esperado:** A vila é montada, os remotes aparecem e nenhum erro vermelho na saída.
 
@@ -2987,6 +2989,9 @@ local objectiveLabel: TextLabel
 local bannerLabel: TextLabel
 local toastList: Frame
 local portalLabel: TextLabel
+local allyList: Frame
+local allyRows: { [number]: { frame: Frame, bar: Widgets.Bar } } = {}
+local allyClock = 0
 local damageFlash: Frame
 local downedFrame: Frame
 local downedLabel: TextLabel
@@ -3022,6 +3027,51 @@ local function refresh()
 	goldLabel.Text = tostring(attr("Gold"))
 	crystalLabel.Text = tostring(attr("Crystals"))
 	downedFrame.Visible = player:GetAttribute("Downed") == true
+end
+
+-- quem é do grupo, ou está na mesma masmorra, aparece com a barra de vida
+local function updateAllies()
+	local party = attr("Party")
+	local zone = player:GetAttribute("Zone")
+	local seen: { [number]: boolean } = {}
+	for _, other in Players:GetPlayers() do
+		local grouped = party ~= 0 and other:GetAttribute("Party") == party
+		local together = zone ~= "hub" and other:GetAttribute("Zone") == zone
+		if other ~= player and (grouped or together) then
+			local id = other.UserId
+			seen[id] = true
+			local row = allyRows[id]
+			if not row then
+				local frame = Widgets.frame({
+					Name = "Aliado_" .. id,
+					BackgroundTransparency = 1,
+					Size = UDim2.new(1, 0, 0, 30),
+					Parent = allyList,
+				})
+				Widgets.label(other.DisplayName, 13, Theme.cream, Theme.bold, {
+					Size = UDim2.new(1, 0, 0, 16),
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextStrokeTransparency = 0.4,
+					Parent = frame,
+				})
+				local bar =
+					Widgets.bar(Theme.hp, { Size = UDim2.new(1, 0, 0, 10), Position = UDim2.fromOffset(0, 18), Parent = frame })
+				row = { frame = frame, bar = bar }
+				allyRows[id] = row
+			end
+			local shown = row :: { frame: Frame, bar: Widgets.Bar }
+			local hp, maxHp = other:GetAttribute("HP"), other:GetAttribute("MaxHP")
+			if type(hp) == "number" and type(maxHp) == "number" then
+				shown.bar.set(hp / math.max(1, maxHp), "")
+			end
+		end
+	end
+	for id, row in allyRows do
+		if not seen[id] then
+			row.frame:Destroy()
+			allyRows[id] = nil
+		end
+	end
 end
 
 function HudController.flash()
@@ -3279,6 +3329,17 @@ function HudController.start()
 	toastLayout.Padding = UDim.new(0, 6)
 	toastLayout.Parent = toastList
 
+	allyList = Widgets.frame({
+		Name = "Grupo",
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(12, 240),
+		Size = UDim2.fromOffset(150, 140),
+		Parent = root,
+	})
+	local allyLayout = Instance.new("UIListLayout")
+	allyLayout.Padding = UDim.new(0, 4)
+	allyLayout.Parent = allyList
+
 	downedFrame = Widgets.frame({
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.fromRGB(70, 10, 20),
@@ -3327,7 +3388,12 @@ function HudController.start()
 		task.spawn(addEnemyBar, instance)
 	end
 
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt: number)
+		allyClock += dt
+		if allyClock >= 0.2 then
+			allyClock = 0
+			updateAllies()
+		end
 		local now = workspace:GetServerTimeNow()
 		for _, item in cooldowns do
 			item.update(attr(item.ready) - now, item.total())
@@ -3470,6 +3536,7 @@ local token = 0
 local selected = 0
 local waitingBag = false
 local waitingTalents = false
+local waitingParty = false
 
 local function viewport(): Vector2
 	local camera = workspace.CurrentCamera
@@ -3693,15 +3760,23 @@ local function character()
 		button.Text = label .. ": " .. (if settings[key] then "ligado" else "desligado")
 	end
 	local points = number("TalentPoints")
-	Widgets.button(if points > 0 then "Talentos (" .. points .. " para gastar)" else "Talentos", {
+	Widgets.button(if points > 0 then "Talentos (" .. points .. ")" else "Talentos", {
 		Position = UDim2.fromOffset(40, 228),
-		Size = UDim2.new(1, -80, 0, 44),
+		Size = UDim2.fromOffset(174, 44),
 		BackgroundColor3 = if points > 0 then Theme.purple else Theme.raised,
 		Parent = panel,
 	}, function()
 		waitingTalents = true
 		remotes.Ui:FireServer("talents")
 	end)
+	Widgets.button(
+		"Grupo",
+		{ Position = UDim2.fromOffset(226, 228), Size = UDim2.fromOffset(174, 44), Parent = panel },
+		function()
+			waitingParty = true
+			remotes.Ui:FireServer("party")
+		end
+	)
 	toggle("Som", "sound", 282)
 	toggle("Tremor da câmera", "shake", 330)
 	if player:GetAttribute("Zone") ~= "hub" then
@@ -4012,8 +4087,112 @@ local function renderTalents(data: Tree)
 	end
 end
 
+-- grupo ---------------------------------------------------------------------
+type PartyData = {
+	members: { { userId: number, name: string, leader: boolean } },
+	others: { { userId: number, name: string, free: boolean } },
+	canInvite: boolean,
+}
+
+local function renderParty(data: PartyData)
+	local panel = open("party", 440, 470, "Grupo", true)
+	local y = 56
+	local function line(value: string, color: Color3): TextLabel
+		return Widgets.label(value, 16, color, Theme.body, {
+			Position = UDim2.fromOffset(20, y),
+			Size = UDim2.fromOffset(260, 34),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = panel,
+		})
+	end
+	if #data.members == 0 then
+		line("Você está sozinho.", Theme.muted)
+		y += 36
+	end
+	for _, member in data.members do
+		line(member.name .. (if member.leader then " · líder" else ""), if member.leader then Theme.gold else Theme.cream)
+		y += 36
+	end
+	if #data.members > 0 then
+		Widgets.button(
+			"Sair do grupo",
+			{ Position = UDim2.fromOffset(270, y), Size = UDim2.fromOffset(150, 32), TextSize = 15, Parent = panel },
+			function()
+				remotes.Ui:FireServer("leaveParty")
+			end
+		)
+		y += 40
+	end
+	text(panel, "Na vila agora", y + 6, 22, Theme.gold, 16)
+	y += 34
+	if #data.others == 0 then
+		line("Ninguém mais por aqui.", Theme.muted)
+	end
+	for _, other in data.others do
+		if y > 380 then
+			break
+		end
+		line(other.name, Theme.cream)
+		if other.free and data.canInvite then
+			local invite = Widgets.button(
+				"Convidar",
+				{ Position = UDim2.fromOffset(300, y), Size = UDim2.fromOffset(120, 32), TextSize = 15, Parent = panel },
+				function()
+					remotes.Ui:FireServer("invite", other.userId)
+				end
+			)
+			invite.Name = "Convidar_" .. other.userId
+		end
+		y += 36
+	end
+	text(panel, "O líder no círculo do portal leva o grupo todo.", 428, 28, Theme.muted, 14)
+end
+
+-- um aviso à parte: não fecha o que estiver aberto
+local function showInvite(data: { from: number, name: string, seconds: number })
+	local old = gui:FindFirstChild("Convite")
+	if old then
+		old:Destroy()
+	end
+	local popup = Widgets.panel({
+		Name = "Convite",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 70),
+		Size = UDim2.fromOffset(340, 104),
+		ZIndex = 20,
+		Parent = gui,
+	})
+	Widgets.label(data.name .. " te chamou para o grupo", 17, Theme.cream, Theme.title, {
+		Position = UDim2.fromOffset(10, 8),
+		Size = UDim2.new(1, -20, 0, 40),
+		ZIndex = 21,
+		Parent = popup,
+	})
+	local function answer(kind: string)
+		remotes.Ui:FireServer(kind, data.from)
+		popup:Destroy()
+	end
+	Widgets.button(
+		"Aceitar",
+		{ Position = UDim2.fromOffset(20, 56), Size = UDim2.fromOffset(140, 36), ZIndex = 21, Parent = popup },
+		function()
+			answer("accept")
+		end
+	)
+	Widgets.button(
+		"Recusar",
+		{ Position = UDim2.fromOffset(180, 56), Size = UDim2.fromOffset(140, 36), ZIndex = 21, Parent = popup },
+		function()
+			answer("decline")
+		end
+	)
+	task.delay(data.seconds, function()
+		popup:Destroy()
+	end)
+end
+
 function PanelController.toggleBag()
-	if currentName == "bag" or currentName == "character" or currentName == "talents" then
+	if currentName == "bag" or currentName == "character" or currentName == "talents" or currentName == "party" then
 		PanelController.close()
 	elseif currentName ~= "offer" and currentName ~= "summary" then
 		waitingBag = true
@@ -4136,13 +4315,26 @@ function PanelController.start(serverRemotes: Net.Remotes, shared: { sound: bool
 				waitingTalents = false
 				renderTalents(data)
 			end
+		elseif data.panel == "party" then
+			if waitingParty or currentName == "party" then
+				waitingParty = false
+				renderParty(data)
+			end
+		elseif data.panel == "invite" then
+			showInvite(data)
 		elseif data.panel == "quests" then
 			quests(data)
 		end
 	end)
 	-- mudou de zona (portal ou volta): fecha painéis da vila
 	player:GetAttributeChangedSignal("Zone"):Connect(function()
-		if currentName == "forge" or currentName == "quests" or currentName == "bag" or currentName == "talents" then
+		if
+			currentName == "forge"
+			or currentName == "quests"
+			or currentName == "bag"
+			or currentName == "talents"
+			or currentName == "party"
+		then
 			PanelController.close()
 		end
 	end)

@@ -1057,7 +1057,7 @@ return Slime
 @tipo ModuleScript
 @local ServerScriptService > Server > Services > DungeonService
 @etapa 3
-@depende PlayerService, EnemyService, World.DungeonBuilder, Logic (DungeonLayout, UpgradeRoller), Config (Dungeon, Upgrade)
+@depende PlayerService, PartyService, EnemyService, World.DungeonBuilder, Logic (DungeonLayout, UpgradeRoller), Config (Dungeon, Upgrade)
 @testar Ficar no círculo de um portal, limpar as salas, escolher bênçãos, derrotar a Mãe-Raiz.
 @esperado Grupo entra junto, portões fecham no combate, recompensa individual, volta para a vila no fim.
 ]]
@@ -1072,6 +1072,7 @@ local Geometry = require(Shared.Logic.Geometry)
 local RateLimiter = require(Shared.Logic.RateLimiter)
 local UpgradeRoller = require(Shared.Logic.UpgradeRoller)
 local PlayerService = require(script.Parent.PlayerService)
+local PartyService = require(script.Parent.PartyService)
 local EnemyService = require(script.Parent.EnemyService)
 local DungeonBuilder = require(script.Parent.Parent.World.DungeonBuilder)
 local InventoryService = require(script.Parent.InventoryService)
@@ -1551,6 +1552,29 @@ local function stepRun(run: Run, time: number)
 	end
 end
 
+local function withGroups(standing: { State }): { State }
+	local party: { State } = {}
+	local added: { [State]: boolean } = {}
+	local function add(state: State)
+		if not added[state] then
+			added[state] = true
+			table.insert(party, state)
+		end
+	end
+	for _, state in standing do
+		local group = PartyService.following(state)
+		if #group > 1 then
+			for _, member in group do
+				add(member)
+			end
+		end
+	end
+	for _, state in standing do
+		add(state)
+	end
+	return party
+end
+
 local function stepPortals(time: number)
 	for id, pad in portals do
 		local standing: { State } = {}
@@ -1563,6 +1587,8 @@ local function stepPortals(time: number)
 		table.sort(standing, function(a, b)
 			return a.player.UserId < b.player.UserId
 		end)
+		-- o líder no círculo leva o grupo inteiro; o grupo tem a preferência das vagas
+		standing = withGroups(standing)
 		if #standing == 0 then
 			countdown[id] = nil
 		else
@@ -1673,7 +1699,7 @@ end
 return DungeonService
 ```
 
-5. **Dependências:** PlayerService, EnemyService, World.DungeonBuilder, Logic (DungeonLayout, UpgradeRoller), Config (Dungeon, Upgrade)
+5. **Dependências:** PlayerService, PartyService, EnemyService, World.DungeonBuilder, Logic (DungeonLayout, UpgradeRoller), Config (Dungeon, Upgrade)
 6. **Como testar:** Ficar no círculo de um portal, limpar as salas, escolher bênçãos, derrotar a Mãe-Raiz.
 7. **Resultado esperado:** Grupo entra junto, portões fecham no combate, recompensa individual, volta para a vila no fim.
 

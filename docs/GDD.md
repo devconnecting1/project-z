@@ -82,6 +82,7 @@ Inventário, comparar, equipar, desmontar, aprimorar e encantar.
 - **XP e nível:** cada nível dá vida e dano.
 - **Ouro:** Mestre Bento afia a espada (+dano) na vila.
 - **Cristais de Eclipse:** caem dos chefes; guardados para aprimoramentos raros.
+- **Grupo:** até 4. Pela tela do personagem, convida quem está na vila. O líder no círculo do portal leva o grupo todo, e cada um vê a vida dos aliados.
 - **Missões:** com a Capitã Iara. Conquistas e recompensa diária vêm nas próximas etapas.
 - **Talentos:** um ponto por nível em três ramos (Força, Vigor e Agilidade). São 42 níveis de talento para no máximo 29 pontos, então é preciso escolher. Refazer custa ouro, na vila.
 - Valores e chances ficam em `src/shared/Config/`.

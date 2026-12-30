@@ -4,7 +4,7 @@
 @tipo Script
 @local ServerScriptService > Server > Main
 @etapa 2
-@depende Shared.Net, World.HubBuilder, Services (Data, Player, Enemy, Combat, Inventory, Talent, Dungeon, Hub)
+@depende Shared.Net, World.HubBuilder, Services (Data, Player, Enemy, Combat, Inventory, Talent, Party, Dungeon, Hub)
 @testar Apertar Play no Studio (ou entrar no jogo publicado).
 @esperado A vila é montada, os remotes aparecem e nenhum erro vermelho na saída.
 ]]
@@ -21,6 +21,7 @@ local DungeonService = require(Server.Services.DungeonService)
 local HubService = require(Server.Services.HubService)
 local InventoryService = require(Server.Services.InventoryService)
 local TalentService = require(Server.Services.TalentService)
+local PartyService = require(Server.Services.PartyService)
 local DataService = require(Server.Services.DataService)
 
 local remotes = Net.create()
@@ -32,6 +33,7 @@ PlayerService.init(remotes, hub.spawn)
 CombatService.init(remotes)
 InventoryService.init(remotes)
 TalentService.init(remotes)
+PartyService.init(remotes)
 DungeonService.init(remotes, hub.portals)
 HubService.init(remotes, hub)
 
