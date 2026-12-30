@@ -73,11 +73,28 @@ return function(test)
 	test("salvar: ida e volta, e dados estragados não entram", function()
 		local bag = Inventory.new()
 		bag.fragments = 12
-		local profile = { level = 4, xp = 10, gold = 77, crystals = 2, inventory = bag, quests = {}, talents = { fio = 2 } }
+		local profile = {
+			level = 4,
+			xp = 10,
+			gold = 77,
+			crystals = 2,
+			inventory = bag,
+			quests = {},
+			talents = { fio = 2 },
+			clears = { floresta = 2 },
+		}
 		local saved = SaveData.encode(profile)
 		local back = SaveData.decode(saved)
 		assert(back.gold == 77 and back.inventory.fragments == 12 and back.inventory.equipped.weapon == 1)
 		assert(back.talents.fio == 2, "talentos")
+		assert(back.clears.floresta == 2, "dificuldades vencidas")
+		saved.clears = { floresta = 99, lua = 3 }
+		assert(SaveData.decode(saved).clears.floresta == 3, "teto")
+		-- progresso de antes das três dificuldades: quem venceu o chefe começa no Médio
+		saved.clears, saved.quests = nil, { primeira_raiz = { progress = 1, claimed = true } }
+		assert(SaveData.decode(saved).clears.floresta == 1, "vitória antiga não contou")
+		saved.quests = nil
+		assert(SaveData.decode(saved).clears.floresta == 0)
 		saved.gold, saved.level = -5, 9999
 		table.insert(saved.items, { id = 2, kind = "canhao", slot = "weapon" })
 		table.insert(saved.items, { id = 1, kind = "anel", slot = "anel" })
@@ -114,13 +131,13 @@ return function(test)
 		local rand = sequence(7)
 		local seen = {}
 		for _ = 1, 600 do
-			local item = ItemRoller.roll("boss", "sombrio", 10, rand)
+			local item = ItemRoller.roll("boss", "dificil", 10, rand)
 			assert(item.rarity >= 2 and item.rarity <= #ItemConfig.Rarities, "chefe nunca dá comum")
 			assert(#item.affixes == ItemConfig.Rarities[item.rarity].affixes, "bônus")
 			assert((item.enchant ~= nil) == (item.rarity >= 5 and item.slot == "weapon"), "encanto")
 			assert(ItemMath.power(item) > 0, "sem atributo: " .. item.kind)
 			seen[item.kind] = true
-			local common = ItemRoller.roll("enemy", "normal", 1, rand)
+			local common = ItemRoller.roll("enemy", "facil", 1, rand)
 			assert(common.rarity <= 4, "inimigo comum não dá lendário")
 		end
 		for _, kind in ItemConfig.WeaponOrder do
@@ -134,13 +151,13 @@ return function(test)
 	test("mochila: equipar, desmontar, aprimorar, encantar e limite", function()
 		local rand = sequence(11)
 		local bag = Inventory.new()
-		local item = ItemRoller.roll("chest", "normal", 3, rand)
+		local item = ItemRoller.roll("chest", "facil", 3, rand)
 		assert(Inventory.add(bag, item) and item.id == 2)
 		assert(Inventory.dismantle(bag, 1) == nil, "a arma inicial fica")
 		assert(Inventory.equip(bag, item.id))
 		assert(Inventory.dismantle(bag, item.id) == nil, "equipado não desmonta")
 		assert(not Inventory.unequip(bag, "weapon"), "nunca sem arma")
-		local spare = ItemRoller.roll("chest", "normal", 3, rand)
+		local spare = ItemRoller.roll("chest", "facil", 3, rand)
 		Inventory.add(bag, spare)
 		if Inventory.isEquipped(bag, spare.id) == false then
 			local gained = Inventory.dismantle(bag, spare.id)
@@ -157,9 +174,9 @@ return function(test)
 		Inventory.enchant(bag, 1, 5, rand)
 		assert(Inventory.get(bag, 1).enchant ~= first, "troca de encanto")
 		while not Inventory.full(bag) do
-			Inventory.add(bag, ItemRoller.roll("enemy", "normal", 1, rand))
+			Inventory.add(bag, ItemRoller.roll("enemy", "facil", 1, rand))
 		end
-		assert(not Inventory.add(bag, ItemRoller.roll("enemy", "normal", 1, rand)), "limite")
+		assert(not Inventory.add(bag, ItemRoller.roll("enemy", "facil", 1, rand)), "limite")
 		assert(#bag.items == ItemConfig.Capacity)
 	end)
 

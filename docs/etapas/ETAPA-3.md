@@ -34,15 +34,46 @@ Gerado por `node tools/gen-docs.mjs`; não edite à mão.
 @local ReplicatedStorage > Shared > Config > DungeonConfig
 @etapa 3
 @depende (nada)
-@testar Entrar pelos dois portais e comparar Normal e Sombrio.
+@testar Entrar pelo portal Fácil, vencer e ver o Médio abrir; comparar o nível dos inimigos.
 @esperado Grupos de inimigos, armadilhas, baú, altar, reviver e dificuldades seguem estes valores.
 ]]
-export type Difficulty = { id: string, name: string, hp: number, damage: number, reward: number }
+export type Difficulty = {
+	id: string,
+	name: string,
+	tier: number, -- 1 a 3: só abre quem venceu a anterior
+	hp: number,
+	damage: number,
+	reward: number,
+	level: number, -- somado ao nível de cada inimigo
+	loot: number, -- peso extra de Raro para cima
+	itemLevel: number,
+}
 export type Spawn = { [string]: number }
 
 local difficulties: { [string]: Difficulty } = {
-	normal = { id = "normal", name = "Normal", hp = 1, damage = 1, reward = 1 },
-	sombrio = { id = "sombrio", name = "Sombrio", hp = 1.7, damage = 1.4, reward = 1.8 },
+	facil = { id = "facil", name = "Fácil", tier = 1, hp = 1, damage = 1, reward = 1, level = 0, loot = 1, itemLevel = 0 },
+	medio = {
+		id = "medio",
+		name = "Médio",
+		tier = 2,
+		hp = 1.45,
+		damage = 1.2,
+		reward = 1.4,
+		level = 6,
+		loot = 1.4,
+		itemLevel = 1,
+	},
+	dificil = {
+		id = "dificil",
+		name = "Difícil",
+		tier = 3,
+		hp = 2,
+		damage = 1.5,
+		reward = 2,
+		level = 12,
+		loot = 1.9,
+		itemLevel = 3,
+	},
 }
 
 local combatA: { Spawn } = {
@@ -59,6 +90,9 @@ local combatB: { Spawn } = {
 
 return {
 	Difficulties = difficulties,
+	Order = { "facil", "medio", "dificil" },
+	-- mundos com progresso salvo
+	Worlds = { "floresta" },
 	PartyHpPerExtra = 0.6,
 	PartyDamagePerExtra = 0.1,
 	MaxParty = 4,
@@ -79,7 +113,7 @@ return {
 ```
 
 5. **Dependências:** (nada)
-6. **Como testar:** Entrar pelos dois portais e comparar Normal e Sombrio.
+6. **Como testar:** Entrar pelo portal Fácil, vencer e ver o Médio abrir; comparar o nível dos inimigos.
 7. **Resultado esperado:** Grupos de inimigos, armadilhas, baú, altar, reviver e dificuldades seguem estes valores.
 
 ---
@@ -105,6 +139,7 @@ return {
 export type EnemyDef = {
 	id: string,
 	name: string,
+	level: number,
 	behavior: string,
 	hp: number,
 	damage: number,
@@ -130,6 +165,7 @@ local Enemies: { [string]: EnemyDef } = {
 	cipo = {
 		id = "cipo",
 		name = "Cipó-Vivo",
+		level = 1,
 		behavior = "melee",
 		hp = 46,
 		damage = 9,
@@ -145,6 +181,7 @@ local Enemies: { [string]: EnemyDef } = {
 	arqueiro = {
 		id = "arqueiro",
 		name = "Arqueiro Oco",
+		level = 2,
 		behavior = "archer",
 		hp = 34,
 		damage = 8,
@@ -162,6 +199,7 @@ local Enemies: { [string]: EnemyDef } = {
 	gosma = {
 		id = "gosma",
 		name = "Gosma de Breu",
+		level = 2,
 		behavior = "slime",
 		hp = 56,
 		damage = 11,
@@ -179,6 +217,7 @@ local Enemies: { [string]: EnemyDef } = {
 	gosminha = {
 		id = "gosminha",
 		name = "Gosminha",
+		level = 1,
 		behavior = "slime",
 		hp = 18,
 		damage = 6,
@@ -194,6 +233,7 @@ local Enemies: { [string]: EnemyDef } = {
 	cavaleiro = {
 		id = "cavaleiro",
 		name = "Cavaleiro Musgoso",
+		level = 4,
 		behavior = "knight",
 		hp = 340,
 		damage = 18,
@@ -210,6 +250,7 @@ local Enemies: { [string]: EnemyDef } = {
 	maeraiz = {
 		id = "maeraiz",
 		name = "Mãe-Raiz",
+		level = 6,
 		behavior = "rootmother",
 		hp = 1100,
 		damage = 20,
@@ -227,6 +268,7 @@ local Enemies: { [string]: EnemyDef } = {
 	espantalho = {
 		id = "espantalho",
 		name = "Espantalho de Treino",
+		level = 1,
 		behavior = "dummy",
 		hp = 1000000,
 		damage = 0,
@@ -243,6 +285,7 @@ local Enemies: { [string]: EnemyDef } = {
 	cipoal = {
 		id = "cipoal",
 		name = "Parede de Cipós",
+		level = 1,
 		behavior = "dummy",
 		hp = 40,
 		damage = 0,
@@ -878,7 +921,15 @@ local function sprout(enemy: any, api: any)
 	local ground = enemy.data.ground
 	for index, offset in { Vector3.new(-12, 0, 8), Vector3.new(12, 0, 8), Vector3.new(0, 0, 14) } do
 		local at = enemy.root.Position + offset
-		api.spawn("cipo", Vector3.new(at.X, ground, at.Z), enemy.zone, enemy.room, enemy.data.hpMult, enemy.data.damageMult)
+		api.spawn(
+			"cipo",
+			Vector3.new(at.X, ground, at.Z),
+			enemy.zone,
+			enemy.room,
+			enemy.data.hpMult,
+			enemy.data.damageMult,
+			enemy.data.levelBonus
+		)
 		if index == 1 then
 			api.message(enemy.zone, "A Mãe-Raiz chama os brotos!")
 		end
@@ -1196,11 +1247,21 @@ local function freeSlot(): number?
 	return nil
 end
 
+-- cada jogador abre as dificuldades na ordem, vencendo a anterior
+function DungeonService.unlocked(state: State, difficulty: DungeonConfig.Difficulty): boolean
+	return (state.clears.floresta or 0) >= difficulty.tier - 1
+end
+
 function DungeonService.start(party: { State }, difficultyId: string): boolean
 	local difficulty = DungeonConfig.Difficulties[difficultyId]
 	local slot = freeSlot()
 	if not difficulty or #party == 0 then
 		return false
+	end
+	for _, state in party do
+		if not DungeonService.unlocked(state, difficulty) then
+			return false
+		end
 	end
 	if not slot then
 		for _, state in party do
@@ -1359,6 +1420,16 @@ local function finish(run: Run, victory: boolean)
 		end
 		if victory then
 			give(run, state, math.floor(80 * run.difficulty.reward), math.floor(120 * run.difficulty.reward), 1)
+			local tier = run.difficulty.tier
+			if (state.clears.floresta or 0) < tier then
+				state.clears.floresta = tier
+				local following = DungeonConfig.Order[tier + 1]
+				if following then
+					local name = DungeonConfig.Difficulties[following].name
+					PlayerService.notify(state, name .. " liberado na Floresta Esquecida!", "toast", 5)
+				end
+				PlayerService.sync(state)
+			end
 		end
 	end
 	objective(run, if victory then "A Mãe-Raiz caiu!" else "A floresta venceu desta vez")
@@ -1414,7 +1485,8 @@ local function roomEnemies(run: Run, room: DungeonLayout.Room)
 	local hp = run.difficulty.hp * (1 + DungeonConfig.PartyHpPerExtra * (size - 1))
 	local damage = run.difficulty.damage * (1 + DungeonConfig.PartyDamagePerExtra * (size - 1))
 	for _, spawn in room.enemies do
-		EnemyService.spawn(spawn.kind, center + Vector3.new(spawn.x, 0, spawn.z), run.zone, room.id, hp, damage)
+		local at = center + Vector3.new(spawn.x, 0, spawn.z)
+		EnemyService.spawn(spawn.kind, at, run.zone, room.id, hp, damage, run.difficulty.level)
 	end
 end
 
@@ -1575,6 +1647,30 @@ local function withGroups(standing: { State }): { State }
 	return party
 end
 
+-- tira do círculo quem ainda não abriu a dificuldade; um grupo só entra se todos abriram
+local function onlyUnlocked(standing: { State }, difficulty: DungeonConfig.Difficulty): { State }
+	local blocked: { [number]: State } = {}
+	for _, state in standing do
+		if not DungeonService.unlocked(state, difficulty) then
+			blocked[PartyService.key(state)] = state
+		end
+	end
+	local previous = DungeonConfig.Difficulties[DungeonConfig.Order[difficulty.tier - 1] or ""]
+	local allowed: { State } = {}
+	for _, state in standing do
+		local locked = blocked[PartyService.key(state)]
+		if not locked then
+			table.insert(allowed, state)
+		elseif previous then
+			local who = if locked == state
+				then "Vença o " .. previous.name .. " para abrir o " .. difficulty.name
+				else locked.player.DisplayName .. " ainda não venceu o " .. previous.name
+			PlayerService.notify(state, who, "portal", 0.6)
+		end
+	end
+	return allowed
+end
+
 local function stepPortals(time: number)
 	for id, pad in portals do
 		local standing: { State } = {}
@@ -1589,6 +1685,7 @@ local function stepPortals(time: number)
 		end)
 		-- o líder no círculo leva o grupo inteiro; o grupo tem a preferência das vagas
 		standing = withGroups(standing)
+		standing = onlyUnlocked(standing, DungeonConfig.Difficulties[id])
 		if #standing == 0 then
 			countdown[id] = nil
 		else
@@ -1993,7 +2090,8 @@ function EnemyService.spawn(
 	zone: string,
 	room: string,
 	hpMult: number?,
-	damageMult: number?
+	damageMult: number?,
+	levelBonus: number?
 ): Enemy?
 	local def = EnemyConfig[kind]
 	assert(def, "inimigo desconhecido: " .. kind)
@@ -2024,13 +2122,19 @@ function EnemyService.spawn(
 		burnDps = 0,
 		nextBurnAt = 0,
 		burnSource = nil,
-		data = { ground = ground.Y, hpMult = hpMult or 1, damageMult = damageMult or 1 },
+		data = {
+			ground = ground.Y,
+			hpMult = hpMult or 1,
+			damageMult = damageMult or 1,
+			levelBonus = levelBonus or 0,
+		},
 	}
 	-- de frente para a entrada (+Z)
 	model:PivotTo(CFrame.new(ground + Vector3.new(0, height, 0)) * CFrame.Angles(0, math.pi, 0))
 	model:SetAttribute("Kind", kind)
 	model:SetAttribute("Zone", zone)
 	model:SetAttribute("DisplayName", def.name)
+	model:SetAttribute("Level", def.level + (levelBonus or 0))
 	model:SetAttribute("HP", hp)
 	model:SetAttribute("MaxHP", hp)
 	model:SetAttribute("State", "idle")
@@ -2071,7 +2175,8 @@ local function die(enemy: Enemy, source: Player?)
 				enemy.zone,
 				enemy.room,
 				enemy.data.hpMult,
-				enemy.data.damageMult
+				enemy.data.damageMult,
+				enemy.data.levelBonus
 			)
 			if child then
 				child.data.aggro = true

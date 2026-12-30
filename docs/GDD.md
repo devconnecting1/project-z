@@ -49,7 +49,7 @@ de cipós que se corta). Os grupos de inimigos, os obstáculos e o lado das sala
 Depois de cada combate e do minichefe: **1 de 3 bênçãos** (dano, vida, velocidade, fogo, roubo de vida, espinhos,
 recarga, sorte, foco, fôlego), válidas só naquela corrida.
 
-Dificuldades: **Normal** e **Sombrio** (inimigos mais fortes, recompensa 1,8×), cada uma com o seu portal.
+Dificuldades: **Fácil**, **Médio** e **Difícil**, cada uma com o seu portal. Médio e Difícil só abrem para quem venceu a anterior (num grupo, todos); os inimigos sobem de nível, ficam mais fortes e pagam mais.
 
 ## 6. Inimigos e chefes
 | Nome | Comportamento |
@@ -88,7 +88,7 @@ Inventário, comparar, equipar, desmontar, aprimorar e encantar.
 - Valores e chances ficam em `src/shared/Config/`.
 
 ## 10. Cidade (Vila Candeia)
-Portais (Normal e Sombrio), Capitã Iara (missões), Mestre Bento (ferreiro), bonecos de treino. Loja, painel de
+Portais (Fácil, Médio e Difícil), Capitã Iara (missões), Mestre Bento (ferreiro), bonecos de treino. Loja, painel de
 conquistas, rankings e vitrine de equipamentos entram quando os sistemas deles existirem: nada de botão sem função.
 
 ## 11. Multiplayer

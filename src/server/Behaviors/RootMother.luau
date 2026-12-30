@@ -21,7 +21,15 @@ local function sprout(enemy: any, api: any)
 	local ground = enemy.data.ground
 	for index, offset in { Vector3.new(-12, 0, 8), Vector3.new(12, 0, 8), Vector3.new(0, 0, 14) } do
 		local at = enemy.root.Position + offset
-		api.spawn("cipo", Vector3.new(at.X, ground, at.Z), enemy.zone, enemy.room, enemy.data.hpMult, enemy.data.damageMult)
+		api.spawn(
+			"cipo",
+			Vector3.new(at.X, ground, at.Z),
+			enemy.zone,
+			enemy.room,
+			enemy.data.hpMult,
+			enemy.data.damageMult,
+			enemy.data.levelBonus
+		)
 		if index == 1 then
 			api.message(enemy.zone, "A Mãe-Raiz chama os brotos!")
 		end

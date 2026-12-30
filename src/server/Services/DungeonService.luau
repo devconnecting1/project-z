@@ -143,11 +143,21 @@ local function freeSlot(): number?
 	return nil
 end
 
+-- cada jogador abre as dificuldades na ordem, vencendo a anterior
+function DungeonService.unlocked(state: State, difficulty: DungeonConfig.Difficulty): boolean
+	return (state.clears.floresta or 0) >= difficulty.tier - 1
+end
+
 function DungeonService.start(party: { State }, difficultyId: string): boolean
 	local difficulty = DungeonConfig.Difficulties[difficultyId]
 	local slot = freeSlot()
 	if not difficulty or #party == 0 then
 		return false
+	end
+	for _, state in party do
+		if not DungeonService.unlocked(state, difficulty) then
+			return false
+		end
 	end
 	if not slot then
 		for _, state in party do
@@ -306,6 +316,16 @@ local function finish(run: Run, victory: boolean)
 		end
 		if victory then
 			give(run, state, math.floor(80 * run.difficulty.reward), math.floor(120 * run.difficulty.reward), 1)
+			local tier = run.difficulty.tier
+			if (state.clears.floresta or 0) < tier then
+				state.clears.floresta = tier
+				local following = DungeonConfig.Order[tier + 1]
+				if following then
+					local name = DungeonConfig.Difficulties[following].name
+					PlayerService.notify(state, name .. " liberado na Floresta Esquecida!", "toast", 5)
+				end
+				PlayerService.sync(state)
+			end
 		end
 	end
 	objective(run, if victory then "A Mãe-Raiz caiu!" else "A floresta venceu desta vez")
@@ -361,7 +381,8 @@ local function roomEnemies(run: Run, room: DungeonLayout.Room)
 	local hp = run.difficulty.hp * (1 + DungeonConfig.PartyHpPerExtra * (size - 1))
 	local damage = run.difficulty.damage * (1 + DungeonConfig.PartyDamagePerExtra * (size - 1))
 	for _, spawn in room.enemies do
-		EnemyService.spawn(spawn.kind, center + Vector3.new(spawn.x, 0, spawn.z), run.zone, room.id, hp, damage)
+		local at = center + Vector3.new(spawn.x, 0, spawn.z)
+		EnemyService.spawn(spawn.kind, at, run.zone, room.id, hp, damage, run.difficulty.level)
 	end
 end
 
@@ -522,6 +543,30 @@ local function withGroups(standing: { State }): { State }
 	return party
 end
 
+-- tira do círculo quem ainda não abriu a dificuldade; um grupo só entra se todos abriram
+local function onlyUnlocked(standing: { State }, difficulty: DungeonConfig.Difficulty): { State }
+	local blocked: { [number]: State } = {}
+	for _, state in standing do
+		if not DungeonService.unlocked(state, difficulty) then
+			blocked[PartyService.key(state)] = state
+		end
+	end
+	local previous = DungeonConfig.Difficulties[DungeonConfig.Order[difficulty.tier - 1] or ""]
+	local allowed: { State } = {}
+	for _, state in standing do
+		local locked = blocked[PartyService.key(state)]
+		if not locked then
+			table.insert(allowed, state)
+		elseif previous then
+			local who = if locked == state
+				then "Vença o " .. previous.name .. " para abrir o " .. difficulty.name
+				else locked.player.DisplayName .. " ainda não venceu o " .. previous.name
+			PlayerService.notify(state, who, "portal", 0.6)
+		end
+	end
+	return allowed
+end
+
 local function stepPortals(time: number)
 	for id, pad in portals do
 		local standing: { State } = {}
@@ -536,6 +581,7 @@ local function stepPortals(time: number)
 		end)
 		-- o líder no círculo leva o grupo inteiro; o grupo tem a preferência das vagas
 		standing = withGroups(standing)
+		standing = onlyUnlocked(standing, DungeonConfig.Difficulties[id])
 		if #standing == 0 then
 			countdown[id] = nil
 		else

@@ -8,6 +8,7 @@
 @testar Abrir vários baús; testes da CI.
 @esperado Itens aleatórios com raridade pela origem; lendário ou melhor já vem encantado.
 ]]
+local DungeonConfig = require(script.Parent.Parent.Config.DungeonConfig)
 local ItemConfig = require(script.Parent.Parent.Config.ItemConfig)
 local ItemMath = require(script.Parent.ItemMath)
 
@@ -19,10 +20,9 @@ end
 
 local function rarity(source: string, difficulty: string, rand: () -> number): number
 	local weights: { number } = table.clone(ItemConfig.Drops[source].weights)
-	if difficulty == "sombrio" then
-		for index = 3, #weights do
-			weights[index] *= ItemConfig.SombrioBonus
-		end
+	local bonus = (DungeonConfig.Difficulties[difficulty] or DungeonConfig.Difficulties.facil).loot
+	for index = 3, #weights do
+		weights[index] *= bonus
 	end
 	local total = 0
 	for _, weight in weights do
@@ -71,7 +71,7 @@ function ItemRoller.roll(source: string, difficulty: string, level: number, rand
 		kind = kind,
 		slot = slot,
 		rarity = grade,
-		level = math.clamp(level + (if difficulty == "sombrio" then 2 else 0), 1, 30),
+		level = math.clamp(level + (DungeonConfig.Difficulties[difficulty] or DungeonConfig.Difficulties.facil).itemLevel, 1, 30),
 		plus = 0,
 		affixes = affixes,
 		enchant = enchant,

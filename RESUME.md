@@ -1,7 +1,7 @@
 # Onde o trabalho está
 
-**Branch base:** `eclipse-dungeon` (etapas 1 a 5 e 7, samurai Rônin e conserto da katana juntados). O dono publica; juntar e publicar só com o ok dele.
-**Trabalho atual:** animações em `eclipse/animacoes` (PR 164).
+**Branch base:** `eclipse-dungeon` (etapas 1 a 5 e 7, samurai Rônin, conserto da katana, animações e câmera normal de terceira pessoa juntados). O dono publica; juntar e publicar só com o ok dele.
+**Trabalho atual:** dificuldades e nível dos inimigos em `eclipse/dificuldades` (PR 166).
 
 ## Feito
 - Etapa 1: `docs/GDD.md`, `docs/ARQUITETURA.md`.
@@ -10,7 +10,7 @@
 - CI no PR, publicação pelo Publish to Roblox da `main` (`docs/PUBLICAR.md`), documentos por script (`docs/etapas/`).
 
 ## Falta
-- Ordem pedida pelo dono (30/12): 1) animações (feitas, falta mostrar o desenho e juntar); 2) nível dos inimigos à mostra e 3 dificuldades (Fácil, Médio, Difícil) no lugar de Normal/Sombrio, abertas por jogador e por mundo ao vencer a anterior, grupo só na que todos liberaram, progresso salvo vale; 3) botão "Equipar melhor" pelo atributo escolhido (padrão Poder, servidor equipa); 4) armaduras completas (um espaço "Armadura" no lugar de Elmo/Peitoral/Calças/Botas, itens salvos convertidos, nunca apagados) e armas com visual e atributos, paleta de 3 cores, Rônin primeiro e desenho antes das outras três (defesa, velocidade, dano). Chapéu do Rônin fica como está.
+- Ordem pedida pelo dono (30/12), o que falta: 1) juntar as 3 dificuldades (PR 166); 2) botão "Equipar melhor" pelo atributo escolhido para arma e para armadura (padrão Poder, anel e amuleto por Poder, lembra a escolha, respeita o nível, o servidor equipa); 3) armaduras completas (um espaço "Armadura" no lugar de Elmo/Peitoral/Calças/Botas, itens salvos convertidos, nunca apagados, dizer como) e armas com visual e atributos, paleta de 3 cores (principal, escuro, destaque), Rônin e a arma primeiro, desenho antes das outras três (defesa em aço, velocidade em verde escuro, dano em vinho). Chapéu do Rônin fica como está.
 - Desenho rotulado antes de pedir merge. Modelos voxel próprios, sem copiar outro jogo, sem itens pagos.
 - Mundo 2 (Minas) pausado em `eclipse/minas` (PR 162, correção de tipo enviada, falta conferir a CI).
 - Testar no Roblox (o dono publica) e ajustar o que o jogo de verdade mostrar.

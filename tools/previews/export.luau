@@ -371,6 +371,21 @@ do
 	posed("pose_12", "caído", state({ downed = 2 }))
 end
 
+-- os três portais, com o Difícil ainda trancado
+do
+	local world = boot()
+	local player, state = join(world, "Lia", 101)
+	state.clears.floresta = 1
+	world.PlayerService.sync(state)
+	move(player, v(0, 3, -44), v(0, 3, -62))
+	world.engine.run(2)
+	local camera = world.engine.workspace.CurrentCamera
+	camera.FieldOfView = 55
+	camera.CFrame = CFrame.lookAt(v(0, 18, -22), v(0, 7, -63))
+	camera.Focus = CFrame.new(0, 7, -63)
+	shot(world, "portais", { title = "Os três portais (Difícil ainda trancado)", clean = true })
+end
+
 -- 1. vila e painéis no computador
 do
 	local world = boot()
@@ -385,7 +400,7 @@ do
 	end
 	state.level = 9
 	for _ = 1, 14 do
-		world.InventoryService.give(state, world.ItemRoller.roll("boss", "normal", 9, rand))
+		world.InventoryService.give(state, world.ItemRoller.roll("boss", "facil", 9, rand))
 	end
 	world.PlayerService.sync(state)
 	world.engine.run(4)
@@ -470,7 +485,7 @@ do
 	state.level = 12
 	state.inventory.items[1].plus = 10
 	world.PlayerService.refreshGear(state)
-	move(player, v(-16, 3, -61))
+	move(player, v(-19, 3, -61))
 	engine.run(12, function()
 		return state.zone ~= "hub"
 	end, "o portal")

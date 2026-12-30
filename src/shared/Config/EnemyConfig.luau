@@ -11,6 +11,7 @@
 export type EnemyDef = {
 	id: string,
 	name: string,
+	level: number,
 	behavior: string,
 	hp: number,
 	damage: number,
@@ -36,6 +37,7 @@ local Enemies: { [string]: EnemyDef } = {
 	cipo = {
 		id = "cipo",
 		name = "Cipó-Vivo",
+		level = 1,
 		behavior = "melee",
 		hp = 46,
 		damage = 9,
@@ -51,6 +53,7 @@ local Enemies: { [string]: EnemyDef } = {
 	arqueiro = {
 		id = "arqueiro",
 		name = "Arqueiro Oco",
+		level = 2,
 		behavior = "archer",
 		hp = 34,
 		damage = 8,
@@ -68,6 +71,7 @@ local Enemies: { [string]: EnemyDef } = {
 	gosma = {
 		id = "gosma",
 		name = "Gosma de Breu",
+		level = 2,
 		behavior = "slime",
 		hp = 56,
 		damage = 11,
@@ -85,6 +89,7 @@ local Enemies: { [string]: EnemyDef } = {
 	gosminha = {
 		id = "gosminha",
 		name = "Gosminha",
+		level = 1,
 		behavior = "slime",
 		hp = 18,
 		damage = 6,
@@ -100,6 +105,7 @@ local Enemies: { [string]: EnemyDef } = {
 	cavaleiro = {
 		id = "cavaleiro",
 		name = "Cavaleiro Musgoso",
+		level = 4,
 		behavior = "knight",
 		hp = 340,
 		damage = 18,
@@ -116,6 +122,7 @@ local Enemies: { [string]: EnemyDef } = {
 	maeraiz = {
 		id = "maeraiz",
 		name = "Mãe-Raiz",
+		level = 6,
 		behavior = "rootmother",
 		hp = 1100,
 		damage = 20,
@@ -133,6 +140,7 @@ local Enemies: { [string]: EnemyDef } = {
 	espantalho = {
 		id = "espantalho",
 		name = "Espantalho de Treino",
+		level = 1,
 		behavior = "dummy",
 		hp = 1000000,
 		damage = 0,
@@ -149,6 +157,7 @@ local Enemies: { [string]: EnemyDef } = {
 	cipoal = {
 		id = "cipoal",
 		name = "Parede de Cipós",
+		level = 1,
 		behavior = "dummy",
 		hp = 40,
 		damage = 0,

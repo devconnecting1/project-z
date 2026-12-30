@@ -5,15 +5,46 @@
 @local ReplicatedStorage > Shared > Config > DungeonConfig
 @etapa 3
 @depende (nada)
-@testar Entrar pelos dois portais e comparar Normal e Sombrio.
+@testar Entrar pelo portal Fácil, vencer e ver o Médio abrir; comparar o nível dos inimigos.
 @esperado Grupos de inimigos, armadilhas, baú, altar, reviver e dificuldades seguem estes valores.
 ]]
-export type Difficulty = { id: string, name: string, hp: number, damage: number, reward: number }
+export type Difficulty = {
+	id: string,
+	name: string,
+	tier: number, -- 1 a 3: só abre quem venceu a anterior
+	hp: number,
+	damage: number,
+	reward: number,
+	level: number, -- somado ao nível de cada inimigo
+	loot: number, -- peso extra de Raro para cima
+	itemLevel: number,
+}
 export type Spawn = { [string]: number }
 
 local difficulties: { [string]: Difficulty } = {
-	normal = { id = "normal", name = "Normal", hp = 1, damage = 1, reward = 1 },
-	sombrio = { id = "sombrio", name = "Sombrio", hp = 1.7, damage = 1.4, reward = 1.8 },
+	facil = { id = "facil", name = "Fácil", tier = 1, hp = 1, damage = 1, reward = 1, level = 0, loot = 1, itemLevel = 0 },
+	medio = {
+		id = "medio",
+		name = "Médio",
+		tier = 2,
+		hp = 1.45,
+		damage = 1.2,
+		reward = 1.4,
+		level = 6,
+		loot = 1.4,
+		itemLevel = 1,
+	},
+	dificil = {
+		id = "dificil",
+		name = "Difícil",
+		tier = 3,
+		hp = 2,
+		damage = 1.5,
+		reward = 2,
+		level = 12,
+		loot = 1.9,
+		itemLevel = 3,
+	},
 }
 
 local combatA: { Spawn } = {
@@ -30,6 +61,9 @@ local combatB: { Spawn } = {
 
 return {
 	Difficulties = difficulties,
+	Order = { "facil", "medio", "dificil" },
+	-- mundos com progresso salvo
+	Worlds = { "floresta" },
 	PartyHpPerExtra = 0.6,
 	PartyDamagePerExtra = 0.1,
 	MaxParty = 4,

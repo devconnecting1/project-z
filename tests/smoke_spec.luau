@@ -144,7 +144,7 @@ return function(test)
 
 	test("uma corrida inteira: portal, salas, bênçãos, baús, segredo e chefe", function()
 		local engine = world.engine
-		move(player, v(-16, 3, -61))
+		move(player, v(-19, 3, -61))
 		engine.run(12, function()
 			return state.zone ~= "hub"
 		end, "o portal levar para a masmorra")
@@ -206,6 +206,7 @@ return function(test)
 			return false
 		end, "vencer a Mãe-Raiz")
 		assert(panel(player, "summary"), "sem resumo")
+		assert(state.clears.floresta == 1 and player:GetAttribute("Cleared") == 1, "vencer não abriu o Médio")
 		assert(offers >= 3, "bênçãos escolhidas: " .. offers)
 		assert(next(state.upgrades) ~= nil, "bênçãos ativas")
 		assert(state.gold > 100, "ouro: " .. state.gold)
@@ -342,17 +343,18 @@ return function(test)
 		assert(not panel(player, "talents"), "Tab não fechou")
 	end)
 
-	test("dois jogadores no Sombrio: entram juntos, um levanta o outro, derrota volta para a vila", function()
+	test("dois jogadores no Difícil: entram juntos, um levanta o outro, derrota volta para a vila", function()
 		local duo = boot()
 		local lia, liaState = join(duo, "Lia", 101, true)
 		local caio, caioState = join(duo, "Caio", 202, false)
-		move(lia, v(15, 3, -61))
-		move(caio, v(17, 3, -61))
+		liaState.clears.floresta, caioState.clears.floresta = 2, 2
+		move(lia, v(18, 3, -61))
+		move(caio, v(20, 3, -61))
 		duo.engine.run(20, function()
 			return liaState.zone ~= "hub" and caioState.zone == liaState.zone
 		end, "os dois entrarem")
 		local run = duo.DungeonService.runs()[liaState.zone]
-		assert(run.difficulty.id == "sombrio" and run.partySize == 2, "dificuldade e grupo")
+		assert(run.difficulty.id == "dificil" and run.partySize == 2, "dificuldade e grupo")
 		duo.PlayerService.damage(caioState, 10000)
 		assert(caioState.downed, "Caio caído")
 		local revive = caio.Character.HumanoidRootPart:FindFirstChild("Reviver")
@@ -395,7 +397,7 @@ return function(test)
 		duo.engine.run(0.3)
 		assert(not panel(lia, "party"), "Tab não fechou")
 		-- só o líder pisa no círculo; Lia, longe dele, vai junto
-		move(caio, v(15, 3, -61))
+		move(caio, v(-19, 3, -61))
 		duo.engine.run(20, function()
 			return caioState.zone ~= "hub" and liaState.zone == caioState.zone
 		end, "o grupo entrar junto")
@@ -564,6 +566,50 @@ return function(test)
 		camera.CFrame = CFrame.lookAt(v(at.X, 10, at.Z - 8), v(at.X, 3, at.Z + 30))
 		aim = solo.Actions.aim(16)
 		assert(aim.Z > 0.9, "virou para trás: " .. tostring(aim))
+	end)
+
+	test("dificuldades: cada uma só abre vencendo a anterior, o grupo inteiro precisa ter aberto", function()
+		local duo = boot()
+		local lia, liaState = join(duo, "Lia", 101, true)
+		local caio, caioState = join(duo, "Caio", 202, false)
+		local engine = duo.engine
+		local sign
+		for _, pad in engine.game:GetService("CollectionService"):GetTagged("EclipsePortal") do
+			if pad:GetAttribute("Tier") == 2 then
+				sign = pad.Placa:FindFirstChildOfClass("TextLabel")
+			end
+		end
+		assert(sign.Text == "Floresta · Médio (trancado)", sign.Text)
+		move(lia, v(0, 3, -61))
+		engine.run(8)
+		assert(liaState.zone == "hub", "entrou no Médio sem vencer o Fácil")
+		move(lia, v(0, 3, 0))
+		liaState.clears.floresta = 1
+		duo.PlayerService.sync(liaState)
+		engine.run(0.3)
+		assert(sign.Text == "Floresta · Médio", sign.Text)
+		-- em grupo, um trancado segura todos
+		duo.PartyService.invite(liaState, 202)
+		engine.run(0.3)
+		duo.PartyService.accept(caioState, 101)
+		engine.run(0.3)
+		move(lia, v(0, 3, -61))
+		engine.run(8)
+		assert(liaState.zone == "hub" and caioState.zone == "hub", "o grupo entrou com um trancado")
+		caioState.clears.floresta = 1
+		engine.run(20, function()
+			return liaState.zone ~= "hub" and caioState.zone == liaState.zone
+		end, "o grupo entrar no Médio")
+		local run = duo.DungeonService.runs()[liaState.zone]
+		assert(run.difficulty.id == "medio")
+		engine.run(2)
+		move(lia, run.built.centers.bosque + v(0, 3, 18))
+		engine.run(3, function()
+			return nearestHostile(duo, lia, liaState.zone) ~= nil
+		end, "inimigos")
+		local enemy = nearestHostile(duo, lia, liaState.zone)
+		local level = enemy.model:GetAttribute("Level")
+		assert(level == enemy.def.level + 6, "nível do inimigo no Médio: " .. tostring(level))
 	end)
 
 	test("o progresso é salvo ao sair e volta em outro servidor", function()

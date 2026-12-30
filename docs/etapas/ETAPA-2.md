@@ -1173,6 +1173,7 @@ export type State = {
 	offerDeadline: number,
 	checkpoint: CFrame?,
 	quests: { [string]: QuestState },
+	clears: { [string]: number },
 	canSave: boolean,
 }
 
@@ -1273,6 +1274,7 @@ function PlayerService.sync(state: State)
 	set("WeaponPlus", weapon.plus)
 	set("Defense", state.gear.defense)
 	set("Zone", state.zone)
+	set("Cleared", state.clears.floresta or 0)
 	set("Downed", state.downed)
 	set("DownedUntil", if state.downed then state.downedUntil else 0)
 	set("Blocking", state.blocking)
@@ -1596,6 +1598,7 @@ local function onPlayer(player: Player)
 		offerDeadline = 0,
 		checkpoint = nil,
 		quests = {},
+		clears = {},
 		canSave = canSave,
 	}
 	if profile then
@@ -1604,6 +1607,7 @@ local function onPlayer(player: Player)
 		state.inventory = profile.inventory
 		state.quests = profile.quests
 		state.talents = profile.talents
+		state.clears = profile.clears
 	end
 	state.gear = bonuses(state)
 	state.hp = PlayerService.maxHp(state)
@@ -1807,6 +1811,7 @@ return Build
 @testar Entrar no jogo: a Vila Candeia aparece com ferreiro, capitã, bonecos e os dois portais.
 @esperado O personagem nasce na praça; os avisos "Missões" e "Afiar espada" aparecem perto dos NPCs.
 ]]
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
 local Build = require(script.Parent.Build)
@@ -1980,9 +1985,15 @@ function HubBuilder.build(): Hub
 
 	-- portais (norte)
 	local portals = {
-		normal = portal(folder, v(-16, 0, -62), rgb(96, 208, 150), "Floresta Esquecida · Normal"),
-		sombrio = portal(folder, v(16, 0, -62), rgb(170, 90, 236), "Floresta Esquecida · Sombrio"),
+		facil = portal(folder, v(-19, 0, -62), rgb(96, 208, 150), "Floresta · Fácil"),
+		medio = portal(folder, v(0, 0, -62), rgb(232, 176, 80), "Floresta · Médio"),
+		dificil = portal(folder, v(19, 0, -62), rgb(214, 72, 84), "Floresta · Difícil"),
 	}
+	-- o cliente escreve "trancado" no portal de quem ainda não abriu
+	for tier, pad in { portals.facil, portals.medio, portals.dificil } do
+		pad:SetAttribute("Tier", tier)
+		CollectionService:AddTag(pad, "EclipsePortal")
+	end
 
 	-- área de treino (sudeste)
 	Build.part(folder, "Treino", v(26, 0.3, 18), CFrame.new(34, 0.05, -30), rgb(150, 126, 88), Enum.Material.Sand)
@@ -3288,18 +3299,20 @@ local function addEnemyBar(instance: Instance)
 	end
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "Vida"
-	billboard.Size = UDim2.fromOffset(72, 22)
+	billboard.Size = UDim2.fromOffset(130, 22)
 	billboard.StudsOffsetWorldSpace = Vector3.new(0, if model:GetAttribute("MiniBoss") == true then 6.5 else 4.4, 0)
 	billboard.AlwaysOnTop = true
 	billboard.MaxDistance = 70
 	billboard.Adornee = root
-	local name = Widgets.label(tostring(model:GetAttribute("DisplayName") or ""), 11, Theme.cream, Theme.body, {
+	local text = tostring(model:GetAttribute("DisplayName") or "") .. "  Nv. " .. tostring(model:GetAttribute("Level") or 1)
+	local name = Widgets.label(text, 11, Theme.cream, Theme.body, {
 		Size = UDim2.new(1, 0, 0, 12),
 		TextStrokeTransparency = 0.3,
 		Parent = billboard,
 	})
 	name.TextWrapped = false
-	local bar = Widgets.bar(Theme.hp, { Size = UDim2.new(1, 0, 0, 7), Position = UDim2.new(0, 0, 0, 13), Parent = billboard })
+	local bar =
+		Widgets.bar(Theme.hp, { Size = UDim2.new(0, 72, 0, 7), Position = UDim2.new(0.5, -36, 0, 13), Parent = billboard })
 	local function update()
 		bar.set((model:GetAttribute("HP") :: number? or 0) / math.max(1, model:GetAttribute("MaxHP") :: number? or 1), "")
 		billboard.Enabled = model:GetAttribute("State") ~= "dead"
@@ -3329,6 +3342,8 @@ local function updateBoss()
 		local hp = found:GetAttribute("HP") :: number? or 0
 		local maxHp = found:GetAttribute("MaxHP") :: number? or 1
 		bossName.Text = tostring(found:GetAttribute("DisplayName"))
+			.. "  Nv. "
+			.. tostring(found:GetAttribute("Level") or 1)
 			.. (if found:GetAttribute("Phase") == 2 then " · Fase 2" else "")
 		bossBar.set(hp / math.max(1, maxHp), "")
 	end
@@ -3379,7 +3394,28 @@ local function skillBar(parent: GuiObject)
 	end)
 end
 
+-- portais: cada jogador vê quais dificuldades ainda estão trancadas para ele
+local function portalSign(pad: Instance)
+	local plate = pad:WaitForChild("Placa", 10)
+	local label = plate and plate:FindFirstChildOfClass("TextLabel")
+	if not label or not pad:IsA("BasePart") then
+		return
+	end
+	local title, color = label.Text, pad.Color
+	local function update()
+		local locked = (player:GetAttribute("Cleared") :: number? or 0) < (pad:GetAttribute("Tier") :: number? or 1) - 1
+		label.Text = if locked then title .. " (trancado)" else title
+		pad.Color = if locked then Color3.fromRGB(110, 108, 120) else color
+	end
+	player:GetAttributeChangedSignal("Cleared"):Connect(update)
+	update()
+end
+
 function HudController.start()
+	for _, pad in CollectionService:GetTagged("EclipsePortal") do
+		task.spawn(portalSign, pad)
+	end
+	CollectionService:GetInstanceAddedSignal("EclipsePortal"):Connect(portalSign)
 	gui = Instance.new("ScreenGui")
 	gui.Name = "EclipseHud"
 	gui.ResetOnSpawn = false

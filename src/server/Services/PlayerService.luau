@@ -60,6 +60,7 @@ export type State = {
 	offerDeadline: number,
 	checkpoint: CFrame?,
 	quests: { [string]: QuestState },
+	clears: { [string]: number },
 	canSave: boolean,
 }
 
@@ -160,6 +161,7 @@ function PlayerService.sync(state: State)
 	set("WeaponPlus", weapon.plus)
 	set("Defense", state.gear.defense)
 	set("Zone", state.zone)
+	set("Cleared", state.clears.floresta or 0)
 	set("Downed", state.downed)
 	set("DownedUntil", if state.downed then state.downedUntil else 0)
 	set("Blocking", state.blocking)
@@ -483,6 +485,7 @@ local function onPlayer(player: Player)
 		offerDeadline = 0,
 		checkpoint = nil,
 		quests = {},
+		clears = {},
 		canSave = canSave,
 	}
 	if profile then
@@ -491,6 +494,7 @@ local function onPlayer(player: Player)
 		state.inventory = profile.inventory
 		state.quests = profile.quests
 		state.talents = profile.talents
+		state.clears = profile.clears
 	end
 	state.gear = bonuses(state)
 	state.hp = PlayerService.maxHp(state)

@@ -8,6 +8,7 @@
 @testar Testes da CI: salvar, carregar e dados estragados.
 @esperado Só entra o que é válido; versão desconhecida não é lida (nem sobrescrita).
 ]]
+local DungeonConfig = require(script.Parent.Parent.Config.DungeonConfig)
 local ItemConfig = require(script.Parent.Parent.Config.ItemConfig)
 local Progression = require(script.Parent.Parent.Config.ProgressionConfig)
 local TalentTree = require(script.Parent.TalentTree)
@@ -32,6 +33,7 @@ export type Profile = {
 	inventory: { items: { Item }, equipped: { [string]: number }, nextId: number, fragments: number },
 	quests: { [string]: Quest },
 	talents: { [string]: number },
+	clears: { [string]: number }, -- maior dificuldade vencida em cada mundo (0 a 3)
 }
 
 local SaveData = {}
@@ -115,6 +117,7 @@ function SaveData.encode(profile: Profile): { [string]: any }
 		fragments = profile.inventory.fragments,
 		quests = quests,
 		talents = table.clone(profile.talents),
+		clears = table.clone(profile.clears),
 	}
 end
 
@@ -170,6 +173,16 @@ function SaveData.decode(raw: any): Profile?
 			end
 		end
 	end
+	local clears: { [string]: number } = {}
+	for _, world in DungeonConfig.Worlds do
+		local saved = if type(raw.clears) == "table" then raw.clears[world] else nil
+		clears[world] = whole(saved, 0, #DungeonConfig.Order, 0)
+	end
+	-- quem venceu a Mãe-Raiz antes das três dificuldades começa com o Médio aberto
+	local root = quests.primeira_raiz
+	if root and root.progress >= 1 then
+		clears.floresta = math.max(clears.floresta, 1)
+	end
 	local level = whole(raw.level, 1, Progression.MaxLevel, 1)
 	return {
 		level = level,
@@ -184,6 +197,7 @@ function SaveData.decode(raw: any): Profile?
 		},
 		quests = quests,
 		talents = TalentTree.clean(raw.talents, level),
+		clears = clears,
 	}
 end
 
