@@ -14,10 +14,12 @@ Uma vez só:
 5. **No GitHub**, aba **Secrets** → New repository secret: `ECLIPSE_PUBLISH_API_KEY`. Cole a chave só ali, nunca em
    conversa, commit ou issue.
 
-Toda vez que quiser publicar:
+Toda vez que quiser publicar (depois que o código já estiver na `eclipse-dungeon`):
 
 **Actions → Publish to Roblox → Run workflow → "Use workflow from": `eclipse-dungeon`.**
-Com "Só SALVAR a versão" marcado, ninguém recebe nada (bom para o primeiro teste). Desmarque para publicar.
+Com "Só SALVAR a versão" marcado, o Roblox guarda a versão e **não dá para jogá-la pelo celular**. Para testar no
+celular, deixe a experiência **privada**, **desmarque** essa caixa e abra a experiência no app do Roblox: só quem tem
+acesso entra.
 
 O workflow roda os testes antes, recusa outra branch e recusa os ids do Last Town.
 
