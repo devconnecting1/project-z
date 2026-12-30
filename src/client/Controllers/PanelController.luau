@@ -4,7 +4,7 @@
 @tipo ModuleScript
 @local StarterPlayer > StarterPlayerScripts > Client > Controllers > PanelController
 @etapa 2
-@depende UI (Theme, Widgets, PixelIcon), Config (Upgrade, Item), Logic (ItemMath), Net (Ui, Offer, Panel, Summary)
+@depende UI (Theme, Widgets, PixelIcon), Config (Upgrade, Item, Talent), Logic (ItemMath, TalentTree), Net (Ui, Offer, Panel, Summary)
 @testar Limpar uma sala (cartas), falar com o ferreiro e a capitã, apertar Tab (mochila), terminar uma corrida.
 @esperado Um painel por vez; todo botão faz alguma coisa; fechar volta ao jogo.
 ]]
@@ -16,6 +16,8 @@ local Net = require(Shared.Net)
 local UpgradeConfig = require(Shared.Config.UpgradeConfig)
 local ItemConfig = require(Shared.Config.ItemConfig)
 local ItemMath = require(Shared.Logic.ItemMath)
+local TalentConfig = require(Shared.Config.TalentConfig)
+local TalentTree = require(Shared.Logic.TalentTree)
 local UI = script.Parent.Parent.UI
 local Theme = require(UI.Theme)
 local Widgets = require(UI.Widgets)
@@ -32,6 +34,7 @@ local currentName = ""
 local token = 0
 local selected = 0
 local waitingBag = false
+local waitingTalents = false
 
 local function viewport(): Vector2
 	local camera = workspace.CurrentCamera
@@ -195,7 +198,7 @@ local function summary(data: {
 end
 
 local function character()
-	local panel = open("character", 440, 420, "Seu Candeeiro", true)
+	local panel = open("character", 440, 470, "Seu Candeeiro", true)
 	Widgets.button(
 		"Mochila",
 		{ Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(92, 34), TextSize = 15, Parent = panel },
@@ -254,12 +257,22 @@ local function character()
 		)
 		button.Text = label .. ": " .. (if settings[key] then "ligado" else "desligado")
 	end
-	toggle("Som", "sound", 236)
-	toggle("Tremor da câmera", "shake", 284)
+	local points = number("TalentPoints")
+	Widgets.button(if points > 0 then "Talentos (" .. points .. " para gastar)" else "Talentos", {
+		Position = UDim2.fromOffset(40, 228),
+		Size = UDim2.new(1, -80, 0, 44),
+		BackgroundColor3 = if points > 0 then Theme.purple else Theme.raised,
+		Parent = panel,
+	}, function()
+		waitingTalents = true
+		remotes.Ui:FireServer("talents")
+	end)
+	toggle("Som", "sound", 282)
+	toggle("Tremor da câmera", "shake", 330)
 	if player:GetAttribute("Zone") ~= "hub" then
 		Widgets.button(
 			"Sair da masmorra",
-			{ Position = UDim2.fromOffset(40, 340), Size = UDim2.new(1, -80, 0, 44), BackgroundColor3 = Theme.hp, Parent = panel },
+			{ Position = UDim2.fromOffset(40, 390), Size = UDim2.new(1, -80, 0, 44), BackgroundColor3 = Theme.hp, Parent = panel },
 			function()
 				remotes.Ui:FireServer("leave")
 				PanelController.close()
@@ -270,7 +283,7 @@ local function character()
 		text(
 			panel,
 			if saving then "Seu progresso é salvo sozinho." else "Sem salvar: o progresso não carregou.",
-			346,
+			392,
 			40,
 			if saving then Theme.muted else Theme.hp,
 			14
@@ -501,8 +514,70 @@ renderBag = function(data: Bag)
 	)
 end
 
+-- talentos -------------------------------------------------------------------
+type Tree = { talents: TalentTree.Talents, points: number, gold: number, respecCost: number, hub: boolean }
+
+local function percent(value: number): string
+	return tostring(math.floor(value * 1000 + 0.5) / 10) .. "%"
+end
+
+local function renderTalents(data: Tree)
+	local panel = open("talents", 680, 470, "Talentos", true)
+	text(panel, "Pontos para gastar: " .. data.points, 46, 22, Theme.gold)
+	-- o nível que a árvore do servidor permite: pontos livres mais os gastos
+	local level = data.points + TalentTree.spent(data.talents) + 1
+	for column, branch in TalentConfig.Branches do
+		local x = 14 + (column - 1) * 220
+		local spent = TalentTree.branchSpent(data.talents, branch)
+		Widgets.label(
+			branch.name .. " · " .. spent,
+			18,
+			branch.color,
+			Theme.title,
+			{ Position = UDim2.fromOffset(x, 72), Size = UDim2.fromOffset(212, 26), Parent = panel }
+		)
+		for row, talent in branch.talents do
+			local rank = data.talents[talent.id] or 0
+			local locked = spent < talent.need
+			local buyable = TalentTree.canBuy(data.talents, level, talent.id)
+			local value = if talent.percent then percent(talent.value) else tostring(talent.value)
+			local detail = if locked
+				then "Pede " .. talent.need .. " pontos em " .. branch.name
+				else "+" .. value .. " " .. talent.label .. " por nível"
+			local box = Widgets.button(talent.name .. "  " .. rank .. "/" .. talent.max .. "\n" .. detail, {
+				Name = "Talento_" .. talent.id,
+				Position = UDim2.fromOffset(x, 102 + (row - 1) * 78),
+				Size = UDim2.fromOffset(212, 72),
+				TextSize = 14,
+				TextColor3 = if locked then Theme.muted elseif rank > 0 then branch.color else Theme.cream,
+				BackgroundColor3 = if buyable then Theme.raised else Theme.ink,
+				Parent = panel,
+			}, function()
+				remotes.Ui:FireServer("talent", talent.id)
+			end)
+			box.TextWrapped = true
+		end
+	end
+	Widgets.button(
+		"Personagem",
+		{ Position = UDim2.fromOffset(530, 424), Size = UDim2.fromOffset(136, 34), TextSize = 15, Parent = panel },
+		character
+	)
+	if data.hub and data.respecCost > 0 then
+		Widgets.button("Refazer (" .. data.respecCost .. " de ouro)", {
+			Position = UDim2.fromOffset(14, 424),
+			Size = UDim2.fromOffset(220, 34),
+			TextSize = 15,
+			BackgroundColor3 = if data.gold >= data.respecCost then Theme.raised else Theme.ink,
+			Parent = panel,
+		}, function()
+			remotes.Ui:FireServer("respec")
+		end)
+	end
+end
+
 function PanelController.toggleBag()
-	if currentName == "bag" or currentName == "character" then
+	if currentName == "bag" or currentName == "character" or currentName == "talents" then
 		PanelController.close()
 	elseif currentName ~= "offer" and currentName ~= "summary" then
 		waitingBag = true
@@ -620,13 +695,18 @@ function PanelController.start(serverRemotes: Net.Remotes, shared: { sound: bool
 				waitingBag = false
 				renderBag(data)
 			end
+		elseif data.panel == "talents" then
+			if waitingTalents or currentName == "talents" then
+				waitingTalents = false
+				renderTalents(data)
+			end
 		elseif data.panel == "quests" then
 			quests(data)
 		end
 	end)
 	-- mudou de zona (portal ou volta): fecha painéis da vila
 	player:GetAttributeChangedSignal("Zone"):Connect(function()
-		if currentName == "forge" or currentName == "quests" or currentName == "bag" then
+		if currentName == "forge" or currentName == "quests" or currentName == "bag" or currentName == "talents" then
 			PanelController.close()
 		end
 	end)

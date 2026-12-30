@@ -4,12 +4,13 @@
 @tipo ModuleScript
 @local ReplicatedStorage > Shared > Logic > SaveData
 @etapa 7
-@depende Config (Item, Progression)
+@depende Config (Item, Progression), Logic.TalentTree
 @testar Testes da CI: salvar, carregar e dados estragados.
 @esperado Só entra o que é válido; versão desconhecida não é lida (nem sobrescrita).
 ]]
 local ItemConfig = require(script.Parent.Parent.Config.ItemConfig)
 local Progression = require(script.Parent.Parent.Config.ProgressionConfig)
+local TalentTree = require(script.Parent.TalentTree)
 
 export type Quest = { progress: number, claimed: boolean }
 export type Item = {
@@ -30,6 +31,7 @@ export type Profile = {
 	crystals: number,
 	inventory: { items: { Item }, equipped: { [string]: number }, nextId: number, fragments: number },
 	quests: { [string]: Quest },
+	talents: { [string]: number },
 }
 
 local SaveData = {}
@@ -112,6 +114,7 @@ function SaveData.encode(profile: Profile): { [string]: any }
 		nextId = profile.inventory.nextId,
 		fragments = profile.inventory.fragments,
 		quests = quests,
+		talents = table.clone(profile.talents),
 	}
 end
 
@@ -167,8 +170,9 @@ function SaveData.decode(raw: any): Profile?
 			end
 		end
 	end
+	local level = whole(raw.level, 1, Progression.MaxLevel, 1)
 	return {
-		level = whole(raw.level, 1, Progression.MaxLevel, 1),
+		level = level,
 		xp = whole(raw.xp, 0, 1e9, 0),
 		gold = whole(raw.gold, 0, 1e9, 0),
 		crystals = whole(raw.crystals, 0, 1e9, 0),
@@ -179,6 +183,7 @@ function SaveData.decode(raw: any): Profile?
 			fragments = whole(raw.fragments, 0, 1e9, 0),
 		},
 		quests = quests,
+		talents = TalentTree.clean(raw.talents, level),
 	}
 end
 

@@ -3,10 +3,13 @@
 Gerado por `node tools/gen-docs.mjs`; não edite à mão.
 
 1. ReplicatedStorage > Shared > Config > ItemConfig
-2. ReplicatedStorage > Shared > Logic > Inventory
-3. ReplicatedStorage > Shared > Logic > ItemMath
-4. ReplicatedStorage > Shared > Logic > ItemRoller
-5. ServerScriptService > Server > Services > InventoryService
+2. ReplicatedStorage > Shared > Config > TalentConfig
+3. ReplicatedStorage > Shared > Logic > Inventory
+4. ReplicatedStorage > Shared > Logic > ItemMath
+5. ReplicatedStorage > Shared > Logic > ItemRoller
+6. ReplicatedStorage > Shared > Logic > TalentTree
+7. ServerScriptService > Server > Services > InventoryService
+8. ServerScriptService > Server > Services > TalentService
 
 ---
 
@@ -180,6 +183,109 @@ return {
 5. **Dependências:** (nada)
 6. **Como testar:** Abrir a mochila depois de derrotar um chefe e comparar os itens.
 7. **Resultado esperado:** Armas, armaduras, raridades, bônus e encantamentos usam exatamente estes números.
+
+---
+
+## TalentConfig
+
+1. **Nome:** TalentConfig
+2. **Tipo:** ModuleScript
+3. **Local no Roblox Studio:** ReplicatedStorage > Shared > Config > TalentConfig
+4. **Código completo** (`src/shared/Config/TalentConfig.luau`):
+
+```lua
+--!strict
+--[[
+@nome TalentConfig
+@tipo ModuleScript
+@local ReplicatedStorage > Shared > Config > TalentConfig
+@etapa 4
+@depende (nada)
+@testar Subir de nível, abrir o personagem, "Talentos" e comprar um.
+@esperado Um ponto por nível; cada talento pede pontos gastos antes no mesmo ramo.
+]]
+export type Talent = {
+	id: string,
+	name: string,
+	stat: string, -- um campo dos bônus de equipamento (Logic.ItemMath.Totals)
+	value: number, -- por nível do talento
+	percent: boolean,
+	label: string,
+	max: number,
+	need: number, -- pontos já gastos no ramo para liberar
+}
+export type Branch = { id: string, name: string, color: Color3, talents: { Talent } }
+
+local function talent(
+	id: string,
+	name: string,
+	stat: string,
+	value: number,
+	percent: boolean,
+	label: string,
+	max: number,
+	need: number
+): Talent
+	return { id = id, name = name, stat = stat, value = value, percent = percent, label = label, max = max, need = need }
+end
+
+local branches: { Branch } = {
+	{
+		id = "forca",
+		name = "Força",
+		color = Color3.fromRGB(242, 112, 88),
+		talents = {
+			talent("fio", "Fio da Lâmina", "damagePct", 0.03, true, "dano", 5, 0),
+			talent("olho", "Olho Certeiro", "crit", 0.02, true, "crítico", 5, 3),
+			talent("sede", "Sede de Batalha", "lifesteal", 0.01, true, "roubo de vida", 3, 7),
+			talent("furia", "Fúria do Eclipse", "damagePct", 0.1, true, "dano", 1, 10),
+		},
+	},
+	{
+		id = "vigor",
+		name = "Vigor",
+		color = Color3.fromRGB(114, 204, 116),
+		talents = {
+			talent("couro", "Couro Grosso", "hp", 8, false, "vida", 5, 0),
+			talent("guarda", "Guarda Firme", "defense", 0.015, true, "defesa", 5, 3),
+			talent("raiz", "Raízes Fundas", "hp", 15, false, "vida", 3, 7),
+			talent("muralha", "Muralha", "defense", 0.06, true, "defesa", 1, 10),
+		},
+	},
+	{
+		id = "agilidade",
+		name = "Agilidade",
+		color = Color3.fromRGB(92, 164, 255),
+		talents = {
+			talent("passo", "Passo Leve", "speed", 0.015, true, "velocidade", 5, 0),
+			talent("folego", "Fôlego Longo", "energy", 0.05, true, "energia por segundo", 5, 3),
+			talent("faro", "Faro de Tesouro", "gold", 0.05, true, "ouro", 3, 7),
+			talent("vento", "Pé de Vento", "speed", 0.06, true, "velocidade", 1, 10),
+		},
+	},
+}
+
+local byId: { [string]: Talent } = {}
+local branchOf: { [string]: Branch } = {}
+for _, branch in branches do
+	for _, entry in branch.talents do
+		byId[entry.id] = entry
+		branchOf[entry.id] = branch
+	end
+end
+
+return {
+	Branches = branches,
+	ById = byId,
+	BranchOf = branchOf,
+	-- refazer a árvore custa ouro por ponto gasto
+	RespecGoldPerPoint = 25,
+}
+```
+
+5. **Dependências:** (nada)
+6. **Como testar:** Subir de nível, abrir o personagem, "Talentos" e comprar um.
+7. **Resultado esperado:** Um ponto por nível; cada talento pede pontos gastos antes no mesmo ramo.
 
 ---
 
@@ -504,14 +610,19 @@ local function addStats(totals: Totals, item: Item)
 	end
 end
 
+-- tetos, para nenhuma soma de bônus quebrar o jogo
+function ItemMath.cap(totals: Totals): Totals
+	totals.defense = math.min(totals.defense, 0.5)
+	totals.speed = math.min(totals.speed, 0.3)
+	return totals
+end
+
 function ItemMath.totals(items: { Item }): Totals
 	local totals = ItemMath.empty()
 	for _, item in items do
 		addStats(totals, item)
 	end
-	totals.defense = math.min(totals.defense, 0.5)
-	totals.speed = math.min(totals.speed, 0.3)
-	return totals
+	return ItemMath.cap(totals)
 end
 
 export type Line = { label: string, value: number, percent: boolean }
@@ -701,6 +812,122 @@ return ItemRoller
 
 ---
 
+## TalentTree
+
+1. **Nome:** TalentTree
+2. **Tipo:** ModuleScript
+3. **Local no Roblox Studio:** ReplicatedStorage > Shared > Logic > TalentTree
+4. **Código completo** (`src/shared/Logic/TalentTree.luau`):
+
+```lua
+--!strict
+--[[
+@nome TalentTree
+@tipo ModuleScript
+@local ReplicatedStorage > Shared > Logic > TalentTree
+@etapa 4
+@depende Config.TalentConfig, Logic.ItemMath
+@testar Testes da CI: pontos, exigências, limites e árvore salva estragada.
+@esperado Ninguém gasta ponto que não tem nem pula exigência; os bônus somam aos do equipamento.
+]]
+local TalentConfig = require(script.Parent.Parent.Config.TalentConfig)
+local ItemMath = require(script.Parent.ItemMath)
+
+export type Talents = { [string]: number }
+
+local TalentTree = {}
+
+function TalentTree.spent(talents: Talents): number
+	local total = 0
+	for _, rank in talents do
+		total += rank
+	end
+	return total
+end
+
+function TalentTree.branchSpent(talents: Talents, branch: TalentConfig.Branch): number
+	local total = 0
+	for _, talent in branch.talents do
+		total += talents[talent.id] or 0
+	end
+	return total
+end
+
+-- um ponto por nível, a partir do nível 2
+function TalentTree.available(talents: Talents, level: number): number
+	return math.max(0, level - 1 - TalentTree.spent(talents))
+end
+
+function TalentTree.canBuy(talents: Talents, level: number, id: string): (boolean, string?)
+	local talent = TalentConfig.ById[id]
+	if not talent then
+		return false, "Talento desconhecido"
+	end
+	if (talents[id] or 0) >= talent.max then
+		return false, "Talento no máximo"
+	end
+	if TalentTree.available(talents, level) < 1 then
+		return false, "Sem pontos: suba de nível"
+	end
+	local branch = TalentConfig.BranchOf[id]
+	if TalentTree.branchSpent(talents, branch) < talent.need then
+		return false, "Gaste " .. talent.need .. " pontos em " .. branch.name .. " primeiro"
+	end
+	return true, nil
+end
+
+function TalentTree.buy(talents: Talents, level: number, id: string): (boolean, string?)
+	local ok, reason = TalentTree.canBuy(talents, level, id)
+	if ok then
+		talents[id] = (talents[id] or 0) + 1
+	end
+	return ok, reason
+end
+
+function TalentTree.respecCost(talents: Talents): number
+	return TalentTree.spent(talents) * TalentConfig.RespecGoldPerPoint
+end
+
+-- soma os talentos aos bônus do equipamento (os mesmos tetos valem para a soma)
+function TalentTree.apply(totals: ItemMath.Totals, talents: Talents): ItemMath.Totals
+	local bonus = totals :: any
+	for id, rank in talents do
+		local talent = TalentConfig.ById[id]
+		if talent then
+			bonus[talent.stat] += talent.value * rank
+		end
+	end
+	return ItemMath.cap(totals)
+end
+
+-- refaz as compras uma a uma: o que veio salvo e não seria permitido fica de fora
+function TalentTree.clean(raw: any, level: number): Talents
+	local talents: Talents = {}
+	if type(raw) ~= "table" then
+		return talents
+	end
+	for _, branch in TalentConfig.Branches do
+		for _, talent in branch.talents do
+			local wanted = raw[talent.id]
+			if type(wanted) == "number" and wanted == wanted then
+				for _ = 1, math.clamp(math.floor(wanted), 0, talent.max) do
+					TalentTree.buy(talents, level, talent.id)
+				end
+			end
+		end
+	end
+	return talents
+end
+
+return TalentTree
+```
+
+5. **Dependências:** Config.TalentConfig, Logic.ItemMath
+6. **Como testar:** Testes da CI: pontos, exigências, limites e árvore salva estragada.
+7. **Resultado esperado:** Ninguém gasta ponto que não tem nem pula exigência; os bônus somam aos do equipamento.
+
+---
+
 ## InventoryService
 
 1. **Nome:** InventoryService
@@ -848,3 +1075,100 @@ return InventoryService
 5. **Dependências:** Shared (Net, Config.ItemConfig, Logic), Services.PlayerService
 6. **Como testar:** Matar o minichefe ou abrir um baú, abrir a mochila (Tab), equipar, desmontar e aprimorar na vila.
 7. **Resultado esperado:** O servidor decide o que cai e o que muda; a arma na mão troca quando equipada.
+
+---
+
+## TalentService
+
+1. **Nome:** TalentService
+2. **Tipo:** ModuleScript
+3. **Local no Roblox Studio:** ServerScriptService > Server > Services > TalentService
+4. **Código completo** (`src/server/Services/TalentService.luau`):
+
+```lua
+--!strict
+--[[
+@nome TalentService
+@tipo ModuleScript
+@local ServerScriptService > Server > Services > TalentService
+@etapa 4
+@depende Shared (Net, Config.TalentConfig, Logic), Services.PlayerService
+@testar Abrir o personagem, "Talentos", comprar; na vila, "Refazer" devolve os pontos por ouro.
+@esperado O servidor confere pontos, exigências e ouro; os atributos mudam na hora.
+]]
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Net = require(Shared.Net)
+local TalentTree = require(Shared.Logic.TalentTree)
+local RateLimiter = require(Shared.Logic.RateLimiter)
+local PlayerService = require(script.Parent.PlayerService)
+
+type State = PlayerService.State
+
+local TalentService = {}
+
+local remotes: Net.Remotes = {}
+
+function TalentService.snapshot(state: State)
+	remotes.Panel:FireClient(state.player, {
+		panel = "talents",
+		talents = state.talents,
+		points = TalentTree.available(state.talents, state.level),
+		gold = state.gold,
+		respecCost = TalentTree.respecCost(state.talents),
+		hub = state.zone == "hub",
+	})
+end
+
+local function buy(state: State, id: string)
+	local ok, reason = TalentTree.buy(state.talents, state.level, id)
+	if not ok then
+		PlayerService.notify(state, reason or "", "toast", 2)
+	end
+end
+
+local function respec(state: State)
+	local cost = TalentTree.respecCost(state.talents)
+	if state.zone ~= "hub" or cost == 0 then
+		return
+	end
+	if state.gold < cost then
+		PlayerService.notify(state, "Faltam " .. (cost - state.gold) .. " de ouro", "toast", 2)
+		return
+	end
+	state.gold -= cost
+	state.talents = {}
+end
+
+function TalentService.init(serverRemotes: Net.Remotes)
+	remotes = serverRemotes
+	local limiter = RateLimiter.new(8, 16, os.clock)
+	PlayerService.Removing:Connect(function(state)
+		limiter:forget(state.player)
+	end)
+	remotes.Ui.OnServerEvent:Connect(function(player: Player, kind: any, value: any)
+		if kind ~= "talents" and kind ~= "talent" and kind ~= "respec" then
+			return
+		end
+		local state = PlayerService.get(player)
+		if not state or not limiter:allow(player) or state.downed then
+			return
+		end
+		if kind == "talent" and type(value) == "string" then
+			buy(state, value)
+			PlayerService.refreshGear(state)
+		elseif kind == "respec" then
+			respec(state)
+			PlayerService.refreshGear(state)
+		end
+		TalentService.snapshot(state)
+	end)
+end
+
+return TalentService
+```
+
+5. **Dependências:** Shared (Net, Config.TalentConfig, Logic), Services.PlayerService
+6. **Como testar:** Abrir o personagem, "Talentos", comprar; na vila, "Refazer" devolve os pontos por ouro.
+7. **Resultado esperado:** O servidor confere pontos, exigências e ouro; os atributos mudam na hora.

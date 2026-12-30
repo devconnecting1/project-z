@@ -313,6 +313,34 @@ return function(test)
 		end
 	end)
 
+	test("talentos: comprar pelo personagem muda os atributos e refazer cobra ouro", function()
+		local engine = world.engine
+		state.level, state.talents, state.gold = 5, {}, 200
+		world.PlayerService.refreshGear(state)
+		assert(player:GetAttribute("TalentPoints") == 4, "pontos")
+		local health = player:GetAttribute("MaxHP")
+		key(world, "Tab", true)
+		engine.run(0.2)
+		button(panel(player, "bag"), "Personagem").Activated:Fire()
+		button(panel(player, "character"), "Talentos (4").Activated:Fire()
+		engine.run(0.3)
+		assert(panel(player, "talents"), "não abriu os talentos")
+		panel(player, "talents"):FindFirstChild("Talento_couro").Activated:Fire()
+		engine.run(0.3)
+		panel(player, "talents"):FindFirstChild("Talento_guarda").Activated:Fire()
+		engine.run(0.3)
+		assert(player:GetAttribute("MaxHP") == health + 8, "vida do talento")
+		assert(state.talents.couro == 1 and not state.talents.guarda, "exigência ignorada")
+		assert(player:GetAttribute("TalentPoints") == 3)
+		button(panel(player, "talents"), "Refazer (25").Activated:Fire()
+		engine.run(0.3)
+		assert(state.gold == 175 and next(state.talents) == nil, "não refez")
+		assert(player:GetAttribute("MaxHP") == health and player:GetAttribute("TalentPoints") == 4)
+		key(world, "Tab", true)
+		engine.run(0.2)
+		assert(not panel(player, "talents"), "Tab não fechou")
+	end)
+
 	test("dois jogadores no Sombrio: entram juntos, um levanta o outro, derrota volta para a vila", function()
 		local duo = boot()
 		local lia, liaState = join(duo, "Lia", 101, true)
@@ -350,6 +378,7 @@ return function(test)
 		local lia, liaState = join(first, "Lia", 101, false)
 		assert(lia:GetAttribute("Saving") == true, "não está salvando")
 		liaState.gold, liaState.level = 500, 7
+		liaState.talents = { couro = 2 }
 		first.InventoryService.give(liaState, {
 			id = 0,
 			kind = "anel",
@@ -366,6 +395,7 @@ return function(test)
 		local _, again = join(second, "Lia", 101, false)
 		assert(again.gold == 500 and again.level == 7, "ouro e nível")
 		assert(#again.inventory.items == 2 and again.inventory.items[2].kind == "anel", "mochila")
+		assert(again.talents.couro == 2, "talentos")
 		again.gold = 900
 		second.engine.close()
 		second.engine.run(1)

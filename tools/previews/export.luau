@@ -307,6 +307,26 @@ do
 	world.engine.run(0.5)
 	shot(world, "mochila", { title = "Mochila: itens, raridades e comparação" })
 	key(world, "Tab")
+	local ui = world.engine.game:GetService("ReplicatedStorage").EclipseRemotes.Ui
+	for _, id in { "fio", "fio", "fio", "olho", "couro", "couro", "passo" } do
+		ui:FireServer("talent", id)
+		world.engine.run(0.2)
+	end
+	key(world, "Tab")
+	world.engine.run(0.3)
+	local function press(root, prefix)
+		for _, item in root:GetDescendants() do
+			if item:IsA("GuiButton") and string.sub(item.Text or "", 1, #prefix) == prefix then
+				item.Activated:Fire()
+				break
+			end
+		end
+		world.engine.run(0.4)
+	end
+	press(panel(player, "bag"), "Personagem")
+	press(panel(player, "character"), "Talentos")
+	shot(world, "talentos", { title = "Árvore de talentos" })
+	key(world, "Tab")
 	move(player, v(42, 3, 0), v(42, 3, -10))
 	world.engine.run(0.5)
 	prompt(world, "Afiar espada").Triggered:Fire(player)

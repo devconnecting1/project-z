@@ -10,7 +10,7 @@
 
 ## Falta
 - Testar no Roblox (o dono publica) e ajustar o que o jogo de verdade mostrar.
-- Etapa 4: mochila, loot, 7 raridades, 8 armas, 6 peças, aprimorar, encantar e desmontar feitos; falta a árvore de talentos.
+- Etapa 4: mochila, loot, 7 raridades, 8 armas, 6 peças, aprimorar, encantar, desmontar e talentos feitos.
 - Etapa 5: convites de grupo. Etapa 6: polimento. Etapa 8.
 - Etapa 7 (DataStore com trava de sessão) feita em `eclipse/save`.
 - Sons e música próprios (hoje: sons embutidos do Roblox, provisórios).
