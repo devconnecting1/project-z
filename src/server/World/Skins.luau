@@ -66,7 +66,9 @@ type Palette = {
 	strawLight: Color3,
 }
 
-local SKIN = rgb(226, 178, 134)
+local SKIN = rgb(244, 198, 150)
+local EMBER = rgb(255, 170, 72)
+local FLAME = rgb(255, 222, 120)
 local HAIR = rgb(30, 24, 34)
 local WHITE = rgb(232, 226, 212)
 local BRASS = rgb(222, 178, 90)
@@ -115,6 +117,17 @@ local function face(p: Palette): { Box }
 	return list
 end
 
+-- o brasão: a chama da Candeia em pixels
+local function crest(x: number, y: number, z: number): { Box }
+	return {
+		box(v(0.22, 0.1, 0.03), v(x, y - 0.14, z), BRASS),
+		box(v(0.18, 0.14, 0.03), v(x, y - 0.03, z), EMBER),
+		box(v(0.1, 0.1, 0.03), v(x + 0.03, y + 0.08, z), EMBER),
+		box(v(0.06, 0.08, 0.03), v(x, y + 0.16, z), FLAME),
+		box(v(0.07, 0.07, 0.035), v(x, y - 0.03, z), FLAME),
+	}
+end
+
 -- chapéu de palha largo, em degraus
 local function kasa(p: Palette): { Box }
 	local list = {
@@ -135,13 +148,26 @@ local function kasa(p: Palette): { Box }
 		box(v(0.1, 0.03, 2.9), v(0.75, 0.535, 0), p.strawDark),
 		box(v(0.1, 0.03, 2.9), v(-0.75, 0.535, 0), p.strawDark),
 	}
+	for index = -2, 2 do
+		local at = index * 0.55
+		add(list, {
+			box(v(0.22, 0.03, 0.14), v(at + 0.14, 0.525, -1.28), p.strawLight),
+			box(v(0.14, 0.03, 0.22), v(1.28, 0.525, at + 0.14), p.strawLight),
+			box(v(0.14, 0.03, 0.22), v(-1.28, 0.525, at - 0.14), p.strawLight),
+		})
+	end
 	return list
 end
 
 local function chest(p: Palette): { Box }
-	return {
-		box(v(1.96, 1.56, 0.98), v(0, 0, 0), p.cloth),
-		box(v(1.98, 0.22, 1), v(0, -0.66, 0), p.clothDark),
+	local list = {
+		box(v(1.86, 1.56, 0.96), v(0, 0, 0), p.cloth),
+		-- sombra nas laterais e luz no alto: três tons
+		box(v(0.22, 1.5, 1.0), v(-0.84, -0.02, 0), p.clothDark),
+		box(v(0.22, 1.5, 1.0), v(0.84, -0.02, 0), p.clothDark),
+		box(v(1.44, 0.14, 1.0), v(0, 0.7, 0), p.clothLight),
+		box(v(1.9, 0.2, 1.02), v(0, -0.66, 0), p.clothDark),
+		box(v(1.5, 0.07, 1.04), v(0, -0.38, 0), p.clothLight),
 		-- golas do quimono em V e o peito
 		box(v(0.34, 0.36, 0.03), v(0, 0.6, -0.5), SKIN),
 		box(v(0.14, 1.06, 0.06), v(-0.24, 0.3, -0.52), WHITE, v(0, 0, -24)),
@@ -150,19 +176,23 @@ local function chest(p: Palette): { Box }
 		box(v(0.2, 1.08, 0.05), v(0.38, 0.28, -0.515), p.clothLight, v(0, 0, 24)),
 		-- correia de couro atravessada, com fivela
 		box(v(0.24, 1.86, 0.06), v(0.02, 0, -0.55), p.leather, v(0, 0, 46)),
-		box(v(0.3, 0.3, 0.05), v(-0.04, 0.06, -0.59), BRASS, v(0, 0, 46)),
-		box(v(0.14, 0.14, 0.03), v(-0.04, 0.06, -0.62), p.leatherDark, v(0, 0, 46)),
+		box(v(0.06, 1.86, 0.02), v(0.02, 0, -0.585), p.leatherDark, v(0, 0, 46)),
+		box(v(0.3, 0.3, 0.05), v(-0.04, 0.06, -0.6), BRASS, v(0, 0, 46)),
+		box(v(0.14, 0.14, 0.03), v(-0.04, 0.06, -0.63), p.leatherDark, v(0, 0, 46)),
 		box(v(0.24, 1.86, 0.06), v(-0.02, 0, 0.53), p.leatherDark, v(0, 0, -46)),
 		-- capa de palha nas costas
-		box(v(1.96, 0.3, 0.16), v(0, 0.56, 0.58), p.strawDark, v(-8, 0, 0)),
-		box(v(1.76, 0.3, 0.13), v(0, 0.3, 0.6), p.straw, v(-10, 0, 0)),
-		box(v(1.44, 0.28, 0.1), v(0, 0.05, 0.6), p.strawDark, v(-12, 0, 0)),
+		box(v(1.8, 0.28, 0.16), v(0, 0.56, 0.58), p.strawDark, v(-8, 0, 0)),
+		box(v(1.6, 0.28, 0.13), v(0, 0.32, 0.6), p.straw, v(-10, 0, 0)),
+		box(v(1.3, 0.26, 0.1), v(0, 0.09, 0.6), p.strawDark, v(-12, 0, 0)),
 		-- cachecol e as duas pontas soltas
 		box(v(1.34, 0.26, 1.16), v(0, 0.8, 0), p.sash),
 		box(v(1.36, 0.08, 1.18), v(0, 0.72, 0), p.sashDark),
 		box(v(0.34, 0.86, 0.1), v(0.4, 0.4, 0.72), p.sash, v(14, 0, -10)),
 		box(v(0.26, 0.66, 0.08), v(0.08, 0.46, 0.76), p.sashLight, v(20, 0, 8)),
 	}
+	add(list, crest(0.55, 0.3, -0.5))
+	add(list, crest(-0.3, -0.28, 0.51))
+	return list
 end
 
 local function waist(p: Palette): { Box }
@@ -185,9 +215,10 @@ end
 
 local function sleeve(p: Palette): { Box }
 	return {
-		box(v(1.06, 1.18, 1.06), v(0, 0, 0), p.cloth),
-		box(v(1.18, 0.34, 1.18), v(0, -0.42, 0), p.clothDark),
-		box(v(1.2, 0.07, 1.2), v(0, -0.56, 0), p.clothLight),
+		box(v(0.9, 1.18, 0.94), v(0, 0, 0), p.cloth),
+		box(v(0.92, 0.16, 0.96), v(0, 0.5, 0), p.clothLight),
+		box(v(1.02, 0.32, 1.06), v(0, -0.42, 0), p.clothDark),
+		box(v(1.04, 0.07, 1.08), v(0, -0.55, 0), p.clothLight),
 	}
 end
 
@@ -208,51 +239,52 @@ end
 
 local function bracer(p: Palette): { Box }
 	return {
-		box(v(1.02, 1.06, 1.02), v(0, 0, 0), p.legDark),
-		box(v(1.1, 0.11, 1.1), v(0, 0.3, 0), p.leather),
-		box(v(1.1, 0.11, 1.1), v(0, -0.06, 0), p.leather),
-		box(v(1.12, 0.16, 1.12), v(0, -0.42, 0), p.sashDark),
-		box(v(0.12, 0.66, 0.66), v(0.53, 0, 0), STEEL),
-		box(v(0.14, 0.66, 0.12), v(0.54, 0, 0), BRASS),
+		box(v(0.72, 1.06, 0.76), v(0, 0, 0), p.legDark),
+		box(v(0.8, 0.1, 0.84), v(0, 0.28, 0), p.leather),
+		box(v(0.8, 0.1, 0.84), v(0, -0.06, 0), p.leather),
+		box(v(0.84, 0.15, 0.88), v(0, -0.42, 0), p.sashDark),
+		box(v(0.12, 0.66, 0.54), v(0.39, 0, 0), STEEL),
+		box(v(0.14, 0.66, 0.1), v(0.4, 0, 0), BRASS),
 	}
 end
 
 local function glove(p: Palette): { Box }
 	return {
-		box(v(0.98, 0.34, 0.98), v(0, 0, 0), p.leatherDark),
-		box(v(0.9, 0.16, 0.4), v(0, -0.1, -0.32), SKIN),
+		box(v(0.74, 0.36, 0.78), v(0, 0, 0), p.leatherDark),
+		box(v(0.68, 0.16, 0.34), v(0, -0.1, -0.26), SKIN),
 	}
 end
 
 local function thigh(p: Palette): { Box }
 	return {
-		box(v(1.1, 1.24, 1.1), v(0, 0, 0), p.leg),
-		box(v(0.12, 1.2, 0.05), v(-0.06, 0, -0.56), p.legDark),
-		box(v(0.07, 1.1, 0.05), v(0.3, -0.04, -0.56), p.legLight),
-		box(v(0.12, 1.2, 0.05), v(0.1, 0, 0.56), p.legDark),
+		box(v(0.9, 1.24, 1.0), v(0.03, 0, 0), p.leg),
+		box(v(0.12, 1.2, 0.05), v(-0.1, 0, -0.51), p.legDark),
+		box(v(0.08, 1.1, 0.05), v(0.24, -0.04, -0.51), p.legLight),
+		box(v(0.12, 1.2, 0.05), v(0.1, 0, 0.51), p.legDark),
 	}
 end
 
 local function shin(p: Palette): { Box }
 	return {
 		-- boca larga da calça sobre a caneleira
-		box(v(1.24, 0.46, 1.24), v(0, 0.38, 0), p.leg),
-		box(v(1.26, 0.09, 1.26), v(0, 0.17, 0), p.legDark),
-		box(v(1.0, 0.82, 1.0), v(0, -0.2, 0), rgb(54, 42, 48)),
-		box(v(0.15, 0.7, 0.07), v(-0.28, -0.2, -0.53), p.leather),
-		box(v(0.15, 0.74, 0.07), v(0, -0.2, -0.54), p.leather),
-		box(v(0.15, 0.7, 0.07), v(0.28, -0.2, -0.53), p.leather),
-		box(v(1.08, 0.08, 1.08), v(0, 0.02, 0), p.sash),
-		box(v(1.08, 0.08, 1.08), v(0, -0.46, 0), p.sash),
+		box(v(0.98, 0.46, 1.16), v(0.05, 0.38, 0), p.leg),
+		box(v(1.0, 0.09, 1.18), v(0.05, 0.17, 0), p.legDark),
+		box(v(0.08, 0.4, 0.05), v(0.24, 0.4, -0.59), p.legLight),
+		box(v(0.72, 0.82, 0.82), v(0, -0.2, 0), rgb(54, 42, 48)),
+		box(v(0.12, 0.7, 0.07), v(-0.22, -0.2, -0.43), p.leather),
+		box(v(0.12, 0.74, 0.07), v(0, -0.2, -0.44), p.leather),
+		box(v(0.12, 0.7, 0.07), v(0.22, -0.2, -0.43), p.leather),
+		box(v(0.8, 0.08, 0.9), v(0, 0.02, 0), p.sash),
+		box(v(0.8, 0.08, 0.9), v(0, -0.46, 0), p.sash),
 	}
 end
 
 local function foot(p: Palette): { Box }
 	return {
-		box(v(1.0, 0.3, 1.06), v(0, 0.03, 0), WHITE),
-		box(v(1.12, 0.13, 1.24), v(0, -0.14, -0.04), p.strawDark),
-		box(v(1.02, 0.06, 0.12), v(0, 0.19, -0.3), p.sash),
-		box(v(0.05, 0.2, 0.05), v(0, 0.05, -0.56), INK),
+		box(v(0.76, 0.3, 1.0), v(0, 0.03, -0.02), WHITE),
+		box(v(0.88, 0.13, 1.18), v(0, -0.14, -0.06), p.strawDark),
+		box(v(0.78, 0.06, 0.12), v(0, 0.19, -0.28), p.sash),
+		box(v(0.05, 0.2, 0.05), v(0, 0.05, -0.54), INK),
 	}
 end
 
