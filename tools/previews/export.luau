@@ -348,8 +348,14 @@ do
 	world.engine.run(0.5)
 	local ui = world.engine.game:GetService("ReplicatedStorage").EclipseRemotes.Ui
 	shot(world, "convite", { title = "Convite para o grupo" })
-	ui:FireServer("accept", 202)
-	world.engine.run(0.5)
+	-- aceita pelo próprio aviso, para ele sair da frente
+	for _, item in player.PlayerGui.EclipsePaineis.Convite:GetDescendants() do
+		if item:IsA("GuiButton") and item.Text == "Aceitar" then
+			item.Activated:Fire()
+			break
+		end
+	end
+	world.engine.run(4)
 	ui:FireServer("party")
 	key(world, "Tab")
 	world.engine.run(0.3)
