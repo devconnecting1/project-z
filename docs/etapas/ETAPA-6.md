@@ -81,6 +81,25 @@ Poses.Motors = {
 	["Left Hip"] = "lh",
 } :: { [string]: string }
 
+-- membro R15 movido pela junta -> junta
+Poses.Limbs = {
+	LowerTorso = "root",
+	UpperTorso = "waist",
+	Head = "neck",
+	RightUpperArm = "rs",
+	LeftUpperArm = "ls",
+	RightLowerArm = "re",
+	LeftLowerArm = "le",
+	RightHand = "rw",
+	LeftHand = "lw",
+	RightUpperLeg = "rh",
+	LeftUpperLeg = "lh",
+	RightLowerLeg = "rk",
+	LeftLowerLeg = "lk",
+	RightFoot = "ra",
+	LeftFoot = "la",
+} :: { [string]: string }
+
 Poses.Durations = {
 	golpe1 = 0.38,
 	golpe2 = 0.38,

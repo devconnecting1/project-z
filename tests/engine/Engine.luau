@@ -795,6 +795,22 @@ function Engine.new(options)
 		end
 		-- as juntas do R15: onde giram, em relação à raiz
 		local function joint(name, part0, part1, at)
+			-- as juntas novas do avatar (Avatar Joint Upgrade): restrição entre dois Attachments
+			if options.aju then
+				local ends = {}
+				for _, limbName in { part0, part1 } do
+					local part = character:FindFirstChild(limbName)
+					local attachment = create("Attachment", name .. "RigAttachment")
+					attachment.CFrame = CFrame.new(at - part.CFrame.Position)
+					setParent(attachment, part)
+					table.insert(ends, attachment)
+				end
+				local constraint = create("AnimationConstraint", name)
+				constraint.Attachment0, constraint.Attachment1 = ends[1], ends[2]
+				constraint.Transform = CFrame.new()
+				setParent(constraint, character:FindFirstChild(part1))
+				return
+			end
 			local motor = create("Motor6D", name)
 			motor.Part0 = character:FindFirstChild(part0)
 			motor.Part1 = character:FindFirstChild(part1)
@@ -818,6 +834,9 @@ function Engine.new(options)
 		character.PrimaryPart = root
 		local humanoid = create("Humanoid")
 		setParent(humanoid, character)
+		local animate = create("LocalScript", "Animate")
+		animate.Enabled = true
+		setParent(animate, character)
 		local spawnPad = workspace:FindFirstChild("Nascimento", true)
 		character:PivotTo(CFrame.new(if spawnPad then spawnPad.Position + Vector3.new(0, 3, 0) else Vector3.new(0, 4, 0)))
 		setParent(character, workspace)

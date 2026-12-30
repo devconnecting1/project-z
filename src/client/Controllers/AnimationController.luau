@@ -22,11 +22,14 @@ local AnimationController = {}
 type Scarf = { joint: Weld, base: CFrame, half: number }
 
 type Rig = {
-	motors: { [Motor6D]: { key: string, rest: CFrame } },
+	-- Motor6D (avatar antigo) ou AnimationConstraint (juntas novas do Roblox)
+	motors: { [Instance]: { key: string, rest: CFrame } },
 	scarves: { Scarf },
 	pose: Poses.Pose,
 	scanAt: number,
 	found: boolean,
+	since: number,
+	warned: boolean?,
 	phase: number,
 	airborne: boolean,
 	calm: number, -- há quanto tempo parou de subir ou cair
@@ -55,6 +58,7 @@ local function rigOf(character: Model): Rig
 			pose = {},
 			scanAt = 0,
 			found = false,
+			since = os.clock(),
 			phase = 0,
 			airborne = false,
 			calm = 0,
@@ -67,13 +71,57 @@ local function rigOf(character: Model): Rig
 	return rig
 end
 
+-- o Roblox está trocando o Motor6D do avatar pelo AnimationConstraint: as duas juntas têm Transform
+local function isJoint(item: Instance): boolean
+	return item:IsA("Motor6D") or item:IsA("AnimationConstraint")
+end
+
+local function keyOf(item: Instance): string?
+	local key = Poses.Motors[item.Name]
+	if key or item:IsA("Motor6D") then
+		return key
+	end
+	-- junta nova com outro nome: vale o membro que ela move
+	local attachment = (item :: any).Attachment1
+	local limb = attachment and attachment.Parent
+	return limb and Poses.Limbs[limb.Name]
+end
+
+-- só a rotação em que a junta descansa
+local function restOf(item: Instance): CFrame
+	local joint = item :: any
+	local frame: CFrame? = nil
+	if item:IsA("Motor6D") then
+		frame = joint.C0
+	elseif joint.Attachment0 then
+		frame = joint.Attachment0.CFrame
+	end
+	return if frame then frame - frame.Position else CFrame.new()
+end
+
+-- a animação padrão só sai de cena quando estas poses têm juntas para mexer
+local function quiet(character: Model)
+	local animate = character:FindFirstChild("Animate")
+	if not (animate and animate:IsA("LocalScript") and animate.Enabled) then
+		return
+	end
+	animate.Enabled = false
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local animator = humanoid and humanoid:FindFirstChildOfClass("Animator")
+	if animator then
+		for _, track in animator:GetPlayingAnimationTracks() do
+			track:Stop(0)
+		end
+	end
+end
+
 -- as juntas e o cachecol podem chegar depois do personagem: procura de novo até achar
 local function scan(rig: Rig, player: Player, character: Model)
 	for _, item in character:GetDescendants() do
-		if item:IsA("Motor6D") then
-			local key = Poses.Motors[item.Name]
-			if key and not rig.motors[item] then
-				rig.motors[item] = { key = key, rest = item.C0 - item.C0.Position }
+		if isJoint(item) and not rig.motors[item] then
+			local key = keyOf(item)
+			if key then
+				rig.motors[item] = { key = key, rest = restOf(item) }
 				rig.found = true
 			end
 		end
@@ -90,12 +138,21 @@ local function scan(rig: Rig, player: Player, character: Model)
 			end
 		end
 	end
-	-- a animação padrão do Roblox só gastaria processador: estas poses cobrem todas as juntas
-	if player == Players.LocalPlayer then
-		local animate = character:FindFirstChild("Animate")
-		if animate and animate:IsA("LocalScript") then
-			animate.Enabled = false
+	if player ~= Players.LocalPlayer then
+		return
+	end
+	if rig.found then
+		quiet(character)
+	elseif not rig.warned and os.clock() - rig.since > 5 then
+		-- aparece no console do jogo (F9), para dar para ver o que o Roblox montou
+		rig.warned = true
+		local seen = {}
+		for _, item in character:GetDescendants() do
+			if item:IsA("JointInstance") or item:IsA("Constraint") then
+				table.insert(seen, item.ClassName .. " " .. item.Name)
+			end
 		end
+		warn("[Eclipse] sem juntas para animar: " .. table.concat(seen, ", "))
 	end
 end
 
@@ -204,8 +261,8 @@ local function animatePlayer(player: Player, character: Model, dt: number, clock
 		end
 		rig.pose[key] = current + delta * alpha
 	end
-	for motor, info in rig.motors do
-		motor.Transform = Poses.transform(rig.pose, info.key, info.rest)
+	for joint, info in rig.motors do
+		(joint :: any).Transform = Poses.transform(rig.pose, info.key, info.rest)
 	end
 	-- o cachecol voa para trás conforme a velocidade
 	local lift = math.min(62, speed * 2.8) + (if rig.airborne then math.clamp(-vertical, -8, 30) else 0)

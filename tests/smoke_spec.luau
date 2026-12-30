@@ -612,6 +612,23 @@ return function(test)
 		assert(level == enemy.def.level + 6, "nível do inimigo no Médio: " .. tostring(level))
 	end)
 
+	test("o samurai também se mexe com as juntas novas do Roblox (AnimationConstraint)", function()
+		for _, aju in { false, true } do
+			local solo = boot({ aju = aju })
+			local lia = join(solo, "Lia", 101, true)
+			local engine = solo.engine
+			local character = lia.Character
+			engine.run(1)
+			local shoulder = character.RightUpperArm.RightShoulder
+			assert(shoulder:IsA("AnimationConstraint") == aju, "o teste não montou a junta certa")
+			assert(character.Animate.Enabled == false, "a animação padrão ficou ligada junto")
+			solo.Actions.attack()
+			engine.run(0.08)
+			local arm = shoulder.Transform:VectorToWorldSpace(v(0, -1, 0))
+			assert(arm.Y > 0.2, "o golpe não levantou o braço: " .. tostring(arm))
+		end
+	end)
+
 	test("o progresso é salvo ao sair e volta em outro servidor", function()
 		local stores = {}
 		local first = boot({ stores = stores })
