@@ -278,7 +278,8 @@ function EnemyService.spawn(
 	zone: string,
 	room: string,
 	hpMult: number?,
-	damageMult: number?
+	damageMult: number?,
+	levelBonus: number?
 ): Enemy?
 	local def = EnemyConfig[kind]
 	assert(def, "inimigo desconhecido: " .. kind)
@@ -309,13 +310,19 @@ function EnemyService.spawn(
 		burnDps = 0,
 		nextBurnAt = 0,
 		burnSource = nil,
-		data = { ground = ground.Y, hpMult = hpMult or 1, damageMult = damageMult or 1 },
+		data = {
+			ground = ground.Y,
+			hpMult = hpMult or 1,
+			damageMult = damageMult or 1,
+			levelBonus = levelBonus or 0,
+		},
 	}
 	-- de frente para a entrada (+Z)
 	model:PivotTo(CFrame.new(ground + Vector3.new(0, height, 0)) * CFrame.Angles(0, math.pi, 0))
 	model:SetAttribute("Kind", kind)
 	model:SetAttribute("Zone", zone)
 	model:SetAttribute("DisplayName", def.name)
+	model:SetAttribute("Level", def.level + (levelBonus or 0))
 	model:SetAttribute("HP", hp)
 	model:SetAttribute("MaxHP", hp)
 	model:SetAttribute("State", "idle")
@@ -356,7 +363,8 @@ local function die(enemy: Enemy, source: Player?)
 				enemy.zone,
 				enemy.room,
 				enemy.data.hpMult,
-				enemy.data.damageMult
+				enemy.data.damageMult,
+				enemy.data.levelBonus
 			)
 			if child then
 				child.data.aggro = true

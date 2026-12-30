@@ -8,6 +8,7 @@
 @testar Entrar no jogo: a Vila Candeia aparece com ferreiro, capitã, bonecos e os dois portais.
 @esperado O personagem nasce na praça; os avisos "Missões" e "Afiar espada" aparecem perto dos NPCs.
 ]]
+local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
 local Build = require(script.Parent.Build)
@@ -181,9 +182,15 @@ function HubBuilder.build(): Hub
 
 	-- portais (norte)
 	local portals = {
-		normal = portal(folder, v(-16, 0, -62), rgb(96, 208, 150), "Floresta Esquecida · Normal"),
-		sombrio = portal(folder, v(16, 0, -62), rgb(170, 90, 236), "Floresta Esquecida · Sombrio"),
+		facil = portal(folder, v(-19, 0, -62), rgb(96, 208, 150), "Floresta · Fácil"),
+		medio = portal(folder, v(0, 0, -62), rgb(232, 176, 80), "Floresta · Médio"),
+		dificil = portal(folder, v(19, 0, -62), rgb(214, 72, 84), "Floresta · Difícil"),
 	}
+	-- o cliente escreve "trancado" no portal de quem ainda não abriu
+	for tier, pad in { portals.facil, portals.medio, portals.dificil } do
+		pad:SetAttribute("Tier", tier)
+		CollectionService:AddTag(pad, "EclipsePortal")
+	end
 
 	-- área de treino (sudeste)
 	Build.part(folder, "Treino", v(26, 0.3, 18), CFrame.new(34, 0.05, -30), rgb(150, 126, 88), Enum.Material.Sand)

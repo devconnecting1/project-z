@@ -152,6 +152,4 @@ return {
 	MaxPlus = 10,
 	EnchantCrystals = 2,
 	Drops = drops,
-	-- na dificuldade Sombrio, do Raro para cima pesa mais
-	SombrioBonus = 1.8,
 }

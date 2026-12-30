@@ -51,6 +51,12 @@ function PartyService.following(state: State): { State }
 	return list
 end
 
+-- o mesmo número para todos do grupo (ou o do próprio jogador, se está sozinho)
+function PartyService.key(state: State): number
+	local id = state.player.UserId
+	return Party.leader(book, id) or id
+end
+
 function PartyService.snapshot(state: State)
 	local id = state.player.UserId
 	local leader = Party.leader(book, id)
