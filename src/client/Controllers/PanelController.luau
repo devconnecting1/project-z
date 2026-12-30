@@ -518,7 +518,8 @@ end
 type Tree = { talents: TalentTree.Talents, points: number, gold: number, respecCost: number, hub: boolean }
 
 local function percent(value: number): string
-	return tostring(math.floor(value * 1000 + 0.5) / 10) .. "%"
+	-- vírgula decimal, como se escreve em português
+	return (string.gsub(tostring(math.floor(value * 1000 + 0.5) / 10), "%.", ",")) .. "%"
 end
 
 local function renderTalents(data: Tree)
