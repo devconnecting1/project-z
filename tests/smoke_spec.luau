@@ -446,7 +446,11 @@ return function(test)
 					pieces += 1
 					local joint = part:FindFirstChild("Montagem")
 					assert(joint and joint.Part0 == handle and joint.Part1 == part, part.Name .. " solta")
-					assert(joint.C0.Position.Magnitude < 6, part.Name .. " longe do cabo")
+					-- onde o Roblox põe a peça: ao lado ou à frente do corpo, nunca atravessando o tronco
+					local at = character.HumanoidRootPart.CFrame:PointToObjectSpace(
+						(character.RightHand.CFrame * grip.C0 * joint.C0).Position
+					)
+					assert(at.X > 1 and at.Z < 1, player.Name .. ": " .. part.Name .. " no corpo, em " .. tostring(at))
 				end
 			end
 			assert(pieces > 5, player.Name .. ": peças " .. pieces)
@@ -460,6 +464,17 @@ return function(test)
 		for _, item in engine.workspace:GetChildren() do
 			assert(item.Name ~= "Arma", "espada largada no mapa")
 		end
+
+		-- sair e entrar de novo, com o progresso salvo
+		local stores = {}
+		local first = boot({ stores = stores })
+		local before = join(first, "Lia", 101, false)
+		first.engine.removePlayer(before)
+		first.engine.run(1)
+		local second = boot({ stores = stores, jobId = "servidor-2" })
+		local again = join(second, "Lia", 101, false)
+		second.engine.run(2)
+		check(again)
 	end)
 
 	test("o progresso é salvo ao sair e volta em outro servidor", function()
