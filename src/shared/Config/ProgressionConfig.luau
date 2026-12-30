@@ -8,11 +8,38 @@
 @testar Derrotar inimigos até subir de nível; afiar a espada com o Mestre Bento; pegar uma missão com a Capitã Iara.
 @esperado Nível dá vida e dano; o ferreiro cobra ouro e soma dano; missões pagam uma vez.
 ]]
-export type Quest = { id: string, name: string, desc: string, target: string, count: number, gold: number, xp: number, crystals: number }
+export type Quest = {
+	id: string,
+	name: string,
+	desc: string,
+	target: string,
+	count: number,
+	gold: number,
+	xp: number,
+	crystals: number,
+}
 
 local quests: { Quest } = {
-	{ id = "podar", name = "Podar a Praga", desc = "Derrote 10 Cipós-Vivos.", target = "cipo", count = 10, gold = 80, xp = 60, crystals = 0 },
-	{ id = "primeira_raiz", name = "Silenciar a Mãe-Raiz", desc = "Derrote a Mãe-Raiz na Floresta Esquecida.", target = "maeraiz", count = 1, gold = 150, xp = 120, crystals = 2 },
+	{
+		id = "podar",
+		name = "Podar a Praga",
+		desc = "Derrote 10 Cipós-Vivos.",
+		target = "cipo",
+		count = 10,
+		gold = 80,
+		xp = 60,
+		crystals = 0,
+	},
+	{
+		id = "primeira_raiz",
+		name = "Silenciar a Mãe-Raiz",
+		desc = "Derrote a Mãe-Raiz na Floresta Esquecida.",
+		target = "maeraiz",
+		count = 1,
+		gold = 150,
+		xp = 120,
+		crystals = 2,
+	},
 }
 
 return {

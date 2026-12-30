@@ -35,7 +35,14 @@ function Geometry.inRing(center: Vector3, inner: number, outer: number, point: V
 	return distance + pointRadius >= inner and distance - pointRadius <= outer
 end
 
-function Geometry.inArc(origin: Vector3, direction: Vector3, target: Vector3, range: number, arcDegrees: number, targetRadius: number): boolean
+function Geometry.inArc(
+	origin: Vector3,
+	direction: Vector3,
+	target: Vector3,
+	range: number,
+	arcDegrees: number,
+	targetRadius: number
+): boolean
 	local delta = Geometry.flat(target - origin)
 	local distance = delta.Magnitude
 	if distance > range + targetRadius then

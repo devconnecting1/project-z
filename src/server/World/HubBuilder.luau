@@ -81,8 +81,24 @@ local function portal(folder: Instance, at: Vector3, color: Color3, label: strin
 		Build.part(folder, "Pilar", v(3, 14, 3), CFrame.new(at + v(x, 7, -5)), stone, COBBLE)
 	end
 	Build.part(folder, "Arco", v(17, 3, 3.4), CFrame.new(at + v(0, 15, -5)), stone, COBBLE)
-	Build.part(folder, "Veu", v(9, 13, 0.4), CFrame.new(at + v(0, 6.8, -5)), color, NEON, { CanCollide = false, Transparency = 0.45 })
-	local pad = Build.part(folder, "Circulo", v(11, 0.3, 11), CFrame.new(at + v(0, 0.2, 1)), color, NEON, { Transparency = 0.65, CanCollide = false })
+	Build.part(
+		folder,
+		"Veu",
+		v(9, 13, 0.4),
+		CFrame.new(at + v(0, 6.8, -5)),
+		color,
+		NEON,
+		{ CanCollide = false, Transparency = 0.45 }
+	)
+	local pad = Build.part(
+		folder,
+		"Circulo",
+		v(11, 0.3, 11),
+		CFrame.new(at + v(0, 0.2, 1)),
+		color,
+		NEON,
+		{ Transparency = 0.65, CanCollide = false }
+	)
 	Build.sign(pad, label, rgb(255, 240, 214), 12)
 	return pad
 end
@@ -97,12 +113,14 @@ function HubBuilder.build(): Hub
 	Build.part(folder, "CaminhoOeste", v(30, 0.4, 10), CFrame.new(-36, 0.03, 0), rgb(130, 120, 126), COBBLE)
 
 	-- muro invisível e floresta em volta
-	for _, wall in {
-		{ v(170, 30, 2), v(0, 15, 86) },
-		{ v(170, 30, 2), v(0, 15, -86) },
-		{ v(2, 30, 170), v(86, 15, 0) },
-		{ v(2, 30, 170), v(-86, 15, 0) },
-	} do
+	for _, wall in
+		{
+			{ v(170, 30, 2), v(0, 15, 86) },
+			{ v(170, 30, 2), v(0, 15, -86) },
+			{ v(2, 30, 170), v(86, 15, 0) },
+			{ v(2, 30, 170), v(-86, 15, 0) },
+		}
+	do
 		Build.part(folder, "Limite", wall[1], CFrame.new(wall[2]), rgb(0, 0, 0), nil, { Transparency = 1, CanQuery = false })
 	end
 	for step = -5, 5 do

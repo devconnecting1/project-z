@@ -66,16 +66,18 @@ function CameraController.start(shared: { shake: boolean })
 		end
 	end)
 	local pinchStart = 1
-	UserInputService.TouchPinch:Connect(function(_positions, scale: number, _velocity, state: Enum.UserInputState, processed: boolean)
-		if processed then
-			return
+	UserInputService.TouchPinch:Connect(
+		function(_positions, scale: number, _velocity, state: Enum.UserInputState, processed: boolean)
+			if processed then
+				return
+			end
+			if state == Enum.UserInputState.Begin then
+				pinchStart = zoom
+			else
+				setZoom(pinchStart / math.max(scale, 0.1))
+			end
 		end
-		if state == Enum.UserInputState.Begin then
-			pinchStart = zoom
-		else
-			setZoom(pinchStart / math.max(scale, 0.1))
-		end
-	end)
+	)
 end
 
 return CameraController

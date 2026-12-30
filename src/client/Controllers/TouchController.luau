@@ -26,7 +26,14 @@ local TouchController = {}
 local holds: { [InputObject]: () -> () } = {}
 local sprinting = false
 
-local function button(parent: GuiObject, icon: string, size: number, fromRight: number, fromBottom: number, color: Color3): ImageButton
+local function button(
+	parent: GuiObject,
+	icon: string,
+	size: number,
+	fromRight: number,
+	fromBottom: number,
+	color: Color3
+): ImageButton
 	local hit = Instance.new("ImageButton")
 	hit.Name = "Botao_" .. icon
 	hit.Image = ""

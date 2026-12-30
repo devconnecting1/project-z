@@ -71,7 +71,10 @@ function Knight.step(enemy: any, api: any, now: number)
 		api.stop(enemy)
 		api.face(enemy, position)
 		enemy.data.attack = "swipe"
-		api.telegraph(enemy, { shape = "circle", position = root.Position, radius = def.attackRange + def.radius + 1, duration = def.windup })
+		api.telegraph(
+			enemy,
+			{ shape = "circle", position = root.Position, radius = def.attackRange + def.radius + 1, duration = def.windup }
+		)
 		api.setState(enemy, "windup", def.windup)
 	else
 		api.moveTo(enemy, position)

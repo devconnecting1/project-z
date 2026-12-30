@@ -231,9 +231,13 @@ function PlayerService.revive(state: State, fraction: number)
 	state.downed = false
 	state.hp = math.max(1, math.floor(PlayerService.maxHp(state) * fraction))
 	state.invulnerableUntil = PlayerService.now() + 2
-	local _, humanoid = PlayerService.character(state)
+	local _, humanoid, root = PlayerService.character(state)
 	if humanoid then
 		humanoid.PlatformStand = false
+	end
+	local prompt = root and root:FindFirstChild("Reviver")
+	if prompt then
+		prompt:Destroy()
 	end
 	PlayerService.sync(state)
 end

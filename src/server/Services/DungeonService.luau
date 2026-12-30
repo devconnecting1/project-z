@@ -214,7 +214,12 @@ function DungeonService.start(party: { State }, difficultyId: string): boolean
 			give(run, state, gold, 0, crystals)
 			PlayerService.heal(state, PlayerService.maxHp(state) * chest.heal)
 			PlayerService.sync(state)
-			PlayerService.notify(state, "Baú: ouro" .. (if crystals > 0 then " e um Cristal de Eclipse" else "") .. ", e um pouco de vida", "toast", 3)
+			PlayerService.notify(
+				state,
+				"Baú: ouro" .. (if crystals > 0 then " e um Cristal de Eclipse" else "") .. ", e um pouco de vida",
+				"toast",
+				3
+			)
 			PlayerService.fx(zone, { type = "heal", position = PlayerService.position(state), amount = 0 })
 		end)
 	end
@@ -422,7 +427,10 @@ local function stepTraps(run: Run, time: number)
 		local row = plate:GetAttribute("Row") :: number
 		local offRow = row == 2 -- a fileira do meio pisca em outro ritmo
 		local active = if offRow then false else up
-		local color = if active then Color3.fromRGB(214, 72, 84) elseif warning and not offRow then Color3.fromRGB(150, 72, 80) else Color3.fromRGB(70, 62, 70)
+		local color = if active
+			then Color3.fromRGB(214, 72, 84)
+			elseif warning and not offRow then Color3.fromRGB(150, 72, 80)
+			else Color3.fromRGB(70, 62, 70)
 		if plate.Color ~= color then
 			plate.Color = color
 			plate.Size = Vector3.new(plate.Size.X, if active then 1.6 else 0.3, plate.Size.Z)
@@ -459,7 +467,12 @@ local function stepRun(run: Run, time: number)
 				local center = run.built.centers[room.id]
 				for state in run.members do
 					local position = PlayerService.position(state)
-					if position and not state.downed and math.abs(position.X - center.X) < half and math.abs(position.Z - center.Z) < half then
+					if
+						position
+						and not state.downed
+						and math.abs(position.X - center.X) < half
+						and math.abs(position.Z - center.Z) < half
+					then
 						activate(run, room)
 						break
 					end
@@ -510,7 +523,12 @@ local function stepPortals(time: number)
 			end
 			local left = math.max(0, math.ceil(deadline - time))
 			for _, state in standing do
-				PlayerService.notify(state, "Entrando em " .. left .. " s · " .. #standing .. "/" .. DungeonConfig.MaxParty, "portal", 0.6)
+				PlayerService.notify(
+					state,
+					"Entrando em " .. left .. " s · " .. #standing .. "/" .. DungeonConfig.MaxParty,
+					"portal",
+					0.6
+				)
 			end
 			if time >= deadline then
 				countdown[id] = nil
@@ -560,8 +578,21 @@ function DungeonService.init(serverRemotes: Net.Remotes, hubPortals: { [string]:
 			end
 			return
 		end
+		if enemy.def.boss then
+			for _, other in EnemyService.list(enemy.zone) do
+				if other.room == enemy.room and not other.def.passive then
+					EnemyService.kill(other)
+				end
+			end
+		end
 		for state in run.members do
-			give(run, state, math.floor(enemy.def.gold * run.difficulty.reward), math.floor(enemy.def.xp * run.difficulty.reward), math.floor((enemy.def.crystals or 0) * run.difficulty.reward))
+			give(
+				run,
+				state,
+				math.floor(enemy.def.gold * run.difficulty.reward),
+				math.floor(enemy.def.xp * run.difficulty.reward),
+				math.floor((enemy.def.crystals or 0) * run.difficulty.reward)
+			)
 		end
 	end)
 	local limiter = RateLimiter.new(5, 10, os.clock)

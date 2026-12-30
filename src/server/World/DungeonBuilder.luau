@@ -53,7 +53,15 @@ local function mushroom(folder: Instance, at: Vector3, color: Color3)
 end
 
 local function outsideTree(folder: Instance, at: Vector3, height: number)
-	Build.part(folder, "Caule", v(2, height, 2), CFrame.new(at + v(0, height / 2, 0)), rgb(56, 40, 36), WOOD, { CanCollide = false })
+	Build.part(
+		folder,
+		"Caule",
+		v(2, height, 2),
+		CFrame.new(at + v(0, height / 2, 0)),
+		rgb(56, 40, 36),
+		WOOD,
+		{ CanCollide = false }
+	)
 	Build.part(folder, "Copa", v(8, 4, 8), CFrame.new(at + v(0, height + 1, 0)), rgb(36, 64, 52), GRASS, { CanCollide = false })
 end
 
@@ -99,7 +107,15 @@ function DungeonBuilder.build(layout: DungeonLayout.Layout, origin: Vector3): Bu
 		for _ = 1, 14 do
 			local x, z = (random() - 0.5) * (half * 2 - 8), (random() - 0.5) * (half * 2 - 8)
 			local tone = floor:Lerp(rgb(0, 0, 0), 0.12 + random() * 0.14)
-			Build.part(folder, "Mancha", v(3 + random() * 5, 0.1, 3 + random() * 5), CFrame.new(center + v(x, 0.02 + random() * 0.04, z)), tone, GRASS, { CanCollide = false })
+			Build.part(
+				folder,
+				"Mancha",
+				v(3 + random() * 5, 0.1, 3 + random() * 5),
+				CFrame.new(center + v(x, 0.02 + random() * 0.04, z)),
+				tone,
+				GRASS,
+				{ CanCollide = false }
+			)
 		end
 
 		local open = { e = false, w = false, n = false, s = false }
@@ -123,11 +139,21 @@ function DungeonBuilder.build(layout: DungeonLayout.Layout, origin: Vector3): Bu
 		for _, obstacle in room.obstacles do
 			local at = center + v(obstacle.x, obstacle.height / 2, obstacle.z)
 			Build.part(folder, "Toco", v(obstacle.size, obstacle.height, obstacle.size), CFrame.new(at), rgb(92, 66, 46), WOOD)
-			Build.part(folder, "Musgo", v(obstacle.size + 0.4, 0.5, obstacle.size + 0.4), CFrame.new(at + v(0, obstacle.height / 2, 0)), rgb(70, 118, 66), GRASS)
+			Build.part(
+				folder,
+				"Musgo",
+				v(obstacle.size + 0.4, 0.5, obstacle.size + 0.4),
+				CFrame.new(at + v(0, obstacle.height / 2, 0)),
+				rgb(70, 118, 66),
+				GRASS
+			)
 		end
 
 		for _, corner in { v(1, 0, 1), v(-1, 0, 1), v(1, 0, -1), v(-1, 0, -1) } do
-			local color = if room.kind == "boss" then rgb(188, 96, 255) elseif random() < 0.5 then rgb(96, 224, 200) else rgb(255, 176, 92)
+			local color = if room.kind == "boss"
+				then rgb(188, 96, 255)
+				elseif random() < 0.5 then rgb(96, 224, 200)
+				else rgb(255, 176, 92)
 			mushroom(folder, center + corner * (half - 3), color)
 		end
 		for step = -1, 1 do
@@ -172,18 +198,31 @@ function DungeonBuilder.build(layout: DungeonLayout.Layout, origin: Vector3): Bu
 				local size = if alongX then v(gap + 2, 4, DOOR) else v(DOOR, 4, gap + 2)
 				Build.part(folder, "Passagem", size, CFrame.new(middle + v(0, -2, 0)), rgb(110, 96, 76), Enum.Material.Ground)
 				for _, edge in { -1, 1 } do
-					local offset = if alongX then v(0, WALL_HEIGHT / 2, edge * (DOOR / 2 + 1)) else v(edge * (DOOR / 2 + 1), WALL_HEIGHT / 2, 0)
+					local offset = if alongX
+						then v(0, WALL_HEIGHT / 2, edge * (DOOR / 2 + 1))
+						else v(edge * (DOOR / 2 + 1), WALL_HEIGHT / 2, 0)
 					local post = if alongX then v(gap, WALL_HEIGHT, 2) else v(2, WALL_HEIGHT, gap)
 					Build.part(folder, "Batente", post, CFrame.new(middle + offset), rgb(70, 60, 52), ROCK)
 				end
 				local secret = layout.byId[otherId].kind == "secret" or room.kind == "secret"
 				local gateSize = if alongX then v(1.2, WALL_HEIGHT, DOOR) else v(DOOR, WALL_HEIGHT, 1.2)
-				local gate = Build.part(folder, "Portao", gateSize, CFrame.new(middle + v(0, WALL_HEIGHT / 2, 0)), rgb(150, 80, 210), NEON, {
-					Transparency = 1,
-					CanCollide = false,
-					CanQuery = false,
-				})
-				table.insert(gates, { a = room.id, b = otherId, part = gate, secret = secret, position = middle, alongX = alongX })
+				local gate = Build.part(
+					folder,
+					"Portao",
+					gateSize,
+					CFrame.new(middle + v(0, WALL_HEIGHT / 2, 0)),
+					rgb(150, 80, 210),
+					NEON,
+					{
+						Transparency = 1,
+						CanCollide = false,
+						CanQuery = false,
+					}
+				)
+				table.insert(
+					gates,
+					{ a = room.id, b = otherId, part = gate, secret = secret, position = middle, alongX = alongX }
+				)
 			end
 		end
 	end
@@ -207,7 +246,15 @@ end
 
 function DungeonBuilder.altar(folder: Instance, at: Vector3): ProximityPrompt
 	local base = Build.part(folder, "Altar", v(5, 2.4, 3), CFrame.new(at + v(0, 1.2, 0)), rgb(72, 58, 92), ROCK)
-	local orb = Build.part(folder, "Orbe", v(1.6, 1.6, 1.6), CFrame.new(at + v(0, 4.4, 0)), rgb(188, 96, 255), NEON, { CanCollide = false })
+	local orb = Build.part(
+		folder,
+		"Orbe",
+		v(1.6, 1.6, 1.6),
+		CFrame.new(at + v(0, 4.4, 0)),
+		rgb(188, 96, 255),
+		NEON,
+		{ CanCollide = false }
+	)
 	Build.light(orb, rgb(188, 96, 255), 20, 2)
 	Build.sign(orb, "Altar do Eclipse", rgb(226, 190, 255), 2.6)
 	return Build.prompt(base, "Trocar vida por bênção", "Altar do Eclipse", 1)

@@ -1,0 +1,64 @@
+# Mesmo nome de arquivo do workflow de publicação da main de propósito: no celular é Actions → Publish to Roblox →
+# Run workflow → "Use workflow from: eclipse-dungeon". Nesta branch ele só publica o Eclipse Dungeon.
+name: Publish to Roblox
+run-name: Eclipse Dungeon · ${{ inputs.save_only && 'salvar versão' || 'publicar ao vivo' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      save_only:
+        description: "Só SALVAR a versão (ninguém recebe). Desmarque para publicar."
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eclipse-publish
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Só a partir da eclipse-dungeon
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" != "refs/heads/eclipse-dungeon" ]; then
+            echo "::error::publique a partir da branch eclipse-dungeon (esta é $REF)"; exit 1
+          fi
+
+  ci:
+    needs: guard
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: eclipse-place
+
+      # os ids e a chave do Eclipse têm nomes próprios; os do Last Town só entram para serem recusados
+      - name: Publicar o Eclipse Dungeon
+        env:
+          ECLIPSE_UNIVERSE_ID: ${{ vars.ECLIPSE_UNIVERSE_ID || secrets.ECLIPSE_UNIVERSE_ID }}
+          ECLIPSE_PLACE_ID: ${{ vars.ECLIPSE_PLACE_ID || secrets.ECLIPSE_PLACE_ID }}
+          ECLIPSE_PUBLISH_API_KEY: ${{ secrets.ECLIPSE_PUBLISH_API_KEY }}
+          LAST_TOWN_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID || secrets.ROBLOX_UNIVERSE_ID }}
+          LAST_TOWN_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID || secrets.ROBLOX_PLACE_ID }}
+          SAVE_ONLY: ${{ inputs.save_only }}
+        run: node tools/publish.mjs EclipseDungeon.rbxl

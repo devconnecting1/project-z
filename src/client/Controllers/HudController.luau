@@ -158,7 +158,11 @@ local function updateBoss()
 	local found: Model? = nil
 	for _, instance in CollectionService:GetTagged("EclipseEnemy") do
 		local model = instance :: Model
-		if (model:GetAttribute("Boss") == true or model:GetAttribute("MiniBoss") == true) and model:GetAttribute("Zone") == zone and model:GetAttribute("State") ~= "dead" then
+		if
+			(model:GetAttribute("Boss") == true or model:GetAttribute("MiniBoss") == true)
+			and model:GetAttribute("Zone") == zone
+			and model:GetAttribute("State") ~= "dead"
+		then
 			found = model
 		end
 	end
@@ -166,7 +170,8 @@ local function updateBoss()
 	if found then
 		local hp = found:GetAttribute("HP") :: number? or 0
 		local maxHp = found:GetAttribute("MaxHP") :: number? or 1
-		bossName.Text = tostring(found:GetAttribute("DisplayName")) .. (if found:GetAttribute("Phase") == 2 then " · Fase 2" else "")
+		bossName.Text = tostring(found:GetAttribute("DisplayName"))
+			.. (if found:GetAttribute("Phase") == 2 then " · Fase 2" else "")
 		bossBar.set(hp / math.max(1, maxHp), "")
 	end
 end
@@ -196,7 +201,13 @@ local function skillBar(parent: GuiObject)
 	local function slot(order: number, icon: string, key: string): Frame
 		local box = Widgets.panel({ Size = UDim2.fromOffset(58, 58), LayoutOrder = order, Parent = holder })
 		PixelIcon.draw(box, icon)
-		Widgets.label(key, 12, Theme.gold, Theme.bold, { Size = UDim2.fromOffset(18, 16), Position = UDim2.fromOffset(2, 1), ZIndex = 8, Parent = box })
+		Widgets.label(
+			key,
+			12,
+			Theme.gold,
+			Theme.bold,
+			{ Size = UDim2.fromOffset(18, 16), Position = UDim2.fromOffset(2, 1), ZIndex = 8, Parent = box }
+		)
 		return box
 	end
 	for index, info in CombatConfig.Skills do
@@ -217,7 +228,8 @@ function HudController.start()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.DisplayOrder = 5
 
-	damageFlash = Widgets.frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.hp, BackgroundTransparency = 1, Parent = gui })
+	damageFlash =
+		Widgets.frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.hp, BackgroundTransparency = 1, Parent = gui })
 
 	local root = Widgets.frame({ Name = "Raiz", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
 	scale = Instance.new("UIScale")
@@ -238,13 +250,50 @@ function HudController.start()
 	energyBar = Widgets.bar(Theme.energy, { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 66), Parent = bottom })
 
 	-- moedas, no alto à esquerda (abaixo da barra do Roblox)
-	local purse = Widgets.panel({ Position = UDim2.fromOffset(12, 62), Size = UDim2.fromOffset(190, 34), BackgroundTransparency = 0.15, Parent = root })
-	local coin = Widgets.frame({ BackgroundTransparency = 1, Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(26, 26), Parent = purse })
+	local purse = Widgets.panel({
+		Position = UDim2.fromOffset(12, 62),
+		Size = UDim2.fromOffset(190, 34),
+		BackgroundTransparency = 0.15,
+		Parent = root,
+	})
+	local coin = Widgets.frame({
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(6, 4),
+		Size = UDim2.fromOffset(26, 26),
+		Parent = purse,
+	})
 	PixelIcon.draw(coin, "moeda", 1)
-	goldLabel = Widgets.label("0", 16, Theme.cream, Theme.bold, { Position = UDim2.fromOffset(36, 0), Size = UDim2.fromOffset(62, 34), TextXAlignment = Enum.TextXAlignment.Left, Parent = purse })
-	local gem = Widgets.frame({ BackgroundTransparency = 1, Position = UDim2.fromOffset(104, 4), Size = UDim2.fromOffset(26, 26), Parent = purse })
+	goldLabel = Widgets.label(
+		"0",
+		16,
+		Theme.cream,
+		Theme.bold,
+		{
+			Position = UDim2.fromOffset(36, 0),
+			Size = UDim2.fromOffset(62, 34),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = purse,
+		}
+	)
+	local gem = Widgets.frame({
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(104, 4),
+		Size = UDim2.fromOffset(26, 26),
+		Parent = purse,
+	})
 	PixelIcon.draw(gem, "cristal", 1)
-	crystalLabel = Widgets.label("0", 16, Theme.cream, Theme.bold, { Position = UDim2.fromOffset(134, 0), Size = UDim2.fromOffset(52, 34), TextXAlignment = Enum.TextXAlignment.Left, Parent = purse })
+	crystalLabel = Widgets.label(
+		"0",
+		16,
+		Theme.cream,
+		Theme.bold,
+		{
+			Position = UDim2.fromOffset(134, 0),
+			Size = UDim2.fromOffset(52, 34),
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Parent = purse,
+		}
+	)
 
 	objectiveLabel = Widgets.label("", 17, Theme.cream, Theme.body, {
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -254,8 +303,21 @@ function HudController.start()
 		Visible = false,
 		Parent = root,
 	})
-	bossFrame = Widgets.frame({ BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 90), Size = UDim2.fromOffset(460, 40), Visible = false, Parent = root })
-	bossName = Widgets.label("", 18, Theme.gold, Theme.title, { Size = UDim2.new(1, 0, 0, 22), TextStrokeTransparency = 0.3, Parent = bossFrame })
+	bossFrame = Widgets.frame({
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, 90),
+		Size = UDim2.fromOffset(460, 40),
+		Visible = false,
+		Parent = root,
+	})
+	bossName = Widgets.label(
+		"",
+		18,
+		Theme.gold,
+		Theme.title,
+		{ Size = UDim2.new(1, 0, 0, 22), TextStrokeTransparency = 0.3, Parent = bossFrame }
+	)
 	bossBar = Widgets.bar(Theme.purple, { Size = UDim2.new(1, 0, 0, 14), Position = UDim2.fromOffset(0, 24), Parent = bossFrame })
 
 	bannerLabel = Widgets.label("", 34, Theme.gold, Theme.title, {
@@ -273,13 +335,36 @@ function HudController.start()
 		Visible = false,
 		Parent = root,
 	})
-	toastList = Widgets.frame({ BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0), Position = UDim2.fromOffset(12, 104), Size = UDim2.fromOffset(280, 180), Parent = root })
+	toastList = Widgets.frame({
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0),
+		Position = UDim2.fromOffset(12, 104),
+		Size = UDim2.fromOffset(280, 180),
+		Parent = root,
+	})
 	local toastLayout = Instance.new("UIListLayout")
 	toastLayout.Padding = UDim.new(0, 6)
 	toastLayout.Parent = toastList
 
-	downedFrame = Widgets.frame({ Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(70, 10, 20), BackgroundTransparency = 0.55, Visible = false, Parent = gui })
-	downedLabel = Widgets.label("", 24, Theme.cream, Theme.title, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.new(0.9, 0, 0, 80), Parent = downedFrame })
+	downedFrame = Widgets.frame({
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(70, 10, 20),
+		BackgroundTransparency = 0.55,
+		Visible = false,
+		Parent = gui,
+	})
+	downedLabel = Widgets.label(
+		"",
+		24,
+		Theme.cream,
+		Theme.title,
+		{
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.42),
+			Size = UDim2.new(0.9, 0, 0, 80),
+			Parent = downedFrame,
+		}
+	)
 
 	if not HudController.touchOnly() then
 		skillBar(root)

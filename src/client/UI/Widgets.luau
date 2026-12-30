@@ -91,7 +91,8 @@ function Widgets.bar(color: Color3, props: Props?): Bar
 	frame.BackgroundColor3 = Theme.ink
 	Widgets.corner(frame, 5)
 	Widgets.stroke(frame, Theme.gold, 1, 0.55)
-	local fill = Widgets.frame({ BackgroundColor3 = color, Size = UDim2.fromScale(1, 1), ZIndex = frame.ZIndex + 1, Parent = frame })
+	local fill =
+		Widgets.frame({ BackgroundColor3 = color, Size = UDim2.fromScale(1, 1), ZIndex = frame.ZIndex + 1, Parent = frame })
 	Widgets.corner(fill, 5)
 	local label = Widgets.label("", 13, Theme.cream, Theme.bold, {
 		Size = UDim2.fromScale(1, 1),

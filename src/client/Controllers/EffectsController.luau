@@ -94,7 +94,8 @@ function EffectsController.number(position: Vector3, text: string, color: Color3
 		return
 	end
 	numbers += 1
-	local anchor = part(v(0.2, 0.2, 0.2), CFrame.new(position + v(math.random() * 2 - 1, 2.5, math.random() * 2 - 1)), color, 1, 0.8)
+	local anchor =
+		part(v(0.2, 0.2, 0.2), CFrame.new(position + v(math.random() * 2 - 1, 2.5, math.random() * 2 - 1)), color, 1, 0.8)
 	local gui = Instance.new("BillboardGui")
 	gui.Size = UDim2.fromOffset(200, 50)
 	gui.AlwaysOnTop = true
@@ -151,7 +152,8 @@ local function ringOf(center: Vector3, radius: number, width: number, color: Col
 end
 
 local function disc(center: Vector3, radius: number, color: Color3, transparency: number, life: number): Part
-	local piece = part(v(0.2, radius * 2, radius * 2), CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2), color, transparency, life)
+	local piece =
+		part(v(0.2, radius * 2, radius * 2), CFrame.new(center) * CFrame.Angles(0, 0, math.pi / 2), color, transparency, life)
 	piece.Shape = Enum.PartType.Cylinder
 	return piece
 end
@@ -166,7 +168,9 @@ local function telegraph(data: { [string]: any })
 		local center = v(data.position.X, ground, data.position.Z)
 		ringOf(center, data.radius, 0.4, red, 0.1, life)
 		local fill = disc(center, 0.5, red, 0.65, life)
-		TweenService:Create(fill, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Size = v(0.2, data.radius * 2, data.radius * 2) }):Play()
+		TweenService
+			:Create(fill, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Size = v(0.2, data.radius * 2, data.radius * 2) })
+			:Play()
 	elseif data.shape == "rect" then
 		local from = v(data.from.X, ground, data.from.Z)
 		local frame = CFrame.lookAt(from, from + data.dir)
@@ -202,12 +206,24 @@ local function skill(data: { [string]: any })
 	elseif data.skill == "lamina_lunar" then
 		local frame = CFrame.lookAt(position, position + data.dir)
 		for index = -3, 3 do
-			local piece = part(v(data.width / 6, 0.5, 1.6), frame * CFrame.new(index * data.width / 7, 0, -2 + math.abs(index) * 0.7), rgb(186, 150, 255), 0.1, 0.4)
+			local piece = part(
+				v(data.width / 6, 0.5, 1.6),
+				frame * CFrame.new(index * data.width / 7, 0, -2 + math.abs(index) * 0.7),
+				rgb(186, 150, 255),
+				0.1,
+				0.4
+			)
 			fade(piece, 0.38, { CFrame = piece.CFrame + data.dir * data.length })
 		end
 	elseif data.skill == "investida" then
 		local frame = CFrame.lookAt(position, position + data.dir)
-		local trail = part(v(data.width * 0.6, 0.4, data.length), frame * CFrame.new(0, -1.5, -data.length / 2), rgb(255, 170, 80), 0.35, 0.45)
+		local trail = part(
+			v(data.width * 0.6, 0.4, data.length),
+			frame * CFrame.new(0, -1.5, -data.length / 2),
+			rgb(255, 170, 80),
+			0.35,
+			0.45
+		)
 		fade(trail, 0.4)
 	elseif data.skill == "aurora" then
 		local wave = disc(position - v(0, 2.5, 0), 2, rgb(130, 236, 160), 0.5, 0.7)

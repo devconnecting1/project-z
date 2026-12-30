@@ -57,9 +57,19 @@ local function open(name: string, width: number, height: number, title: string, 
 	local size = viewport()
 	scale.Scale = math.clamp(math.min((size.X - 24) / width, (size.Y - 80) / height), 0.45, 1)
 	scale.Parent = panel
-	Widgets.label(title, 24, Theme.gold, Theme.title, { Size = UDim2.new(1, -60, 0, 44), Position = UDim2.fromOffset(30, 8), Parent = panel })
+	Widgets.label(
+		title,
+		24,
+		Theme.gold,
+		Theme.title,
+		{ Size = UDim2.new(1, -60, 0, 44), Position = UDim2.fromOffset(30, 8), Parent = panel }
+	)
 	if closable then
-		Widgets.button("X", { Size = UDim2.fromOffset(36, 36), Position = UDim2.new(1, -46, 0, 10), Parent = panel }, PanelController.close)
+		Widgets.button(
+			"X",
+			{ Size = UDim2.fromOffset(36, 36), Position = UDim2.new(1, -46, 0, 10), Parent = panel },
+			PanelController.close
+		)
 	end
 	current = panel
 	currentName = name
@@ -94,12 +104,35 @@ local function offer(data: { options: { string }, deadline: number? })
 			card.Size = UDim2.fromOffset(200, 230)
 			Widgets.corner(card, 10)
 			Widgets.stroke(card, if upgrade.rare then Theme.purple else Theme.gold, 2, 0.1)
-			local art = Widgets.frame({ BackgroundColor3 = Theme.ink, Position = UDim2.fromOffset(56, 14), Size = UDim2.fromOffset(88, 88), Parent = card })
+			local art = Widgets.frame({
+				BackgroundColor3 = Theme.ink,
+				Position = UDim2.fromOffset(56, 14),
+				Size = UDim2.fromOffset(88, 88),
+				Parent = card,
+			})
 			Widgets.corner(art, 10)
 			PixelIcon.draw(art, upgrade.icon, 0.7)
-			Widgets.label(upgrade.name, 18, Theme.cream, Theme.title, { Position = UDim2.fromOffset(8, 108), Size = UDim2.fromOffset(184, 44), Parent = card })
-			Widgets.label(upgrade.desc, 15, Theme.muted, Theme.body, { Position = UDim2.fromOffset(12, 154), Size = UDim2.fromOffset(176, 48), Parent = card })
-			Widgets.label(if upgrade.rare then "Rara" else "Comum", 13, if upgrade.rare then Theme.purple else Theme.gold, Theme.bold, { Position = UDim2.fromOffset(8, 204), Size = UDim2.fromOffset(184, 18), Parent = card })
+			Widgets.label(
+				upgrade.name,
+				18,
+				Theme.cream,
+				Theme.title,
+				{ Position = UDim2.fromOffset(8, 108), Size = UDim2.fromOffset(184, 44), Parent = card }
+			)
+			Widgets.label(
+				upgrade.desc,
+				15,
+				Theme.muted,
+				Theme.body,
+				{ Position = UDim2.fromOffset(12, 154), Size = UDim2.fromOffset(176, 48), Parent = card }
+			)
+			Widgets.label(
+				if upgrade.rare then "Rara" else "Comum",
+				13,
+				if upgrade.rare then Theme.purple else Theme.gold,
+				Theme.bold,
+				{ Position = UDim2.fromOffset(8, 204), Size = UDim2.fromOffset(184, 18), Parent = card }
+			)
 			card.Activated:Connect(function()
 				remotes.Ui:FireServer("pick", index)
 				PanelController.close()
@@ -118,7 +151,15 @@ local function offer(data: { options: { string }, deadline: number? })
 	end)
 end
 
-local function summary(data: { victory: boolean, difficulty: string, seconds: number, gold: number, xp: number, crystals: number, returnIn: number })
+local function summary(data: {
+	victory: boolean,
+	difficulty: string,
+	seconds: number,
+	gold: number,
+	xp: number,
+	crystals: number,
+	returnIn: number,
+})
 	local panel = open("summary", 420, 320, if data.victory then "Vitória!" else "Derrota", false)
 	text(panel, "Floresta Esquecida · " .. data.difficulty, 56, 24, Theme.muted)
 	text(panel, string.format("Tempo: %d min %02d s", data.seconds // 60, data.seconds % 60), 90, 24)
@@ -126,10 +167,14 @@ local function summary(data: { victory: boolean, difficulty: string, seconds: nu
 	text(panel, "Experiência: " .. data.xp, 148, 24, Theme.xp, 20)
 	text(panel, "Cristais de Eclipse: " .. data.crystals, 176, 24, Theme.purple, 20)
 	local clock = text(panel, "", 212, 22, Theme.muted, 14)
-	Widgets.button("Voltar para a vila", { Position = UDim2.new(0.5, -120, 1, -66), Size = UDim2.fromOffset(240, 48), Parent = panel }, function()
-		remotes.Ui:FireServer("leave")
-		PanelController.close()
-	end)
+	Widgets.button(
+		"Voltar para a vila",
+		{ Position = UDim2.new(0.5, -120, 1, -66), Size = UDim2.fromOffset(240, 48), Parent = panel },
+		function()
+			remotes.Ui:FireServer("leave")
+			PanelController.close()
+		end
+	)
 	local mine = token
 	local finish = os.clock() + data.returnIn
 	task.spawn(function()
@@ -166,23 +211,38 @@ local function character()
 			end
 		end
 	end
-	text(panel, if #names > 0 then "Bênçãos: " .. table.concat(names, ", ") else "Sem bênçãos nesta corrida", 168, 54, Theme.muted, 15)
+	text(
+		panel,
+		if #names > 0 then "Bênçãos: " .. table.concat(names, ", ") else "Sem bênçãos nesta corrida",
+		168,
+		54,
+		Theme.muted,
+		15
+	)
 
 	local function toggle(label: string, key: "sound" | "shake", y: number)
 		local button: TextButton
-		button = Widgets.button("", { Position = UDim2.fromOffset(40, y), Size = UDim2.new(1, -80, 0, 40), Parent = panel }, function()
-			settings[key] = not settings[key]
-			button.Text = label .. ": " .. (if settings[key] then "ligado" else "desligado")
-		end)
+		button = Widgets.button(
+			"",
+			{ Position = UDim2.fromOffset(40, y), Size = UDim2.new(1, -80, 0, 40), Parent = panel },
+			function()
+				settings[key] = not settings[key]
+				button.Text = label .. ": " .. (if settings[key] then "ligado" else "desligado")
+			end
+		)
 		button.Text = label .. ": " .. (if settings[key] then "ligado" else "desligado")
 	end
 	toggle("Som", "sound", 236)
 	toggle("Tremor da câmera", "shake", 284)
 	if player:GetAttribute("Zone") ~= "hub" then
-		Widgets.button("Sair da masmorra", { Position = UDim2.fromOffset(40, 340), Size = UDim2.new(1, -80, 0, 44), BackgroundColor3 = Theme.hp, Parent = panel }, function()
-			remotes.Ui:FireServer("leave")
-			PanelController.close()
-		end)
+		Widgets.button(
+			"Sair da masmorra",
+			{ Position = UDim2.fromOffset(40, 340), Size = UDim2.new(1, -80, 0, 44), BackgroundColor3 = Theme.hp, Parent = panel },
+			function()
+				remotes.Ui:FireServer("leave")
+				PanelController.close()
+			end
+		)
 	else
 		text(panel, "O progresso ainda não é salvo nesta versão.", 346, 40, Theme.muted, 14)
 	end
@@ -219,19 +279,77 @@ local function quests(data: { quests: { any } })
 	local panel = open("quests", 460, 100 + 110 * #data.quests, "Missões da Capitã Iara", true)
 	for index, quest in data.quests do
 		local y = 60 + (index - 1) * 110
-		local box = Widgets.panel({ BackgroundColor3 = Theme.raised, Position = UDim2.fromOffset(16, y), Size = UDim2.new(1, -32, 0, 102), Parent = panel })
-		Widgets.label(quest.name, 18, Theme.cream, Theme.title, { Position = UDim2.fromOffset(12, 6), Size = UDim2.new(1, -24, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, Parent = box })
-		Widgets.label(quest.desc .. " (" .. quest.progress .. "/" .. quest.count .. ")", 14, Theme.muted, Theme.body, { Position = UDim2.fromOffset(12, 30), Size = UDim2.new(1, -24, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, Parent = box })
-		local reward = quest.gold .. " de ouro · " .. quest.xp .. " XP" .. (if quest.crystals > 0 then " · " .. quest.crystals .. " cristais" else "")
-		Widgets.label(reward, 14, Theme.gold, Theme.body, { Position = UDim2.fromOffset(12, 66), Size = UDim2.new(1, -160, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, Parent = box })
+		local box = Widgets.panel({
+			BackgroundColor3 = Theme.raised,
+			Position = UDim2.fromOffset(16, y),
+			Size = UDim2.new(1, -32, 0, 102),
+			Parent = panel,
+		})
+		Widgets.label(
+			quest.name,
+			18,
+			Theme.cream,
+			Theme.title,
+			{
+				Position = UDim2.fromOffset(12, 6),
+				Size = UDim2.new(1, -24, 0, 24),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Parent = box,
+			}
+		)
+		Widgets.label(
+			quest.desc .. " (" .. quest.progress .. "/" .. quest.count .. ")",
+			14,
+			Theme.muted,
+			Theme.body,
+			{
+				Position = UDim2.fromOffset(12, 30),
+				Size = UDim2.new(1, -24, 0, 22),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Parent = box,
+			}
+		)
+		local reward = quest.gold
+			.. " de ouro · "
+			.. quest.xp
+			.. " XP"
+			.. (if quest.crystals > 0 then " · " .. quest.crystals .. " cristais" else "")
+		Widgets.label(
+			reward,
+			14,
+			Theme.gold,
+			Theme.body,
+			{
+				Position = UDim2.fromOffset(12, 66),
+				Size = UDim2.new(1, -160, 0, 24),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Parent = box,
+			}
+		)
 		if quest.claimed then
-			Widgets.label("Recebida", 15, Theme.good, Theme.bold, { Position = UDim2.new(1, -136, 0, 62), Size = UDim2.fromOffset(124, 32), Parent = box })
+			Widgets.label(
+				"Recebida",
+				15,
+				Theme.good,
+				Theme.bold,
+				{ Position = UDim2.new(1, -136, 0, 62), Size = UDim2.fromOffset(124, 32), Parent = box }
+			)
 		elseif quest.progress >= quest.count then
-			Widgets.button("Receber", { Position = UDim2.new(1, -136, 0, 62), Size = UDim2.fromOffset(124, 32), TextSize = 15, Parent = box }, function()
-				remotes.Ui:FireServer("quest", quest.id)
-			end)
+			Widgets.button(
+				"Receber",
+				{ Position = UDim2.new(1, -136, 0, 62), Size = UDim2.fromOffset(124, 32), TextSize = 15, Parent = box },
+				function()
+					remotes.Ui:FireServer("quest", quest.id)
+				end
+			)
 		else
-			Widgets.label("Em andamento", 14, Theme.muted, Theme.body, { Position = UDim2.new(1, -136, 0, 62), Size = UDim2.fromOffset(124, 32), Parent = box })
+			Widgets.label(
+				"Em andamento",
+				14,
+				Theme.muted,
+				Theme.body,
+				{ Position = UDim2.new(1, -136, 0, 62), Size = UDim2.fromOffset(124, 32), Parent = box }
+			)
 		end
 	end
 end

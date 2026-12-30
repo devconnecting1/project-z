@@ -111,7 +111,9 @@ local function animateEnemy(model: Model, dt: number, clock: number)
 				end
 				motor.Transform = CFrame.Angles(math.rad(approach(motor, goal, dt)), 0, 0)
 			elseif name == "Cabeca" then
-				local tilt = if state == "stunned" then math.sin(clock * 12) * 0.25 else math.sin(clock * (if walking then 9 else 2)) * 0.06
+				local tilt = if state == "stunned"
+					then math.sin(clock * 12) * 0.25
+					else math.sin(clock * (if walking then 9 else 2)) * 0.06
 				motor.Transform = CFrame.Angles(0, 0, tilt)
 			elseif name == "Corpo" then
 				local height = math.sin(clock * (if walking then 10 else 3)) * (if walking then 0.35 else 0.1)

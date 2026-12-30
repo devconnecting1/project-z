@@ -242,7 +242,10 @@ end
 function EnemyService.projectile(enemy: Enemy, from: Vector3, dir: Vector3, speed: number, amount: number)
 	nextId += 1
 	local life = 48 / speed + 0.2
-	table.insert(projectiles, { id = nextId, enemy = enemy, pos = from, dir = dir, speed = speed, damage = amount, expires = now() + life })
+	table.insert(
+		projectiles,
+		{ id = nextId, enemy = enemy, pos = from, dir = dir, speed = speed, damage = amount, expires = now() + life }
+	)
 	PlayerService.fx(enemy.zone, { type = "projectile", id = nextId, from = from, dir = dir, speed = speed, life = life })
 end
 
@@ -269,7 +272,14 @@ function EnemyService.count(zone: string, room: string?): number
 	return total
 end
 
-function EnemyService.spawn(kind: string, ground: Vector3, zone: string, room: string, hpMult: number?, damageMult: number?): Enemy?
+function EnemyService.spawn(
+	kind: string,
+	ground: Vector3,
+	zone: string,
+	room: string,
+	hpMult: number?,
+	damageMult: number?
+): Enemy?
 	local def = EnemyConfig[kind]
 	assert(def, "inimigo desconhecido: " .. kind)
 	if not def.passive and EnemyService.count(zone) >= MAX_PER_ZONE then
@@ -340,7 +350,14 @@ local function die(enemy: Enemy, source: Player?)
 		local ground = Vector3.new(enemy.root.Position.X, enemy.data.ground, enemy.root.Position.Z)
 		for index = 1, enemy.def.splitCount or 2 do
 			local side = if index % 2 == 0 then 2.5 else -2.5
-			local child = EnemyService.spawn(splitInto, ground + Vector3.new(side, 0, 0), enemy.zone, enemy.room, enemy.data.hpMult, enemy.data.damageMult)
+			local child = EnemyService.spawn(
+				splitInto,
+				ground + Vector3.new(side, 0, 0),
+				enemy.zone,
+				enemy.room,
+				enemy.data.hpMult,
+				enemy.data.damageMult
+			)
 			if child then
 				child.data.aggro = true
 			end
@@ -394,6 +411,13 @@ function EnemyService.damage(enemy: Enemy, amount: number, source: Player?, info
 		die(enemy, source)
 	end
 	return dealt
+end
+
+-- derruba sem recompensa de golpe (os brotos quando a Mãe-Raiz cai)
+function EnemyService.kill(enemy: Enemy)
+	if enemy.alive then
+		die(enemy, nil)
+	end
 end
 
 function EnemyService.clearZone(zone: string)

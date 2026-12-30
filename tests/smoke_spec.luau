@@ -1,0 +1,313 @@
+--!nonstrict
+-- Partida simulada: servidor e cliente de verdade, num Roblox de mentira (tests/engine).
+local roblox = require("@lune/roblox")
+local Engine = require("./engine/Engine")
+local v = roblox.Vector3.new
+local CFrame = roblox.CFrame
+
+local function boot(options)
+	local engine = Engine.new(options)
+	local world = { engine = engine, fx = {}, Enum = engine.Enum }
+	engine.boot(engine.server.Main)
+	world.PlayerService = engine.require(engine.server.Services.PlayerService)
+	world.EnemyService = engine.require(engine.server.Services.EnemyService)
+	world.DungeonService = engine.require(engine.server.Services.DungeonService)
+	return world
+end
+
+local function join(world, name, userId, withClient)
+	local engine = world.engine
+	local player = engine.addPlayer(name, userId, withClient)
+	if withClient then
+		engine.boot(engine.client.Main)
+		local remotes = engine.game:GetService("ReplicatedStorage").EclipseRemotes
+		remotes.Fx.OnClientEvent:Connect(function(data)
+			world.fx[data.type] = (world.fx[data.type] or 0) + 1
+		end)
+		world.Actions = engine.require(engine.client.Controllers.ActionController)
+	end
+	engine.run(1)
+	return player, world.PlayerService.get(player)
+end
+
+local function move(player, position)
+	player.Character:PivotTo(CFrame.new(position))
+end
+
+local function key(world, code, down)
+	local input = { KeyCode = world.Enum.KeyCode[code], UserInputType = world.Enum.UserInputType.Keyboard }
+	world.engine.input[down and "InputBegan" or "InputEnded"]:Fire(input, false)
+end
+
+local function mouse(world, down)
+	local input = { KeyCode = world.Enum.KeyCode.Unknown, UserInputType = world.Enum.UserInputType.MouseButton1 }
+	world.engine.input[down and "InputBegan" or "InputEnded"]:Fire(input, false)
+end
+
+local function panel(player, name)
+	local screen = player.PlayerGui:FindFirstChild("EclipsePaineis")
+	return screen and screen:FindFirstChild(name)
+end
+
+local function button(root, prefix)
+	for _, item in root:GetDescendants() do
+		if item:IsA("GuiButton") and string.sub(item.Text or "", 1, #prefix) == prefix then
+			return item
+		end
+	end
+	return nil
+end
+
+local function prompt(world, action)
+	for _, item in world.engine.workspace:GetDescendants() do
+		if item.ClassName == "ProximityPrompt" and item.ActionText == action then
+			return item
+		end
+	end
+	return nil
+end
+
+local function nearestHostile(world, player, zone)
+	local root = player.Character.HumanoidRootPart
+	local best, bestDistance = nil, math.huge
+	for _, enemy in world.EnemyService.list(zone) do
+		if not enemy.def.passive then
+			local distance = (enemy.root.Position - root.Position).Magnitude
+			if distance < bestDistance then
+				best, bestDistance = enemy, distance
+			end
+		end
+	end
+	return best
+end
+
+return function(test)
+	local world, player, state
+
+	test("a vila sobe, o jogador entra e o HUD aparece", function()
+		world = boot()
+		player, state = join(world, "Lia", 101, true)
+		assert(state and state.zone == "hub", "sem estado")
+		assert(player:GetAttribute("HP") == 110 and player:GetAttribute("MaxHP") == 110, "vida inicial")
+		assert(player.PlayerGui:FindFirstChild("EclipseHud"), "sem HUD")
+		assert(player.Character:FindFirstChild("Lamina"), "sem espada")
+		assert(world.engine.workspace:FindFirstChild("VilaCandeia"), "sem vila")
+		assert(#world.EnemyService.list("hub") == 2, "bonecos de treino")
+	end)
+
+	test("treino: combo no espantalho, habilidades, bloqueio e esquiva", function()
+		local engine = world.engine
+		engine.input.MouseEnabled = false -- mira no inimigo mais perto
+		move(player, v(30, 3, -27))
+		mouse(world, true)
+		engine.run(1.6)
+		mouse(world, false)
+		assert((world.fx.swing or 0) >= 3, "golpes: " .. (world.fx.swing or 0))
+		assert((world.fx.hit or 0) >= 3, "acertos: " .. (world.fx.hit or 0))
+		for _, dummy in world.EnemyService.list("hub") do
+			assert(dummy.hp == dummy.maxHp, "o boneco não morre")
+		end
+		for index, code in { "One", "Two", "Three", "Four" } do
+			state.energy = 100
+			engine.run(0.3)
+			world.Actions.skill(index)
+			engine.run(0.6)
+		end
+		assert((world.fx.skill or 0) == 4, "habilidades: " .. (world.fx.skill or 0))
+		assert((player:GetAttribute("Skill1ReadyAt") or 0) > engine.now, "recarga")
+		key(world, "F", true)
+		engine.run(0.3)
+		assert(state.blocking, "bloqueando")
+		key(world, "F", false)
+		engine.run(0.3)
+		assert(not state.blocking, "soltou")
+		state.energy = 100
+		engine.run(0.2)
+		key(world, "Q", true)
+		engine.run(0.5)
+		assert((world.fx.dash or 0) == 1, "esquiva")
+	end)
+
+	test("Tab abre e fecha o painel do personagem", function()
+		key(world, "Tab", true)
+		world.engine.run(0.2)
+		assert(panel(player, "character"), "não abriu")
+		key(world, "Tab", true)
+		world.engine.run(0.2)
+		assert(not panel(player, "character"), "não fechou")
+	end)
+
+	test("uma corrida inteira: portal, salas, bênçãos, baús, segredo e chefe", function()
+		local engine = world.engine
+		move(player, v(-16, 3, -61))
+		engine.run(12, function()
+			return state.zone ~= "hub"
+		end, "o portal levar para a masmorra")
+		local zone = state.zone
+		local run = world.DungeonService.runs()[zone]
+		assert(run, "sem corrida")
+		state.level = 12
+		state.swordLevel = 10
+		local started = engine.now
+		local rooms = { "bosque", "espinhos", "clareira", "guardiao", "raiz" }
+		local offers, chests = 0, {}
+		local function openChests()
+			for _, item in engine.workspace.Masmorra:GetDescendants() do
+				if item.ClassName == "ProximityPrompt" and not chests[item] then
+					chests[item] = true
+					item.Triggered:Fire(player)
+				end
+			end
+		end
+		engine.run(420, function()
+			if state.zone == "hub" or panel(player, "summary") then
+				return true
+			end
+			-- deixa apanhar no começo; depois fica invencível para terminar
+			if engine.now - started > 12 then
+				state.invulnerableUntil = engine.now + 2
+				state.stunnedUntil = 0
+			elseif state.hp < 40 then
+				state.hp = 200
+			end
+			local offer = panel(player, "offer")
+			if offer then
+				for _, item in offer:GetDescendants() do
+					if item.ClassName == "TextButton" then
+						offers += 1
+						item.Activated:Fire()
+						break
+					end
+				end
+			end
+			local enemy = nearestHostile(world, player, zone)
+			if enemy then
+				move(player, enemy.root.Position + v(0, 1, if enemy.def.boss then 9 else 4))
+				world.Actions.attack()
+			else
+				for _, id in rooms do
+					local room = run.layout.byId[id]
+					local visit = run.status[id] ~= "clear" and (room.kind ~= "trap" or not run.visitedTrap)
+					if visit then
+						if room.kind == "trap" then
+							run.visitedTrap = true
+						end
+						move(player, run.built.centers[id] + v(0, 3, if room.kind == "trap" then 0 else 18))
+						break
+					end
+				end
+			end
+			return false
+		end, "vencer a Mãe-Raiz")
+		assert(panel(player, "summary"), "sem resumo")
+		assert(offers >= 3, "bênçãos escolhidas: " .. offers)
+		assert(next(state.upgrades) ~= nil, "bênçãos ativas")
+		assert(state.gold > 100, "ouro: " .. state.gold)
+		assert(state.crystals >= 1, "cristais")
+		assert((world.fx.telegraph or 0) > 3, "avisos no chão")
+		assert((world.fx.playerHit or 0) > 0, "os inimigos batem")
+		openChests()
+		engine.run(0.5)
+		-- segredo: cortar a parede de cipós
+		local wall
+		for _, enemy in world.EnemyService.list(zone) do
+			if enemy.kind == "cipoal" then
+				wall = enemy
+			end
+		end
+		assert(wall, "sem parede secreta")
+		engine.run(8, function()
+			if not wall.alive then
+				return true
+			end
+			move(player, wall.root.Position + v(5, 0, 0))
+			world.Actions.attack()
+			return false
+		end, "cortar os cipós")
+	end)
+
+	test("voltar para a vila apaga a masmorra e as bênçãos", function()
+		local engine = world.engine
+		local back = button(panel(player, "summary"), "Voltar")
+		assert(back, "sem botão de voltar")
+		back.Activated:Fire()
+		engine.run(1)
+		assert(state.zone == "hub", "zona " .. state.zone)
+		assert(next(state.upgrades) == nil, "bênçãos ficaram")
+		assert(not engine.workspace:FindFirstChild("Masmorra"), "masmorra não apagada")
+		assert(next(world.DungeonService.runs()) == nil, "corrida aberta")
+	end)
+
+	test("ferreiro e missões pagam e cobram", function()
+		local engine = world.engine
+		state.swordLevel = 0
+		move(player, v(42, 3, 0))
+		engine.run(0.3)
+		prompt(world, "Afiar espada").Triggered:Fire(player)
+		engine.run(0.3)
+		local gold = state.gold
+		button(panel(player, "forge"), "Afiar (").Activated:Fire()
+		engine.run(0.3)
+		assert(state.swordLevel == 1 and state.gold < gold, "não afiou")
+		prompt(world, "Ver missões").Triggered:Fire(player)
+		engine.run(0.3)
+		local claim = button(panel(player, "quests"), "Receber")
+		assert(claim, "missão da Mãe-Raiz deveria estar pronta")
+		gold = state.gold
+		claim.Activated:Fire()
+		engine.run(0.3)
+		assert(state.gold > gold, "sem pagamento")
+	end)
+
+	test("dois jogadores no Sombrio: entram juntos, um levanta o outro, derrota volta para a vila", function()
+		local duo = boot()
+		local lia, liaState = join(duo, "Lia", 101, true)
+		local caio, caioState = join(duo, "Caio", 202, false)
+		move(lia, v(15, 3, -61))
+		move(caio, v(17, 3, -61))
+		duo.engine.run(20, function()
+			return liaState.zone ~= "hub" and caioState.zone == liaState.zone
+		end, "os dois entrarem")
+		local run = duo.DungeonService.runs()[liaState.zone]
+		assert(run.difficulty.id == "sombrio" and run.partySize == 2, "dificuldade e grupo")
+		duo.PlayerService.damage(caioState, 10000)
+		assert(caioState.downed, "Caio caído")
+		local revive = caio.Character.HumanoidRootPart:FindFirstChild("Reviver")
+		assert(revive, "sem aviso de levantar")
+		revive.Triggered:Fire(lia)
+		duo.engine.run(0.3)
+		assert(not caioState.downed and caioState.hp > 0, "não levantou")
+		duo.engine.run(2.5)
+		duo.PlayerService.damage(caioState, 10000)
+		duo.PlayerService.damage(liaState, 10000)
+		duo.engine.run(1)
+		assert(panel(lia, "summary"), "sem tela de derrota")
+		duo.engine.run(12, function()
+			return liaState.zone == "hub" and caioState.zone == "hub"
+		end, "voltarem para a vila")
+		assert(not caioState.downed and caioState.hp > 0)
+		duo.engine.removePlayer(caio)
+		duo.engine.run(0.5)
+	end)
+
+	test("celular: botões de toque aparecem e atacam", function()
+		local phone = boot({ touch = true })
+		local nina = join(phone, "Nina", 303, true)
+		local layer = nina.PlayerGui.EclipseHud:FindFirstChild("Toque")
+		assert(layer, "sem botões de toque")
+		local attack = layer:FindFirstChild("Botao_espada")
+		move(nina, v(30, 3, -27))
+		local touch = { UserInputType = phone.Enum.UserInputType.Touch, KeyCode = phone.Enum.KeyCode.Unknown }
+		attack.InputBegan:Fire(touch)
+		phone.engine.run(1)
+		phone.engine.input.InputEnded:Fire(touch, false)
+		phone.engine.run(0.5)
+		assert((phone.fx.hit or 0) >= 2, "toque não atacou: " .. (phone.fx.hit or 0))
+		local swings = phone.fx.swing
+		phone.engine.run(1)
+		assert(phone.fx.swing == swings, "soltar o botão tem de parar o ataque")
+		layer:FindFirstChild("Botao_mochila").Activated:Fire()
+		phone.engine.run(0.3)
+		assert(panel(nina, "character"), "mochila não abre")
+	end)
+end
